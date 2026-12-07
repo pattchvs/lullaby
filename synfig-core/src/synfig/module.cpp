@@ -73,19 +73,18 @@ synfig::Module::subsys_init(const std::string& prefix)
 #ifdef _WIN32
 	std::string localappdata = Glib::getenv("%LOCALAPPDATA%");
 	if (!localappdata.empty()) {
-		std::string user_module_path = localappdata + "/synfig/modules";
+		std::string user_module_path = localappdata + "/Lullaby/modules";
 		add_search_dir(user_module_path);
 	}
 #elif defined(__APPLE__)
 	std::string home = Glib::getenv("HOME");
 	if (!home.empty())
-		add_search_dir(home + "/Library/Application Support/org.synfig.SynfigStudio/modules");
+		add_search_dir(home + "/Library/Application Support/Lullaby/modules");
 
-	add_search_dir("/Library/Frameworks/synfig.framework/Resources/modules");
 #else
 	std::string home = Glib::getenv("HOME");
 	if (!home.empty())
-		add_search_dir(home + "/.local/share/synfig/modules");
+		add_search_dir(home + "/.local/share/lullaby/modules");
 #endif
 
 	// (runtime) prefix path

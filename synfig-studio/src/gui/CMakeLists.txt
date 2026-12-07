@@ -36,6 +36,8 @@ else()
 	add_executable(synfigstudio main.cpp)
 endif()
 
+set_target_properties(synfigstudio PROPERTIES OUTPUT_NAME lullaby)
+
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 target_sources(synfigstudio

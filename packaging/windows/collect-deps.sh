@@ -4,8 +4,8 @@ set -euo pipefail
 trap 'echo "collect-deps.sh: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 stage=$(cygpath -u "$1")
-synfig=$(find "$stage" -name synfig.exe -print -quit)
-bin=$(dirname "$synfig")
+lullaby=$(find "$stage" -name lullaby.exe -print -quit)
+bin=$(dirname "$lullaby")
 
 echo "Staged install: $stage (bin: $bin, prefix: $MINGW_PREFIX)"
 cp "$MINGW_PREFIX/bin/ffmpeg.exe" "$MINGW_PREFIX/bin/ffprobe.exe" "$bin/"

@@ -46,7 +46,7 @@ packaging/macos/build-dmg.sh cmake-build Lullaby-macos-arm64.dmg
 The .dmg requires macOS 15 or newer and is **not signed**. After copying the app
 to Applications, the first launch is blocked: open System Settings > Privacy &
 Security and choose "Open Anyway". If macOS says the app is damaged, run
-`xattr -dr com.apple.quarantine /Applications/SynfigStudio.app`.
+`xattr -dr com.apple.quarantine /Applications/Lullaby.app`.
 
 ## Plugins
 

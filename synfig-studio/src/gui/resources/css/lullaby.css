@@ -1,0 +1,155 @@
+/*
+ * Brand colors over Adwaita, shared by lullaby-light.css and lullaby-dark.css,
+ * which define the lullaby_* colors.
+ */
+@define-color lullaby_blue #73A7B3;
+@define-color lullaby_pink #E596C4;
+@define-color lullaby_ink #1F3A42;
+
+/* Names that Synfig's CSS and custom-drawn widgets look up */
+@define-color theme_bg_color @lullaby_bg;
+@define-color theme_fg_color @lullaby_text;
+@define-color theme_base_color @lullaby_panel;
+@define-color theme_text_color @lullaby_text;
+@define-color theme_selected_bg_color @lullaby_blue;
+@define-color theme_selected_fg_color @lullaby_ink;
+@define-color theme_unfocused_bg_color @lullaby_bg;
+@define-color theme_unfocused_fg_color @lullaby_text;
+@define-color theme_unfocused_base_color @lullaby_panel;
+@define-color theme_unfocused_selected_bg_color @lullaby_blue;
+@define-color theme_unfocused_selected_fg_color @lullaby_ink;
+@define-color borders @lullaby_border;
+
+window, dialog, .background,
+notebook > stack:not(:only-child),
+notebook > header, frame > border, paned, toolbar, menubar, statusbar {
+	background-color: @lullaby_bg;
+	color: @lullaby_text;
+}
+
+paned > separator {
+	background-color: @lullaby_border;
+	background-image: none;
+}
+
+notebook > header, frame > border, menubar, toolbar, separator {
+	border-color: @lullaby_border;
+}
+
+notebook > header tab {
+	color: @lullaby_dim;
+}
+
+notebook > header tab:checked {
+	color: @lullaby_text;
+}
+
+notebook > header.top tab:checked { box-shadow: inset 0 -3px @lullaby_blue; }
+notebook > header.bottom tab:checked { box-shadow: inset 0 3px @lullaby_blue; }
+notebook > header.left tab:checked { box-shadow: inset -3px 0 @lullaby_blue; }
+notebook > header.right tab:checked { box-shadow: inset 3px 0 @lullaby_blue; }
+
+.view, treeview.view, iconview, textview text, list, entry, spinbutton:not(.vertical) {
+	background-color: @lullaby_panel;
+	color: @lullaby_text;
+}
+
+entry, spinbutton:not(.vertical) {
+	border-color: @lullaby_border;
+}
+
+entry:focus, spinbutton:focus {
+	border-color: @lullaby_blue;
+	box-shadow: inset 0 0 0 1px @lullaby_blue;
+}
+
+treeview.view header button {
+	background-color: @lullaby_bg;
+	background-image: none;
+	border-color: @lullaby_border;
+	color: @lullaby_dim;
+}
+
+button:not(.flat):not(.color) {
+	background-color: @lullaby_control;
+	background-image: none;
+	border-color: @lullaby_border;
+	color: @lullaby_text;
+	box-shadow: none;
+	text-shadow: none;
+	-gtk-icon-shadow: none;
+}
+
+toolbar button:not(:hover):not(:checked):not(:active),
+.synfigstudio-efficient-workspace button.flat:not(:hover):not(:checked):not(:active) {
+	background-color: transparent;
+	border-color: transparent;
+}
+
+button:not(.color):hover {
+	background-color: @lullaby_hover;
+	background-image: none;
+}
+
+button:not(.color):checked, button:not(.color):active {
+	background-color: mix(@lullaby_bg, @lullaby_blue, 0.45);
+	background-image: none;
+	color: @lullaby_text;
+}
+
+button:disabled, label:disabled, menuitem:disabled, entry:disabled {
+	color: alpha(@lullaby_text, 0.5);
+}
+
+menu, .menu, .context-menu, popover.background {
+	background-color: @lullaby_panel;
+	border-color: @lullaby_border;
+	color: @lullaby_text;
+}
+
+menubar > menuitem:hover {
+	box-shadow: inset 0 -3px @lullaby_blue;
+	color: @lullaby_text;
+}
+
+menu menuitem:hover,
+.view:selected, .view:selected:focus, treeview.view:selected, treeview.view:selected:focus,
+iconview:selected, row:selected,
+textview text selection, entry selection, label selection, spinbutton selection {
+	background-color: @lullaby_blue;
+	color: @lullaby_ink;
+}
+
+progressbar progress, scale highlight, switch:checked, levelbar block.filled {
+	background-color: @lullaby_pink;
+	background-image: none;
+	border-color: @lullaby_pink;
+}
+
+check:checked, radio:checked, check:indeterminate {
+	background-color: @lullaby_blue;
+	background-image: none;
+	border-color: @lullaby_blue;
+	color: @lullaby_ink;
+}
+
+scrollbar, scrollbar trough {
+	background-color: @lullaby_bg;
+	border-color: @lullaby_border;
+}
+
+scrollbar slider {
+	background-color: mix(@lullaby_bg, @lullaby_text, 0.45);
+}
+
+scrollbar slider:hover {
+	background-color: @lullaby_blue;
+}
+
+tooltip.background {
+	background-color: @lullaby_ink;
+}
+
+tooltip * {
+	color: #FFF7EE;
+}

@@ -20,13 +20,17 @@ if (${ENABLE_TESTS})
     add_subdirectory(test)
 endif()
 
+# Full GPL text for the About dialog
+configure_file(${CMAKE_SOURCE_DIR}/LICENSE ${SYNFIG_BUILD_ROOT}/share/synfig/LICENSE COPYONLY)
+install(FILES ${CMAKE_SOURCE_DIR}/LICENSE DESTINATION share/synfig)
+
 file(MAKE_DIRECTORY "${SYNFIG_BUILD_ROOT}/share/appdata")
 file(MAKE_DIRECTORY "${SYNFIG_BUILD_ROOT}/share/applications")
 
 STUDIO_INTLTOOL_MERGE(
     TARGET_NAME appdata_xml
     INPUT_FILE ${CMAKE_CURRENT_SOURCE_DIR}/org.synfig.SynfigStudio.appdata.xml.in
-    OUTPUT_FILE "org.synfig.SynfigStudio.appdata.xml"
+    OUTPUT_FILE "io.github.pattchvs.Lullaby.appdata.xml"
     INSTALL_DESTINATION "share/appdata"
 )
 
@@ -35,7 +39,7 @@ STUDIO_INTLTOOL_MERGE(
     DESKTOP
     TARGET_NAME desktop_file
     INPUT_FILE ${CMAKE_CURRENT_SOURCE_DIR}/org.synfig.SynfigStudio.desktop.in
-    OUTPUT_FILE "org.synfig.SynfigStudio.desktop"
+    OUTPUT_FILE "io.github.pattchvs.Lullaby.desktop"
     INSTALL_DESTINATION "share/applications"
 )
 endif()
@@ -43,8 +47,8 @@ endif()
 if(TARGET desktop_file)
     add_custom_command(
         TARGET desktop_file POST_BUILD
-        COMMAND sed -i -E \"s|^Icon=\(.*\)|Icon=/usr/share/icons/hicolor/scalable/apps/org.synfig.SynfigStudio.svg|g\"
-            ${SYNFIG_BUILD_ROOT}/share/applications/org.synfig.SynfigStudio.desktop
+        COMMAND sed -i -E \"s|^Icon=\(.*\)|Icon=/usr/share/icons/hicolor/scalable/apps/io.github.pattchvs.Lullaby.svg|g\"
+            ${SYNFIG_BUILD_ROOT}/share/applications/io.github.pattchvs.Lullaby.desktop
     )
 endif()
 

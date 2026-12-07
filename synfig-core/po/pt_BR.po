@@ -5352,3 +5352,7 @@ msgstr "m"
 #: ../src/tool/renderprogress.cpp:158
 msgid "s "
 msgstr "s"
+
+# Lullaby texts
+msgid "Support wrong implementation of gradient in versions from 1.3.11 to 1.5.5"
+msgstr "Mantém a implementação incorreta de gradiente das versões 1.3.11 a 1.5.5"

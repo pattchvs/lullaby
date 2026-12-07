@@ -266,7 +266,6 @@ set(ICONS
 set(IMAGES
 	about_icon
 	logo
-	synfig_icon
 	${ICONS}
 )
 
@@ -321,13 +320,19 @@ foreach (IMAGE IN ITEMS ${IMAGES})
 endforeach()
 
 # Scalable Icon
-file(
-	COPY ${CMAKE_CURRENT_SOURCE_DIR}/org.synfig.SynfigStudio.svg
-	DESTINATION ${SYNFIG_BUILD_ROOT}/share/icons/hicolor/scalable/apps
+configure_file(
+	${CMAKE_SOURCE_DIR}/brand/lullaby-app-icon.svg
+	${SYNFIG_BUILD_ROOT}/share/icons/hicolor/scalable/apps/io.github.pattchvs.Lullaby.svg
+	COPYONLY
 )
 
+# Brand images (made by scripts/make-brand-assets.sh). The file names the code
+# looks up stay the same as in Synfig.
+configure_file(lullaby/icon-128.png ${PIXMAPS_DIR}/synfig_icon.png COPYONLY)
+install(FILES ${PIXMAPS_DIR}/synfig_icon.png DESTINATION share/synfig/icons/classic/128x128)
+
 install(
-	FILES ${CMAKE_CURRENT_SOURCE_DIR}/org.synfig.SynfigStudio.svg
+	FILES ${SYNFIG_BUILD_ROOT}/share/icons/hicolor/scalable/apps/io.github.pattchvs.Lullaby.svg
 	DESTINATION share/icons/hicolor/scalable/apps
 )
 
@@ -335,48 +340,13 @@ install(
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/index.theme ${SYNFIG_BUILD_ROOT}/share/synfig/icons/classic/index.theme COPYONLY)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/index.theme DESTINATION share/synfig/icons/classic)
 
-# Synfig Splash Screen
-if(${CMAKE_BUILD_TYPE} MATCHES Debug)
-	set(SYNFIG_SPLASH_SCREEN ${CMAKE_CURRENT_BINARY_DIR}/splash_screen_development.sif)
-	configure_file(
-		${CMAKE_CURRENT_SOURCE_DIR}/splash_screen_development.sif.in
-		${SYNFIG_SPLASH_SCREEN}
-		@ONLY
-	)
+# Splash Screen
+configure_file(lullaby/splash_screen.png ${SYNFIG_BUILD_ROOT}/share/synfig/images/splash_screen.png COPYONLY)
+install(FILES lullaby/splash_screen.png DESTINATION share/synfig/images)
 
-	set(LOGO_ICON ${CMAKE_CURRENT_SOURCE_DIR}/logo.sif)
-	file(COPY ${LOGO_ICON} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
-else()
-	set(SYNFIG_SPLASH_SCREEN ${CMAKE_CURRENT_SOURCE_DIR}/splash_screen.sif)
-endif()
-
-set(SPLASH_SCREEN_DIR ${SYNFIG_BUILD_ROOT}/share/synfig/images)
-file(MAKE_DIRECTORY ${SPLASH_SCREEN_DIR})
-add_custom_command(
-	OUTPUT ${SPLASH_SCREEN_DIR}/splash_screen.png
-	COMMAND synfig_bin ${SYNFIG_SPLASH_SCREEN} -o ${SPLASH_SCREEN_DIR}/splash_screen.png --time 0f --quiet
-	DEPENDS ${SYNFIG_SPLASH_SCREEN} synfig_bin
-)
-
-list(APPEND PIXMAPS ${SPLASH_SCREEN_DIR}/splash_screen.png)
-install(
-	FILES ${SPLASH_SCREEN_DIR}/splash_screen.png
-	DESTINATION share/synfig/images
-)
-
-# WIN32 Icon
+# WIN32 Icon, next to the generated .rc file that embeds it
 if(WIN32)
-	add_custom_command(
-		OUTPUT ${THEME_DIR}/synfig_icon.ico
-		COMMAND synfig_bin ${CMAKE_CURRENT_SOURCE_DIR}/synfig_icon.sif -o ${THEME_DIR}/synfig_icon.ico --time 0f --quiet
-		DEPENDS ${SYNFIG_SPLASH_SCREEN} synfig_bin
-	)
-
-	list(APPEND PIXMAPS ${THEME_DIR}/synfig_icon.ico)
-	install(
-		FILES ${THEME_DIR}/synfig_icon.ico
-		DESTINATION share/pixmaps/synfigstudio
-	)
+	configure_file(lullaby/lullaby.ico ${THEME_DIR}/lullaby.ico COPYONLY)
 endif()
 
 add_custom_target(

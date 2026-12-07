@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=Synfig Studio
+Name=Lullaby
 _GenericName=2D vector animation studio
 _Comment=Create and edit 2D animations and compositions
-Exec=synfigstudio %F
+Exec=lullaby %F
 Terminal=false
 Type=Application
-Icon=org.synfig.SynfigStudio
+Icon=io.github.pattchvs.Lullaby
 Categories=GTK;Graphics;2DGraphics;VectorGraphics;
 StartupNotify=true
 MimeType=application/x-sif;

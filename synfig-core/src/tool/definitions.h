@@ -30,12 +30,14 @@
 
 /* === M A C R O S ========================================================= */
 
+#include <synfig/product.h>
+
 #ifdef ENABLE_NLS
 #undef _
-#define _(x) gettext(x)
+#define _(x) lullaby::brand(gettext(x))
 #else
 #undef _
-#define _(x) (x)
+#define _(x) lullaby::brand(x)
 #endif
 
 #ifndef VERSION

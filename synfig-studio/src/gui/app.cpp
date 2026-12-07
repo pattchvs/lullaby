@@ -48,6 +48,7 @@
 #endif
 
 #include <giomm/file.h>
+#include <glibmm/fileutils.h>
 #include <glibmm/convert.h>
 #include <glibmm/init.h>
 #include <glibmm/main.h>
@@ -1481,9 +1482,9 @@ Glib::RefPtr<App> App::instance() {
 
 /* === M E T H O D S ======================================================= */
 App::App()
-	: Gtk::Application("org.synfig.SynfigStudio", Gio::APPLICATION_HANDLES_OPEN)
+	: Gtk::Application(LULLABY_APP_ID, Gio::APPLICATION_HANDLES_OPEN)
 {
-	add_main_option_entry(Gio::Application::OPTION_TYPE_BOOL, "console", 'c', N_("Opens a console that shows some Synfig Studio output"));
+	add_main_option_entry(Gio::Application::OPTION_TYPE_BOOL, "console", 'c', _("Opens a console that shows some Synfig Studio output"));
 	signal_handle_local_options().connect(sigc::mem_fun(*this, &App::on_handle_local_options));
 	signal_shutdown().connect(sigc::mem_fun(*this, &App::on_shutdown));
 }
@@ -1531,6 +1532,9 @@ void App::init(const synfig::String& rootpath)
 {
 	app_base_path_=rootpath;
 
+	// Before anything reads the settings
+	offer_synfig_import();
+
 	// Set ui language
 	load_language_settings();
 	if (ui_language != "os_LANG")
@@ -1561,7 +1565,8 @@ void App::init(const synfig::String& rootpath)
 	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
 #endif
 
-	if (FileSystemNative::instance()->directory_create(synfigapp::Main::get_user_app_directory().u8string())) {
+	// Parent folders may not exist yet on a new user account
+	if (g_mkdir_with_parents(Glib::filename_from_utf8(synfigapp::Main::get_user_app_directory().u8string()).c_str(), 0755) == 0) {
 		synfig::info("Created directory \"%s\"", synfigapp::Main::get_user_app_directory().u8_str());
 	} else {
 		synfig::error("UNABLE TO CREATE \"%s\"", synfigapp::Main::get_user_app_directory().u8_str());
@@ -1576,9 +1581,7 @@ void App::init(const synfig::String& rootpath)
 			_("Synfig version mismatched!"),
 			_("This copy of Synfig Studio was compiled against a "
 			"different version of libsynfig than what is currently "
-			"installed. Synfig Studio will now abort. Try downloading "
-			"the latest version from the Synfig website at "
-			"https://www.synfig.org/download-development/"),
+			"installed. Synfig Studio will now abort. Try installing it again."),
 			_("Close"));
 
 		throw 40;
@@ -1935,6 +1938,33 @@ App::on_shutdown()
 	delete main_window;
 }
 
+void
+App::offer_synfig_import()
+{
+	const filesystem::Path target = synfigapp::Main::get_user_app_directory();
+	const filesystem::Path source = synfigapp::Main::get_synfig_app_directory();
+	if (Glib::file_test(Glib::filename_from_utf8(target.u8string()), Glib::FILE_TEST_EXISTS)
+	 || !Glib::file_test(Glib::filename_from_utf8(source.u8string()), Glib::FILE_TEST_IS_DIR))
+		return;
+
+	// Plain gettext: these texts really are about Synfig Studio
+	Gtk::MessageDialog dialog(gettext("Import your Synfig Studio settings?"), false, Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE, true);
+	dialog.set_title(LULLABY_PRODUCT_NAME);
+	dialog.set_secondary_text(gettext("Lullaby can copy your preferences and plugins from Synfig Studio. Synfig Studio itself is not changed."));
+	dialog.add_button(gettext("Start Fresh"), Gtk::RESPONSE_NO);
+	dialog.add_button(gettext("Import"), Gtk::RESPONSE_YES);
+	dialog.set_default_response(Gtk::RESPONSE_YES);
+	if (dialog.run() != Gtk::RESPONSE_YES)
+		return;
+	dialog.hide();
+
+	if (!synfigapp::Main::import_synfig_settings(source, target)) {
+		Gtk::MessageDialog error(gettext("Some Synfig Studio settings could not be imported."), false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_CLOSE, true);
+		error.set_title(LULLABY_PRODUCT_NAME);
+		error.run();
+	}
+}
+
 synfig::filesystem::Path
 App::get_config_file(const synfig::String& file)
 {
@@ -2185,9 +2215,9 @@ App::apply_gtk_settings()
 {
 	Glib::RefPtr<Gtk::Settings> gtk_settings = Gtk::Settings::get_default();
 
+	// The Lullaby colors are made for Adwaita, which GTK has built in on every system
 	const std::string theme_name = Glib::getenv("SYNFIG_GTK_THEME");
-	if (!theme_name.empty())
-		gtk_settings->property_gtk_theme_name() = theme_name;
+	gtk_settings->property_gtk_theme_name() = theme_name.empty() ? "Adwaita" : theme_name;
 
 	// dark theme
 	gtk_settings->property_gtk_application_prefer_dark_theme() = App::use_dark_theme;
@@ -2197,6 +2227,21 @@ App::apply_gtk_settings()
 
 	auto provider = Gtk::CssProvider::create();
 	auto screen   = Gdk::Screen::get_default();
+
+	// Brand colors; one provider, reloaded when the user switches between light and dark
+	static Glib::RefPtr<Gtk::CssProvider> colors;
+	if (theme_name.empty()) {
+		if (!colors) {
+			colors = Gtk::CssProvider::create();
+			Gtk::StyleContext::add_provider_for_screen(screen, colors, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		}
+		try {
+			colors->load_from_path(ResourceHelper::get_css_path(App::use_dark_theme ? "lullaby-dark.css" : "lullaby-light.css"));
+		} catch (Glib::Error &e) {
+			synfig::warning("%s", e.what().c_str());
+		}
+	}
+
 	auto css_file = Gio::File::create_for_path(ResourceHelper::get_css_path("synfig.css"));
 
 #ifdef __APPLE__

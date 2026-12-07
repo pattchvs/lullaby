@@ -76,7 +76,7 @@ int main(int argc, char **argv)
 #endif
 	
 	std::cout << std::endl;
-	std::cout << "   " << _("synfig studio -- starting up application...") << std::endl << std::endl;
+	std::cout << "   " << _("Synfig Studio -- starting up application...") << std::endl << std::endl;
 
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
 	
@@ -86,12 +86,12 @@ int main(int argc, char **argv)
 		app->init(rootpath.u8string());
 	});
 
-	Glib::set_prgname("org.synfig.SynfigStudio");
+	Glib::set_prgname(LULLABY_APP_ID);
 
 	app->register_application();
 	if (app->is_remote()) {
 		std::cout << std::endl;
-		std::cout << "   " << _("synfig studio is already running") << std::endl << std::endl;
+		std::cout << "   " << _("Synfig Studio is already running") << std::endl << std::endl;
 		std::cout << "   " << _("the existing process will be used") << std::endl << std::endl;
 	}
 

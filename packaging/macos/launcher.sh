@@ -21,5 +21,5 @@ export GDK_PIXBUF_MODULEDIR="$RES/lib/pixbuf-loaders"
 export GDK_PIXBUF_MODULE_FILE="$CACHE/gdk-pixbuf-loaders.cache"
 "$RES/bin/gdk-pixbuf-query-loaders" > "$GDK_PIXBUF_MODULE_FILE"
 
-# LULLABY_TOOL runs another bundled program (e.g. the synfig renderer).
-exec "$RES/bin/${LULLABY_TOOL:-synfigstudio}" "$@"
+# LULLABY_TOOL runs another bundled program (e.g. lullaby-render).
+exec "$RES/bin/${LULLABY_TOOL:-lullaby}" "$@"

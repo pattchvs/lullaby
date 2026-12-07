@@ -40,6 +40,7 @@
 #include <synfig/color.h>
 #include <synfig/gradient.h>
 #include <glibmm.h>
+#include <giomm/file.h>
 
 #include <list>
 
@@ -54,6 +55,7 @@ using namespace synfigapp;
 
 /* === M A C R O S ========================================================= */
 
+// Where Synfig Studio keeps its settings, relative to the home folder
 #ifndef SYNFIG_USER_APP_DIR
 #ifdef __APPLE__
 #define SYNFIG_USER_APP_DIR	"Library/Synfig"
@@ -415,9 +417,69 @@ synfigapp::Main::set_state(synfig::String state)
 synfig::filesystem::Path
 synfigapp::Main::get_user_app_directory()
 {
+	std::string dir = Glib::getenv("LULLABY_USER_SETTINGS");
+	if (!dir.empty()) {
+		return filesystem::Path(dir);
+	}
+#ifdef __APPLE__
+	return filesystem::Path(Glib::get_home_dir()).append("Library/Application Support/Lullaby");
+#elif defined(_WIN32)
+	// glib returns environment variables in UTF-8 on Windows
+	std::string appdata = Glib::getenv("APPDATA");
+	return filesystem::Path(appdata.empty() ? Glib::get_user_config_dir() : appdata).append("Lullaby");
+#else
+	return filesystem::Path(Glib::get_user_config_dir()).append("lullaby");
+#endif
+}
+
+synfig::filesystem::Path
+synfigapp::Main::get_synfig_app_directory()
+{
 	std::string dir = Glib::getenv("SYNFIG_USER_SETTINGS");
 	if (!dir.empty()) {
 		return filesystem::Path(dir);
 	}
 	return filesystem::Path(Glib::get_home_dir()).append(SYNFIG_USER_APP_DIR);
+}
+
+static bool
+copy_missing(const std::string& from, const std::string& to)
+{
+	// Links are copied as links, so a link to a parent folder cannot loop
+	if (Glib::file_test(from, Glib::FILE_TEST_IS_DIR) && !Glib::file_test(from, Glib::FILE_TEST_IS_SYMLINK)) {
+		if (g_mkdir_with_parents(to.c_str(), 0755) != 0)
+			return false;
+		bool ok = true;
+		Glib::Dir dir(from);
+		for (const std::string& name : dir)
+			ok = copy_missing(Glib::build_filename(from, name), Glib::build_filename(to, name)) && ok;
+		return ok;
+	}
+
+	if (Glib::file_test(to, Glib::FILE_TEST_EXISTS))
+		return true;
+	return Gio::File::create_for_path(from)->copy(Gio::File::create_for_path(to), Gio::FILE_COPY_NOFOLLOW_SYMLINKS);
+}
+
+bool
+synfigapp::Main::import_synfig_settings(const filesystem::Path& from, const filesystem::Path& to)
+{
+	const std::string source = Glib::filename_from_utf8(from.u8string());
+	const std::string target = Glib::filename_from_utf8(to.u8string());
+	if (g_mkdir_with_parents(target.c_str(), 0755) != 0)
+		return false;
+
+	bool ok = true;
+	for (const char* name : {"settings-1.4", "accelrc", "language", "workspaces", "plugins"}) {
+		const std::string item = Glib::build_filename(source, name);
+		if (!Glib::file_test(item, Glib::FILE_TEST_EXISTS))
+			continue;
+		try {
+			ok = copy_missing(item, Glib::build_filename(target, name)) && ok;
+		} catch (const Glib::Error& e) {
+			synfig::warning("Cannot import \"%s\": %s", item.c_str(), e.what().c_str());
+			ok = false;
+		}
+	}
+	return ok;
 }

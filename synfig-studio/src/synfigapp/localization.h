@@ -31,6 +31,8 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <synfig/product.h>
+
 #ifdef ENABLE_NLS
 #include <libintl.h>
 #endif
@@ -38,11 +40,11 @@
 /* === M A C R O S ========================================================= */
 
 #ifdef ENABLE_NLS
-#define _(x) dgettext("synfigstudio",x)
+#define _(x) lullaby::brand(dgettext("synfigstudio",x))
 #define gettext_noop(x) x
 #define N_(x) gettext_noop(x)
 #else
-#define _(x) (x)
+#define _(x) lullaby::brand(x)
 #define N_(x) (x)
 #define gettext(x) (x)
 #endif
