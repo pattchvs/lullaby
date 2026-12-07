@@ -73,7 +73,7 @@ public:
 	virtual int get_target_subtask_index() const
 		{ return 1; }
 	virtual Color::BlendMethodFlags get_supported_blend_methods() const
-		{ return Color::BLEND_METHODS_ALL; }
+		{ return Color::BLEND_METHODS_ALL & ~Color::BLEND_METHODS_STRAIGHT; }
 
 	virtual bool run(RunParams&) const
 	{

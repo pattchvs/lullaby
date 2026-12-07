@@ -980,3 +980,26 @@ ValueNode_DynamicList::get_children_vocab_vfunc()const
 
 	return ret;
 }
+
+bool
+ValueNode_DynamicList::is_time_dependent() const
+{
+	const uint64_t serial = get_change_serial();
+	if (time_dep_serial_ == serial)
+		return time_dep_cached_;
+
+	bool dep = false;
+	for (const auto& entry : list) {
+		if (entry.timing_info.size() > 1) {
+			dep = true;
+			break;
+		}
+		if (entry.value_node && entry.value_node->is_time_dependent()) {
+			dep = true;
+			break;
+		}
+	}
+	time_dep_cached_ = dep;
+	time_dep_serial_ = serial;
+	return dep;
+}

@@ -297,6 +297,9 @@ private:
 	//! Map of parameter with animated value nodes
 	DynamicParamList dynamic_param_list_;
 
+	//! Cache of (ValueNode*, change_serial) for time-invariant dynamic params already applied to this layer
+	mutable std::map<String, std::pair<const ValueNode*, uint64_t>> static_param_stamp_;
+
 	//! A description of what this layer does
 	String description_;
 

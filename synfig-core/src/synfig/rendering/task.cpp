@@ -259,6 +259,22 @@ Task::calc_bounds() const
 	{ return Rect::infinite(); }
 
 void
+TaskSurface::assign(const Task &other)
+{
+	Task::assign(other);
+	if (const TaskSurface *ts = dynamic_cast<const TaskSurface*>(&other))
+		use_source_bounds = ts->use_source_bounds;
+}
+
+Rect
+TaskSurface::calc_bounds() const
+{
+	if (use_source_bounds && is_valid_coords_source())
+		return source_rect;
+	return Rect::infinite();
+}
+
+void
 Task::set_coords(const Rect &source_rect, const VectorInt &target_size)
 {
 	if (this->source_rect.is_full_infinite()) {
@@ -274,7 +290,7 @@ Task::set_coords(const Rect &source_rect, const VectorInt &target_size)
 		target_surface = new SurfaceResource();
 
 	// allocate surface by incoming target_size without truncation,
-	// it's significant for transformation antialiasing
+	// it's significant for transformation antialiasing and blur margins
 	if (!target_surface->is_exists())
 		target_surface->create(target_rect.maxx, target_rect.maxy);
 

@@ -84,4 +84,52 @@ TaskBlend::calc_bounds() const
 	return bounds;
 }
 
+void
+TaskBlend::set_coords_sub_tasks()
+{
+	if (!is_valid_coords()) {
+		Task::set_coords_sub_tasks();
+		return;
+	}
+
+	const Vector ppu = get_pixels_per_unit();
+	const Vector upp = get_units_per_pixel();
+	const VectorInt tsize = target_rect.get_size();
+
+	for (List::iterator i = sub_tasks.begin(); i != sub_tasks.end(); ++i) {
+		Task::Handle& sub = *i;
+		if (!sub)
+			continue;
+		// When a blend operand allocates a fresh intermediate surface (e.g. Cutters,
+		// Auto-Patches, Masks), size it tightly to its own pixel-aligned bounds
+		// instead of allocating a full-frame buffer. Blur/transform children still
+		// receive their full requested margins via Task::set_coords().
+		if (!sub->target_surface && sub->source_rect.is_full_infinite()) {
+			const Rect b = sub->get_bounds();
+			if (!b.is_valid()) {
+				sub->set_coords_zero();
+				continue;
+			}
+			if (!b.is_full_infinite()) {
+				const int minx = std::max(0, static_cast<int>(floor((b.minx - source_rect.minx) * ppu[0])) - 1);
+				const int miny = std::max(0, static_cast<int>(floor((b.miny - source_rect.miny) * ppu[1])) - 1);
+				const int maxx = std::min(tsize[0], static_cast<int>(ceil((b.maxx - source_rect.minx) * ppu[0])) + 1);
+				const int maxy = std::min(tsize[1], static_cast<int>(ceil((b.maxy - source_rect.miny) * ppu[1])) + 1);
+				if (minx < maxx && miny < maxy) {
+					const Rect tight_src(
+						source_rect.minx + minx * upp[0],
+						source_rect.miny + miny * upp[1],
+						source_rect.minx + maxx * upp[0],
+						source_rect.miny + maxy * upp[1] );
+					sub->set_coords(tight_src, VectorInt(maxx - minx, maxy - miny));
+				} else {
+					sub->set_coords_zero();
+				}
+				continue;
+			}
+		}
+		sub->set_coords(source_rect, tsize);
+	}
+}
+
 /* === E N T R Y P O I N T ================================================= */

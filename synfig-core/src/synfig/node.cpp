@@ -35,6 +35,7 @@
 
 #include "node.h"
 
+#include <atomic>
 #include <cstdlib>
 #include <map>
 
@@ -165,10 +166,15 @@ TimePointSet::insert(const TimePoint& x)
 }
 
 
+namespace {
+std::atomic<uint64_t> global_change_serial(1);
+}
+
 Node::Node():
 	guid_(GUID::zero()),
 	bchanged(true),
 	time_last_changed_(clock()),
+	change_serial_(global_change_serial.fetch_add(1, std::memory_order_relaxed)),
 	deleting_(false)
 {
 }
@@ -184,6 +190,7 @@ void
 Node::changed()
 {
 	time_last_changed_= clock();
+	change_serial_ = global_change_serial.fetch_add(1, std::memory_order_relaxed);
 	on_changed();
 }
 

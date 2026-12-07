@@ -54,6 +54,13 @@ public:
 	virtual ~ValueNode_Composite();
 
 	virtual ValueBase operator()(Time t) const override;
+	virtual bool is_time_dependent() const override;
+
+private:
+	mutable uint64_t time_dep_serial_ = 0;
+	mutable bool time_dep_cached_ = true;
+
+public:
 
 	virtual String get_name() const override;
 	virtual String get_local_name() const override;

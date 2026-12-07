@@ -167,6 +167,69 @@ Layer_Switch::apply_z_range_to_params(ContextParams &cp)const
 }
 
 void
+Layer_Switch::set_time_vfunc(IndependentContext context, Time time) const
+{
+	context.set_time(time);
+
+	if (!get_sub_canvas())
+		return;
+	Layer::Handle active = get_current_layer();
+	if (!active || !active->active())
+		return;
+
+	Time sub_time = time * get_time_dilation() + get_time_offset();
+	if (active->get_time_mark().is_equal(sub_time))
+		return;
+
+	CanvasBase single_queue;
+	single_queue.push_back(active);
+	single_queue.push_back(Layer::Handle());
+	IndependentContext single_ctx(single_queue.begin());
+	single_ctx.set_time(sub_time);
+}
+
+void
+Layer_Switch::load_resources_vfunc(IndependentContext context, Time time) const
+{
+	context.load_resources(time);
+
+	if (!get_sub_canvas())
+		return;
+	Layer::Handle active = get_current_layer();
+	if (!active || !active->active())
+		return;
+
+	Time sub_time = time * get_time_dilation() + get_time_offset();
+	CanvasBase single_queue;
+	single_queue.push_back(active);
+	single_queue.push_back(Layer::Handle());
+	IndependentContext single_ctx(single_queue.begin());
+	single_ctx.load_resources(sub_time);
+}
+
+void
+Layer_Switch::set_outline_grow_vfunc(IndependentContext context, Real outline_grow)
+{
+	context.set_outline_grow(outline_grow);
+
+	if (!get_sub_canvas())
+		return;
+	Layer::Handle active = get_current_layer();
+	if (!active || !active->active())
+		return;
+
+	Real sub_grow = outline_grow + get_param("outline_grow").get(Real());
+	if (approximate_equal(active->get_outline_grow_mark(), sub_grow))
+		return;
+
+	CanvasBase single_queue;
+	single_queue.push_back(active);
+	single_queue.push_back(Layer::Handle());
+	IndependentContext single_ctx(single_queue.begin());
+	single_ctx.set_outline_grow(sub_grow);
+}
+
+void
 Layer_Switch::possible_layers_changed()
 {
 	on_possible_layers_changed();

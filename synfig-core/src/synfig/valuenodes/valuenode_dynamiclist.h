@@ -185,6 +185,13 @@ public:
 	virtual int get_link_index_from_name(const String &name) const override;
 
 	virtual ValueBase operator()(Time t) const override;
+	virtual bool is_time_dependent() const override;
+
+private:
+	mutable uint64_t time_dep_serial_ = 0;
+	mutable bool time_dep_cached_ = true;
+
+public:
 
 	virtual ListEntry create_list_entry(int index, Time time=0, Real origin=0.5);
 

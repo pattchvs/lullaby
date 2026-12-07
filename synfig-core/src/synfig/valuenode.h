@@ -200,6 +200,9 @@ public:
 	virtual ValueBase operator()(Time /*t*/)const
 		{ return ValueBase(); }
 
+	//! Returns false when this ValueNode's value is guaranteed independent of Time until it changes.
+	virtual bool is_time_dependent() const { return true; }
+
 	//! \internal Sets the id of the ValueNode
 	void set_id(const String &x);
 
