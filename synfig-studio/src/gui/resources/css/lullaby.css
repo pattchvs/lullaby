@@ -27,9 +27,9 @@ notebook > header, frame > border, paned, toolbar, menubar, statusbar {
 	color: @lullaby_text;
 }
 
+/* Adwaita draws the line as an image; the handle around it stays transparent */
 paned > separator {
-	background-color: @lullaby_border;
-	background-image: none;
+	background-image: image(@lullaby_border);
 }
 
 notebook > header, frame > border, menubar, toolbar, separator {
@@ -131,6 +131,17 @@ check:checked, radio:checked, check:indeterminate {
 	background-image: none;
 	border-color: @lullaby_blue;
 	color: @lullaby_ink;
+}
+
+/* Inside lists GTK draws only the mark, without the filled box */
+treeview.view check, treeview.view radio {
+	color: @lullaby_text;
+}
+
+treeview.view check:checked, treeview.view radio:checked, treeview.view check:indeterminate {
+	background-color: transparent;
+	border-color: @lullaby_blue;
+	color: @lullaby_text;
 }
 
 scrollbar, scrollbar trough {
