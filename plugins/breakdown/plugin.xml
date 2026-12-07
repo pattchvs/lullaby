@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Breakdown Pose…</name>
+  <name lang="pt_BR">Pose intermediária (Breakdown)…</name>
+  <exec current_time="optional" selected_layers="optional">breakdown.py</exec>
+</plugin>
