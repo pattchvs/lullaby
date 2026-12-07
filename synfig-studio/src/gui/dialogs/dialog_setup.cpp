@@ -973,7 +973,7 @@ Dialog_Setup::on_restore_pressed()
 		toggle_clear_redo_stack_on_new_action.set_active(true);
 		brush_undo_mode_combo.set_active_id("1");
 		App::brush_undo_mode = 1;
-		toggle_use_dark_theme.set_active(false);
+		toggle_use_dark_theme.set_active(true);
 		toggle_show_file_toolbar.set_active(true);
 		listviewtext_brushes_path->clear_items();
 		textbox_custom_filename_prefix.set_text(DEFAULT_FILENAME_PREFIX);

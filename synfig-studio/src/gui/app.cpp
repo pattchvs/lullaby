@@ -268,7 +268,7 @@ bool   studio::App::restrict_radius_ducks        = true;
 bool   studio::App::resize_imported_images       = false;
 bool   studio::App::animation_thumbnail_preview  = true;
 bool   studio::App::enable_experimental_features = false;
-bool   studio::App::use_dark_theme               = false;
+bool   studio::App::use_dark_theme               = true;
 String studio::App::icon_theme_name              = "";
 bool   studio::App::show_file_toolbar            = true;
 String studio::App::custom_filename_prefix       (DEFAULT_FILENAME_PREFIX);
