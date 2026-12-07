@@ -42,7 +42,7 @@ O **Lullaby** é um fork de estúdio do [Synfig Studio](https://github.com/synfi
 
 ## Roadmap
 
-O plano completo com as 27 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
+O plano completo com as 32 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
 
 | Fase | Escopo | Status |
 | --- | --- | --- |
@@ -50,6 +50,7 @@ O plano completo com as 27 tarefas e critérios de aceite está em [docs/PLAN.md
 | **Fase 1 · Plugins** | Paletas, lip sync, câmera multiplano, Xsheet CSV, controles, breakdown, constraint, importação `.xstage`, templates e sprite sheet | 🔄 Em andamento |
 | **Fase 2 · Core e UI** | Desempenho da área de trabalho, IK, painel Xsheet, Python embutido ao vivo, onion skin avançado/Shift & Trace e grafo de valores | ⬜ Planejada |
 | **Fase 3 · Motor avançado** | Animação raster, câmera nativa, Curve Deformer, partículas determinísticas, linha texturizada e estudo de GPU | ⬜ Planejada |
+| **Fase 4 · Node View** | Node View completa no estilo Harmony Premium (grafo de compositing no Cobra, Pegs, Composites, Cutters, efeitos e importação `.xstage`) | ⬜ Planejada |
 
 ---
 
@@ -77,7 +78,7 @@ Resumo rápido no Linux (Ubuntu 24.04):
 | [docs/render-farm.md](docs/render-farm.md) | Render em lote, Git LFS e configuração da render farm no Flamenco |
 | [bench/README.md](bench/README.md) | Como rodar o benchmark de desempenho e gargalos conhecidos |
 | [brand/BRAND.md](brand/BRAND.md) | Regras da marca, paleta de cores, tipografia e assets |
-| [docs/PLAN.md](docs/PLAN.md) | Plano de desenvolvimento completo (27 tarefas em 4 fases) |
+| [docs/PLAN.md](docs/PLAN.md) | Plano de desenvolvimento completo (32 tarefas em 5 fases) |
 
 ---
 

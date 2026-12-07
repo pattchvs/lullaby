@@ -4,7 +4,7 @@ Versão de 6 de dezembro de 2026
 
 ## Objetivo e contexto
 
-O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 27 tarefas em 4 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
+O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 32 tarefas em 5 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
 
 - **Ponto de partida:** o repositório oficial github.com/synfig/synfig (C++ com gtkmm no synfig-studio, motor de render no synfig-core, plugins em Python 3). Versões de referência: 1.4.5 estável e 1.5.5 de desenvolvimento. O Synfig roda em Windows, Linux e macOS, e o Lullaby continua nos três.
 - **Licença:** GPL-3.0. Todo código do Lullaby que mexe no programa fica GPL-3.0. Os avisos de copyright do Synfig ficam intactos, e a tela Sobre diz que o Lullaby deriva do Synfig Studio.
@@ -65,6 +65,12 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T3.5 | Camada de linha texturizada | C++ | T2.1 | 10 |
 | T3.6 | Estudo de render por GPU | Pesquisa e protótipo | T2.1 | Plano |
 | **Portão 3** | Uma série em produção no Lullaby |  |  |  |
+| T4.1 | Formato de grafo de compositing (compatível com .sif) | Arquitetura e C++ | T2.6, T3.2 | 13 |
+| T4.2 | Avaliador de grafo no motor Cobra | C++ | T4.1 | 13 |
+| T4.3 | Editor visual Node View (estilo Harmony Premium) | C++ (GTK) | T2.6, T4.2 | 13 |
+| T4.4 | Biblioteca de nós de compositing e efeitos | C++ | T4.2 | 13, 16 |
+| T4.5 | Conversor pilha ↔ Node View e importação de nós (.xstage) | C++ e Python | T1.8, T4.3, T4.4 | 13, 24 |
+| **Portão 4** | Rigs e compositing completos na Node View, no fluxo do Harmony Premium |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
 
@@ -347,6 +353,52 @@ A fase 3 traz o que falta para o Lullaby fazer tudo o que o Harmony faz, com cam
 **Entrega:** um relatório com ganho medido no protótipo, custo estimado para o resto e recomendação de seguir ou não.
 
 **Portão 3:** o estúdio coloca uma série em produção no Lullaby.
+
+## Fase 4: Node View (estilo Harmony Premium)
+
+A fase 4 constrói uma Node View completa de rigging e compositing, funcionando no mesmo modelo do Toon Boom Harmony Premium, apoiada no motor moderno Cobra (que já compila o render como um grafo dirigido acíclico de `rendering::Task`) e no painel de grafo da T2.6. Toda cena clássica em pilha continua abrindo sem perda.
+
+### T4.1 · Formato de grafo de compositing (guia 13)
+
+**Objetivo:** representar nós, portas ordenadas e conexões multi-saída (um mesmo desenho alimentando vários efeitos ou composites) dentro do `.sif`, mantendo compatibilidade de leitura com cenas clássicas em pilha.
+
+**Antes de começar:** mudança estrutural no formato `.sif`; propor a especificação completa num PR e esperar aprovação do estúdio (regra 8).
+
+**Aceite:** cenas em pilha existentes abrem sem alterações; uma cena em grafo salva e reabre preservando nós, portas, posições visuais e conexões multi-saída.
+
+### T4.2 · Avaliador de grafo no motor Cobra (guia 13)
+
+**Objetivo:** compilar o grafo de nós diretamente em `rendering::Task` no motor Cobra, de forma determinística para funcionar na render farm.
+
+**Faz:** avalia nós **Drawing**, **Peg**, **Deformer**, **Effect**, **Cutter/Mask** e **Composite** (modos Pass-Through e Bitmap, respeitando ordem das portas e profundidade Z), com cache de sub-árvores quando uma saída alimenta múltiplos caminhos e detecção de ciclos.
+
+**Aceite:** renderizar o mesmo quadro em máquinas diferentes ou fora de ordem gera pixels idênticos; o benchmark não regride acima de 10% em cenas em pilha.
+
+### T4.3 · Editor visual Node View (guia 13)
+
+**Objetivo:** painel nativo em GTK (`synfig-studio/src/gui/docks`) com a ergonomia da Node View do Harmony Premium.
+
+**Faz:** tela infinita com pan e zoom suaves, conectar/desconectar cabos entre portas tipadas (transformação vs imagem), menu rápido de inserção de nós por busca, ordenação de portas no Composite, agrupamento em sub-redes (*Group* com portas de entrada e saída), navegação dentro/fora de grupos, tudo integrado ao desfazer (Ctrl+Z) e sincronizado com a Timeline e a Xsheet.
+
+**Aceite:** montar um rig com Pegs, Drawing, Cutter e Composite arrastando fios na Node View, com atualização imediata no canvas e Ctrl+Z completo.
+
+### T4.4 · Biblioteca de nós de compositing e efeitos (guias 13 e 16)
+
+**Objetivo:** disponibilizar os nós essenciais do fluxo diário do Harmony Premium.
+
+**Faz:** nós *Peg*, *Composite* (Pass-Through/Bitmap), *Cutter* (normal e invertido), *Colour-Override* (integrado às paletas da T1.1), *Apply-Peg-Transformation*, *Blur*, *Glow*, *Drop Shadow*, *Tone* e *Highlight*.
+
+**Aceite:** uma cena de personagem usando sombra projetada (*Shadow*), recorte (*Cutter*), *Tone/Highlight* e *Colour-Override* renderiza corretamente tanto na área de trabalho quanto na render farm.
+
+### T4.5 · Conversor pilha ↔ Node View e importação de nós (.xstage) (guias 13 e 24)
+
+**Objetivo:** integrar cenas antigas do Lullaby/Synfig e cenas vindas do Harmony Premium à Node View.
+
+**Faz:** comando que abre qualquer cena em pilha como grafo na Node View preservando o resultado visual, e extensão do importador `.xstage` (T1.8) para reconstruir a rede de Pegs, Composites, Cutters e efeitos do Harmony diretamente como nós na Node View.
+
+**Aceite:** converter uma cena de referência (como a Sita) para Node View produz render idêntico quadro a quadro; uma cena `.xstage` com Pegs, Cutter e Composite abre com a rede de nós montada.
+
+**Portão 4:** o estúdio produz rigs e compositing completos na Node View do Lullaby no mesmo fluxo do Harmony Premium.
 
 ## Modelos e limites do plano Pro
 
