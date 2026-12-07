@@ -275,3 +275,5 @@ CMakeLists.txt.user
 !plugins/**/*.xml
 !tests/scenes/**
 !bench/scenes/**
+__pycache__/
+.pytest_cache/
