@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Insert Template…</name>
+  <name lang="pt_BR">Inserir template…</name>
+  <exec>template_insert.py</exec>
+</plugin>
