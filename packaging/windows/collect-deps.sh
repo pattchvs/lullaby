@@ -10,8 +10,11 @@ cp "$MINGW_PREFIX/bin/ffmpeg.exe" "$MINGW_PREFIX/bin/ffprobe.exe" "$bin/"
 
 # ldd already reports indirect dependencies, so one pass over everything is enough.
 export PATH="$bin:$MINGW_PREFIX/bin:$PATH"
-find "$(dirname "$bin")" \( -iname '*.exe' -o -iname '*.dll' \) -print0 |
-	xargs -0 -n1 ldd 2>/dev/null |
+# ldd fails on some files; that must not abort the whole packaging.
+{
+	find "$(dirname "$bin")" \( -iname '*.exe' -o -iname '*.dll' \) -print0 |
+		xargs -0 -n1 ldd 2>/dev/null || true
+} |
 	awk '$2 == "=>" { print $3 }' |
 	grep -i -E "^$MINGW_PREFIX/" |
 	sort -u |

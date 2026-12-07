@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<canvas version="1.2" width="480" height="270" xres="2834.645752" yres="2834.645752" view-box="-4.000000 2.250000 4.000000 -2.250000" antialias="1" fps="24.000" begin-time="0f" end-time="23f" bgcolor="0.000000 0.000000 0.000000 0.000000">
+  <name>Lullaby smoke test</name>
+  <layer type="solid_color" active="true" version="0.1" desc="Background">
+    <param name="color">
+      <color><r>1.000000</r><g>0.931000</g><b>0.854000</b><a>1.000000</a></color>
+    </param>
+  </layer>
+  <layer type="circle" active="true" version="0.2" desc="Moon">
+    <param name="color">
+      <color><r>0.171000</r><g>0.386000</g><b>0.451000</b><a>1.000000</a></color>
+    </param>
+    <param name="radius">
+      <real value="1.5000000000"/>
+    </param>
+    <param name="origin">
+      <vector><x>0.0000000000</x><y>0.0000000000</y></vector>
+    </param>
+  </layer>
+</canvas>

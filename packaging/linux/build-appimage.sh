@@ -27,6 +27,10 @@ wget -q -O "$work/linuxdeploy-plugin-gtk.sh" \
 	"https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/$GTK_PLUGIN_COMMIT/linuxdeploy-plugin-gtk.sh"
 chmod +x "$work"/linuxdeploy*
 
+desktop=$appdir/usr/share/applications/org.synfig.SynfigStudio.desktop
+# CMake writes an absolute icon path; appimagetool needs the icon name.
+sed -i 's/^Icon=.*/Icon=org.synfig.SynfigStudio/' "$desktop"
+
 # Libraries loaded at runtime, which dependency scanning cannot see.
 # MLT: only the modules sound playback and import need (the rest pull in Qt etc.).
 mkdir -p "$appdir/usr/lib/mlt-7" "$appdir/usr/share"
@@ -40,6 +44,11 @@ mkdir -p "$appdir/usr/lib/$magick" "$appdir/usr/etc"
 cp -r "$libdir/$magick"/modules-*/coders "$appdir/usr/lib/$magick/"
 cp -rL /etc/ImageMagick-* "$appdir/usr/etc/ImageMagick"
 
+# linuxdeploy leaves libjack to the host, but the studio cannot start without it
+# and not every desktop has it. Ship a copy that is only used when it is missing.
+mkdir -p "$appdir/usr/optional"
+cp -L "$libdir/libjack.so.0" "$appdir/usr/optional/"
+
 mkdir -p "$appdir/apprun-hooks"
 cat > "$appdir/apprun-hooks/lullaby.sh" <<HOOK
 export PATH="\$APPDIR/usr/bin:\$PATH"
@@ -50,6 +59,9 @@ export MLT_DATA="\$APPDIR/usr/share/mlt-7"
 export MLT_PROFILES_PATH="\$APPDIR/usr/share/mlt-7/profiles"
 export MAGICK_CONFIGURE_PATH="\$APPDIR/usr/etc/ImageMagick"
 export MAGICK_CODER_MODULE_PATH="\$APPDIR/usr/lib/$magick/coders"
+if ! PATH="\$PATH:/sbin:/usr/sbin" ldconfig -p | grep -q 'libjack\\.so\\.0 '; then
+	export LD_LIBRARY_PATH="\${LD_LIBRARY_PATH:+\$LD_LIBRARY_PATH:}\$APPDIR/usr/optional"
+fi
 HOOK
 
 deploy_only=()
@@ -69,7 +81,7 @@ cd "$work"
 	--executable /usr/bin/ffmpeg \
 	--executable /usr/bin/ffprobe \
 	"${deploy_only[@]}" \
-	--desktop-file "$appdir/usr/share/applications/org.synfig.SynfigStudio.desktop" \
+	--desktop-file "$desktop" \
 	--icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/org.synfig.SynfigStudio.svg" \
 	--plugin gtk \
 	--output appimage

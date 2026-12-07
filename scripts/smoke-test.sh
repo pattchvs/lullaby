@@ -9,12 +9,19 @@ set -euo pipefail
 renderer=$1
 studio=$2
 out=$3
-scene=$(cd "$(dirname "$0")/.." && pwd)/synfig-core/examples/candy.sif
+repo=$(cd "$(dirname "$0")/.." && pwd)
+sample=$repo/synfig-core/examples/candy.sif
+# The studio shows a modal warning for scenes in an older format (as the Synfig
+# samples are), which would stop the load; the UI check uses a current one.
+scene=$repo/tests/scenes/smoke.sif
 mkdir -p "$out"
 
-echo "Rendering $scene"
-"$renderer" -i "$scene" -o "$out/render.png" --time 0
-test -s "$out/render.png"
+for file in "$sample" "$scene"; do
+	png=$out/$(basename "$file" .sif).png
+	echo "Rendering $file"
+	"$renderer" -i "$file" -o "$png" --time 0
+	test -s "$png"
+done
 
 echo "Opening the scene in the studio"
 "$studio" "$scene" > "$out/studio.log" 2>&1 &

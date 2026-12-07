@@ -18,7 +18,9 @@ cmake --build build
 packaging/linux/build-appimage.sh build Lullaby-linux-x86_64.AppImage
 ```
 
-The AppImage runs on distributions with a glibc at least as new as Ubuntu 24.04's.
+The AppImage runs on desktop distributions with a glibc at least as new as Ubuntu
+24.04's. It relies on libraries every desktop has (OpenGL, fontconfig, FreeType,
+HarfBuzz, FriBidi, ALSA, libusb, shared-mime-info).
 
 ## Windows (MSYS2, UCRT64 shell)
 
