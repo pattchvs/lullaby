@@ -60,15 +60,10 @@ jobs:
         shell: bash
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
-        id: msys2
         with:
           msystem: UCRT64
           update: true
           install: git wget mingw-w64-ucrt-x86_64-nsis
-      - uses: actions/cache@v4
-        with:
-          path: ${{ steps.msys2.outputs.msys2-location }}/opt/mlt-7.28.0
-          key: mlt-windows-ucrt64-7.28.0
       - uses: actions/cache@v4
         with:
           path: .ccache
@@ -79,10 +74,9 @@ jobs:
       - name: Build and test
         run: |
           export CCACHE_DIR="$(cygpath -u "$GITHUB_WORKSPACE")/.ccache"
-          export PKG_CONFIG_PATH="$PKG_CONFIG_PATH:/opt/mlt-7.28.0/lib/pkgconfig"
           cmake -S . -B build $CMAKE_ARGS
           cmake --build build
-          PATH="$PATH:/opt/mlt-7.28.0" ctest --test-dir build --output-on-failure
+          ctest --test-dir build --output-on-failure
       - name: Package
         run: |
           cd build

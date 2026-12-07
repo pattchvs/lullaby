@@ -23,7 +23,7 @@ The AppImage runs on distributions with a glibc at least as new as Ubuntu 24.04'
 ## Windows (MSYS2, UCRT64 shell)
 
 ```sh
-./1-setup-windows-msys2.sh         # also compiles libxml++ and MLT, once
+./1-setup-windows-msys2.sh         # also compiles libxml++ 2.6, once
 ./2-build-cmake.sh
 ```
 
