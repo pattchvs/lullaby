@@ -1,13 +1,16 @@
-"""Optional Toon Boom .tvg drawing decoder (cpsdqs/tvg or compatible JSON/SVG CLI)."""
+"""Toon Boom .tvg drawing decoder (native pure-Python OTVGfull + optional CLI fallback)."""
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import zlib
 
-from harmony_palette import match_palette_color
+from harmony_palette import match_palette_color, normalize_color_id
 from lullaby_sif import Ref, nodes, xml
 
 _HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -29,9 +32,18 @@ _NAMED_COLORS = {
     "grey": (0.501961, 0.501961, 0.501961, 1.0),
 }
 
+# Harmony art layers in back-to-front drawing order.
+_ART_LAYERS = (
+    (b"tUAA", "Underlay"),
+    (b"tCAA", "ColorArt"),
+    (b"tLAA", "LineArt"),
+    (b"tOAA", "Overlay"),
+)
+_BLEND_ALPHA_OVER = 19  # Synfig Color::BLEND_ALPHA_OVER: punches transparent holes inside a Group.
+
 
 def find_tvg_decoder(env=None):
-    """Find the optional cpsdqs/tvg (or compatible) CLI executable, or return None."""
+    """Find an optional external cpsdqs/tvg (or compatible) CLI executable, or return None."""
     env = os.environ if env is None else env
     configured = env.get("LULLABY_TVG_DECODER", "").strip()
     if configured:
@@ -138,11 +150,13 @@ def _set_layer_color(layer, color_value):
         layer.set("color", color_value, "color")
 
 
-def _add_region(canvas, name, color_value, points, loop=True):
+def _add_region(canvas, name, color_value, points, loop=True, blend_method=None):
     if len(points) < 2:
         return None
     layer = canvas.add_layer("region", name)
     _set_layer_color(layer, color_value)
+    if blend_method is not None:
+        layer.set("blend_method", int(blend_method), "integer")
     param = xml.SubElement(layer.element, "param", {"name": "bline"})
     param.append(_make_bline_element(points, loop=loop))
     return layer
@@ -161,6 +175,543 @@ def _add_advanced_outline(canvas, name, color_value, points, base_width, loop=Fa
         wp_param.append(_make_wplist_element(width_points))
     return layer
 
+
+# ---------------------------------------------------------------------------
+# Native pure-Python OTVGfull (.tvg) binary decoder
+# ---------------------------------------------------------------------------
+
+def _parse_otvg_sections(data):
+    """Parse an OTVGfull binary buffer into {4-byte section tag: raw bytes}."""
+    if not data.startswith(b"OTVGfull"):
+        return None
+    endt = data.find(b"ENDT")
+    if endt < 0 or endt + 16 > len(data):
+        return None
+    pos = endt + 8  # skip b"ENDT" + uint32(0)
+    if data[pos:pos + 4] != b"UNCO":
+        return None
+    body_len = struct.unpack_from("<I", data, pos + 4)[0]
+    body = data[pos + 8:pos + 8 + body_len]
+    sections = {}
+    p = 0
+    while p + 12 <= len(body):
+        tag = body[p:p + 4]
+        mode = body[p + 4:p + 8]
+        sz = struct.unpack_from("<I", body, p + 8)[0]
+        if p + 12 + sz > len(body):
+            break
+        if mode == b"UNCO":
+            payload = body[p + 12:p + 12 + sz]
+        elif mode == b"ZLIB" and sz >= 4:
+            payload = zlib.decompress(body[p + 16:p + 12 + sz])
+        else:
+            payload = body[p + 12:p + 12 + sz]
+        sections[tag] = payload
+        p += 12 + sz
+    return sections
+
+
+def _parse_otvg_tpal(payload):
+    """Extract embedded TPAL colors as {normalized_hex16_id: (name, rgba_0_1)}."""
+    colors = {}
+    if not payload:
+        return colors
+    q = 0
+    while True:
+        idx = payload.find(b"TCSC", q)
+        if idx < 0 or idx + 12 > len(payload):
+            break
+        r, g, b, a = payload[idx + 8:idx + 12]
+        cid_idx = payload.find(b"TCID", idx + 12)
+        if cid_idx < 0 or cid_idx + 12 > len(payload):
+            break
+        nchars = struct.unpack_from("<I", payload, cid_idx + 8)[0]
+        name_start = cid_idx + 12
+        name_end = name_start + 2 * nchars
+        if name_end + 8 > len(payload):
+            break
+        name = payload[name_start:name_end].decode("utf-16le", errors="replace").strip()
+        cid_int = struct.unpack_from("<Q", payload, name_end)[0]
+        cid = f"{cid_int:016x}"
+        colors[cid] = (name, (r / 255.0, g / 255.0, b / 255.0, a / 255.0))
+        q = name_end + 8
+    return colors
+
+
+def _parse_tgbp_segments(bp_bytes):
+    """Parse a TGBP chunk into cubic Bezier segments [(p0, c1, c2, p1), ...]."""
+    if len(bp_bytes) < 4:
+        return []
+    npts = struct.unpack_from("<I", bp_bytes, 0)[0]
+    if npts < 2:
+        return []
+    mask_bytes_len = (npts + 7) // 8
+    pts_offset = 4 + mask_bytes_len
+    if pts_offset + 8 * npts > len(bp_bytes):
+        return []
+    mask_bytes = bp_bytes[4:pts_offset]
+    pts = [struct.unpack_from("<ff", bp_bytes, pts_offset + 8 * k) for k in range(npts)]
+    anchors = [k for k in range(npts) if (mask_bytes[k // 8] >> (k % 8)) & 1]
+    if not anchors:
+        anchors = list(range(npts))
+    if anchors[0] != 0:
+        anchors.insert(0, 0)
+    if anchors[-1] != npts - 1:
+        anchors.append(npts - 1)
+
+    segments = []
+    for a_idx, b_idx in zip(anchors, anchors[1:]):
+        p0 = pts[a_idx]
+        p1 = pts[b_idx]
+        span = b_idx - a_idx
+        if span == 1:
+            # Straight line segment (zero Hermite tangents).
+            segments.append((p0, p0, p1, p1))
+        elif span == 2:
+            # Quadratic Bezier elevated to cubic.
+            q = pts[a_idx + 1]
+            c1 = (p0[0] + (2.0 / 3.0) * (q[0] - p0[0]), p0[1] + (2.0 / 3.0) * (q[1] - p0[1]))
+            c2 = (p1[0] + (2.0 / 3.0) * (q[0] - p1[0]), p1[1] + (2.0 / 3.0) * (q[1] - p1[1]))
+            segments.append((p0, c1, c2, p1))
+        elif span >= 3:
+            # Cubic Bezier (standard Harmony TGBP representation).
+            c1 = pts[a_idx + 1]
+            c2 = pts[b_idx - 1]
+            segments.append((p0, c1, c2, p1))
+    return segments
+
+
+def _reverse_segments(segments):
+    return [(p1, c2, c1, p0) for p0, c1, c2, p1 in reversed(segments)]
+
+
+def _dist2(a, b):
+    dx = a[0] - b[0]
+    dy = a[1] - b[1]
+    return dx * dx + dy * dy
+
+
+def _seg_start_dir(seg):
+    p0, c1, c2, p1 = seg
+    for pt in (c1, c2, p1):
+        dx, dy = pt[0] - p0[0], pt[1] - p0[1]
+        if dx * dx + dy * dy > 1e-9:
+            return math.atan2(dy, dx)
+    return 0.0
+
+
+def _seg_end_dir(seg):
+    p0, c1, c2, p1 = seg
+    for pt in (c2, c1, p0):
+        dx, dy = p1[0] - pt[0], p1[1] - pt[1]
+        if dx * dx + dy * dy > 1e-9:
+            return math.atan2(dy, dx)
+    return 0.0
+
+
+def _chain_directed_edges(edges, eps=0.5):
+    """Chain directed multi-segment half-edges into closed loops of cubic segments."""
+    if not edges:
+        return []
+    eps2 = eps * eps
+    unused = [True] * len(edges)
+    loops = []
+
+    def quantize(pt):
+        return (round(pt[0] / eps), round(pt[1] / eps))
+
+    start_buckets = {}
+    for idx, segs in enumerate(edges):
+        if not segs:
+            unused[idx] = False
+            continue
+        key = quantize(segs[0][0])
+        start_buckets.setdefault(key, []).append(idx)
+
+    def find_next(cur_end, incoming_angle):
+        gx, gy = quantize(cur_end)
+        best_idx = None
+        best_score = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for idx in start_buckets.get((gx + dx, gy + dy), ()):
+                    if not unused[idx]:
+                        continue
+                    d2 = _dist2(cur_end, edges[idx][0][0])
+                    if d2 <= eps2:
+                        # Prefer minimal right-turn (keeps interior strictly on the left at junctions).
+                        out_ang = _seg_start_dir(edges[idx][0])
+                        turn = (out_ang - incoming_angle + math.pi) % (2.0 * math.pi)
+                        score = (d2 > 1e-4, turn, d2)
+                        if best_score is None or score < best_score:
+                            best_score = score
+                            best_idx = idx
+        return best_idx
+
+    for start_idx in range(len(edges)):
+        if not unused[start_idx]:
+            continue
+        unused[start_idx] = False
+        chain = list(edges[start_idx])
+        origin = chain[0][0]
+        while True:
+            cur_end = chain[-1][3]
+            if _dist2(cur_end, origin) <= eps2:
+                loops.append(chain)
+                break
+            nxt = find_next(cur_end, _seg_end_dir(chain[-1]))
+            if nxt is None:
+                # Fallback: linear search with slightly wider tolerance for snapped vertices.
+                best_i = None
+                best_d2 = (eps * 4.0) ** 2
+                for idx in range(len(edges)):
+                    if unused[idx]:
+                        d2 = _dist2(cur_end, edges[idx][0][0])
+                        if d2 < best_d2:
+                            best_d2 = d2
+                            best_i = idx
+                if best_i is None:
+                    if len(chain) >= 2:
+                        loops.append(chain)
+                    break
+                nxt = best_i
+            unused[nxt] = False
+            chain.extend(edges[nxt])
+    return loops
+
+
+def _sample_loop_polygon(segments, steps_per_seg=4):
+    """Sample a closed list of cubic segments into a polygon for area & containment tests."""
+    poly = []
+    for p0, c1, c2, p1 in segments:
+        poly.append(p0)
+        if _dist2(p0, c1) > 1e-6 or _dist2(p1, c2) > 1e-6:
+            for s in range(1, steps_per_seg):
+                t = s / steps_per_seg
+                mt = 1.0 - t
+                x = (mt**3) * p0[0] + 3 * (mt**2) * t * c1[0] + 3 * mt * (t**2) * c2[0] + (t**3) * p1[0]
+                y = (mt**3) * p0[1] + 3 * (mt**2) * t * c1[1] + 3 * mt * (t**2) * c2[1] + (t**3) * p1[1]
+                poly.append((x, y))
+    return poly
+
+
+def _polygon_signed_area(poly):
+    n = len(poly)
+    if n < 3:
+        return 0.0
+    area2 = 0.0
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        area2 += x1 * y2 - x2 * y1
+    return 0.5 * area2
+
+
+def _point_in_polygon(pt, poly):
+    x, y = pt
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            x_int = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+            if x < x_int:
+                inside = not inside
+    return inside
+
+
+def _segments_to_bline_points(segments, scale, closed=False):
+    """Convert cubic segments [(p0, c1, c2, p1), ...] into Synfig bline [(v, t1, t2), ...]."""
+    if not segments:
+        return []
+
+    def sc(pt):
+        return (pt[0] * scale, pt[1] * scale)
+
+    n = len(segments)
+    if closed:
+        # In a closed loop of n segments, there are n vertices; vertex i is segments[i][0]
+        # with incoming tangent from segments[i-1] and outgoing tangent to segments[i].
+        pts = []
+        for i in range(n):
+            prev_seg = segments[(i - 1) % n]
+            cur_seg = segments[i]
+            v = sc(cur_seg[0])
+            c2_prev = sc(prev_seg[2])
+            c1_cur = sc(cur_seg[1])
+            t1 = (3.0 * (v[0] - c2_prev[0]), 3.0 * (v[1] - c2_prev[1]))
+            t2 = (3.0 * (c1_cur[0] - v[0]), 3.0 * (c1_cur[1] - v[1]))
+            pts.append((v, t1, t2))
+        return pts
+
+    # Open path of n segments has n + 1 vertices.
+    pts = []
+    first = segments[0]
+    v0 = sc(first[0])
+    c1_0 = sc(first[1])
+    pts.append((v0, (0.0, 0.0), (3.0 * (c1_0[0] - v0[0]), 3.0 * (c1_0[1] - v0[1]))))
+    for i in range(n):
+        cur_seg = segments[i]
+        v = sc(cur_seg[3])
+        c2 = sc(cur_seg[2])
+        t1 = (3.0 * (v[0] - c2[0]), 3.0 * (v[1] - c2[1]))
+        if i + 1 < n:
+            nxt_seg = segments[i + 1]
+            c1_n = sc(nxt_seg[1])
+            t2 = (3.0 * (c1_n[0] - v[0]), 3.0 * (c1_n[1] - v[1]))
+        else:
+            t2 = (0.0, 0.0)
+        pts.append((v, t1, t2))
+    return pts
+
+
+def _parse_otvg_art_layer(payload):
+    """Parse one Harmony art layer (tUAA/tCAA/tLAA/tOAA) into (groups, tgrv_or_None).
+
+    Each group is a list of stroke records:
+      {"flags": int, "pencil": (thickness, cid) | None, "left_cid": str | None,
+       "right_cid": str | None, "segments": list}
+    """
+    tgrv = None
+    tgrv_idx = payload.find(b"TGRV")
+    if tgrv_idx >= 0 and tgrv_idx + 16 <= len(payload):
+        tgrv_sz = struct.unpack_from("<I", payload, tgrv_idx + 4)[0]
+        if tgrv_sz >= 8:
+            val = struct.unpack_from("<d", payload, tgrv_idx + 8)[0]
+            if 1e-6 < val < 100.0:
+                tgrv = val
+
+    objs = [None]  # Unified 1-based serial table shared by TGCO and TGBP across the art layer.
+    groups = []
+    q = 0
+    while True:
+        idx = payload.find(b"TGLY", q)
+        if idx < 0 or idx + 8 > len(payload):
+            break
+        sz = struct.unpack_from("<I", payload, idx + 4)[0]
+        gdata = payload[idx + 8:idx + 8 + sz]
+        q = idx + 8 + sz
+        if len(gdata) < 6:
+            continue
+        _gtype, gcount = struct.unpack_from("<HI", gdata, 0)
+        r = 6
+        strokes = []
+        for _ in range(gcount):
+            if r + 8 > len(gdata) or gdata[r:r + 4] != b"TGVS":
+                break
+            vsz = struct.unpack_from("<I", gdata, r + 4)[0]
+            vdata = gdata[r + 8:r + 8 + vsz]
+            r += 8 + vsz
+            if len(vdata) < 8 or vdata[:4] != b"TGSD":
+                continue
+            sdsz = struct.unpack_from("<I", vdata, 4)[0]
+            sd = vdata[8:8 + sdsz]
+            if not sd:
+                continue
+            flags = sd[0]
+            pencil = None
+            off = 1
+            if (flags & 0x04) and len(sd) >= 13:
+                thick = struct.unpack_from("<f", sd, 1)[0]
+                scid_int = struct.unpack_from("<Q", sd, 5)[0]
+                pencil = (thick, f"{scid_int:016x}")
+                off = 13
+
+            side_cids = [None, None]
+            for s in range(2):
+                if off >= len(sd):
+                    break
+                kind = sd[off]
+                if kind == 0:
+                    if off + 5 > len(sd):
+                        break
+                    cidx = struct.unpack_from("<I", sd, off + 1)[0]
+                    off += 5
+                    if 0 < cidx < len(objs) and objs[cidx][0] == "TGCO":
+                        side_cids[s] = objs[cidx][1]
+                elif kind == 1:
+                    if off + 11 > len(sd) or sd[off + 3:off + 7] != b"TGCO":
+                        break
+                    cosz = struct.unpack_from("<I", sd, off + 7)[0]
+                    co = sd[off + 11:off + 11 + cosz]
+                    off += 11 + cosz
+                    if len(co) >= 57:
+                        cid_int = struct.unpack_from("<Q", co, 49)[0]
+                        cid = f"{cid_int:016x}"
+                    else:
+                        cid = None
+                    objs.append(("TGCO", cid))
+                    side_cids[s] = cid
+                else:
+                    break
+
+            rest = vdata[8 + sdsz:]
+            segments = []
+            if rest:
+                if rest[0] == 1 and len(rest) >= 9 and rest[1:5] == b"TGBP":
+                    bpsz = struct.unpack_from("<I", rest, 5)[0]
+                    segments = _parse_tgbp_segments(rest[9:9 + bpsz])
+                    objs.append(("TGBP", segments))
+                elif rest[0] == 0 and len(rest) >= 5:
+                    ref_idx = struct.unpack_from("<I", rest, 1)[0]
+                    if 0 < ref_idx < len(objs) and objs[ref_idx][0] == "TGBP":
+                        segments = objs[ref_idx][1]
+
+            if segments:
+                strokes.append({
+                    "flags": flags,
+                    "pencil": pencil,
+                    "left_cid": side_cids[0],
+                    "right_cid": side_cids[1],
+                    "segments": segments,
+                })
+        if strokes:
+            groups.append(strokes)
+    return groups, tgrv
+
+
+def _resolve_tvg_color(cid, palette_result, embedded_tpal):
+    """Resolve a Harmony 16-hex color ID using scene .plt Library first, then embedded TPAL."""
+    norm = normalize_color_id(cid)
+    tpal_entry = embedded_tpal.get(norm)
+    tpal_name = tpal_entry[0] if tpal_entry else None
+    tpal_rgba = tpal_entry[1] if tpal_entry else None
+    return match_palette_color(palette_result, color_id=norm, color_name=tpal_name, rgba=tpal_rgba)
+
+
+def _emit_fill_loops(canvas, label, color_value, loops, tvg_scale):
+    """Emit Region layers for chained fill loops, using Group + BLEND_ALPHA_OVER for holes."""
+    if not loops:
+        return 0
+    outers = []
+    holes = []
+    for segs in loops:
+        poly = _sample_loop_polygon(segs)
+        area = _polygon_signed_area(poly)
+        if abs(area) < 1e-4:
+            continue
+        if area > 0.0:
+            outers.append((area, poly, segs, []))
+        else:
+            holes.append((abs(area), poly, segs))
+
+    # If all loops came out CW (degenerate/reversed), treat them as regular regions.
+    if not outers and holes:
+        created = 0
+        for idx, (_, _, segs) in enumerate(holes, start=1):
+            pts = _segments_to_bline_points(segs, tvg_scale, closed=True)
+            if _add_region(canvas, f"{label}_{idx}", color_value, pts, loop=True):
+                created += 1
+        return created
+
+    # Match each hole to the smallest enclosing outer contour.
+    outers.sort(key=lambda item: item[0])
+    for _h_area, h_poly, h_segs in holes:
+        probe = h_poly[0]
+        for _o_area, o_poly, _o_segs, o_holes in outers:
+            if _point_in_polygon(probe, o_poly):
+                o_holes.append(h_segs)
+                break
+
+    created = 0
+    # Draw larger outers before smaller nested ones.
+    for idx, (_o_area, _o_poly, o_segs, o_holes) in enumerate(reversed(outers), start=1):
+        pts = _segments_to_bline_points(o_segs, tvg_scale, closed=True)
+        if not o_holes:
+            if _add_region(canvas, f"{label}_{idx}", color_value, pts, loop=True):
+                created += 1
+        else:
+            grp = canvas.add_group(f"{label}_{idx}")
+            if _add_region(grp.canvas, f"{label}_{idx}_outer", color_value, pts, loop=True):
+                created += 1
+            for h_idx, h_segs in enumerate(o_holes, start=1):
+                h_pts = _segments_to_bline_points(h_segs, tvg_scale, closed=True)
+                if _add_region(
+                    grp.canvas, f"{label}_{idx}_hole_{h_idx}", (0.0, 0.0, 0.0, 1.0), h_pts,
+                    loop=True, blend_method=_BLEND_ALPHA_OVER
+                ):
+                    created += 1
+    return created
+
+
+def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height=1080,
+                       pixel_per_model_unit=0.288, art_layers=None):
+    """Natively decode a Harmony OTVGfull binary `.tvg` file into `canvas`.
+
+    Returns `(layers_created, error_message_or_None)`.
+    """
+    data = Path(tvg_path).read_bytes()
+    sections = _parse_otvg_sections(data)
+    if sections is None:
+        return 0, "not a supported OTVGfull .tvg file"
+
+    embedded_tpal = _parse_otvg_tpal(sections.get(b"TPAL", b""))
+    _left, top, _right, bottom = view_box
+    view_h = abs(top - bottom)
+    px_scale = view_h / max(1.0, float(canvas_height))
+
+    created = 0
+    for tag, art_label in _ART_LAYERS:
+        if art_layers is not None and not art_layers.get(tag, True):
+            continue
+        payload = sections.get(tag)
+        if not payload or b"TGLY" not in payload:
+            continue
+        groups, tgrv = _parse_otvg_art_layer(payload)
+        ppmu = tgrv if tgrv is not None else float(pixel_per_model_unit or 0.288)
+        tvg_scale = px_scale * ppmu
+
+        for g_idx, strokes in enumerate(groups, start=1):
+            # 1. Build fill regions from half-edges with distinct left/right colors.
+            edges_by_cid = {}
+            cid_order = []
+            for st in strokes:
+                lc, rc = st["left_cid"], st["right_cid"]
+                if lc == rc:
+                    continue
+                if lc is not None:
+                    if lc not in edges_by_cid:
+                        cid_order.append(lc)
+                        edges_by_cid[lc] = []
+                    edges_by_cid[lc].append(st["segments"])
+                if rc is not None:
+                    if rc not in edges_by_cid:
+                        cid_order.append(rc)
+                        edges_by_cid[rc] = []
+                    edges_by_cid[rc].append(_reverse_segments(st["segments"]))
+
+            for c_idx, cid in enumerate(cid_order, start=1):
+                loops = _chain_directed_edges(edges_by_cid[cid])
+                color_val = _resolve_tvg_color(cid, palette_result, embedded_tpal)
+                created += _emit_fill_loops(canvas, f"{art_label}_{g_idx}_Fill_{c_idx}", color_val, loops, tvg_scale)
+
+            # 2. Emit pencil strokes (flags & 0x04) on top of fills in this group.
+            p_idx = 0
+            for st in strokes:
+                if st["pencil"] is None:
+                    continue
+                p_idx += 1
+                thick_px, scid = st["pencil"]
+                segs = st["segments"]
+                is_closed = len(segs) >= 2 and _dist2(segs[0][0], segs[-1][3]) <= 0.25
+                pts = _segments_to_bline_points(segs, tvg_scale, closed=is_closed)
+                if len(pts) < 2:
+                    continue
+                color_val = _resolve_tvg_color(scid, palette_result, embedded_tpal)
+                width = max(1e-4, float(thick_px) * px_scale)
+                if _add_advanced_outline(
+                    canvas, f"{art_label}_{g_idx}_Pencil_{p_idx}", color_val, pts, width,
+                    loop=is_closed, width_points=[(0.0, 1.0), (1.0, 1.0)]
+                ):
+                    created += 1
+
+    return created, None
+
+
+# ---------------------------------------------------------------------------
+# External JSON / SVG CLI decoder support (cpsdqs/tvg or compatible)
+# ---------------------------------------------------------------------------
 
 def _normalize_json_points(raw_points, scale, y_flip=1.0):
     """Convert JSON point list (plain [x,y] or dict with x/y/in/out) to [(v, t1, t2), ...]."""
@@ -312,9 +863,7 @@ def _parse_svg_path_d(d_text, transform_pt):
             c2 = transform_pt(x2, y2)
             p1 = transform_pt(x, y)
             if current:
-                # Synfig Hermite tangent: t2 = 3 * (C1 - P0)
                 current[-1][2] = (3.0 * (c1[0] - p0[0]), 3.0 * (c1[1] - p0[1]))
-            # Synfig Hermite incoming tangent: t1 = 3 * (P1 - C2)
             t1_in = (3.0 * (p1[0] - c2[0]), 3.0 * (p1[1] - c2[1]))
             current.append([p1, t1_in, None])
             cx, cy = x, y
@@ -324,7 +873,6 @@ def _parse_svg_path_d(d_text, transform_pt):
             if cmd == "q":
                 qx, qy = cx + qx, cy + qy
                 x, y = cx + x, cy + y
-            # Elevate quadratic Bezier to cubic handles.
             c1x, c1y = cx + (2.0 / 3.0) * (qx - cx), cy + (2.0 / 3.0) * (qy - cy)
             c2x, c2y = x + (2.0 / 3.0) * (qx - x), y + (2.0 / 3.0) * (qy - y)
             p0 = transform_pt(cx, cy)
@@ -426,34 +974,46 @@ def _populate_from_svg(canvas, svg_text, palette_result, view_box):
     return created
 
 
-def decode_tvg_into_canvas(tvg_path, canvas, palette_result, unit_scale, view_box, decoder=None):
-    """Run the optional .tvg decoder and populate `canvas` with Region/Advanced Outline layers.
+def decode_tvg_into_canvas(tvg_path, canvas, palette_result, unit_scale, view_box, decoder=None,
+                           canvas_height=1080, pixel_per_model_unit=0.288, art_layers=None):
+    """Decode a `.tvg` file into `canvas` using native OTVGfull support or an optional CLI decoder.
 
     Returns (layers_created, error_message_or_None).
     """
-    exe = decoder or find_tvg_decoder()
-    if not exe:
-        return 0, "no .tvg decoder installed"
+    exe = decoder if decoder is not None else find_tvg_decoder()
+    if exe:
+        result = subprocess.run(
+            [exe, str(tvg_path)],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()
+            return 0, f"decoder failed (exit {result.returncode}): {detail}"
 
-    result = subprocess.run(
-        [exe, str(tvg_path)],
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout or "").strip()
-        return 0, f"decoder failed (exit {result.returncode}): {detail}"
+        output = (result.stdout or "").strip()
+        if not output:
+            return 0, "decoder produced empty output"
 
-    output = (result.stdout or "").strip()
-    if not output:
-        return 0, "decoder produced empty output"
+        try:
+            if output.startswith("{"):
+                return _populate_from_json(canvas, json.loads(output), palette_result, unit_scale), None
+            if "<svg" in output[:512].lower():
+                return _populate_from_svg(canvas, output, palette_result, view_box), None
+            return 0, "unrecognized decoder output (expected JSON or SVG)"
+        except Exception as error:
+            return 0, f"failed to parse decoded drawing: {error}"
 
     try:
-        if output.startswith("{"):
-            return _populate_from_json(canvas, json.loads(output), palette_result, unit_scale), None
-        if "<svg" in output[:512].lower():
-            return _populate_from_svg(canvas, output, palette_result, view_box), None
-        return 0, "unrecognized decoder output (expected JSON or SVG)"
+        return decode_otvg_native(
+            tvg_path,
+            canvas,
+            palette_result,
+            view_box,
+            canvas_height=canvas_height,
+            pixel_per_model_unit=pixel_per_model_unit,
+            art_layers=art_layers,
+        )
     except Exception as error:
-        return 0, f"failed to parse decoded drawing: {error}"
+        return 0, f"native .tvg decode failed: {error}"
