@@ -32,6 +32,9 @@
 #	include <config.h>
 #endif
 
+#include <algorithm>
+#include <thread>
+
 #include <synfig/general.h>
 #include <synfig/localization.h>
 
@@ -62,6 +65,8 @@ OptimizerSplit::run(const RunParams &params) const
 {
 	if (!params.list) return;
 	const int min_area = 256*256;
+	const int max_strips = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+	if (max_strips < 2) return;
 	for(Task::List::iterator i = params.list->begin(); i != params.list->end(); ++i)
 	{
 		if (TaskInterfaceSplit *split = i->type_pointer<TaskInterfaceSplit>())
@@ -70,7 +75,7 @@ OptimizerSplit::run(const RunParams &params) const
 			RectInt r = (*i)->target_rect;
 			int w = r.maxx - r.minx;
 			int h = r.maxy - r.miny;
-			int t = std::min(h/10, w*h/min_area);
+			int t = std::min(max_strips, std::min(h/16, w*h/min_area));
 			if (t >= 2)
 			{
 				int hh = h/t;
@@ -84,7 +89,6 @@ OptimizerSplit::run(const RunParams &params) const
 				}
 				*i = (*i)->clone();
 				(*i)->trunc_target_rect( RectInt(r.minx, y, r.maxx, r.maxy) );
-				apply(params);
 			}
 		}
 	}

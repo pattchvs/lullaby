@@ -57,6 +57,58 @@ template Color software::PackedSurface::Reader::reader<clamping::clamp, clamping
 /* === M E T H O D S ======================================================= */
 
 namespace {
+	class FastCompositePen
+	{
+		synfig::Surface::pen p;
+		float alpha;
+	public:
+		FastCompositePen(const synfig::Surface::pen &p, float alpha): p(p), alpha(alpha) { }
+
+		inline void inc_x() { p.inc_x(); }
+		inline void dec_x(int n) { p.dec_x(n); }
+		inline void inc_y() { p.inc_y(); }
+
+		inline void blend_at(const Color &src, float a)
+		{
+			static const float color_epsilon = 0.000001f;
+			const float one = Color::ceil;
+			Color &dst = *p.x();
+			if (a <= color_epsilon)
+				return;
+			const float a_src = src.get_a() * a;
+			if (a_src == 0.0f) {
+				if (fabsf(dst.get_a()) <= color_epsilon)
+					dst = Color::alpha();
+				return;
+			}
+			if (a_src == one) {
+				dst.set_r(src.get_r());
+				dst.set_g(src.get_g());
+				dst.set_b(src.get_b());
+				dst.set_a(one);
+				return;
+			}
+			const float a_dest = dst.get_a();
+			const float inv_a_src = one - a_src;
+			const float a_out = a_src + a_dest * inv_a_src;
+			if (fabsf(a_out) > color_epsilon) {
+				Color sc = src;
+				Color dc = dst;
+				sc *= a_src;
+				dc *= a_dest;
+				dc = sc + dc * inv_a_src;
+				dc /= a_out;
+				dc.set_a(a_out);
+				dst = dc;
+			} else {
+				dst = Color::alpha();
+			}
+		}
+
+		inline void put_value(const Color &src) { blend_at(src, alpha); }
+		inline void put_value(const Color &src, float k) { blend_at(src, alpha * k); }
+	};
+
 	class Helper
 	{
 	public:
@@ -285,10 +337,15 @@ namespace {
 
 					if (blend) {
 						if (approximate_equal_lp(blend_amount, ColorReal(0))) return;
-						synfig::Surface::alpha_pen p(dest.get_pen(bounds.minx, bounds.miny));
-						p.set_blend_method(blend_method);
-						p.set_alpha(blend_amount);
-						fill(interpolation, cut, p, i);
+						if (blend_method == Color::BLEND_COMPOSITE) {
+							FastCompositePen fp(dest.get_pen(bounds.minx, bounds.miny), blend_amount);
+							fill(interpolation, cut, fp, i);
+						} else {
+							synfig::Surface::alpha_pen p(dest.get_pen(bounds.minx, bounds.miny));
+							p.set_blend_method(blend_method);
+							p.set_alpha(blend_amount);
+							fill(interpolation, cut, p, i);
+						}
 					} else {
 						synfig::Surface::pen p(dest.get_pen(bounds.minx, bounds.miny));
 						fill(interpolation, cut, p, i);

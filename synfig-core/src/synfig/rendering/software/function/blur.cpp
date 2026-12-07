@@ -498,6 +498,7 @@ software::Blur::blur_box(const Params &params)
 		return;
 	}
 
+	std::vector<ColorReal> ring;
 	std::deque<ColorReal> q;
 	std::vector<ColorReal> surface_copy;
 	Array<ColorReal, 3> arr_surface_rows(arr_surface.reorder(2, 0, 1));
@@ -510,11 +511,51 @@ software::Blur::blur_box(const Params &params)
 		arr_surface_cols.pointer = &surface_copy.front();
 	}
 
+	auto blur_box_discrete_4ch = [](ColorReal *base, int count, std::ptrdiff_t stride, std::vector<ColorReal> &ring, int size) {
+		if (size == 0) return;
+		const int s = abs(size);
+		const int full_size = 1 + 2 * s;
+		if (count < full_size) return;
+		const size_t ring_floats = static_cast<size_t>(full_size) * 4u;
+		if (ring.size() < ring_floats)
+			ring.resize(ring_floats);
+		ColorReal *ring_data = ring.data();
+		const ColorReal w = ColorReal(1.0) / ColorReal(full_size);
+		ColorReal sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0;
+		ColorReal *src = base;
+		for (int k = 0; k < full_size; ++k, src += stride) {
+			const ColorReal v0 = src[0], v1 = src[1], v2 = src[2], v3 = src[3];
+			ColorReal *rk = ring_data + k * 4;
+			rk[0] = v0; rk[1] = v1; rk[2] = v2; rk[3] = v3;
+			sum0 += v0; sum1 += v1; sum2 += v2; sum3 += v3;
+		}
+		ColorReal *dst = base + s * stride;
+		ColorReal *src_end = base + count * stride;
+		int head = 0;
+		for (; src != src_end; src += stride, dst += stride) {
+			dst[0] = w * sum0;
+			dst[1] = w * sum1;
+			dst[2] = w * sum2;
+			dst[3] = w * sum3;
+			ColorReal *rh = ring_data + head * 4;
+			const ColorReal v0 = src[0], v1 = src[1], v2 = src[2], v3 = src[3];
+			sum0 += v0 - rh[0]; rh[0] = v0;
+			sum1 += v1 - rh[1]; rh[1] = v1;
+			sum2 += v2 - rh[2]; rh[2] = v2;
+			sum3 += v3 - rh[3]; rh[3] = v3;
+			if (++head == full_size) head = 0;
+		}
+	};
+
 	if (true || fabs(size[0] - round(size[0])) < precision)
-		for(Array<ColorReal, 3>::Iterator channel(arr_surface_rows); channel; ++channel)
-			for(Array<ColorReal, 2>::Iterator r(*channel); r; ++r)
-				for(int i = 0; i < count; ++i)
-					BlurTemplates::blur_box_discrete(*r, q, (int)round(size[0]));
+	{
+		const int rx = (int)round(size[0]);
+		ColorReal *row_base = arr_surface.pointer;
+		const std::ptrdiff_t row_stride = static_cast<std::ptrdiff_t>(cols) * channels;
+		for (int r = 0; r < rows; ++r)
+			for (int i = 0; i < count; ++i)
+				blur_box_discrete_4ch(row_base + r * row_stride, cols, channels, ring, rx);
+	}
 	else
 		for(Array<ColorReal, 3>::Iterator channel(arr_surface_rows); channel; ++channel)
 			for(Array<ColorReal, 2>::Iterator r(*channel); r; ++r)
@@ -522,10 +563,14 @@ software::Blur::blur_box(const Params &params)
 					BlurTemplates::blur_box_aa(*r, q, (ColorReal)size[0]);
 
 	if (true || fabs(size[1] - round(size[1])) < precision)
-		for(Array<ColorReal, 3>::Iterator channel(arr_surface_cols); channel; ++channel)
-			for(Array<ColorReal, 2>::Iterator c(*channel); c; ++c)
-				for(int i = 0; i < count; ++i)
-					BlurTemplates::blur_box_discrete(*c, q, (int)round(size[1]));
+	{
+		const int ry = (int)round(size[1]);
+		ColorReal *col_base = cross ? &surface_copy.front() : arr_surface.pointer;
+		const std::ptrdiff_t col_stride = static_cast<std::ptrdiff_t>(cols) * channels;
+		for (int c = 0; c < cols; ++c)
+			for (int i = 0; i < count; ++i)
+				blur_box_discrete_4ch(col_base + c * channels, rows, col_stride, ring, ry);
+	}
 	else
 		for(Array<ColorReal, 3>::Iterator channel(arr_surface_cols); channel; ++channel)
 			for(Array<ColorReal, 2>::Iterator c(*channel); c; ++c)

@@ -8,6 +8,7 @@ target_sources(libsynfig
         "${CMAKE_CURRENT_LIST_DIR}/optimizerdraft.cpp"
 #        "${CMAKE_CURRENT_LIST_DIR}/optimizerlinear.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/optimizerlist.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/optimizerproxysurface.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/optimizersplit.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/optimizertransformation.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/optimizerpass.cpp"

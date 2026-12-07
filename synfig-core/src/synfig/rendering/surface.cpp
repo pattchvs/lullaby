@@ -32,6 +32,7 @@
 #	include <config.h>
 #endif
 
+#include <atomic>
 #include <cstring>
 
 #include "surface.h"
@@ -53,6 +54,7 @@ using namespace rendering;
 
 synfig::Token Surface::token;
 int SurfaceResource::last_id = 0;
+static std::atomic<int> s_next_surface_resource_id{0};
 
 Surface::Surface():
 	blank(true),
@@ -219,13 +221,14 @@ Surface::touch()
 
 
 SurfaceResource::SurfaceResource():
-	id(++last_id),
+	id(++s_next_surface_resource_id),
 	width(),
 	height(),
 	blank(true)
 { }
 
 SurfaceResource::SurfaceResource(Surface::Handle surface):
+	id(++s_next_surface_resource_id),
 	width(),
 	height(),
 	blank(true)
@@ -314,6 +317,7 @@ SurfaceResource::create(int width, int height)
 	}
 	blank = true;
 	surfaces.clear();
+	version.fetch_add(1, std::memory_order_relaxed);
 }
 
 void
@@ -330,6 +334,7 @@ SurfaceResource::assign(Surface::Handle surface)
 	height = 0;
 	blank = true;
 	surfaces.clear();
+	version.fetch_add(1, std::memory_order_relaxed);
 	if (!surface->is_exists())
 		return;
 
@@ -346,6 +351,7 @@ SurfaceResource::clear()
 	std::lock_guard<std::mutex> short_lock(mutex);
 	blank = true;
 	surfaces.clear();
+	version.fetch_add(1, std::memory_order_relaxed);
 }
 
 void
@@ -357,6 +363,7 @@ SurfaceResource::reset()
 	height = 0;
 	blank = true;
 	surfaces.clear();
+	version.fetch_add(1, std::memory_order_relaxed);
 }
 
 /* === E N T R Y P O I N T ================================================= */

@@ -32,6 +32,8 @@
 #	include <config.h>
 #endif
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -316,54 +318,118 @@ PackedSurface::set_pixels(const Color *pixels, int width, int height, int pitch)
 		constant_equality[i] = true;
 	}
 
-	for(int row = 0; row < height; ++row) {
+	static_assert(sizeof(Color::value_type) == sizeof(uint32_t), "Color::value_type must be 32-bit float");
+	auto float_bits = [](Color::value_type v) -> uint32_t {
+		uint32_t bits = 0;
+		memcpy(&bits, &v, sizeof(bits));
+		// Normalize -0.0f to +0.0f so both share the same key.
+		if (bits == 0x80000000u) bits = 0u;
+		return bits;
+	};
+	auto hash_bits = [](uint32_t bits) -> uint32_t {
+		bits ^= bits >> 16;
+		bits *= 0x7feb352du;
+		bits ^= bits >> 15;
+		return bits;
+	};
+
+	// Fast open-addressed cache of distinct float bit patterns seen while scanning.
+	struct ScanSlot { uint32_t bits; bool used; int count; };
+	constexpr uint32_t SCAN_MASK = 1023u;
+	ScanSlot scan_table[SCAN_MASK + 1];
+	memset(scan_table, 0, sizeof(scan_table));
+	int scan_unique = 0;
+
+	auto fold_scan_table = [&]() {
+		std::vector<std::pair<Color::value_type, int>> items;
+		items.reserve(discrete_values.size() + scan_unique);
+		for (const auto &dh : discrete_values)
+			items.emplace_back(dh.value, dh.count);
+		for (uint32_t s = 0; s <= SCAN_MASK; ++s) {
+			if (!scan_table[s].used) continue;
+			Color::value_type cv = 0.0f;
+			memcpy(&cv, &scan_table[s].bits, sizeof(cv));
+			items.emplace_back(cv, scan_table[s].count);
+		}
+		std::sort(items.begin(), items.end(),
+			[](const std::pair<Color::value_type, int> &a, const std::pair<Color::value_type, int> &b) {
+				return a.first < b.first;
+			});
+		discrete_values.clear();
+		for (const auto &item : items) {
+			if (!discrete_values.empty() && discrete_values.back().in_range(item.first)) {
+				discrete_values.back().count += item.second;
+			} else {
+				DiscreteHelper dh(item.first);
+				dh.count = item.second;
+				discrete_values.push_back(dh);
+				if (discrete_values.size() > 260) {
+					discrete = false;
+					break;
+				}
+			}
+		}
+		memset(scan_table, 0, sizeof(scan_table));
+		scan_unique = 0;
+	};
+
+	bool any_channel_eq = true;
+	bool any_const_eq = true;
+
+	for(int row = 0; row < height && (discrete || any_channel_eq || any_const_eq); ++row) {
 		for(const Color *color = (const Color*)((const char*)pixels + row*pitch), *end = color + width; color < end; ++color)
 		{
 			const Color::value_type *color_channels = (const Color::value_type*)(const void*)color;
-			for(int i = 0; i < 4; ++i)
-			{
-				// compare channels
-				for(int j = 0; j < i; ++j)
-					if (channels_equality[i][j] && !approximate_equal_lp(color_channels[i], color_channels[j]))
-						channels_equality[i][j] = false;
-
-				// compare with constant
-				if (constant_equality[i] && !approximate_equal_lp(color_channels[i], constant_channels[i]))
-					constant_equality[i] = false;
-
-				// check discrete
-				if (discrete)
-				{
-					Color::value_type c = color_channels[i];
-					if (discrete_values.empty()) {
-						discrete_values.push_back(DiscreteHelper(c));
-					} else {
-						int i = 0;
-						int j = discrete_values.size() - 1;
-						while(true) {
-							int k = (i+j)/2;
-							if (k == i) break;
-							if (c < discrete_values[k].min) j = k; else i = k;
-						}
-
-						if (discrete_values[i].in_range(c))
-							++discrete_values[i].count;
-						else
-						if (discrete_values[j].in_range(c))
-							++discrete_values[j].count;
-						else
-						{
-							if (c < discrete_values[j].value)
-								discrete_values.insert(discrete_values.begin() + j, DiscreteHelper(c));
+			if (any_channel_eq) {
+				bool still = false;
+				for(int i = 1; i < 4; ++i)
+					for(int j = 0; j < i; ++j)
+						if (channels_equality[i][j]) {
+							if (!approximate_equal_lp(color_channels[i], color_channels[j]))
+								channels_equality[i][j] = false;
 							else
-								discrete_values.push_back(DiscreteHelper(c));
-							if (discrete_values.size() > 260) discrete = false;
+								still = true;
+						}
+				any_channel_eq = still;
+			}
+			if (any_const_eq) {
+				bool still = false;
+				for(int i = 0; i < 4; ++i)
+					if (constant_equality[i]) {
+						if (!approximate_equal_lp(color_channels[i], constant_channels[i]))
+							constant_equality[i] = false;
+						else
+							still = true;
+					}
+				any_const_eq = still;
+			}
+			if (discrete) {
+				for(int i = 0; i < 4; ++i) {
+					const uint32_t bits = float_bits(color_channels[i]);
+					uint32_t slot = hash_bits(bits) & SCAN_MASK;
+					while (scan_table[slot].used && scan_table[slot].bits != bits)
+						slot = (slot + 1u) & SCAN_MASK;
+					if (scan_table[slot].used) {
+						++scan_table[slot].count;
+					} else {
+						scan_table[slot].bits = bits;
+						scan_table[slot].used = true;
+						scan_table[slot].count = 1;
+						++scan_unique;
+						if (scan_unique > 512) {
+							fold_scan_table();
+							if (!discrete) break;
 						}
 					}
 				}
 			}
+			if (!discrete && !any_channel_eq && !any_const_eq)
+				break;
 		}
 	}
+
+	if (discrete && scan_unique > 0)
+		fold_scan_table();
 
 	this->channel_type = discrete ? ChannelUInt8 : ChannelFloat32;
 	int channel_size = this->channel_type == ChannelUInt8 ? sizeof(unsigned char) : sizeof(ColorReal);
@@ -406,6 +472,52 @@ PackedSurface::set_pixels(const Color *pixels, int width, int height, int pitch)
 	bool gzip = (s = getenv("SYNFIG_PACK_IMAGES_GZIP")) && atoi(s) != 0;
 	bool split = (s = getenv("SYNFIG_PACK_IMAGES_SPLIT")) && atoi(s) != 0;
 
+	// Fast O(1) float->uint8 quantization cache for the write pass.
+	struct QuantSlot { uint32_t bits; unsigned char key; bool used; };
+	constexpr uint32_t QUANT_MASK = 1023u;
+	QuantSlot quant_table[QUANT_MASK + 1];
+	memset(quant_table, 0, sizeof(quant_table));
+
+	auto encode_uint8 = [&](Color::value_type c) -> unsigned char {
+		const uint32_t bits = float_bits(c);
+		uint32_t slot = hash_bits(bits) & QUANT_MASK;
+		for (int probe = 0; probe < 8; ++probe) {
+			if (quant_table[slot].used && quant_table[slot].bits == bits)
+				return quant_table[slot].key;
+			if (!quant_table[slot].used)
+				break;
+			slot = (slot + 1u) & QUANT_MASK;
+		}
+		int lo = 0, hi = 255;
+		while (true) {
+			int mid = (lo + hi) / 2;
+			if (mid == lo) break;
+			if (c < discrete_to_float[mid]) hi = mid; else lo = mid;
+		}
+		const unsigned char best = (unsigned char)(fabs(discrete_to_float[lo] - c) < fabs(discrete_to_float[hi] - c) ? lo : hi);
+		if (!quant_table[slot].used) {
+			quant_table[slot].bits = bits;
+			quant_table[slot].key = best;
+			quant_table[slot].used = true;
+		}
+		return best;
+	};
+
+	auto write_pixel_fast = [&](char *dst_pixel, const Color &c) {
+		if (channel_type == ChannelUInt8) {
+			unsigned char *out = (unsigned char*)dst_pixel;
+			if (channels[0] >= 0) out[channels[0]] = encode_uint8(c.get_r());
+			if (channels[1] >= 0) out[channels[1]] = encode_uint8(c.get_g());
+			if (channels[2] >= 0) out[channels[2]] = encode_uint8(c.get_b());
+			if (channels[3] >= 0) out[channels[3]] = encode_uint8(c.get_a());
+		} else {
+			if (channels[0] >= 0) *(Color::value_type*)(dst_pixel + channels[0]) = c.get_r();
+			if (channels[1] >= 0) *(Color::value_type*)(dst_pixel + channels[1]) = c.get_g();
+			if (channels[2] >= 0) *(Color::value_type*)(dst_pixel + channels[2]) = c.get_b();
+			if (channels[3] >= 0) *(Color::value_type*)(dst_pixel + channels[3]) = c.get_a();
+		}
+	};
+
 	if (pixel_size == 0) {
 		// do nothing
 	}
@@ -417,7 +529,7 @@ PackedSurface::set_pixels(const Color *pixels, int width, int height, int pitch)
 		char *pixel = &data.front();
 		for(int row = 0; row < height; ++row)
 			for(const Color *color = (const Color*)((const char*)pixels + row*pitch), *end = color + width; color < end; ++color, pixel += pixel_size)
-				set_pixel(pixel, *color);
+				write_pixel_fast(pixel, *color);
 	}
 	else
 	{
@@ -439,9 +551,9 @@ PackedSurface::set_pixels(const Color *pixels, int width, int height, int pitch)
 				const Color *color = (const Color*)((const char*)pixels + (y0 + r)*pitch) + x0;
 				for(int c = 0; c < ChunkSize; ++c, pixel += pixel_size, ++color)
 					if (x0+c < width && y0+r < height)
-						set_pixel(pixel, *color);
+						write_pixel_fast(pixel, *color);
 					else
-						set_pixel(pixel, Color());
+						write_pixel_fast(pixel, Color());
 			}
 
 			const void* current_data = &chunk.front();
