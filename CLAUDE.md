@@ -47,7 +47,7 @@ Brand rules are in brand/BRAND.md.
 ## Sessions and usage (Claude Pro plan)
 - One task per session. At the start, read docs/PLAN.md and docs/progress/<task>.md if it exists.
 - Default model is Sonnet. The user switches to opusplan or opus when the task's mode in PLAN.md says so; do not ask to switch.
-- Plan before editing more than 2-3 files, and wait for approval.
+- Plan before editing more than 2-3 files. No approval needed: follow PLAN.md order, one PR per task, merge once CI is green on all three systems. Stop at gates, studio decisions and anything hard to undo.
 - Keep context small: read only the files the task needs; prefer grep and targeted reads over loading whole folders. Avoid re-reading large files.
 - Do not run full builds or the full test suite in a loop; build the target you changed and run the related tests, then the full suite once before the PR.
 - When the user says the session is ending (or runs /end-session), commit finished work and write docs/progress/<task>.md: what is done, what is left, next step, open questions.

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Build the Linux AppImage from a finished CMake build tree.
+#
+# Usage: packaging/linux/build-appimage.sh <build-dir> <output-file>
+# The build must be configured with -DCMAKE_INSTALL_PREFIX=/usr.
+# Written for Ubuntu 24.04; the AppImage needs a glibc at least as new as the
+# build machine's.
+set -euo pipefail
+
+LINUXDEPLOY_TAG=1-alpha-20251107-1
+GTK_PLUGIN_COMMIT=7a3fbc31a9e5075073ff8790f26effbac5f84453
+
+build_dir=$(realpath "$1")
+output=$(realpath -m "$2")
+work=$build_dir/appimage
+appdir=$work/AppDir
+multiarch=$(gcc -print-multiarch)
+libdir=/usr/lib/$multiarch
+
+rm -rf "$work"
+mkdir -p "$appdir"
+DESTDIR=$appdir cmake --install "$build_dir" >/dev/null
+
+wget -q -O "$work/linuxdeploy-x86_64.AppImage" \
+	"https://github.com/linuxdeploy/linuxdeploy/releases/download/$LINUXDEPLOY_TAG/linuxdeploy-x86_64.AppImage"
+wget -q -O "$work/linuxdeploy-plugin-gtk.sh" \
+	"https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/$GTK_PLUGIN_COMMIT/linuxdeploy-plugin-gtk.sh"
+chmod +x "$work"/linuxdeploy*
+
+# Libraries loaded at runtime, which dependency scanning cannot see.
+# MLT: only the modules sound playback and import need (the rest pull in Qt etc.).
+mkdir -p "$appdir/usr/lib/mlt-7" "$appdir/usr/share"
+for module in core avformat sdl2 xml resample; do
+	cp "$libdir/mlt-7/libmlt$module.so" "$appdir/usr/lib/mlt-7/"
+done
+cp -r /usr/share/mlt-7 "$appdir/usr/share/"
+
+magick=$(basename "$(ls -d $libdir/ImageMagick-*)")
+mkdir -p "$appdir/usr/lib/$magick" "$appdir/usr/etc"
+cp -r "$libdir/$magick"/modules-*/coders "$appdir/usr/lib/$magick/"
+cp -rL /etc/ImageMagick-* "$appdir/usr/etc/ImageMagick"
+
+mkdir -p "$appdir/apprun-hooks"
+cat > "$appdir/apprun-hooks/lullaby.sh" <<HOOK
+export PATH="\$APPDIR/usr/bin:\$PATH"
+export SYNFIG_ROOT="\$APPDIR/usr"
+export SYNFIG_MODULE_LIST="\$APPDIR/usr/etc/synfig_modules.cfg"
+export MLT_REPOSITORY="\$APPDIR/usr/lib/mlt-7"
+export MLT_DATA="\$APPDIR/usr/share/mlt-7"
+export MLT_PROFILES_PATH="\$APPDIR/usr/share/mlt-7/profiles"
+export MAGICK_CONFIGURE_PATH="\$APPDIR/usr/etc/ImageMagick"
+export MAGICK_CODER_MODULE_PATH="\$APPDIR/usr/lib/$magick/coders"
+HOOK
+
+deploy_only=()
+for dir in "$appdir/usr/lib/synfig/modules" "$appdir/usr/lib/mlt-7" "$appdir/usr/lib/$magick/coders"; do
+	deploy_only+=(--deploy-deps-only "$dir")
+done
+
+export APPIMAGE_EXTRACT_AND_RUN=1 # CI and containers have no FUSE
+export DEPLOY_GTK_VERSION=3
+export LD_LIBRARY_PATH=$appdir/usr/lib
+export LDAI_OUTPUT=$output
+cd "$work"
+./linuxdeploy-x86_64.AppImage \
+	--appdir "$appdir" \
+	--executable "$appdir/usr/bin/synfigstudio" \
+	--executable "$appdir/usr/bin/synfig" \
+	--executable /usr/bin/ffmpeg \
+	--executable /usr/bin/ffprobe \
+	"${deploy_only[@]}" \
+	--desktop-file "$appdir/usr/share/applications/org.synfig.SynfigStudio.desktop" \
+	--icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/org.synfig.SynfigStudio.svg" \
+	--plugin gtk \
+	--output appimage
