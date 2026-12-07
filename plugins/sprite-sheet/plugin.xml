@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <exporter>
+    <description>Sprite Sheet (*.png + *.json)</description>
+    <description lang="pt_BR">Sprite Sheet (*.png + *.json)</description>
+    <extension>png</extension>
+    <extension>json</extension>
+    <exec>sprite_sheet.py</exec>
+  </exporter>
+</plugin>
