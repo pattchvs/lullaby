@@ -139,103 +139,134 @@ synfig::Surface::clear()
 void
 synfig::Surface::blit_to(alpha_pen& pen, int x, int y, int w, int h) const
 {
-	static const float epsilon(0.00001);
+	static const float epsilon(0.00001f);
+	static const float color_epsilon(0.000001f);
 	const float alpha(pen.get_alpha());
-	if(	pen.get_blend_method()==Color::BLEND_STRAIGHT && fabs(alpha-1.0f)<epsilon )
+	if (fabsf(alpha) <= color_epsilon)
+		return;
+	const Color::BlendMethod method(pen.get_blend_method());
+
+	auto clip_rect = [&](int &rx, int &ry, int &rw, int &rh) -> bool {
+		if (rx >= get_w() || ry >= get_h())
+			return false;
+		if (rx < 0) { rw += rx; rx = 0; }
+		if (ry < 0) { rh += ry; ry = 0; }
+		rw = std::min((long)rw, (long)(pen.end_x() - pen.x()));
+		rh = std::min((long)rh, (long)(pen.end_y() - pen.y()));
+		rw = std::min(rw, get_w() - rx);
+		rh = std::min(rh, get_h() - ry);
+		return rw > 0 && rh > 0;
+	};
+
+	if (method == Color::BLEND_STRAIGHT && fabs(alpha - 1.0f) < epsilon)
 	{
-		if(x>=get_w() || y>=get_w())
+		if (!clip_rect(x, y, w, h))
 			return;
 
-		//clip source origin
-		if(x<0)
-		{
-			w+=x;	//decrease
-			x=0;
-		}
+		const char *src = static_cast<const char*>(static_cast<const void*>(operator[](y) + x));
+		char *dest = static_cast<char*>(static_cast<void*>(pen.x()));
+		const size_t src_pitch = get_pitch();
+		const size_t dst_pitch = pen.get_pitch();
+		const size_t row_bytes = static_cast<size_t>(w) * sizeof(Color);
+		for (int i = 0; i < h; ++i, src += src_pitch, dest += dst_pitch)
+			memcpy(dest, src, row_bytes);
+		return;
+	}
 
-		if(y<0)
-		{
-			h+=y;	//decrease
-			y=0;
-		}
-
-		//clip width against dest width
-		w = std::min((long)w,(long)(pen.end_x()-pen.x()));
-		h = std::min((long)h,(long)(pen.end_y()-pen.y()));
-
-		//clip width against src width
-		w = std::min(w,get_w()-x);
-		h = std::min(h,get_h()-y);
-
-		if(w<=0 || h<=0)
+	if (method == Color::BLEND_COMPOSITE)
+	{
+		if (!clip_rect(x, y, w, h))
 			return;
 
-		for(int i=0;i<h;i++)
+		const char *src_row = static_cast<const char*>(static_cast<const void*>(operator[](y) + x));
+		char *dst_row = static_cast<char*>(static_cast<void*>(pen.x()));
+		const size_t src_pitch = get_pitch();
+		const size_t dst_pitch = pen.get_pitch();
+		const float one = Color::ceil;
+		const float color_epsilon = 0.000001f;
+
+		for (int row = 0; row < h; ++row, src_row += src_pitch, dst_row += dst_pitch)
 		{
-			const char* src(static_cast<const char*>(static_cast<const void*>(operator[](y)+x))+i*get_w()*sizeof(Color));
-			char* dest(static_cast<char*>(static_cast<void*>(pen.x()))+i*pen.get_width()*sizeof(Color));
-			memcpy(dest,src,w*sizeof(Color));
+			const Color *s = reinterpret_cast<const Color*>(src_row);
+			Color *d = reinterpret_cast<Color*>(dst_row);
+			for (int col = 0; col < w; ++col)
+			{
+				const float a_src = s[col].get_a() * alpha;
+				if (a_src == 0.0f)
+				{
+					if (fabsf(d[col].get_a()) <= color_epsilon)
+						d[col] = Color::alpha();
+					continue;
+				}
+				if (a_src == one)
+				{
+					d[col].set_r(s[col].get_r());
+					d[col].set_g(s[col].get_g());
+					d[col].set_b(s[col].get_b());
+					d[col].set_a(one);
+					continue;
+				}
+				const float a_dest = d[col].get_a();
+				const float inv_a_src = one - a_src;
+				const float a_out = a_src + a_dest * inv_a_src;
+				if (fabsf(a_out) > color_epsilon)
+				{
+					Color sc = s[col];
+					Color dc = d[col];
+					sc *= a_src;
+					dc *= a_dest;
+					dc = sc + dc * inv_a_src;
+					dc /= a_out;
+					dc.set_a(a_out);
+					d[col] = dc;
+				}
+				else
+				{
+					d[col] = Color::alpha();
+				}
+			}
 		}
 		return;
 	}
 
-#ifdef HAS_VIMAGE
-	if(	pen.get_blend_method()==Color::BLEND_COMPOSITE && fabs(alpha-1.0f)<epsilon )
+	if (method == Color::BLEND_ADD_COMPOSITE)
 	{
-		if(x>=get_w() || y>=get_w())
+		if (!clip_rect(x, y, w, h))
 			return;
 
-		//clip source origin
-		if(x<0)
+		const char *src_row = static_cast<const char*>(static_cast<const void*>(operator[](y) + x));
+		char *dst_row = static_cast<char*>(static_cast<void*>(pen.x()));
+		const size_t src_pitch = get_pitch();
+		const size_t dst_pitch = pen.get_pitch();
+
+		for (int row = 0; row < h; ++row, src_row += src_pitch, dst_row += dst_pitch)
 		{
-			//u-=x;	//increase
-			w+=x;	//decrease
-			x=0;
+			const Color *s = reinterpret_cast<const Color*>(src_row);
+			Color *d = reinterpret_cast<Color*>(dst_row);
+			for (int col = 0; col < w; ++col)
+			{
+				const float aa = s[col].get_a() * alpha;
+				const float ba = d[col].get_a();
+				if (aa == 0.0f)
+				{
+					if (ba > 1e-8f && ba <= 1.0f)
+						continue;
+					if (ba == 0.0f && d[col].get_r() == 0.0f && d[col].get_g() == 0.0f && d[col].get_b() == 0.0f)
+						continue;
+				}
+				const float out_a = synfig::clamp(ba + aa, 0.f, 1.f);
+				const float k = fabs(out_a) > 1e-8 ? static_cast<float>(1.0 / out_a) : 0.0f;
+				const float ka = aa * k;
+				const float kb = ba * k;
+				d[col].set_r(d[col].get_r() * kb + s[col].get_r() * ka);
+				d[col].set_g(d[col].get_g() * kb + s[col].get_g() * ka);
+				d[col].set_b(d[col].get_b() * kb + s[col].get_b() * ka);
+				d[col].set_a(out_a);
+			}
 		}
-
-		if(y<0)
-		{
-			//v-=y;	//increase
-			h+=y;	//decrease
-			y=0;
-		}
-
-		//clip width against dest width
-		w = min(w,pen.end_x()-pen.x());
-		h = min(h,pen.end_y()-pen.y());
-
-		//clip width against src width
-		w = min(w,get_w()-x);
-		h = min(h,get_h()-y);
-
-		if(w<=0 || h<=0)
-			return;
-
-
-
-		vImage_Buffer top,bottom;
-		vImage_Buffer& dest(bottom);
-
-		top.data=static_cast<void*>(operator[](y)+x);
-		top.height=h;
-		top.width=w;
-		//top.rowBytes=get_w()*sizeof(Color); //! \todo this should get the pitch!!
-		top.rowBytes=get_pitch();
-
-		bottom.data=static_cast<void*>(pen.x());
-		bottom.height=h;
-		bottom.width=w;
-		//bottom.rowBytes=pen.get_width()*sizeof(Color); //! \todo this should get the pitch!!
-		bottom.rowBytes=pen.get_pitch(); //! \todo this should get the pitch!!
-
-		vImage_Error ret;
-		ret=vImageAlphaBlend_ARGBFFFF(&top,&bottom,&dest,kvImageNoFlags);
-
-		assert(ret!=kvImageNoError);
-
 		return;
 	}
-#endif
+
 	surface<Color, ColorPrep>::blit_to(pen,x,y,w,h);
 }
 

@@ -678,12 +678,15 @@ Renderer::find_deps(const Task::List &list, long long batch_index) const
 	debug::Measure t("Renderer::find_deps");
 	#endif
 
-	typedef std::map<SurfaceResource::Handle, Task::Handle> DepTargetPrevMap;
-	DepTargetPrevMap target_prev_map;
-	Task::Set tasks_to_process;
-	const int max_iterations = 50000;
+	// Track writers per SurfaceResource in list order so each task can directly
+	// link only to the latest conflicting writers without O(N^2) set relaxation.
+	std::map<const SurfaceResource*, std::vector<Task*>> surface_writers;
+	Task *last_single_thread = nullptr;
+	std::vector<const SurfaceResource*> touched_surfaces;
+	touched_surfaces.reserve(4);
+	std::vector<Task*> seen_deps;
+	seen_deps.reserve(16);
 
-	// find dependencies by target surface
 	for(Task::List::const_iterator i = list.begin(); i != list.end(); ++i)
 	{
 		Task::Handle task = *i;
@@ -696,92 +699,78 @@ Renderer::find_deps(const Task::List &list, long long batch_index) const
 
 		task_rd.deps.clear();
 		task_rd.back_deps.clear();
-
-		if ((*i)->is_valid()) {
-			for(Task::List::const_iterator j = (*i)->sub_tasks.begin(); j != (*i)->sub_tasks.end(); ++j)
-				if (*j && (*j)->is_valid())
-					if (Task::Handle dep = target_prev_map[(*j)->target_surface]) {
-						if (task_rd.tmp_deps.empty()) tasks_to_process.insert(*i);
-						task_rd.tmp_deps.insert(dep);
-						dep->renderer_data.tmp_back_deps.insert(*i);
-					}
-			Task::Handle &dep = target_prev_map[(*i)->target_surface];
-			if (dep) {
-				if (task_rd.tmp_deps.empty()) tasks_to_process.insert(*i);
-				task_rd.tmp_deps.insert(dep);
-				dep->renderer_data.tmp_back_deps.insert(*i);
-			}
-			dep = *i;
-		}
-	}
-
-	// fix dependencies for tasks with non-intersected areas
-	int iterations = 0;
-	while(iterations < max_iterations && !tasks_to_process.empty())
-	{
-		for(Task::Set::iterator i = tasks_to_process.begin(); i != tasks_to_process.end();)
-		{
-			Task::Handle task = *i;
-			Task::RendererData &task_rd = task->renderer_data;
-			assert(!task_rd.tmp_deps.empty());
-
-			Task::Handle dep = *task_rd.tmp_deps.begin();
-			Task::RendererData &dep_rd = dep->renderer_data;
-			task_rd.tmp_deps.erase( task_rd.tmp_deps.begin() );
-			dep_rd.tmp_back_deps.erase(task);
-
-			if (!task->allow_run_before(*dep)) {
-				task_rd.deps.insert(dep);
-				dep_rd.back_deps.insert(task);
-				++iterations;
-			} else {
-				iterations += dep_rd.deps.size() + dep_rd.tmp_deps.size() + task_rd.back_deps.size() + task_rd.tmp_back_deps.size();
-				for(Task::Set::iterator j = dep_rd.deps.begin(); j != dep_rd.deps.end(); ++j)
-					if (task_rd.deps.count(*j) == 0) {
-						task_rd.tmp_deps.insert(*j);
-						(*j)->renderer_data.tmp_back_deps.insert(task);
-					}
-				for(Task::Set::iterator j = dep_rd.tmp_deps.begin(); j != dep_rd.tmp_deps.end(); ++j)
-					if (task_rd.deps.count(*j) == 0) {
-						task_rd.tmp_deps.insert(*j);
-						(*j)->renderer_data.tmp_back_deps.insert(task);
-					}
-				for(Task::Set::iterator j = task_rd.back_deps.begin(); j != task_rd.back_deps.end(); ++j)
-					if ((*j)->renderer_data.deps.count(dep) == 0) {
-						if ((*j)->renderer_data.tmp_deps.empty()) tasks_to_process.insert(*j);
-						(*j)->renderer_data.tmp_deps.insert(dep);
-						dep_rd.tmp_back_deps.insert(*j);
-					}
-				for(Task::Set::iterator j = task_rd.tmp_back_deps.begin(); j != task_rd.tmp_back_deps.end(); ++j)
-					if ((*j)->renderer_data.deps.count(dep) == 0) {
-						(*j)->renderer_data.tmp_deps.insert(dep);
-						dep_rd.tmp_back_deps.insert(*j);
-					}
-			}
-
-			Task::Set::iterator j = i;
-			++i;
-			++iterations;
-
-			if (task_rd.tmp_deps.empty())
-				tasks_to_process.erase(j);
-		}
-	}
-
-	#ifdef DEBUG_TASK_MEASURE
-	info("find deps iterations: %d (%d from %d tasks not optimized)", iterations, (int)tasks_to_process.size(), (int)list.size());
-	#endif
-
-	// copy tmp_deps to deps
-	for(Task::List::const_iterator i = list.begin(); i != list.end(); ++i) {
-		Task::Handle task = *i;
-		Task::RendererData &task_rd = task->renderer_data;
-
-		task_rd.deps     .insert(task_rd.tmp_deps     .begin(), task_rd.tmp_deps     .end());
-		task_rd.back_deps.insert(task_rd.tmp_back_deps.begin(), task_rd.tmp_back_deps.end());
-
 		task_rd.tmp_deps.clear();
 		task_rd.tmp_back_deps.clear();
+
+		if (!task->is_valid())
+			continue;
+
+		const bool mt = task->get_allow_multithreading();
+		if (!mt && last_single_thread) {
+			Task::Handle dep(last_single_thread);
+			task_rd.deps.insert(dep);
+			dep->renderer_data.back_deps.insert(task);
+		}
+
+		touched_surfaces.clear();
+		if (task->target_surface)
+			touched_surfaces.push_back(task->target_surface.get());
+		for(Task::List::const_iterator j = task->sub_tasks.begin(); j != task->sub_tasks.end(); ++j) {
+			if (*j && (*j)->is_valid() && (*j)->target_surface) {
+				const SurfaceResource *s = (*j)->target_surface.get();
+				if (std::find(touched_surfaces.begin(), touched_surfaces.end(), s) == touched_surfaces.end())
+					touched_surfaces.push_back(s);
+			}
+		}
+
+		seen_deps.clear();
+		for(size_t si = 0; si < touched_surfaces.size(); ++si) {
+			const SurfaceResource *surf = touched_surfaces[si];
+			auto map_it = surface_writers.find(surf);
+			if (map_it == surface_writers.end())
+				continue;
+
+			// Compute bounding rect of all accesses by `task` to `surf` for safe early stop.
+			RectInt touch_rect = RectInt::zero();
+			bool has_touch_rect = false;
+			if (task->target_surface.get() == surf) {
+				touch_rect = task->target_rect;
+				has_touch_rect = true;
+			}
+			for(Task::List::const_iterator j = task->sub_tasks.begin(); j != task->sub_tasks.end(); ++j) {
+				if (*j && (*j)->is_valid() && (*j)->target_surface.get() == surf) {
+					if (!has_touch_rect) { touch_rect = (*j)->target_rect; has_touch_rect = true; }
+					else rect_set_union(touch_rect, touch_rect, (*j)->target_rect);
+				}
+			}
+
+			const std::vector<Task*> &writers = map_it->second;
+			for(int wi = (int)writers.size() - 1; wi >= 0; --wi) {
+				Task *prev = writers[wi];
+				if (!task->allow_run_before(*prev)) {
+					if (std::find(seen_deps.begin(), seen_deps.end(), prev) == seen_deps.end()) {
+						seen_deps.push_back(prev);
+						Task::Handle dep(prev);
+						task_rd.deps.insert(dep);
+						dep->renderer_data.back_deps.insert(task);
+					}
+					// If `prev` wrote to a rect covering every pixel `task` touches on `surf`
+					// with the same target token/mode, `prev` already depends on earlier writers.
+					if ( has_touch_rect
+					  && rect_contains(prev->target_rect, touch_rect)
+					  && (!task->target_surface || task->target_surface.get() != surf
+					      || (prev->get_target_token() == task->get_target_token()
+					          && prev->get_mode_allow_simultaneous_write()
+					          && task->get_mode_allow_simultaneous_write())) )
+						break;
+				}
+			}
+		}
+
+		if (task->target_surface)
+			surface_writers[task->target_surface.get()].push_back(task.get());
+		if (!mt)
+			last_single_thread = task.get();
 	}
 }
 

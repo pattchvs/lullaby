@@ -4,6 +4,7 @@ RENDERING_COMMON_OPTIMIZER_HH = \
 	rendering/common/optimizer/optimizerblendtotarget.h \
 	rendering/common/optimizer/optimizerdraft.h \
 	rendering/common/optimizer/optimizerlist.h \
+	rendering/common/optimizer/optimizerproxysurface.h \
 	rendering/common/optimizer/optimizersplit.h \
 	rendering/common/optimizer/optimizertransformation.h \
 	rendering/common/optimizer/optimizerpass.h
@@ -14,6 +15,7 @@ RENDERING_COMMON_OPTIMIZER_CC = \
 	rendering/common/optimizer/optimizerblendtotarget.cpp \
 	rendering/common/optimizer/optimizerdraft.cpp \
 	rendering/common/optimizer/optimizerlist.cpp \
+	rendering/common/optimizer/optimizerproxysurface.cpp \
 	rendering/common/optimizer/optimizersplit.cpp \
 	rendering/common/optimizer/optimizertransformation.cpp \
 	rendering/common/optimizer/optimizerpass.cpp

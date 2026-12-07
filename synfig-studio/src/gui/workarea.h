@@ -219,6 +219,9 @@ private:
 
 	int dirty_trap_count;
 	int dirty_trap_queued;
+	sigc::connection queued_render_connection;
+	sigc::connection queued_enqueue_connection;
+	bool queued_render_refresh;
 
 	// This flag is set if onion skin is visible
 	bool onion_skin;

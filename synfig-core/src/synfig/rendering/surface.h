@@ -33,6 +33,8 @@
 #include <map>
 #include <vector>
 
+#include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <glibmm/threads.h>
 
@@ -186,8 +188,12 @@ public:
 
 		void lock() {
 			if (resource) {
-				if (write) resource->rwlock.writer_lock();
-				      else resource->rwlock.reader_lock();
+				if (write) {
+					resource->rwlock.writer_lock();
+					resource->version.fetch_add(1, std::memory_order_relaxed);
+				} else {
+					resource->rwlock.reader_lock();
+				}
 			}
 		}
 		void unlock() {
@@ -331,6 +337,7 @@ private:
 	static int last_id;
 
 	int id = 0;
+	std::atomic<uint64_t> version{0};
 	int width;
 	int height;
 	bool blank;
@@ -362,6 +369,8 @@ public:
 
 	int get_id() const //!< helps to debug of renderer optimizers
 		{ return id; }
+	uint64_t get_version() const
+		{ return version.load(std::memory_order_relaxed); }
 	int get_width() const
 		{ std::lock_guard<std::mutex> lock(mutex); return width; }
 	int get_height() const

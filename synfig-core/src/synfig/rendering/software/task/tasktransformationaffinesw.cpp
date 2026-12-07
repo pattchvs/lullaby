@@ -60,7 +60,8 @@ using namespace rendering;
 namespace {
 
 class TaskTransformationAffineSW: public TaskTransformationAffine, public TaskSW,
-	public TaskInterfaceBlendToTarget
+	public TaskInterfaceBlendToTarget,
+	public TaskInterfaceSplit
 {
 private:
 	class Helper;

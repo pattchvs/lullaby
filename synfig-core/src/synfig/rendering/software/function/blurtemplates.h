@@ -33,6 +33,7 @@
 #include <cassert>
 
 #include <algorithm>
+#include <cstddef>
 #include <deque>
 
 #include "array.h"
@@ -323,6 +324,41 @@ public:
 						                  + src[si0 - i0][si1 + i1]
 										  + src[si0 + i0][si1 - i1]
 										  + src[si0 + i0][si1 + i1] );
+		}
+	}
+
+	template<typename T>
+	static void blur_box_discrete(const Array<T, 1> &x, std::vector<T> &ring, const int size)
+	{
+		if (size == 0) return;
+
+		int s = abs(size);
+		int full_size = 1 + 2*s;
+		if (x.count < full_size) return;
+		if ((int)ring.size() < full_size)
+			ring.resize(full_size);
+		T *ring_data = ring.data();
+		T *base = x.pointer;
+		const std::ptrdiff_t step = x.stride;
+		const T w(T(1.0)/T(full_size));
+		T sum(0.0);
+		T *src = base;
+		for(int k = 0; k < full_size; ++k, src += step)
+		{
+			const T v = *src;
+			ring_data[k] = v;
+			sum += v;
+		}
+		T *dst = base + s * step;
+		T *src_end = base + x.count * step;
+		int head = 0;
+		for(; src != src_end; src += step, dst += step)
+		{
+			*dst = w*sum;
+			const T v = *src;
+			sum += v - ring_data[head];
+			ring_data[head] = v;
+			if (++head == full_size) head = 0;
 		}
 	}
 

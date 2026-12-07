@@ -111,7 +111,8 @@ WorkArea::DirtyTrap::DirtyTrap(WorkArea &work_area):
 WorkArea::DirtyTrap::~DirtyTrap()
 {
 	--work_area.dirty_trap_count;
-	if (work_area.dirty_trap_queued) work_area.queue_render();
+	if (work_area.dirty_trap_queued)
+		work_area.queue_render(work_area.queued_render_refresh);
 }
 
 
@@ -155,6 +156,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	low_res_pixel_size(2),
 	dirty_trap_count(0),
 	dirty_trap_queued(0),
+	queued_render_refresh(false),
 	onion_skin(false),
 	onion_skin_keyframes(true),
 	background_rendering(false),
@@ -351,6 +353,8 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 
 WorkArea::~WorkArea()
 {
+	queued_render_connection.disconnect();
+	queued_enqueue_connection.disconnect();
 #ifdef __APPLE__
 	unregister_macos_pinch_target(drawing_area);
 #endif
@@ -2161,7 +2165,11 @@ void
 WorkArea::sync_render(bool refresh)
 {
 	dirty_trap_queued = 0;
-	if (refresh) renderer_canvas->clear_render();
+	queued_render_connection.disconnect();
+	queued_enqueue_connection.disconnect();
+	const bool do_refresh = refresh || queued_render_refresh;
+	queued_render_refresh = false;
+	if (do_refresh) renderer_canvas->clear_render();
 	renderer_canvas->enqueue_render();
 	renderer_canvas->wait_render();
 
@@ -2185,18 +2193,33 @@ studio::WorkArea::queue_render(bool refresh)
 {
 	assert(dirty_trap_count >= 0);
 	if (dirty_trap_count > 0)
-		{ dirty_trap_queued++; return; }
+	{
+		dirty_trap_queued++;
+		queued_render_refresh |= refresh;
+		return;
+	}
 	dirty_trap_queued = 0;
-	// avoiding dead-lock : github#1071
-	Glib::signal_idle().connect_once(sigc::track_obj([=] () {
-		if (refresh) {
+	queued_render_refresh |= refresh;
+	if (queued_render_connection.connected())
+		return;
+	// Coalesce burst redraw requests into one pass per idle tick (also avoids github#1071 deadlock)
+	queued_render_connection = Glib::signal_idle().connect(sigc::track_obj([this] () -> bool {
+		const bool do_refresh = queued_render_refresh;
+		queued_render_refresh = false;
+		if (do_refresh) {
 			renderer_canvas->clear_render();
-			Glib::signal_idle().connect_once(
-						sigc::mem_fun(*renderer_canvas, &Renderer_Canvas::enqueue_render),
-						Glib::PRIORITY_DEFAULT );
-		} else {
+			if (!queued_enqueue_connection.connected()) {
+				queued_enqueue_connection = Glib::signal_idle().connect(
+					sigc::track_obj([this] () -> bool {
+						renderer_canvas->enqueue_render();
+						return false;
+					}, *this),
+					Glib::PRIORITY_DEFAULT);
+			}
+		} else if (!queued_enqueue_connection.connected()) {
 			renderer_canvas->enqueue_render();
 		}
+		return false;
 	}, *this));
 }
 

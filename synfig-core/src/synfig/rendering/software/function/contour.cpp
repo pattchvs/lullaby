@@ -49,21 +49,84 @@ using namespace rendering;
 
 /* === M E T H O D S ======================================================= */
 
-void
-software::Contour::render_polyspan(
+namespace {
+
+class FastContourCompositePen : public synfig::Surface::pen
+{
+	Color value;
+	float base_alpha;
+
+	inline void blend_pixel(Color &dst, float a) const
+	{
+		static const float color_epsilon = 0.000001f;
+		const float one = Color::ceil;
+		if (fabsf(a) <= color_epsilon)
+			return;
+		const float a_src = value.get_a() * a;
+		if (a_src == 0.0f) {
+			if (fabsf(dst.get_a()) <= color_epsilon)
+				dst = Color::alpha();
+			return;
+		}
+		if (a_src == one) {
+			dst.set_r(value.get_r());
+			dst.set_g(value.get_g());
+			dst.set_b(value.get_b());
+			dst.set_a(one);
+			return;
+		}
+		const float a_dest = dst.get_a();
+		const float inv_a_src = one - a_src;
+		const float a_out = a_src + a_dest * inv_a_src;
+		if (fabsf(a_out) > color_epsilon) {
+			Color sc = value;
+			Color dc = dst;
+			sc *= a_src;
+			dc *= a_dest;
+			dc = sc + dc * inv_a_src;
+			dc /= a_out;
+			dc.set_a(a_out);
+			dst = dc;
+		} else {
+			dst = Color::alpha();
+		}
+	}
+
+public:
+	FastContourCompositePen(const synfig::Surface::pen &pen, float alpha):
+		synfig::Surface::pen(pen), base_alpha(alpha) { }
+
+	inline void set_value(const Color &c) { value = c; }
+	inline void put_value() { blend_pixel(*x(), base_alpha); }
+	inline void put_value_alpha(float a) { blend_pixel(*x(), base_alpha * a); }
+
+	inline void put_hline(int l)
+	{
+		for (; l > 0; --l, inc_x())
+			blend_pixel(*x(), base_alpha);
+	}
+
+	inline void put_block(int h, int w)
+	{
+		for (; h > 0; --h) {
+			put_hline(w);
+			dec_x(w);
+			inc_y();
+		}
+	}
+};
+
+template<typename AlphaPen>
+void render_polyspan_impl(
 	synfig::Surface &target_surface,
+	AlphaPen &p,
 	const Polyspan &polyspan,
 	bool invert,
 	bool antialias,
 	rendering::Contour::WindingStyle winding_style,
 	const Color &color,
-	Color::value_type opacity,
-	Color::BlendMethod blend_method )
+	bool simple_fill )
 {
-	bool simple_fill = (Color::BLEND_METHODS_OVERWRITE_ON_ALPHA_ONE & (1 << blend_method))
-			        && fabsf(1.f - opacity*color.get_a()) <= 1e-6;
-
-	synfig::Surface::alpha_pen p(target_surface.begin(), opacity, blend_method);
 	synfig::Surface::pen sp(target_surface.begin());
 	const RectInt &window = polyspan.get_window();
 	const Polyspan::cover_array &covers = polyspan.get_covers();
@@ -80,7 +143,6 @@ software::Contour::render_polyspan(
 
 	if (cur_mark == end_mark)
 	{
-		// no marks at all
 		if (invert)
 		{
 			if (simple_fill)
@@ -97,33 +159,24 @@ software::Contour::render_polyspan(
 		return;
 	}
 
-	// fill initial rect / line
 	if (invert)
 	{
 		if (simple_fill)
 		{
-			// fill all the area above the first vertex
 			sp.move_to(window.minx, window.miny);
 			y = window.miny;
 			int l = window.maxx - window.minx;
-
 			sp.put_block(cur_mark->y - window.miny, l);
-
-			// fill the area to the left of the first vertex on that line
 			l = cur_mark->x - window.minx;
 			sp.move_to(window.minx, cur_mark->y);
 			if (l) sp.put_hline(l);
 		}
 		else
 		{
-			// fill all the area above the first vertex
 			p.move_to(window.minx, window.miny);
 			y = window.miny;
 			int l = window.maxx - window.minx;
-
 			p.put_block(cur_mark->y - window.miny, l);
-
-			// fill the area to the left of the first vertex on that line
 			l = cur_mark->x - window.minx;
 			p.move_to(window.minx, cur_mark->y);
 			if (l) p.put_hline(l);
@@ -140,7 +193,6 @@ software::Contour::render_polyspan(
 		area = cur_mark->area;
 		cover += cur_mark->cover;
 
-		// accumulate for the current pixel
 		while(++cur_mark != covers.end())
 		{
 			if (y != cur_mark->y || x != cur_mark->x)
@@ -150,8 +202,7 @@ software::Contour::render_polyspan(
 			cover += cur_mark->cover;
 		}
 
-		// draw pixel - based on covered area
-		if (area) // if we're ok, draw the current pixel
+		if (area)
 		{
 			alpha = polyspan.extract_alpha(cover - area, winding_style);
 			if (invert) alpha = 1 - alpha;
@@ -169,15 +220,12 @@ software::Contour::render_polyspan(
 			++x;
 		}
 
-		// if we're done, don't use iterator and exit
 		if (cur_mark == end_mark) break;
 
-		// if there is no more live pixels on this line, goto next
 		if (y != cur_mark->y)
 		{
 			if (invert)
 			{
-				// fill the area at the end of the line
 				if (simple_fill)
 				{
 					sp.move_to(p);
@@ -188,7 +236,6 @@ software::Contour::render_polyspan(
 					p.put_hline(window.maxx - x);
 				}
 
-				// fill any empty line until next mark
 				if (++y != cur_mark->y)
 				{
 					if (simple_fill)
@@ -203,7 +250,6 @@ software::Contour::render_polyspan(
 					}
 				}
 
-				// fill area at the beginning of the next line
 				if (simple_fill)
 				{
 					sp.move_to(window.minx, cur_mark->y);
@@ -220,7 +266,6 @@ software::Contour::render_polyspan(
 			continue;
 		}
 
-		// draw span to next pixel - based on total amount of pixel cover
 		if (x < cur_mark->x)
 		{
 			alpha = polyspan.extract_alpha(cover, winding_style);
@@ -238,44 +283,52 @@ software::Contour::render_polyspan(
 					p.put_hline(cur_mark->x - x);
 				}
 			}
-
-			/*
-			if (antialias)
-			{
-				if (alpha) p.put_hline(cur_mark->x - x, alpha);
-			}
-			else
-			{
-				if (alpha >= .5) p.put_hline(cur_mark->x - x);
-			}
-			*/
 		}
 	}
 
-	// fill the after stuff
 	if (invert)
 	{
 		if (simple_fill)
 		{
 			sp.move_to(p);
-
-			//fill the area at the end of the line
 			sp.put_hline(window.maxx - x);
-
-			//fill area at the beginning of the next line
 			sp.move_to(window.minx, y+1);
 			sp.put_block(window.maxy - y - 1, window.maxx - window.minx);
 		}
 		else
 		{
-			//fill the area at the end of the line
 			p.put_hline(window.maxx - x);
-
-			//fill area at the beginning of the next line
 			p.move_to(window.minx, y+1);
 			p.put_block(window.maxy - y - 1, window.maxx - window.minx);
 		}
 	}
+}
+
+} // anonymous namespace
+
+void
+software::Contour::render_polyspan(
+	synfig::Surface &target_surface,
+	const Polyspan &polyspan,
+	bool invert,
+	bool antialias,
+	rendering::Contour::WindingStyle winding_style,
+	const Color &color,
+	Color::value_type opacity,
+	Color::BlendMethod blend_method )
+{
+	bool simple_fill = (Color::BLEND_METHODS_OVERWRITE_ON_ALPHA_ONE & (1 << blend_method))
+			        && fabsf(1.f - opacity*color.get_a()) <= 1e-6;
+
+	if (blend_method == Color::BLEND_COMPOSITE)
+	{
+		FastContourCompositePen fp(target_surface.begin(), opacity);
+		render_polyspan_impl(target_surface, fp, polyspan, invert, antialias, winding_style, color, simple_fill);
+		return;
+	}
+
+	synfig::Surface::alpha_pen p(target_surface.begin(), opacity, blend_method);
+	render_polyspan_impl(target_surface, p, polyspan, invert, antialias, winding_style, color, simple_fill);
 }
 
 void
