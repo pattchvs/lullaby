@@ -38,6 +38,7 @@
 #include <gdkmm/device.h>
 #include <gtkmm/adjustment.h>
 #include <gtkmm/drawingarea.h>
+#include <gtkmm/gesturezoom.h>
 #include <gtkmm/grid.h>
 
 #include <synfig/canvas.h>
@@ -241,6 +242,9 @@ private:
 	bool from_ruler_event = false;
 	bool guide_highlighted = false;
 
+	Glib::RefPtr<Gtk::GestureZoom> zoom_gesture;
+	float pinch_start_zoom = 1.0f;
+
 public:
 	/*
  -- ** -- P U B L I C   D A T A -----------------------------------------------
@@ -291,6 +295,7 @@ private:
 	void set_drag_mode(DragMode mode);
 	void cancel_drag_on_mBtn_press();
 	void set_active_bone_value_node(synfig::ValueNode::LooseHandle x);
+	void zoom_at(float new_zoom, const synfig::Point& cursor_comp);
 
 public:
 	/*
