@@ -173,6 +173,13 @@ def animated(type, waypoints):
 CONVERTERS = {
     "linear": {"slope": None, "offset": None},
     "scale": {"link": None, "scalar": "real"},
+    "add": {"lhs": None, "rhs": None, "scalar": "real"},
+    "subtract": {"lhs": None, "rhs": None, "scalar": "real"},
+    "range": {"min": None, "max": None, "link": None},
+    "vectorx": {"vector": "vector"},
+    "vectory": {"vector": "vector"},
+    "compare": {"lhs": "real", "rhs": "real", "greater": "bool", "equal": "bool", "less": "bool"},
+    "fromreal": {"link": "real"},
     "reciprocal": {"link": None, "epsilon": "real", "infinite": "real"},
     "switch": {"link_off": None, "link_on": None, "switch": "bool"},
     "timeloop": {"link": None, "link_time": "time", "local_time": "time", "duration": "time"},
@@ -228,6 +235,41 @@ def reciprocal(link, epsilon=1e-6, infinite=999999.0):
     >>> reciprocal(Ref("cam_zoom"))
     """
     return convert("reciprocal", "real", {"link": link, "epsilon": epsilon, "infinite": infinite})
+
+
+def add(type, lhs, rhs, scalar=1.0):
+    """(lhs + rhs) * scalar."""
+    return convert("add", type, {"lhs": lhs, "rhs": rhs, "scalar": scalar})
+
+
+def subtract(type, lhs, rhs, scalar=1.0):
+    """(lhs - rhs) * scalar."""
+    return convert("subtract", type, {"lhs": lhs, "rhs": rhs, "scalar": scalar})
+
+
+def range_clamp(type, link, minimum, maximum):
+    """Clamp link between minimum and maximum."""
+    return convert("range", type, {"min": minimum, "max": maximum, "link": link})
+
+
+def vector_x(vector):
+    """X coordinate of a vector, as real."""
+    return convert("vectorx", "real", {"vector": vector})
+
+
+def vector_y(vector):
+    """Y coordinate of a vector, as real."""
+    return convert("vectory", "real", {"vector": vector})
+
+
+def compare(lhs, rhs, greater=False, equal=False, less=False):
+    """Compare two real values, returning bool."""
+    return convert("compare", "bool", {"lhs": lhs, "rhs": rhs, "greater": greater, "equal": equal, "less": less})
+
+
+def from_real(type, link):
+    """Convert a real value to time, angle, integer or bool."""
+    return convert("fromreal", type, {"link": link})
 
 
 def composite(type, **parts):

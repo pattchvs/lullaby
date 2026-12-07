@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Create Controller…</name>
+  <name lang="pt_BR">Criar controle…</name>
+  <exec selected_layers="optional">controllers.py</exec>
+</plugin>
