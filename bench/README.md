@@ -11,7 +11,7 @@ Measures every scene three times and keeps the median:
 
 | Scene | What it stands for |
 | --- | --- |
-| sita | Cut-out character with bones and linked files (CC0, Morevna Project) |
+| sita | Cut-out character with linked files (CC0, Morevna Project) |
 | walk | Walk cycle from the Synfig examples |
 | pirates | Very large vector illustration (24 MB) from the Synfig examples |
 | cutout-200 | 200 layers in 40 moving groups (synthetic) |

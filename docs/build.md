@@ -51,7 +51,7 @@ Security and choose "Open Anyway". If macOS says the app is damaged, run
 ## Plugins
 
 The studio runs plugins with the Python 3 installed on the machine; the packages
-do not bundle Python yet.
+do not bundle Python yet. How to write one: [plugins/README.md](../plugins/README.md).
 
 ## Bringing in upstream changes
 
