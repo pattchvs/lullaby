@@ -1,0 +1,443 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file test/lullaby_node_graph.cpp
+**	\brief Tests for LullabyNodeGraph XML I/O and Cobra DAG evaluator (T4.1 + T4.2).
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#include <cmath>
+#include <cstdio>
+#include <iostream>
+
+#include <synfig/canvas.h>
+#include <synfig/context.h>
+#include <synfig/filesystemnative.h>
+#include <synfig/layer.h>
+#include <synfig/loadcanvas.h>
+#include <synfig/lullaby_node_graph.h>
+#include <synfig/main.h>
+#include <synfig/rendering/common/task/tasktransformation.h>
+#include <synfig/rendering/primitive/transformationaffine.h>
+#include <synfig/rendering/renderer.h>
+#include <synfig/rendering/software/surfacesw.h>
+#include <synfig/savecanvas.h>
+#include <synfig/surface.h>
+#include <synfig/transformation.h>
+
+using namespace synfig;
+
+#define CHECK(cond) \
+	do { \
+		if (!(cond)) { \
+			std::cerr << "FAIL at line " << __LINE__ << ": " #cond << std::endl; \
+			return 1; \
+		} \
+	} while (0)
+
+namespace {
+
+int test_graph_xml_roundtrip_and_cycle_detection()
+{
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+
+	LullabyGraphNode peg;
+	peg.id = "Root-P";
+	peg.type = "peg";
+	peg.name = "Root-P";
+	peg.layer = "Root-P";
+	peg.x = 120.5;
+	peg.y = -45.0;
+	g.nodes.push_back(peg);
+
+	LullabyGraphNode dwg;
+	dwg.id = "Eye";
+	dwg.type = "drawing";
+	dwg.name = "Eye";
+	dwg.layer = "Eye";
+	dwg.read_line_art = false;
+	dwg.read_color_art = false;
+	dwg.x = 120.5;
+	dwg.y = 40.0;
+	g.nodes.push_back(dwg);
+
+	LullabyGraphNode cut;
+	cut.id = "CutEye";
+	cut.type = "cutter";
+	cut.name = "CutEye";
+	cut.inverted = true;
+	cut.x = 240.0;
+	cut.y = 120.0;
+	g.nodes.push_back(cut);
+
+	LullabyGraphNode comp;
+	comp.id = "Comp";
+	comp.type = "composite";
+	comp.name = "Comp";
+	comp.mode = "bitmap";
+	g.nodes.push_back(comp);
+
+	LullabyGraphNode disp;
+	disp.id = "Display";
+	disp.type = "display";
+	disp.name = "Display";
+	g.nodes.push_back(disp);
+
+	g.links.emplace_back("Root-P", 0, "Eye", 0, "transform");
+	g.links.emplace_back("Eye", 0, "Comp", 0, "image");
+	g.links.emplace_back("Eye", 0, "CutEye", 1, "image"); // Multi-output!
+	g.links.emplace_back("CutEye", 0, "Comp", 1, "image");
+	g.links.emplace_back("Comp", 0, "Display", 0, "image");
+
+	CHECK(!g.has_cycle());
+
+	const String xml = g.to_xml();
+	LullabyNodeGraph parsed;
+	String err;
+	CHECK(LullabyNodeGraph::parse_xml(xml, parsed, &err));
+	CHECK(parsed.output_node_id == "Display");
+	CHECK(parsed.nodes.size() == 5);
+	CHECK(parsed.links.size() == 5);
+	CHECK(parsed.find_node("Eye")->read_line_art == false);
+	CHECK(parsed.find_node("Eye")->read_overlay == true);
+	CHECK(parsed.find_node("CutEye")->inverted == true);
+	CHECK(parsed.find_node("Comp")->mode == "bitmap");
+	CHECK(std::fabs(parsed.find_node("Root-P")->x - 120.5) < 1e-4);
+	CHECK(parsed.outgoing_links("Eye", "image").size() == 2);
+
+	// Adding a back-edge creates a cycle.
+	parsed.links.emplace_back("Comp", 0, "Eye", 0, "image");
+	CHECK(parsed.has_cycle());
+
+	return 0;
+}
+
+Layer::Handle make_circle_group(Canvas::Handle parent_canvas, const String& desc, Real radius, const Color& col, const Vector& origin = Vector(0, 0))
+{
+	Canvas::Handle sub = Canvas::create_inline(parent_canvas);
+	Layer::Handle circ = Layer::create("circle");
+	circ->set_param("radius", ValueBase(radius));
+	circ->set_param("color", ValueBase(col));
+	circ->set_param("origin", ValueBase(origin));
+	sub->push_back(circ);
+
+	Layer::Handle grp = Layer::create("group");
+	grp->set_description(desc);
+	grp->set_param("canvas", ValueBase(sub));
+	return grp;
+}
+
+Surface render_canvas_to_surface(Canvas::Handle canvas, int w, int h)
+{
+	RendDesc rd = canvas->rend_desc();
+	rd.set_w(w);
+	rd.set_h(h);
+	rd.set_tl(Point(-4.0, 2.25));
+	rd.set_br(Point(4.0, -2.25));
+
+	canvas->set_time(Time(0));
+	ContextParams cp;
+	rendering::Task::Handle task = canvas->build_rendering_task(cp);
+
+	rendering::SurfaceResource::Handle surface(new rendering::SurfaceResource());
+	surface->create(w, h);
+
+	if (task) {
+		Vector p0 = rd.get_tl();
+		Vector p1 = rd.get_br();
+		if (p0[0] > p1[0] || p0[1] > p1[1]) {
+			Matrix m;
+			if (p0[0] > p1[0]) { m.m00 = -1.0; m.m20 = p0[0] + p1[0]; std::swap(p0[0], p1[0]); }
+			if (p0[1] > p1[1]) { m.m11 = -1.0; m.m21 = p0[1] + p1[1]; std::swap(p0[1], p1[1]); }
+			rendering::TaskTransformationAffine::Handle t(new rendering::TaskTransformationAffine());
+			t->transformation->matrix = m;
+			t->sub_task() = task;
+			task = t;
+		}
+		task->target_surface = surface;
+		task->target_rect = RectInt(VectorInt(), surface->get_size());
+		task->source_rect = Rect(p0, p1);
+
+		rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer("software");
+		rendering::Task::List list;
+		list.push_back(task);
+		renderer->run(list);
+	}
+
+	rendering::SurfaceResource::LockRead<rendering::SurfaceSW> lock(surface);
+	return lock->get_surface();
+}
+
+int test_cobra_dag_cutter_multioutput_autopatch_and_peg()
+{
+	Canvas::Handle root = Canvas::create();
+	root->rend_desc().set_w(160);
+	root->rend_desc().set_h(90);
+	root->rend_desc().set_tl(Point(-4.0, 2.25));
+	root->rend_desc().set_br(Point(4.0, -2.25));
+
+	Canvas::Handle sub = Canvas::create_inline(root);
+
+	// 1. Peg shifting everything right by +1.0 in X.
+	Layer::Handle peg_layer = Layer::create("group");
+	peg_layer->set_description("Hero-P");
+	peg_layer->set_param("canvas", ValueBase(Canvas::create_inline(sub)));
+	Transformation tr;
+	tr.offset = Vector(1.0, 0.0);
+	peg_layer->set_param("transformation", ValueBase(tr));
+	sub->push_back(peg_layer);
+
+	// 2. Drawing "Eye": Switch with frame "1" containing ColorArt (white circle r=1.0) and Overlay (blue circle r=0.3).
+	Canvas::Handle eye_frame_canvas = Canvas::create_inline(sub);
+	eye_frame_canvas->push_back(make_circle_group(eye_frame_canvas, "ColorArt", 1.0, Color(1.0f, 1.0f, 1.0f, 1.0f)));
+	eye_frame_canvas->push_back(make_circle_group(eye_frame_canvas, "LineArt", 0.4, Color(0.0f, 0.0f, 0.0f, 1.0f)));
+	eye_frame_canvas->push_back(make_circle_group(eye_frame_canvas, "Overlay", 0.25, Color(0.0f, 0.0f, 1.0f, 1.0f)));
+	Layer::Handle eye_frame = Layer::create("group");
+	eye_frame->set_description("1");
+	eye_frame->set_param("canvas", ValueBase(eye_frame_canvas));
+
+	Canvas::Handle eye_sw_canvas = Canvas::create_inline(sub);
+	eye_sw_canvas->push_back(eye_frame);
+	Layer::Handle eye_sw = Layer::create("switch");
+	eye_sw->set_description("Eye");
+	eye_sw->set_param("canvas", ValueBase(eye_sw_canvas));
+	eye_sw->set_param("layer_name", ValueBase(String("1")));
+	sub->push_back(eye_sw);
+
+	// 3. Drawing "Lid": giant red circle (r=2.0) that MUST be clipped inside "Eye" by inverted Cutter!
+	Canvas::Handle lid_frame_canvas = Canvas::create_inline(sub);
+	lid_frame_canvas->push_back(make_circle_group(lid_frame_canvas, "ColorArt", 2.0, Color(1.0f, 0.0f, 0.0f, 1.0f)));
+	Layer::Handle lid_frame = Layer::create("group");
+	lid_frame->set_description("1");
+	lid_frame->set_param("canvas", ValueBase(lid_frame_canvas));
+
+	Canvas::Handle lid_sw_canvas = Canvas::create_inline(sub);
+	lid_sw_canvas->push_back(lid_frame);
+	Layer::Handle lid_sw = Layer::create("switch");
+	lid_sw->set_description("Lid");
+	lid_sw->set_param("canvas", ValueBase(lid_sw_canvas));
+	lid_sw->set_param("layer_name", ValueBase(String("1")));
+	sub->push_back(lid_sw);
+
+	// Build Harmony-style DAG:
+	//   Hero-P --(transform)--> Eye, Lid
+	//   Eye (multi-output!) -> Comp port 0 (white base)
+	//   Eye (multi-output!) -> CutLid port 1 (matte!)
+	//   Lid -> CutLid port 0 (oversized red clipped to Eye!) -> Comp port 1
+	//   Eye -> OverlayEye (art=overlay: blue center) -> Comp port 2 (ON TOP of red lid!)
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+
+	auto add_node = [&](const String& id, const String& type) -> LullabyGraphNode& {
+		LullabyGraphNode n;
+		n.id = id;
+		n.type = type;
+		n.name = id;
+		n.layer = id;
+		g.nodes.push_back(n);
+		return g.nodes.back();
+	};
+
+	add_node("Hero-P", "peg");
+	{
+		auto& e = add_node("Eye", "drawing");
+		e.read_line_art = false;
+		e.read_overlay = false; // Base eye shows ColorArt only; Overlay routed on top via OverlayEye!
+	}
+	add_node("Lid", "drawing");
+	{
+		auto& c = add_node("CutLid", "cutter");
+		c.inverted = true;
+	}
+	{
+		auto& ov = add_node("OverlayEye", "art_layer");
+		ov.art = "overlay";
+	}
+	add_node("Comp", "composite");
+	add_node("Display", "display");
+
+	g.links.emplace_back("Hero-P", 0, "Eye", 0, "transform");
+	g.links.emplace_back("Hero-P", 0, "Lid", 0, "transform");
+	g.links.emplace_back("Eye", 0, "Comp", 0, "image");
+	g.links.emplace_back("Lid", 0, "CutLid", 0, "image");
+	g.links.emplace_back("Eye", 0, "CutLid", 1, "image");
+	g.links.emplace_back("CutLid", 0, "Comp", 1, "image");
+	g.links.emplace_back("Eye", 0, "OverlayEye", 0, "image");
+	g.links.emplace_back("OverlayEye", 0, "Comp", 2, "image");
+	g.links.emplace_back("Comp", 0, "Display", 0, "image");
+
+	Layer::Handle graph_layer = Layer::create("lullaby_node_graph");
+	CHECK(graph_layer);
+	graph_layer->set_description("HarmonyScene");
+	graph_layer->set_param("canvas", ValueBase(sub));
+	graph_layer->set_param("graph_xml", ValueBase(g.to_xml()));
+	root->push_back(graph_layer);
+
+	// Render and verify pixels!
+	// Canvas view-box is [-4, 4] x [-2.25, 2.25] at 160x90 => 20 px/unit, center (80, 45).
+	// Peg shifted everything by +1.0 in X => Eye center is at x = 1.0 => pixel (100, 45).
+	Surface s1 = render_canvas_to_surface(root, 160, 90);
+	Surface s2 = render_canvas_to_surface(root, 160, 90);
+
+	// 1. Center of Eye (x=1.0, y=0.0 => px 100, 45): OverlayEye (blue!) must be ON TOP of red Lid!
+	const Color c_center = s1[45][100];
+	CHECK(c_center.get_a() > 0.9f);
+	CHECK(c_center.get_b() > 0.9f);
+	CHECK(c_center.get_r() < 0.1f);
+
+	// 2. Inside Eye (r=0.6 from center => x=1.6, y=0.0 => px 112, 45): Clipped red Lid!
+	const Color c_mid = s1[45][112];
+	CHECK(c_mid.get_a() > 0.9f);
+	CHECK(c_mid.get_r() > 0.9f);
+	CHECK(c_mid.get_g() < 0.1f);
+	CHECK(c_mid.get_b() < 0.1f);
+
+	// 3. Outside Eye (r=1.5 from center => x=2.5, y=0.0 => px 130, 45):
+	//    Oversized Lid (r=2.0) MUST be completely clipped away by CutLid (alpha == 0)!
+	const Color c_out = s1[45][130];
+	CHECK(c_out.get_a() < 0.01f);
+
+	// 4. Determinism: rendering twice yields bit-identical surfaces!
+	for (int y = 0; y < 90; ++y) {
+		for (int x = 0; x < 160; ++x) {
+			CHECK(s1[y][x] == s2[y][x]);
+		}
+	}
+
+	// 5. Save/reload .sif round-trip preserves Layer_LullabyNodeGraph and renders identically!
+	const String tmp_file = "lullaby_node_graph_test.sif";
+	CHECK(save_canvas(FileSystemNative::instance()->get_identifier(tmp_file), root));
+	String errors, warnings;
+	Canvas::Handle loaded = open_canvas_as(FileSystemNative::instance()->get_identifier(tmp_file), tmp_file, errors, warnings);
+	CHECK(loaded);
+	CHECK(errors.empty());
+	Surface s3 = render_canvas_to_surface(loaded, 160, 90);
+	for (int y = 0; y < 90; ++y) {
+		for (int x = 0; x < 160; ++x) {
+			CHECK(s1[y][x] == s3[y][x]);
+		}
+	}
+	std::remove(tmp_file.c_str());
+
+	return 0;
+}
+
+int test_nested_mirrored_peg_transform_order_and_autopatch()
+{
+	Canvas::Handle root = Canvas::create();
+	root->rend_desc().set_w(160);
+	root->rend_desc().set_h(90);
+	root->rend_desc().set_tl(Point(-4.0, 2.25));
+	root->rend_desc().set_br(Point(4.0, -2.25));
+
+	Canvas::Handle sub = Canvas::create_inline(root);
+
+	// Parent Peg: mirror X (-1, 1) and translate +1.0 in X.
+	Canvas::Handle parent_sub = Canvas::create_inline(sub);
+	Layer::Handle parent_peg = Layer::create("group");
+	parent_peg->set_description("Parent-P");
+	parent_peg->set_param("canvas", ValueBase(parent_sub));
+	Transformation ptr;
+	ptr.offset = Vector(1.0, 0.0);
+	ptr.scale = Vector(-1.0, 1.0);
+	parent_peg->set_param("transformation", ValueBase(ptr));
+
+	// Child Peg nested inside Parent-P (verifies recursive index_layers + parent_m * local_m!).
+	Canvas::Handle child_sub = Canvas::create_inline(parent_sub);
+	Layer::Handle child_peg = Layer::create("group");
+	child_peg->set_description("Child-P");
+	child_peg->set_param("canvas", ValueBase(child_sub));
+	Transformation ctr;
+	ctr.offset = Vector(1.0, 0.0);
+	child_peg->set_param("transformation", ValueBase(ctr));
+
+	// Drawing with ColorArt (green r=0.8) and LineArt (black r=0.35) at origin.
+	// Auto-Patch outputs ColorArt minus LineArt -> green ring with transparent hole in center!
+	Layer::Handle color_grp = make_circle_group(sub, "ColorArt", 0.8, Color(0.0f, 1.0f, 0.0f, 1.0f));
+	Layer::Handle line_grp = make_circle_group(sub, "LineArt", 0.35, Color(0.0f, 0.0f, 0.0f, 1.0f));
+	Canvas::Handle dwg_sub = Canvas::create_inline(child_sub);
+	dwg_sub->push_back(line_grp);
+	dwg_sub->push_back(color_grp);
+	Layer::Handle dwg_layer = Layer::create("group");
+	dwg_layer->set_description("Limb");
+	dwg_layer->set_param("canvas", ValueBase(dwg_sub));
+
+	// Nest Child-P and Limb inside Parent-P (Harmony Timeline Peg hierarchy!).
+	child_sub->push_back(dwg_layer);
+	parent_sub->push_back(child_peg);
+	sub->push_back(parent_peg);
+
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+	LullabyGraphNode n_p; n_p.id = "Parent-P"; n_p.type = "peg"; n_p.name = "Parent-P"; n_p.layer = "Parent-P";
+	LullabyGraphNode n_c; n_c.id = "Child-P";  n_c.type = "peg"; n_c.name = "Child-P";  n_c.layer = "Child-P";
+	LullabyGraphNode n_d; n_d.id = "Limb";     n_d.type = "drawing"; n_d.name = "Limb"; n_d.layer = "Limb";
+	LullabyGraphNode n_ap; n_ap.id = "AP";     n_ap.type = "auto_patch"; n_ap.name = "AP";
+	LullabyGraphNode n_disp; n_disp.id = "Display"; n_disp.type = "display"; n_disp.name = "Display";
+	g.nodes = {n_p, n_c, n_d, n_ap, n_disp};
+	g.links = {
+		{"Parent-P", 0, "Child-P", 0, "transform"},
+		{"Child-P",  0, "Limb",    0, "transform"},
+		{"Limb",     0, "AP",      0, "image"},
+		{"AP",       0, "Display", 0, "image"},
+	};
+
+	Layer::Handle ng = Layer::create("lullaby_node_graph");
+	CHECK(ng);
+	ng->set_param("canvas", ValueBase(sub));
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	root->push_back(ng);
+
+	// Parent(offset=+1, scale=-1) * Child(offset=+1) maps (0,0) -> +1 + (-1)*(+1) = (0,0) => px (80, 45).
+	Surface s = render_canvas_to_surface(root, 160, 90);
+	// Center of Auto-Patch at (0,0) => px (80, 45) MUST be punched transparent by LineArt!
+	CHECK(s[45][80].get_a() < 0.01f);
+	// Ring at r=0.55 => x=0.55 => px (91, 45) MUST be opaque green!
+	CHECK(s[45][91].get_a() > 0.9f);
+	CHECK(s[45][91].get_g() > 0.9f);
+	CHECK(s[45][91].get_r() < 0.1f);
+	// Wrong order (local * parent) would have landed at x=2.0 => px (120, 45); MUST be transparent!
+	CHECK(s[45][120].get_a() < 0.01f);
+
+	return 0;
+}
+
+} // anonymous namespace
+
+int main(int /*argc*/, const char* argv[])
+{
+#ifdef _WIN32
+	const std::string root_path = synfig::filesystem::Path::absolute_path(std::string(argv[0]) + "/../../");
+#else
+	const std::string root_path = synfig::filesystem::Path::absolute_path(std::string(argv[0]) + "/../../../");
+#endif
+	synfig::Main synfig_main(root_path);
+
+	if (test_graph_xml_roundtrip_and_cycle_detection() != 0)
+		return 1;
+	if (test_cobra_dag_cutter_multioutput_autopatch_and_peg() != 0)
+		return 1;
+	if (test_nested_mirrored_peg_transform_order_and_autopatch() != 0)
+		return 1;
+
+	std::cout << "test_lullaby_node_graph: ALL PASSED" << std::endl;
+	return 0;
+}

@@ -3174,6 +3174,32 @@ CanvasView::import_file()
 	if(App::dialog_open_file(_("Please select files"), filenames, IMAGE_DIR_PREFERENCE))
 	{
 		for(const filesystem::Path& filename : filenames){
+		// If this file is handled by a plugin importer (e.g. Harmony .xstage) rather than a
+		// native image/audio/canvas import, dispatch directly to App::open_from_plugin.
+		{
+			std::string ext = filename.extension().u8string();
+			std::string ext_lower = ext;
+			std::transform(ext_lower.begin(), ext_lower.end(), ext_lower.begin(), ::tolower);
+			bool has_plugin_importer = false;
+			for (const auto& imp : App::plugin_manager.importers()) {
+				if (imp.has_extension(ext)) {
+					has_plugin_importer = true;
+					break;
+				}
+			}
+			if (has_plugin_importer
+				&& ext_lower != ".wav" && ext_lower != ".ogg" && ext_lower != ".mp3" && ext_lower != ".flac"
+				&& ext_lower != ".png" && ext_lower != ".jpg" && ext_lower != ".jpeg" && ext_lower != ".bmp"
+				&& ext_lower != ".svg" && ext_lower != ".sif" && ext_lower != ".sifz" && ext_lower != ".sfg")
+			{
+				std::string importer_id;
+				if (App::dialog_select_importer(filename, importer_id) && !importer_id.empty()) {
+					App::open_from_plugin(filename, importer_id);
+					continue;
+				}
+			}
+		}
+
 		// Don't let user import a file to itself
 		// Check if it's the same file of this canvas
 		{

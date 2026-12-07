@@ -2543,6 +2543,17 @@ App::dialog_open_file_ext(const std::string& title, std::vector<synfig::filesyst
 	filesystem::Path filename = filenames.empty() ? filesystem::Path() : *filenames.begin();
 
 	auto dialog = create_dialog_open_file(title, filename, prev_path, {filter_supported, filter_synfig, filter_image, filter_image_list, filter_audio, filter_video, filter_lipsync, filter_any});
+	for ( const ImportExport& exp : plugin_manager.importers() )
+	{
+		Glib::RefPtr<Gtk::FileFilter> filter = Gtk::FileFilter::create();
+		filter->set_name(exp.description.get());
+		for ( const std::string& extension : exp.extensions )
+		{
+			filter->add_pattern("*" + extension);
+			filter_supported->add_pattern("*" + extension);
+		}
+		dialog->add_filter(filter);
+	}
 	static_cast<Gtk::Button*>(dialog->get_widget_for_response(Gtk::RESPONSE_ACCEPT))->set_label(_("Import"));
 	dialog->set_select_multiple(allow_multiple_selection);
 	dialog->set_extra_widget(*scale_imported_box());
