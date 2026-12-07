@@ -20,14 +20,14 @@ packaging/linux/build-appimage.sh build Lullaby-linux-x86_64.AppImage
 
 The AppImage runs on distributions with a glibc at least as new as Ubuntu 24.04's.
 
-## Windows (MSYS2, MINGW64 shell)
+## Windows (MSYS2, UCRT64 shell)
 
 ```sh
-./1-setup-windows-msys2.sh         # also compiles MLT into /opt, once
+./1-setup-windows-msys2.sh         # also compiles libxml++ and MLT, once
 ./2-build-cmake.sh
 ```
 
-Installer (needs `mingw-w64-x86_64-nsis`), from the build folder:
+Installer (needs `mingw-w64-ucrt-x86_64-nsis`), from the build folder:
 
 ```sh
 cpack -G NSIS -D CPACK_PRE_BUILD_SCRIPTS="$(cygpath -m ../packaging/windows/collect-deps.cmake)"

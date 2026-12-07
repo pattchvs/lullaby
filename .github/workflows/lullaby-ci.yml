@@ -62,13 +62,13 @@ jobs:
       - uses: msys2/setup-msys2@v2
         id: msys2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: git wget mingw-w64-x86_64-nsis
+          install: git wget mingw-w64-ucrt-x86_64-nsis
       - uses: actions/cache@v4
         with:
           path: ${{ steps.msys2.outputs.msys2-location }}/opt/mlt-7.28.0
-          key: mlt-windows-7.28.0
+          key: mlt-windows-ucrt64-7.28.0
       - uses: actions/cache@v4
         with:
           path: .ccache
