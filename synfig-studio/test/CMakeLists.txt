@@ -19,9 +19,14 @@ target_link_libraries(test_app_settings_import PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_settings_import PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_settings_import COMMAND test_app_settings_import)
 
+add_executable(test_app_xsheet app_xsheet.cpp)
+target_link_libraries(test_app_xsheet PRIVATE synfigapp libsynfig)
+target_include_directories(test_app_xsheet PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_app_xsheet COMMAND test_app_xsheet)
+
 if (NOT WIN32)
 set_target_properties(
-        test_app_layerduplicate test_app_createik test_app_settings_import test_smach
+        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_smach
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )
