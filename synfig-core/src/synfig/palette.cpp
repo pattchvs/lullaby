@@ -354,7 +354,7 @@ Palette::load_from_file(const synfig::filesystem::Path& filename)
 		getline(*file, line);
 
 		if(line!=PALETTE_SYNFIG_FILE_COOKIE)
-			throw strprintf(_("%s does not appear to be a valid %s palette file"), filename.u8_str(), "Synfig");
+			throw strprintf(_("%s does not appear to be a valid %s palette file"), filename.u8_str(), LULLABY_PRODUCT_NAME);
 
 		getline(*file, ret.name_);
 

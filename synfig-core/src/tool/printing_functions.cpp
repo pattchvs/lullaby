@@ -49,7 +49,7 @@ using namespace synfig;
 
 void print_usage()
 {
-	std::cout << "Synfig " << VERSION << std::endl
+	std::cout << LULLABY_PRODUCT_NAME " " << VERSION << std::endl
 			  << "Usage: " << SynfigToolGeneralOptions::instance()->get_binary_path()
 			  << " [options] ([sif file] [specific options])" << std::endl;
 }

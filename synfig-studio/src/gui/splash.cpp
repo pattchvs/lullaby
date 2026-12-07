@@ -36,6 +36,9 @@
 
 #include "splash.h"
 
+// Defines VERSION
+#include <autorevision.h>
+
 #include <string>
 
 #include <gtkmm/fixed.h>
@@ -195,7 +198,7 @@ Splash::Splash():
   	frame->add(*fixed);
 
 	// Set up the parameters for this pop-up window
-	set_title("Synfig Studio " VERSION);
+	set_title(LULLABY_PRODUCT_NAME " " VERSION);
 	set_modal(false);
 	property_window_position().set_value(Gtk::WIN_POS_CENTER);
 	set_resizable(false);

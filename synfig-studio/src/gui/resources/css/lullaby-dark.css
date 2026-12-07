@@ -1,0 +1,10 @@
+/* Lullaby dark theme: the brand ink color, darkened. */
+@import url("lullaby.css");
+
+@define-color lullaby_bg #1A3038;
+@define-color lullaby_panel #14262C;
+@define-color lullaby_control #24424B;
+@define-color lullaby_hover #2E525D;
+@define-color lullaby_border #0E1C21;
+@define-color lullaby_text #FFF7EE;
+@define-color lullaby_dim #B4C6CB;

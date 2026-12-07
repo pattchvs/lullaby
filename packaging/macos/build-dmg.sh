@@ -11,17 +11,23 @@ output=$2
 brew_prefix=$(brew --prefix)
 
 stage=$build_dir/dmg
-app=$stage/SynfigStudio.app
+app=$stage/Lullaby.app
 res=$app/Contents/Resources
 rm -rf "$stage"
 mkdir -p "$app/Contents/MacOS" "$res/bin" "$res/lib" "$res/share" "$res/etc"
 
 cmake --install "$build_dir" --prefix "$res" >/dev/null
 
-cp "$here/launcher.sh" "$app/Contents/MacOS/SynfigStudio"
-chmod +x "$app/Contents/MacOS/SynfigStudio"
+cp "$here/launcher.sh" "$app/Contents/MacOS/Lullaby"
+chmod +x "$app/Contents/MacOS/Lullaby"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
-cp "$repo"/autobuild/osx/app-template/Contents/Resources/*.icns "$res/"
+iconset=$build_dir/Lullaby.iconset
+mkdir -p "$iconset"
+for size in 16 32 128 256 512; do
+	cp "$repo/synfig-studio/images/lullaby/icon-$size.png" "$iconset/icon_${size}x${size}.png"
+	cp "$repo/synfig-studio/images/lullaby/icon-$((size * 2)).png" "$iconset/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns -o "$res/Lullaby.icns" "$iconset"
 
 # Programs and plugins that dependency scanning cannot discover on its own.
 for tool in ffmpeg ffprobe gdk-pixbuf-query-loaders; do

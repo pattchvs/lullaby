@@ -1,0 +1,10 @@
+/* Lullaby light theme. Colors from brand/BRAND.md. */
+@import url("lullaby.css");
+
+@define-color lullaby_bg #FFF7EE;
+@define-color lullaby_panel #FFFFFF;
+@define-color lullaby_control #FFFFFF;
+@define-color lullaby_hover #F8ECDF;
+@define-color lullaby_border #E0D0BE;
+@define-color lullaby_text #1F3A42;
+@define-color lullaby_dim #4A5F66;

@@ -812,28 +812,24 @@ void DockManager::set_dock_area_visibility(bool visible, DockBook* source)
 void
 DockManager::update_window_titles()
 {
-	// build maps
-	typedef std::map< CanvasView::ActivationIndex, CanvasView* > CanvasViewMap;
-	typedef std::map< Glib::RefPtr<Gdk::Window>, std::string > TitleMap;
-	CanvasViewMap canvas_view_map;
-	TitleMap title_map;
-	for (std::list<Dockable*>::iterator i = dockable_list_.begin(); i != dockable_list_.end(); ++i) {
-		if ((*i)->get_parent_window())
-		{
-			title_map[(*i)->get_parent_window()] = (*i)->get_parent_window() == App::main_window->get_window()
-			                                     ? _("Synfig Studio") : _("Dock Panel");
-			CanvasView *canvas_view = dynamic_cast<CanvasView*>(*i);
-			if (canvas_view)
-				canvas_view_map[canvas_view->get_activation_index()] = canvas_view;
-		}
+	// The Gdk window around a dockable is not always the one that has the title,
+	// so look for the real top-level window.
+	std::map<Gtk::Window*, std::string> titles;
+	std::map<CanvasView::ActivationIndex, CanvasView*> canvas_views;
+	for (Dockable* dockable : dockable_list_) {
+		Gtk::Window* window = dynamic_cast<Gtk::Window*>(dockable->get_toplevel());
+		if (!window)
+			continue;
+		titles[window] = window == App::main_window ? _("Synfig Studio") : _("Dock Panel");
+		if (CanvasView* canvas_view = dynamic_cast<CanvasView*>(dockable))
+			canvas_views[canvas_view->get_activation_index()] = canvas_view;
 	}
 
-	// prepare titles
-	for (CanvasViewMap::iterator i = canvas_view_map.begin(); i != canvas_view_map.end(); ++i)
-		title_map[ i->second->get_parent_window() ] =
-			i->second->get_local_name() + " - " + _("Synfig Studio");
+	// The canvas activated last names its window
+	for (const auto& item : canvas_views)
+		titles[dynamic_cast<Gtk::Window*>(item.second->get_toplevel())] =
+			item.second->get_local_name() + " - " + _("Synfig Studio");
 
-	// set titles
-	for (TitleMap::iterator i = title_map.begin(); i != title_map.end(); ++i)
-		i->first->set_title(i->second);
+	for (const auto& item : titles)
+		item.first->set_title(item.second);
 }

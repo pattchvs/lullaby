@@ -7,8 +7,8 @@ stage=$(cygpath -u "$1")
 # CPack is a native program, so it passes MINGW_PREFIX on as D:/..., while ldd
 # prints /ucrt64/...
 MINGW_PREFIX=$(cygpath -u "$MINGW_PREFIX")
-synfig=$(find "$stage" -name synfig.exe -print -quit)
-bin=$(dirname "$synfig")
+lullaby=$(find "$stage" -name lullaby.exe -print -quit)
+bin=$(dirname "$lullaby")
 
 echo "Staged install: $stage (bin: $bin, prefix: $MINGW_PREFIX)"
 cp "$MINGW_PREFIX/bin/ffmpeg.exe" "$MINGW_PREFIX/bin/ffprobe.exe" "$bin/"

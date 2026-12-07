@@ -284,7 +284,7 @@ Mandelbrot::get_param_vocab()const
 
 	ret.push_back(ParamDesc("broken_gradient")
 		.set_local_name(_("Broken Gradient"))
-		.set_description(_("Support wrong implementation of gradient in Synfig versions from 1.3.11 to 1.5.5"))
+		.set_description(_("Support wrong implementation of gradient in versions from 1.3.11 to 1.5.5"))
 		.hidden()
 	);
 

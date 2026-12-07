@@ -105,7 +105,16 @@ public:
 	static sigc::signal<void>& signal_gradient_changed();
 	static sigc::signal<void>& signal_bline_width_changed();
 	
+	//! Lullaby's own settings folder. LULLABY_USER_SETTINGS overrides it.
 	static synfig::filesystem::Path get_user_app_directory();
+
+	//! Settings folder of a Synfig Studio installed on the same computer (may not exist)
+	static synfig::filesystem::Path get_synfig_app_directory();
+
+	//! Copies preferences and plugins from a Synfig settings folder.
+	//! Never changes \a from and never overwrites files in \a to.
+	//! \return false if anything could not be copied
+	static bool import_synfig_settings(const synfig::filesystem::Path& from, const synfig::filesystem::Path& to);
 
 }; // END of class Main
 

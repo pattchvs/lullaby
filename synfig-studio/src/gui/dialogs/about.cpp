@@ -39,6 +39,7 @@
 
 #include <ctime>
 
+#include <glibmm/fileutils.h>
 #include <gtkmm/image.h>
 
 #include <gui/app.h>
@@ -57,8 +58,16 @@ using namespace studio;
 
 /* === M A C R O S ========================================================= */
 
+// This dialog credits Synfig, so its texts must keep that name
+#undef _
+#ifdef ENABLE_NLS
+#define _(x) gettext(x)
+#else
+#define _(x) (x)
+#endif
+
 #ifndef PACKAGE_NAME
-#define  PACKAGE_NAME "Synfig Studio"
+#define  PACKAGE_NAME LULLABY_PRODUCT_NAME
 #endif
 
 #ifndef VERSION
@@ -81,28 +90,17 @@ About::About()
 	set_modal(true);
 	set_program_name(PACKAGE_NAME);
 	set_version(VERSION);
-	set_comments(_("2D vector animation studio"));
+	set_comments(Glib::ustring(_("2D vector animation studio")) + "\n" + _("Based on Synfig Studio. GPL-3.0 license."));
 
 	set_website("https://synfig.org/");
 	set_website_label(_("Visit the Synfig website"));
 
 	set_copyright(_("Copyright (c) 2001-2026\nSynfig developers & contributors"));
-	Glib::ustring license =
-		"This program is free software; you can redistribute it and/or modify "
-		"it under the terms of the GNU General Public License as published by "
-		"the Free Software Foundation; either version 2 of the License, or "
-		"(at your option) any later version.\n\n"
-
-		"This program is distributed in the hope that it will be useful, "
-		"but WITHOUT ANY WARRANTY; without even the implied warranty of "
-		"MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the "
-		"GNU General Public License for more details.\n\n"
-
-		"You should have received a copy of the GNU General Public License along "
-		"with this program; if not, write to the Free Software Foundation, Inc., "
-		"51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or visit: http://www.gnu.org/";
-	set_license(license);
-	set_wrap_license(true);
+	try {
+		set_license(Glib::file_get_contents(ResourceHelper::get_synfig_data_path() + "/LICENSE"));
+	} catch (const Glib::Error&) {
+		set_license_type(Gtk::LICENSE_GPL_3_0);
+	}
 
 	std::vector<Glib::ustring> authors = {
 		{_("Original developers:")},

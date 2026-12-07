@@ -8029,3 +8029,28 @@ msgstr "_Finalizar tempo"
 #: ../src/gui/resources/ui/preview_options.glade.h:10
 msgid "<b>Time settings</b>"
 msgstr "<b>Definições de tempo</b>"
+
+# Lullaby texts
+msgid "Import your Synfig Studio settings?"
+msgstr "Importar suas configurações do Synfig Studio?"
+
+msgid "Lullaby can copy your preferences and plugins from Synfig Studio. Synfig Studio itself is not changed."
+msgstr "O Lullaby pode copiar suas preferências e plugins do Synfig Studio. Nada muda no Synfig Studio."
+
+msgid "Start Fresh"
+msgstr "Começar do zero"
+
+msgid "Some Synfig Studio settings could not be imported."
+msgstr "Algumas configurações do Synfig Studio não puderam ser importadas."
+
+msgid "Based on Synfig Studio. GPL-3.0 license."
+msgstr "Baseado no Synfig Studio. Licença GPL-3.0."
+
+msgid "Lullaby - Pasting layers"
+msgstr "Lullaby - Colando camadas"
+
+msgid "_About Lullaby"
+msgstr "_Sobre o Lullaby"
+
+msgid "This copy of Synfig Studio was compiled against a different version of libsynfig than what is currently installed. Synfig Studio will now abort. Try installing it again."
+msgstr "Esta cópia do Synfig Studio foi compilada com uma versão da libsynfig diferente da que está instalada. O Synfig Studio será encerrado. Tente instalar de novo."

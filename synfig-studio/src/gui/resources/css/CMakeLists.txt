@@ -3,6 +3,9 @@ set(CSS_FILES
 	synfig_dialog.css
 	synfig.css
 	synfig.mac.css
+	lullaby.css
+	lullaby-light.css
+	lullaby-dark.css
 )
 
 foreach(CSS_FILE ${CSS_FILES})

@@ -27,9 +27,9 @@ wget -q -O "$work/linuxdeploy-plugin-gtk.sh" \
 	"https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/$GTK_PLUGIN_COMMIT/linuxdeploy-plugin-gtk.sh"
 chmod +x "$work"/linuxdeploy*
 
-desktop=$appdir/usr/share/applications/org.synfig.SynfigStudio.desktop
+desktop=$appdir/usr/share/applications/io.github.pattchvs.Lullaby.desktop
 # CMake writes an absolute icon path; appimagetool needs the icon name.
-sed -i 's/^Icon=.*/Icon=org.synfig.SynfigStudio/' "$desktop"
+sed -i 's/^Icon=.*/Icon=io.github.pattchvs.Lullaby/' "$desktop"
 
 # Libraries loaded at runtime, which dependency scanning cannot see.
 # MLT: only the modules sound playback and import need (the rest pull in Qt etc.).
@@ -51,6 +51,8 @@ cp -L "$libdir/libjack.so.0" "$appdir/usr/optional/"
 
 mkdir -p "$appdir/apprun-hooks"
 cat > "$appdir/apprun-hooks/lullaby.sh" <<HOOK
+# Set by the GTK hook; it would override the light/dark preference.
+unset GTK_THEME
 export PATH="\$APPDIR/usr/bin:\$PATH"
 export SYNFIG_ROOT="\$APPDIR/usr"
 export SYNFIG_MODULE_LIST="\$APPDIR/usr/etc/synfig_modules.cfg"
@@ -76,12 +78,12 @@ export LDAI_OUTPUT=$output
 cd "$work"
 ./linuxdeploy-x86_64.AppImage \
 	--appdir "$appdir" \
-	--executable "$appdir/usr/bin/synfigstudio" \
-	--executable "$appdir/usr/bin/synfig" \
+	--executable "$appdir/usr/bin/lullaby" \
+	--executable "$appdir/usr/bin/lullaby-render" \
 	--executable /usr/bin/ffmpeg \
 	--executable /usr/bin/ffprobe \
 	"${deploy_only[@]}" \
 	--desktop-file "$desktop" \
-	--icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/org.synfig.SynfigStudio.svg" \
+	--icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/io.github.pattchvs.Lullaby.svg" \
 	--plugin gtk \
 	--output appimage
