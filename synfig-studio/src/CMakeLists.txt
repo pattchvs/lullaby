@@ -26,6 +26,10 @@ pkg_search_module(MLT IMPORTED_TARGET mlt++-7 mlt++) # required for widget_sound
 # Prefer the toolchain Python on PATH (Homebrew on macOS, MSYS2 UCRT64 on Windows, system Python on Linux).
 set(Python3_FIND_STRATEGY LOCATION)
 set(Python3_FIND_FRAMEWORK LAST)
+set(Python3_FIND_REGISTRY NEVER)
+if(MINGW AND DEFINED ENV{MINGW_PREFIX})
+	set(Python3_ROOT_DIR "$ENV{MINGW_PREFIX}")
+endif()
 find_package(Python3 COMPONENTS Interpreter Development.Embed REQUIRED)
 
 if(FONTCONFIG_FOUND)

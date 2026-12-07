@@ -22,6 +22,11 @@ target_sources(synfigapp
 )
 
 target_link_libraries(synfigapp PUBLIC libsynfig Python3::Python)
+if(MINGW)
+    # PyMODINIT_FUNC adds __declspec(dllexport) to PyInit_lullaby, which disables
+    # MinGW's implicit export-all behavior unless requested explicitly.
+    target_link_options(synfigapp PRIVATE "-Wl,--export-all-symbols")
+endif()
 
 include(actions/CMakeLists.txt)
 include(vectorizer/CMakeLists.txt)
