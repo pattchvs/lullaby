@@ -75,6 +75,7 @@ struct PluginScript
 	PluginStream stderr_behaviour = PluginStream::Message;
 	std::string interpreter;
 	std::string script;
+	std::string live_script;
 	std::string working_directory;
 
 	// Behavior
@@ -152,6 +153,9 @@ public:
 
 	bool run(const PluginScript& script, std::vector<std::string> args, const std::unordered_map<std::string,std::string>& view_state) const;
 	bool run(const std::string& script_id, const std::vector<std::string>& args, const std::unordered_map<std::string,std::string>& view_state = {}) const;
+
+	bool is_live(const std::string& script_id) const;
+	bool run_live(const std::string& script_id) const;
 
 	const std::vector<Plugin>& plugins() const { return plugins_; };
 

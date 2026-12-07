@@ -23,6 +23,11 @@ pkg_check_modules(FONTCONFIG IMPORTED_TARGET fontconfig) # for FontConfig
 pkg_check_modules(JACK IMPORTED_TARGET jack)
 pkg_search_module(MLT IMPORTED_TARGET mlt++-7 mlt++) # required for widget_soundwave
 
+# Prefer the toolchain Python on PATH (Homebrew on macOS, MSYS2 UCRT64 on Windows, system Python on Linux).
+set(Python3_FIND_STRATEGY LOCATION)
+set(Python3_FIND_FRAMEWORK LAST)
+find_package(Python3 COMPONENTS Interpreter Development.Embed REQUIRED)
+
 if(FONTCONFIG_FOUND)
 	add_definitions(-DWITH_FONTCONFIG)
 endif()

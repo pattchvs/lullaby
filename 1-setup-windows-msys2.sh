@@ -45,6 +45,7 @@ $MINGW_PACKAGE_PREFIX-mlt \
 $MINGW_PACKAGE_PREFIX-ninja \
 $MINGW_PACKAGE_PREFIX-openexr \
 $MINGW_PACKAGE_PREFIX-pkgconf \
+$MINGW_PACKAGE_PREFIX-python \
 $MINGW_PACKAGE_PREFIX-SDL2
 
 bash "${SCRIPT_DIR}/autobuild/msys2/build_libxmlpp.sh"

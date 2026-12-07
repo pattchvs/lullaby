@@ -62,6 +62,21 @@ cp -RL "$brew_prefix/share/icons/Adwaita" "$res/share/icons/"
 mkdir -p "$res/share/icons/hicolor"
 cp -L "$brew_prefix/share/icons/hicolor/index.theme" "$res/share/icons/hicolor/"
 
+# Bundle Homebrew Python stdlib for the embedded interpreter (T2.4).
+pybin="$brew_prefix/bin/python3"
+[ -x "$pybin" ] || pybin=python3
+pyver=$("$pybin" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+pystdlib=$("$pybin" -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+pyplatlib=$("$pybin" -c 'import sysconfig; print(sysconfig.get_path("platstdlib"))')
+mkdir -p "$res/lib/python$pyver"
+cp -RL "$pystdlib/." "$res/lib/python$pyver/"
+if [ "$pyplatlib" != "$pystdlib" ] && [ -d "$pyplatlib" ]; then
+	cp -RL "$pyplatlib/." "$res/lib/python$pyver/"
+fi
+rm -rf "$res/lib/python$pyver"/{test,tests,idlelib,tkinter,turtledemo,ensurepip,venv,site-packages}
+rm -f "$res/lib/python$pyver/lib-dynload"/_tkinter*.so
+find "$res/lib/python$pyver" -type d -name "__pycache__" -exec rm -rf {} +
+
 python3 "$here/bundle.py" "$res" "$brew_prefix"
 codesign --force --sign - "$app"
 

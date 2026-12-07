@@ -5,6 +5,8 @@ CACHE="$HOME/Library/Caches/Lullaby"
 mkdir -p "$CACHE"
 
 export PATH="$RES/bin:$PATH"
+export PYTHONHOME="$RES"
+export PYTHONDONTWRITEBYTECODE=1
 export SYNFIG_ROOT="$RES"
 export SYNFIG_MODULE_LIST="$RES/etc/synfig_modules.cfg"
 export XDG_DATA_DIRS="$RES/share"

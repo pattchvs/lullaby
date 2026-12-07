@@ -13,6 +13,20 @@ bin=$(dirname "$lullaby")
 echo "Staged install: $stage (bin: $bin, prefix: $MINGW_PREFIX)"
 cp "$MINGW_PREFIX/bin/ffmpeg.exe" "$MINGW_PREFIX/bin/ffprobe.exe" "$bin/"
 
+# Bundle MSYS2 Python stdlib for the embedded interpreter (T2.4).
+if [ -x "$MINGW_PREFIX/bin/python3.exe" ]; then
+	pyver=$("$MINGW_PREFIX/bin/python3.exe" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+	pystdlib="$MINGW_PREFIX/lib/python$pyver"
+	if [ -d "$pystdlib" ]; then
+		dest_py="$(dirname "$bin")/lib/python$pyver"
+		mkdir -p "$dest_py"
+		cp -a "$pystdlib/." "$dest_py/"
+		rm -rf "$dest_py"/{test,tests,idlelib,tkinter,turtledemo,ensurepip,venv,site-packages}
+		rm -f "$dest_py/lib-dynload"/_tkinter*.pyd
+		find "$dest_py" -type d -name "__pycache__" -exec rm -rf {} +
+	fi
+fi
+
 # ldd already reports indirect dependencies, so one pass over everything is enough.
 export PATH="$bin:$MINGW_PREFIX/bin:$PATH"
 # It fails on some files; that must not abort the whole packaging.
