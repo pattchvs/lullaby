@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Link Palette…</name>
+  <name lang="pt_BR">Vincular paleta…</name>
+  <exec selected_layers="optional">palette_link.py</exec>
+</plugin>

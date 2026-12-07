@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Swap Palette…</name>
+  <name lang="pt_BR">Trocar paleta…</name>
+  <exec>palette_swap.py</exec>
+</plugin>

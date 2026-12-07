@@ -15,3 +15,8 @@ def smoke_scene():
 @pytest.fixture
 def rig_scene():
     return SCENES / "rig.sif"
+
+
+@pytest.fixture
+def palette_scene():
+    return SCENES / "palette.sif"

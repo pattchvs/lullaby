@@ -99,6 +99,16 @@ scene.free_name("Dark skin")            # "Dark_skin"; names cannot have spaces
 
 `set_waypoint` on a linked parameter animates the exported value. `set` breaks the link.
 
+## Palettes
+
+```python
+from lullaby_sif import link_palette, load_palette, swap_palette
+
+day = load_palette("hero_day.gpl")      # .gpl (GIMP) or .spal (Lullaby / Synfig)
+link_palette(scene, day, tolerance=0.02, prefix="Hero")
+swap_palette(scene, load_palette("hero_night.gpl"), prefix="Hero")
+```
+
 ## Converters
 
 Each input takes a plain value, another converter, an animation or a `Ref`.

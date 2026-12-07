@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<canvas version="1.2" width="320" height="180" xres="2834.645669" yres="2834.645669" view-box="-4.000000 2.250000 4.000000 -2.250000" antialias="1" fps="24.000" begin-time="0f" end-time="23f" bgcolor="0.000000 0.000000 0.000000 0.000000">
+  <name>Palette test scene</name>
+  <layer type="solid_color" active="true" version="0.1" desc="Sky">
+    <param name="color">
+      <color><r>0.450980</r><g>0.654902</g><b>0.701961</b><a>1.000000</a></color>
+    </param>
+  </layer>
+  <layer type="group" active="true" version="0.3" desc="Character">
+    <param name="canvas">
+      <canvas>
+        <layer type="region" active="true" version="0.1" desc="Body Fill">
+          <param name="color">
+            <color><r>0.898039</r><g>0.588235</g><b>0.768627</b><a>1.000000</a></color>
+          </param>
+          <param name="bline">
+            <bline type="bline_point" loop="true">
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>-1.5000000000</x><y>-1.0000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>1.5000000000</x><y>-1.0000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>0.0000000000</x><y>1.2000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+            </bline>
+          </param>
+        </layer>
+        <layer type="outline" active="true" version="0.2" desc="Body Line">
+          <param name="color">
+            <color><r>0.121569</r><g>0.227451</g><b>0.258824</b><a>1.000000</a></color>
+          </param>
+          <param name="width">
+            <real value="0.1200000000"/>
+          </param>
+          <param name="bline">
+            <bline type="bline_point" loop="true">
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>-1.5000000000</x><y>-1.0000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>1.5000000000</x><y>-1.0000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+              <entry>
+                <bline_point>
+                  <vertex><vector><x>0.0000000000</x><y>1.2000000000</y></vector></vertex>
+                  <t1><vector><x>0.0000000000</x><y>0.0000000000</y></vector></t1>
+                  <width><real value="1.0000000000"/></width>
+                  <origin><real value="0.5000000000"/></origin>
+                </bline_point>
+              </entry>
+            </bline>
+          </param>
+        </layer>
+        <layer type="circle" active="true" version="0.2" desc="Cheek">
+          <param name="color">
+            <color><r>0.905882</r><g>0.584314</g><b>0.764706</b><a>1.000000</a></color>
+          </param>
+          <param name="radius">
+            <real value="0.4000000000"/>
+          </param>
+          <param name="origin">
+            <vector><x>0.0000000000</x><y>0.0000000000</y></vector>
+          </param>
+        </layer>
+        <layer type="circle" active="true" version="0.2" desc="Shadow">
+          <param name="color">
+            <color><r>0.121569</r><g>0.227451</g><b>0.258824</b><a>0.500000</a></color>
+          </param>
+          <param name="radius">
+            <real value="0.3000000000"/>
+          </param>
+          <param name="origin">
+            <vector><x>0.5000000000</x><y>-0.5000000000</y></vector>
+          </param>
+        </layer>
+        <layer type="circle" active="true" version="0.2" desc="Accent">
+          <param name="color">
+            <color><r>1.000000</r><g>0.968627</g><b>0.933333</b><a>1.000000</a></color>
+          </param>
+          <param name="radius">
+            <real value="0.2000000000"/>
+          </param>
+          <param name="origin">
+            <vector><x>-0.5000000000</x><y>0.4000000000</y></vector>
+          </param>
+        </layer>
+      </canvas>
+    </param>
+  </layer>
+</canvas>
