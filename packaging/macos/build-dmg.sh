@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Build the (unsigned) macOS .dmg from a finished CMake build tree.
+#
+# Usage: packaging/macos/build-dmg.sh <build-dir> <output-file>
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+build_dir=$(cd "$1" && pwd)
+output=$2
+brew_prefix=$(brew --prefix)
+
+stage=$build_dir/dmg
+app=$stage/SynfigStudio.app
+res=$app/Contents/Resources
+rm -rf "$stage"
+mkdir -p "$app/Contents/MacOS" "$res/bin" "$res/lib" "$res/share" "$res/etc"
+
+cmake --install "$build_dir" --prefix "$res" >/dev/null
+
+cp "$here/launcher.sh" "$app/Contents/MacOS/SynfigStudio"
+chmod +x "$app/Contents/MacOS/SynfigStudio"
+cp "$here/Info.plist" "$app/Contents/Info.plist"
+cp "$repo"/autobuild/osx/app-template/Contents/Resources/*.icns "$res/"
+
+# Programs and plugins that dependency scanning cannot discover on its own.
+for tool in ffmpeg ffprobe gdk-pixbuf-query-loaders; do
+	cp -L "$brew_prefix/bin/$tool" "$res/bin/"
+done
+
+mkdir -p "$res/lib/pixbuf-loaders"
+for loader in "$brew_prefix"/lib/gdk-pixbuf-2.0/*/loaders/*.so; do
+	cp -L "$loader" "$res/lib/pixbuf-loaders/"
+done
+
+mlt=$(brew --prefix mlt)
+mkdir -p "$res/lib/mlt"
+for module in core avformat sdl2 xml resample; do
+	cp -L "$mlt"/lib/mlt*/libmlt$module.* "$res/lib/mlt/"
+done
+cp -RL "$mlt"/share/mlt* "$res/share/mlt"
+# Homebrew's SDL2 is sdl2-compat, which loads libSDL3.dylib at startup from its own folder
+# and shows a blocking error dialog when it is missing.
+cp -L "$(brew --prefix sdl3)/lib/libSDL3.dylib" "$res/lib/libSDL3.dylib"
+
+magick=$(brew --prefix imagemagick)
+mkdir -p "$res/lib/magick-coders" "$res/etc/ImageMagick"
+find -L "$magick/lib/ImageMagick" -path '*/coders/*' -type f -exec cp {} "$res/lib/magick-coders/" \;
+find -L "$magick/etc" "$magick/share" "$magick/lib" -name '*.xml' -exec cp {} "$res/etc/ImageMagick/" \;
+
+cp -RL "$brew_prefix/etc/fonts" "$res/etc/"
+mkdir -p "$res/share/glib-2.0/schemas" "$res/share/icons"
+cp "$brew_prefix/share/glib-2.0/schemas/gschemas.compiled" "$res/share/glib-2.0/schemas/"
+cp -RL "$brew_prefix/share/icons/Adwaita" "$res/share/icons/"
+# Merge with the application icons installed by CMake.
+mkdir -p "$res/share/icons/hicolor"
+cp -L "$brew_prefix/share/icons/hicolor/index.theme" "$res/share/icons/hicolor/"
+
+python3 "$here/bundle.py" "$res" "$brew_prefix"
+codesign --force --sign - "$app"
+
+ln -s /Applications "$stage/Applications"
+rm -f "$output"
+hdiutil create -quiet -volname Lullaby -srcfolder "$stage" -format UDZO "$output"

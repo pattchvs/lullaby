@@ -1,0 +1,220 @@
+name: Lullaby CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_ARGS: >-
+    -GNinja -DENABLE_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+
+jobs:
+  linux:
+    name: Linux build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
+      - name: Install dependencies
+        run: ./1-setup-linux-native.sh
+      - name: Build and test
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          cmake -S . -B build $CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.sha }}
+      - name: Package
+        run: |
+          sudo apt-get install -y ffmpeg
+          packaging/linux/build-appimage.sh build Lullaby-linux-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lullaby-linux
+          path: Lullaby-linux-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows build
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: bash
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git wget mingw-w64-ucrt-x86_64-nsis
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}
+          restore-keys: ccache-windows-
+      - name: Install dependencies
+        run: ./1-setup-windows-msys2.sh
+      - name: Build and test
+        run: |
+          export CCACHE_DIR="$(cygpath -u "$GITHUB_WORKSPACE")/.ccache"
+          cmake -S . -B build $CMAKE_ARGS
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}
+      - name: Package
+        run: |
+          cd build
+          cpack -G NSIS -D CPACK_PRE_BUILD_SCRIPTS="$(cygpath -m "$GITHUB_WORKSPACE/packaging/windows/collect-deps.cmake")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lullaby-windows
+          path: build/*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS build (Apple Silicon)
+    runs-on: macos-15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-macos-${{ github.sha }}
+          restore-keys: ccache-macos-
+      - name: Install dependencies
+        run: |
+          brew update
+          ./1-setup-osx-brew.sh
+      - name: Build and test
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          cmake -S . -B build $CMAKE_ARGS
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-macos-${{ github.sha }}
+      - name: Package
+        run: packaging/macos/build-dmg.sh build Lullaby-macos-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lullaby-macos
+          path: Lullaby-macos-arm64.dmg
+          if-no-files-found: error
+
+  # The jobs below use fresh machines without the build dependencies, to check
+  # that each package is self-contained.
+  linux-package:
+    name: Linux package test
+    needs: linux
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lullaby-linux
+      - run: sudo apt-get update && sudo apt-get install -y xvfb imagemagick
+      - name: Smoke test
+        run: |
+          chmod +x Lullaby-linux-x86_64.AppImage
+          ./Lullaby-linux-x86_64.AppImage --appimage-extract >/dev/null
+          # The renderer needs the same environment AppRun gives the studio.
+          printf '#!/bin/sh\nAPPDIR=%s; export APPDIR\nfor h in "$APPDIR"/apprun-hooks/*.sh; do . "$h"; done\nexec "$APPDIR/usr/bin/synfig" "$@"\n' "$PWD/squashfs-root" > renderer.sh
+          chmod +x renderer.sh
+          LULLABY_SCREENSHOT="import -window root" xvfb-run -a -s "-screen 0 1600x900x24" \
+            scripts/smoke-test.sh "$PWD/renderer.sh" "$PWD/squashfs-root/AppRun" smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-linux
+          path: smoke
+
+  windows-package:
+    name: Windows package test
+    needs: windows
+    timeout-minutes: 15
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lullaby-windows
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem *.exe | Select-Object -First 1).FullName
+          Start-Process $installer -ArgumentList '/S', '/D=C:\Lullaby' -Wait
+          Get-ChildItem C:\Lullaby, C:\Lullaby\bin
+      - name: Smoke test
+        shell: bash
+        run: |
+          LULLABY_SCREENSHOT="powershell -File packaging/windows/screenshot.ps1" \
+            scripts/smoke-test.sh /c/Lullaby/bin/synfig.exe /c/Lullaby/bin/synfigstudio.exe smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-windows
+          path: smoke
+
+  macos-package:
+    name: macOS package test
+    needs: macos
+    timeout-minutes: 15
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lullaby-macos
+      - name: Install from the .dmg
+        run: |
+          hdiutil attach -quiet -mountpoint /tmp/lullaby Lullaby-macos-arm64.dmg
+          cp -R /tmp/lullaby/SynfigStudio.app /Applications/
+          hdiutil detach -quiet /tmp/lullaby
+      - name: Smoke test without Homebrew
+        run: |
+          sudo mv /opt/homebrew /opt/homebrew.hidden
+          app=/Applications/SynfigStudio.app/Contents/MacOS/SynfigStudio
+          printf '#!/bin/sh\nLULLABY_TOOL=synfig exec %s "$@"\n' "$app" > renderer.sh
+          chmod +x renderer.sh
+          # If the renderer hangs, show where and stop it.
+          (sleep 120; if pgrep -x synfig; then sample synfig 3 -mayDie | head -150; pkill -9 -x synfig; fi) &
+          LULLABY_SCREENSHOT="screencapture -x" scripts/smoke-test.sh "$PWD/renderer.sh" "$app" smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-macos
+          path: smoke

@@ -103,35 +103,25 @@ file(GLOB MINGW_LIBS
 #    file(COPY ${MINGW_LIBS} DESTINATION ${SYNFIG_BUILD_ROOT}/bin)
 install(FILES ${MINGW_LIBS} DESTINATION bin)
 
-find_program(CYGPATH_EXECUTABLE cygpath ${MINGW_PATH}/../usr/bin/)
-if(CYGPATH_EXECUTABLE)
-    set(MLT_PATH "/opt/mlt-7.28.0")
-    execute_process(
-		    COMMAND ${CYGPATH_EXECUTABLE} -m ${MLT_PATH}
-		    OUTPUT_VARIABLE MLT_DIRECTORY
-		    ERROR_QUIET
-		    OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    message(${MLT_DIRECTORY})
-else()
-    message(WARNING "-- cygpath tool not found, using relative path for MLT.")
-    set(MLT_DIRECTORY "${MINGW_PATH}/../opt/mlt-7.28.0")
-endif()
-
+# MLT comes from the MSYS2 package. On Windows it looks for its modules and data
+# next to the executable (bin/lib/mlt, bin/share/mlt). Only the modules used for
+# sound are shipped; the others would pull in Qt and more.
 file(GLOB MLT_FILES
-	    ${MLT_DIRECTORY}/libmlt++-*.dll
-	    ${MLT_DIRECTORY}/libmlt-*.dll
-	    ${MLT_DIRECTORY}/melt.exe
-	    )
-file(COPY ${MLT_FILES} DESTINATION ${SYNFIG_BUILD_ROOT}/bin)
-install(FILES ${MLT_FILES} DESTINATION bin)
+	${MINGW_BIN}/libmlt++-*.dll
+	${MINGW_BIN}/libmlt-*.dll
+	${MINGW_BIN}/melt.exe
+)
+set(MLT_MODULES)
+foreach(MODULE core avformat sdl2 xml resample)
+	list(APPEND MLT_MODULES ${MINGW_LIB}/mlt/libmlt${MODULE}.dll)
+endforeach()
 
-file(GLOB MLT_DIRECTORIES
-	    ${MLT_DIRECTORY}/lib
-	    ${MLT_DIRECTORY}/share
-	    )
-file(COPY ${MLT_DIRECTORIES} DESTINATION ${SYNFIG_BUILD_ROOT}/bin)
-install(DIRECTORY ${MLT_DIRECTORIES} DESTINATION bin)
+file(COPY ${MLT_FILES} DESTINATION ${SYNFIG_BUILD_ROOT}/bin)
+file(COPY ${MLT_MODULES} DESTINATION ${SYNFIG_BUILD_ROOT}/bin/lib/mlt)
+file(COPY ${MINGW_SHARE}/mlt DESTINATION ${SYNFIG_BUILD_ROOT}/bin/share)
+install(FILES ${MLT_FILES} DESTINATION bin)
+install(FILES ${MLT_MODULES} DESTINATION bin/lib/mlt)
+install(DIRECTORY ${MINGW_SHARE}/mlt DESTINATION bin/share)
 
 # /output/etc
 file(GLOB ETC_DIRECTORIES
