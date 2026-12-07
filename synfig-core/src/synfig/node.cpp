@@ -108,10 +108,12 @@ namespace {
 }
 
 // A map to store all the GUIDs with a pointer to the Node.
+// Allocated intentionally for process lifetime so static Node handles
+// (e.g. ValueNode_Bone::get_root_bone()) never lock a destroyed mutex at exit.
 static GlobalNodeMap& global_node_map()
 {
-	static GlobalNodeMap map;
-	return map;
+	static GlobalNodeMap* map = new GlobalNodeMap();
+	return *map;
 }
 
 /* === P R O C E D U R E S ================================================= */
