@@ -267,6 +267,14 @@ class Layer:
         self.element.set("active", "true" if value else "false")
 
     @property
+    def exclude_from_rendering(self):
+        return self.element.get("exclude_from_rendering", "false") == "true"
+
+    @exclude_from_rendering.setter
+    def exclude_from_rendering(self, value):
+        self.element.set("exclude_from_rendering", "true" if value else "false")
+
+    @property
     def canvas(self):
         """What is inside a group or switch; None for other layers and linked files."""
         element = self.element.find("param[@name='canvas']/canvas")
