@@ -8063,3 +8063,87 @@ msgstr "Alvo IK (%s)"
 
 msgid "Select two connected bones (parent and child) to create IK."
 msgstr "Selecione dois ossos conectados (pai e filho) para criar o IK."
+
+msgid "Xsheet"
+msgstr "Xsheet"
+
+msgid "Init Xsheet..."
+msgstr "Iniciando Xsheet..."
+
+msgid "Filter columns..."
+msgstr "Filtrar colunas..."
+
+msgid "Set drawing on selected Xsheet cell(s)"
+msgstr "Definir desenho na(s) célula(s) selecionada(s) da Xsheet"
+
+msgid "+Hold"
+msgstr "+Hold"
+
+msgid "Extend hold by 1 frame (+)"
+msgstr "Estender hold em 1 quadro (+)"
+
+msgid "Clear selected exposure key(s) (Delete)"
+msgstr "Limpar chave(s) de exposição selecionada(s) (Delete)"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy selected block (Ctrl+C)"
+msgstr "Copiar bloco selecionado (Ctrl+C)"
+
+msgid "Paste block at selection (Ctrl+V)"
+msgstr "Colar bloco na seleção (Ctrl+V)"
+
+msgid "Set drawing..."
+msgstr "Definir desenho..."
+
+msgid "- (Blank)"
+msgstr "- (Vazio)"
+
+msgid "No column"
+msgstr "Sem coluna"
+
+msgid "Frame"
+msgstr "Quadro"
+
+msgid "More Drawings..."
+msgstr "Mais desenhos..."
+
+msgid "Set Blank (-)"
+msgstr "Definir vazio (-)"
+
+msgid "Edit Cell..."
+msgstr "Editar célula..."
+
+msgid "Extend Hold (+1 frame)"
+msgstr "Estender hold (+1 quadro)"
+
+msgid "Extend Hold (+2 frames)"
+msgstr "Estender hold (+2 quadros)"
+
+msgid "Extend Hold to Playhead"
+msgstr "Estender hold até o cursor"
+
+msgid "Clear Exposure Key"
+msgstr "Limpar chave de exposição"
+
+msgid "Set Xsheet Exposure"
+msgstr "Definir exposição na Xsheet"
+
+msgid "Clear Xsheet Exposure"
+msgstr "Limpar exposição na Xsheet"
+
+msgid "Extend Xsheet Hold"
+msgstr "Estender hold na Xsheet"
+
+msgid "Fill Xsheet Exposure"
+msgstr "Preencher exposição na Xsheet"
+
+msgid "Paste Xsheet Cells"
+msgstr "Colar células da Xsheet"
+
+msgid "No Switch Groups in this scene.\nAdd a Switch Group layer (or import lip sync / Harmony rig) to time drawings in the Xsheet."
+msgstr "Nenhuma Switch Group nesta cena.\nAdicione uma camada Switch Group (ou importe um lip sync / rig do Harmony) para cronometrar desenhos na Xsheet."
+
+msgid "No Switch Groups match the current filter."
+msgstr "Nenhuma Switch Group corresponde ao filtro atual."

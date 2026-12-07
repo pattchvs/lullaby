@@ -102,6 +102,7 @@
 #include <gui/docks/dock_timetrack.h>
 #include <gui/docks/dock_timetrack2.h>
 #include <gui/docks/dock_toolbox.h>
+#include <gui/docks/dock_xsheet.h>
 
 #include <gui/instance.h>
 #include <gui/localization.h>
@@ -260,6 +261,7 @@ static studio::Dock_Navigator     *dock_navigator;
 static studio::Dock_SoundWave     *dock_soundwave;
 static studio::Dock_Timetrack_Old *dock_timetrack_old;
 static studio::Dock_Timetrack2    *dock_timetrack;
+static studio::Dock_Xsheet        *dock_xsheet;
        studio::Dock_Toolbox  *App::dock_toolbox = nullptr;
 
 static std::list< etl::handle< studio::Module > > module_list_;
@@ -1102,6 +1104,7 @@ DEFINE_ACTION("panel-groups",          _("Sets"))
 DEFINE_ACTION("panel-pal_edit",        _("Palette Editor"))
 DEFINE_ACTION("panel-soundwave",       _("Sound"))
 DEFINE_ACTION("panel-timetrack",       _("Timetrack"))
+DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
 
 // actions in Help menu
 DEFINE_ACTION("help",           Gtk::Stock::HELP)
@@ -1259,6 +1262,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-navigator' />"
 "		<menuitem action='panel-timetrack-old' />"
 "		<menuitem action='panel-timetrack' />"
+"		<menuitem action='panel-xsheet' />"
 "		<menuitem action='panel-curves' />"
 "		<menuitem action='panel-groups' />"
 "		<menuitem action='panel-pal_edit' />"
@@ -1723,6 +1727,10 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Init Timetrack..."));
 		dock_timetrack = new studio::Dock_Timetrack2();
 		dock_manager->register_dockable(*dock_timetrack);
+
+		studio_init_cb.task(_("Init Xsheet..."));
+		dock_xsheet = new studio::Dock_Xsheet();
+		dock_manager->register_dockable(*dock_xsheet);
 
 		studio_init_cb.task(_("Init Curve Editor..."));
 		dock_curves = new studio::Dock_Curves();

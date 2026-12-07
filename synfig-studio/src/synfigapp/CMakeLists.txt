@@ -17,6 +17,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/timegather.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/uimanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/value_desc.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/xsheetmodel.cpp"
 )
 
 target_link_libraries(synfigapp libsynfig)

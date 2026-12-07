@@ -1,0 +1,162 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file synfigapp/xsheetmodel.h
+**	\brief Exposure sheet (Xsheet) data model and undo-backed edit controller.
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifndef __SYNFIG_APP_XSHEETMODEL_H
+#define __SYNFIG_APP_XSHEETMODEL_H
+
+#include <string>
+#include <vector>
+
+#include <synfig/canvas.h>
+#include <synfig/handle.h>
+#include <synfig/layers/layer_switch.h>
+#include <synfig/string.h>
+#include <synfig/time.h>
+#include <synfig/valuenodes/valuenode_animated.h>
+
+namespace synfigapp {
+
+class CanvasInterface;
+
+struct XsheetColumn
+{
+	synfig::String name;
+	synfig::String path;
+	etl::handle<synfig::Layer_Switch> layer;
+	std::vector<synfig::String> available_drawings;
+};
+
+struct XsheetCell
+{
+	synfig::String drawing;
+	bool is_key = false; // Explicit waypoint at this frame (or start of static switch)
+};
+
+struct XsheetClipboardCell
+{
+	bool is_key = false;
+	synfig::String drawing;
+};
+
+struct XsheetClipboard
+{
+	int rows = 0;
+	int cols = 0;
+	// Row-major: cells[r * cols + c]
+	std::vector<XsheetClipboardCell> cells;
+
+	bool empty() const { return rows <= 0 || cols <= 0 || cells.empty(); }
+
+	synfig::String to_tsv() const;
+	static XsheetClipboard from_tsv(const synfig::String& text);
+};
+
+/*!	\class XsheetModel
+**	\brief Non-GUI exposure sheet controller over a canvas's Switch Groups.
+**
+**	Semantics match the T1.4 Xsheet CSV plugins: each Switch Group in the canvas
+**	hierarchy is a column, each frame is a row, and edits write Constant waypoints
+**	on `layer_name` using existing synfigapp::Action classes so Ctrl+Z / Ctrl+Y
+**	undo works automatically.
+*/
+class XsheetModel
+{
+public:
+	XsheetModel() = default;
+	explicit XsheetModel(etl::loose_handle<CanvasInterface> canvas_interface);
+
+	void set_canvas_interface(etl::loose_handle<CanvasInterface> canvas_interface);
+	etl::loose_handle<CanvasInterface> get_canvas_interface() const { return canvas_interface_; }
+
+	//! Re-scan Switch Groups and frame range from the current canvas.
+	void refresh();
+
+	float fps() const { return fps_; }
+	int first_frame() const { return first_frame_; }
+	int last_frame() const { return last_frame_; }
+	int frame_count() const { return last_frame_ >= first_frame_ ? (last_frame_ - first_frame_ + 1) : 0; }
+
+	synfig::Time time_of_frame(int frame) const;
+	int frame_of_time(const synfig::Time& t) const;
+
+	const std::vector<XsheetColumn>& columns() const { return columns_; }
+	int column_count() const { return static_cast<int>(columns_.size()); }
+
+	//! Query the exposed drawing and key state at (col_index, frame).
+	XsheetCell cell_at(int col_index, int frame) const;
+
+	//! Normalize user input ("-" -> "" unless "-" is an existing child drawing).
+	synfig::String normalize_drawing_input(int col_index, const synfig::String& raw) const;
+
+	//! Set a single exposure key at (col_index, frame). Wrapped in one Undo step.
+	bool set_cell(int col_index, int frame, const synfig::String& raw_drawing);
+
+	//! Clear an exposure key at (col_index, frame) so it reverts to holding the previous drawing.
+	bool clear_cell(int col_index, int frame);
+
+	//! Clear all exposure keys in the inclusive rectangle [col0..col1] x [frame0..frame1].
+	bool clear_block(int col0, int col1, int frame0, int frame1);
+
+	//! Extend the exposure active at `from_frame` through `to_frame` (inclusive),
+	//! clearing intermediate keys and preserving whatever was exposed at `to_frame + 1`.
+	bool extend_hold(int col_index, int from_frame, int to_frame);
+
+	//! Fill [col0..col1] x [frame0..frame1] with `raw_drawing` held cleanly across the range,
+	//! preserving whatever was exposed at `frame1 + 1`.
+	bool fill_block(int col0, int col1, int frame0, int frame1, const synfig::String& raw_drawing);
+
+	//! Copy the inclusive rectangle [col0..col1] x [frame0..frame1] into a clipboard block.
+	XsheetClipboard copy_block(int col0, int col1, int frame0, int frame1) const;
+
+	//! Paste a clipboard block starting at (dest_col, dest_frame) in a single Undo step.
+	bool paste_block(int dest_col, int dest_frame, const XsheetClipboard& clip);
+
+private:
+	etl::loose_handle<CanvasInterface> canvas_interface_;
+	std::vector<XsheetColumn> columns_;
+	float fps_ = 24.0f;
+	int first_frame_ = 0;
+	int last_frame_ = 0;
+
+	synfig::ValueNode_Animated::Handle ensure_animated_layer_name(
+		const etl::handle<synfig::Layer_Switch>& sw,
+		int seed_frame);
+
+	bool set_waypoint_at_frame(
+		const synfig::ValueNode_Animated::Handle& anim,
+		int frame,
+		const synfig::String& drawing);
+
+	bool remove_waypoint_at_frame(
+		const synfig::ValueNode_Animated::Handle& anim,
+		int frame,
+		bool allow_blank_fallback);
+
+	void notify_switch_changed(const etl::handle<synfig::Layer_Switch>& sw);
+};
+
+} // namespace synfigapp
+
+#endif
