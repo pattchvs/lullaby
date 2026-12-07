@@ -109,6 +109,12 @@ if(TCMALLOC_LIBRARY)
 	target_link_libraries(synfigstudio PRIVATE ${TCMALLOC_LIBRARY})
 endif()
 
+if (APPLE)
+	enable_language(OBJCXX)
+	target_sources(synfigstudio PRIVATE "${CMAKE_CURRENT_LIST_DIR}/macos_pinch.mm")
+	target_link_libraries(synfigstudio PRIVATE "-framework AppKit")
+endif ()
+
 install(
 	TARGETS synfigstudio
 	DESTINATION bin

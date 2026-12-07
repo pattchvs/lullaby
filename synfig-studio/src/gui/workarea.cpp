@@ -39,6 +39,8 @@
 
 #include <gui/workarea.h>
 
+#include <cmath>
+
 #include <gtkmm/scrollbar.h>
 
 #include <gui/app.h>
@@ -48,6 +50,7 @@
 #include <gui/event_mouse.h>
 #include <gui/exception_guard.h>
 #include <gui/localization.h>
+#include <gui/macos_pinch.h>
 #include <gui/workarearenderer/workarearenderer.h>
 #include <gui/workarearenderer/renderer_background.h>
 #include <gui/workarearenderer/renderer_bbox.h>
@@ -199,7 +202,8 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	drawing_area->add_events( Gdk::KEY_PRESS_MASK      | Gdk::KEY_RELEASE_MASK
 							| Gdk::BUTTON_PRESS_MASK   | Gdk::BUTTON_RELEASE_MASK
 		                    | Gdk::BUTTON1_MOTION_MASK | Gdk::BUTTON2_MOTION_MASK | Gdk::BUTTON3_MOTION_MASK
-							| Gdk::POINTER_MOTION_MASK | Gdk::SCROLL_MASK         );
+							| Gdk::POINTER_MOTION_MASK | Gdk::SCROLL_MASK
+							| Gdk::SMOOTH_SCROLL_MASK  | Gdk::TOUCHPAD_GESTURE_MASK | Gdk::TOUCH_MASK );
 	drawing_area->set_hexpand(true);
 	drawing_area->set_vexpand(true);
 	drawing_area->show();
@@ -274,6 +278,29 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	drawing_area->signal_event().connect(sigc::mem_fun(*this, &WorkArea::on_drawing_area_event));
 	drawing_area->signal_size_allocate().connect(sigc::hide(sigc::mem_fun(*this, &WorkArea::refresh_dimension_info)));
 
+	// Pinch-to-zoom (Wayland/X11 touchpads and touchscreens via Gtk::GestureZoom)
+	zoom_gesture = Gtk::GestureZoom::create(*drawing_area);
+	zoom_gesture->set_propagation_phase(Gtk::PHASE_BUBBLE);
+	zoom_gesture->signal_begin().connect([this](GdkEventSequence*) {
+		pinch_start_zoom = zoom;
+	});
+	zoom_gesture->signal_scale_changed().connect([this](double scale) {
+		if (!std::isfinite(scale) || scale <= 0.0)
+			return;
+		double cx = 0.0, cy = 0.0;
+		synfig::Point anchor = zoom_gesture->get_bounding_box_center(cx, cy)
+			? screen_to_comp_coords(synfig::Point(cx, cy))
+			: (window_tl + window_br) / 2.0;
+		zoom_at(pinch_start_zoom * static_cast<float>(scale), anchor);
+	});
+
+#ifdef __APPLE__
+	// Native macOS trackpad pinch-to-zoom (GTK3 Quartz does not emit GDK_TOUCHPAD_PINCH)
+	register_macos_pinch_target(drawing_area, [this](double factor, double x, double y) {
+		zoom_at(zoom * static_cast<float>(factor), screen_to_comp_coords(synfig::Point(x, y)));
+	});
+#endif
+
 	canvas_interface->signal_rend_desc_changed().connect(sigc::mem_fun(*this, &WorkArea::refresh_dimension_info));
 	canvas_interface->signal_time_changed().connect(sigc::mem_fun(*this, &WorkArea::queue_draw));
 	// When either of the scrolling adjustments change, then redraw.
@@ -324,6 +351,9 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 
 WorkArea::~WorkArea()
 {
+#ifdef __APPLE__
+	unregister_macos_pinch_target(drawing_area);
+#endif
 	set_drag_mode(DRAG_NONE);
 	while(!renderer_set_.empty())
 		erase_renderer(*renderer_set_.begin());
@@ -1642,87 +1672,91 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 		return ret;
 	}
 	case GDK_SCROLL: {
-		// Handle a mouse scrolling event like Xara Xtreme and
-		// Inkscape:
+		// Scroll up/down (or 2-finger trackpad): pan canvas
+		// Shift + scroll up/down: pan horizontally
+		// Ctrl + scroll (or Cmd + scroll on macOS): zoom around pointer
+#ifdef __APPLE__
+		const bool zoom_mod = (modifier & (GDK_CONTROL_MASK | GDK_META_MASK | GDK_MOD2_MASK)) != 0;
+#else
+		const bool zoom_mod = (modifier & GDK_CONTROL_MASK) != 0;
+#endif
 
-	    //!TODO Remove HARDCODED UI SPECIFICATION, make it config ready
-
-		// Scroll up/down: scroll up/down
-		// Shift + scroll up/down: scroll left/right
-		// Control + scroll up/down: zoom in/out
-
-		if (modifier & GDK_CONTROL_MASK) {
-			// The zoom is performed while preserving the pointer
-			// position as a fixed point (similarly to Xara Xtreme and
-			// Inkscape).
-			
-			const synfig::Point realcenter = (window_tl + window_br) / 2.0;
-			const synfig::Vector offset = mouse_pos - realcenter;
-			switch(event->scroll.direction) {
+		if (zoom_mod) {
+			switch (event->scroll.direction) {
 			case GDK_SCROLL_UP:
 			case GDK_SCROLL_RIGHT:
-				set_focus_point(get_focus_point() - offset * (1.0 - 1.0 / zoom_factor));
-				zoom_in();
+				zoom_at(zoom * zoom_factor, mouse_pos);
 				break;
 			case GDK_SCROLL_DOWN:
 			case GDK_SCROLL_LEFT:
-				set_focus_point(get_focus_point() + offset * (zoom_factor - 1.0));
-				zoom_out();
+				zoom_at(zoom / zoom_factor, mouse_pos);
 				break;
+			case GDK_SCROLL_SMOOTH: {
+				double delta = event->scroll.delta_y;
+				if (std::fabs(delta) < 1e-6)
+					delta = -event->scroll.delta_x;
+				if (std::fabs(delta) >= 1e-6) {
+					const double clamped = std::max(-4.0, std::min(4.0, delta));
+					zoom_at(zoom * static_cast<float>(std::pow(zoom_factor, -clamped)), mouse_pos);
+				}
+				break;
+			}
 			default:
 				break;
 			}
 		} else
 		if (modifier & GDK_SHIFT_MASK) {
-			// Scroll in either direction by 20 pixels. Ideally, the
-			// amount of pixels per scrolling event should be
-			// configurable. Xara Xtreme currently uses an (hard
-			// wired) amount 20 pixel, Inkscape defaults to 40 pixels.
+			const double scroll_pixel = 20.0;
 
-			const int scroll_pixel = 20;
-
-			switch(event->scroll.direction) {
+			switch (event->scroll.direction) {
 			case GDK_SCROLL_UP:
-				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value()-scroll_pixel*pw);
+				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() - scroll_pixel * pw);
 				break;
 			case GDK_SCROLL_DOWN:
-				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value()+scroll_pixel*pw);
+				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + scroll_pixel * pw);
 				break;
 			case GDK_SCROLL_LEFT:
-				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value()+scroll_pixel*ph);
+				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() + scroll_pixel * ph);
 				break;
 			case GDK_SCROLL_RIGHT:
-				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value()-scroll_pixel*ph);
+				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - scroll_pixel * ph);
+				break;
+			case GDK_SCROLL_SMOOTH:
+				if (std::fabs(event->scroll.delta_y) >= 1e-6)
+					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + event->scroll.delta_y * scroll_pixel * pw);
+				if (std::fabs(event->scroll.delta_x) >= 1e-6)
+					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - event->scroll.delta_x * scroll_pixel * ph);
 				break;
 			default:
 				break;
 			}
 		} else {
-			// Scroll in either direction by 20 pixels. Ideally, the
-			// amount of pixels per scrolling event should be
-			// configurable. Xara Xtreme currently uses an (hard
-			// wired) amount 20 pixel, Inkscape defaults to 40 pixels.
+			const double scroll_pixel = 20.0;
 
-			const int scroll_pixel = 20;
-
-			switch(event->scroll.direction) {
+			switch (event->scroll.direction) {
 			case GDK_SCROLL_UP:
-				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value()+scroll_pixel*ph);
+				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() + scroll_pixel * ph);
 				break;
 			case GDK_SCROLL_DOWN:
-				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value()-scroll_pixel*ph);
+				get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - scroll_pixel * ph);
 				break;
 			case GDK_SCROLL_LEFT:
-				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value()-scroll_pixel*pw);
+				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() - scroll_pixel * pw);
 				break;
 			case GDK_SCROLL_RIGHT:
-				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value()+scroll_pixel*pw);
+				get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + scroll_pixel * pw);
+				break;
+			case GDK_SCROLL_SMOOTH:
+				if (std::fabs(event->scroll.delta_x) >= 1e-6)
+					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + event->scroll.delta_x * scroll_pixel * pw);
+				if (std::fabs(event->scroll.delta_y) >= 1e-6)
+					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - event->scroll.delta_y * scroll_pixel * ph);
 				break;
 			default:
 				break;
 			}
 		}
-		break;
+		return true;
 	}
 	default: break;
 	}
@@ -2065,6 +2099,20 @@ WorkArea::queue_scroll()
 	}
 
 	last_focus_point=focus_point;
+}
+
+void
+studio::WorkArea::zoom_at(float new_zoom, const synfig::Point& cursor_comp)
+{
+	const float old_zoom = zoom;
+	new_zoom = synfig::clamp(new_zoom, 1.0f / 128.0f, 128.0f);
+	if (new_zoom == old_zoom)
+		return;
+	const float ratio = new_zoom / old_zoom;
+	const synfig::Point realcenter = (window_tl + window_br) / 2.0;
+	const synfig::Vector offset = cursor_comp - realcenter;
+	set_focus_point(get_focus_point() - offset * (1.0 - 1.0 / ratio));
+	set_zoom(new_zoom);
 }
 
 void
