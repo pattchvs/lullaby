@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <importer>
+    <description>Toon Boom Harmony Scene (*.xstage)</description>
+    <description lang="pt_BR">Cena do Toon Boom Harmony (*.xstage)</description>
+    <extension>xstage</extension>
+    <exec>harmony_import.py</exec>
+  </importer>
+</plugin>
