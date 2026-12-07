@@ -1,0 +1,10 @@
+# Renders can be made again
+/renders/
+*-frames-*/
+
+# Backups and system files
+*~
+*.bak
+*.kra-autosave.kra
+.DS_Store
+Thumbs.db

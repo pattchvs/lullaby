@@ -31,6 +31,9 @@
 #endif
 
 #include "target.h"
+
+#include <cmath>
+
 #include "string.h"
 #include "canvas.h"
 #include "target_null.h"
@@ -157,6 +160,16 @@ Target::next_frame(Time& time)
 	{
 		time=(time_end-time_start)*curr_frame_/(total_frames-(exclude_last_frame?0:1))+time_start;
 	}
+
+	// A frame must get exactly the same time no matter where the render starts,
+	// or rounding makes blocks rendered apart differ from a single render.
+	// Ranges that are not on whole frames keep the time calculated above.
+	const double fps = desc.get_frame_rate();
+	const double tolerance = 0.01; // in frames
+	if (fps > 0
+	 && std::fabs(double(time_start)*fps - frame_start) < tolerance
+	 && std::fabs(double(time_end)*fps - frame_end) < tolerance)
+		time = Time((frame_start + curr_frame_)/fps);
 
 //	synfig::info("before curr_frame_: %d",curr_frame_);
 	curr_frame_++;
