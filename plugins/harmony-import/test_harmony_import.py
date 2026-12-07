@@ -206,16 +206,23 @@ def test_harmony21_three_columns_timing_pegs_palette_and_report(tmp_path, monkey
     assert {"Skin", "Outline", "Shirt_Blue"}.issubset(lib.keys())
     assert lib["Skin"].get() == pytest.approx((230 / 255, 185 / 255, 150 / 255, 1.0), abs=1e-6)
 
-    # Peg hierarchy and compositing order (back-to-front: Body behind Head-P; Head behind Mouth).
-    char_peg = scene.find("Character-P")
+    # Root Node Graph layer preserves Harmony's full compositing & transform DAG!
+    ng = scene.find("Node Graph")
+    assert ng.type == "lullaby_node_graph"
+    graph_xml = ng.param("graph_xml").get()
+    assert 'type="cutter"' in graph_xml and 'name="EyeCutter"' in graph_xml
+    assert 'type="display"' in graph_xml and 'output="Display"' in graph_xml
+
+    # Peg hierarchy and compositing order inside Node Graph (back-to-front: Body behind Head-P; Head behind Mouth).
+    char_peg = scene.find("Node Graph/Character-P")
     assert char_peg.type == "group"
     assert [child.name for child in char_peg.canvas.children] == ["Body", "Head-P"]
-    head_peg = scene.find("Character-P/Head-P")
+    head_peg = scene.find("Node Graph/Character-P/Head-P")
     assert [child.name for child in head_peg.canvas.children] == ["Head", "Mouth"]
 
     # Check timing on all 3 Switch Group columns via T1.4 Xsheet export!
-    body_sw = scene.find("Character-P/Body")
-    mouth_sw = scene.find("Character-P/Head-P/Mouth")
+    body_sw = scene.find("Node Graph/Character-P/Body")
+    mouth_sw = scene.find("Node Graph/Character-P/Head-P/Mouth")
     assert [(scene.frame(w.time), w.value, w.before, w.after) for w in body_sw.param("layer_name").waypoints()] == [
         (0, "1", "constant", "constant"),
         (12, "2", "constant", "constant"),
@@ -241,11 +248,11 @@ def test_harmony21_three_columns_timing_pegs_palette_and_report(tmp_path, monkey
     assert [layer.name for layer in body_sw.canvas.children] == ["1", "2"]
     assert [layer.name for layer in mouth_sw.canvas.children] == ["A", "B"]
 
-    # Companion report lists every untranslated node and skipped gradient swatch.
+    # Companion report lists truly untranslated nodes and skipped gradient swatch (CUTTER is now native!).
     text = report_path.read_text(encoding="utf-8")
     assert "Curve_Arm (CurveModule)" in text
     assert "RimGlow (GLOW)" in text
-    assert "EyeCutter (CUTTER)" in text
+    assert "EyeCutter (CUTTER)" not in text
     assert "HeadGrid_MC (MasterController)" in text
     assert "Linear swatch 'Highlight'" in text
     assert len(report.placeholder_drawings) == 5
@@ -291,7 +298,7 @@ print(f'<svg viewBox="0 0 320 180"><path id="Shape" d="{d}" fill="{fill}" stroke
     assert len(report.decoded_drawings) == 5
     assert not report.placeholder_drawings
 
-    body_1 = scene.find("Character-P/Body/1")
+    body_1 = scene.find("Node Graph/Character-P/Body/1")
     regions = [l for l in body_1.canvas.children if l.type == "region"]
     outlines = [l for l in body_1.canvas.children if l.type == "advanced_outline"]
     assert len(regions) == 1
@@ -333,7 +340,7 @@ def test_importer_cli_writes_sif_and_companion_report(tmp_path):
     assert "Curve_Arm" in report_file.read_text(encoding="utf-8")
 
     opened = Scene.open(out_sif)
-    assert opened.find("Character-P/Body").type == "switch"
+    assert opened.find("Node Graph/Character-P/Body").type == "switch"
 
     # Missing file fails cleanly without traceback.
     bad = subprocess.run([sys.executable, PLUGIN, tmp_path / "missing.xstage", out_sif],
@@ -567,26 +574,32 @@ def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_
     assert "Vectorized_Line" in lib and "Hero_Orange" in lib
 
     # Group MULTIPORT_IN wired Master-P -> Inner-P, and deformer pass-through kept Body inside Inner-P!
-    master = scene.find("Master-P")
-    inner = scene.find("Master-P/Inner-P")
-    body_sw = scene.find("Master-P/Inner-P/Body")
-    pupil_sw = scene.find("Master-P/Inner-P/Pupil")
-    brow_sw = scene.find("Master-P/Inner-P/Brow")
-    matte_sw = scene.find("Master-P/Inner-P/MatteHelper")
+    ng = scene.find("Node Graph")
+    assert ng.type == "lullaby_node_graph"
+    graph_xml = ng.param("graph_xml").get()
+    assert 'id="Rig-G/Clip_Pupil"' in graph_xml and 'inverted="true"' in graph_xml
+    assert 'id="Rig-G/Cut_Brow"' in graph_xml and 'inverted="false"' in graph_xml
+    assert 'id="Rig-G/Overlay_Brow"' in graph_xml and 'art="overlay"' in graph_xml
+    assert 'from="Master-P"' in graph_xml and 'to="Rig-G/Inner-P"' in graph_xml and 'kind="transform"' in graph_xml
+
+    master = scene.find("Node Graph/Master-P")
+    inner = scene.find("Node Graph/Master-P/Inner-P")
+    body_sw = scene.find("Node Graph/Master-P/Inner-P/Body")
+    pupil_sw = scene.find("Node Graph/Master-P/Inner-P/Pupil")
+    brow_sw = scene.find("Node Graph/Master-P/Inner-P/Brow")
+    matte_sw = scene.find("Node Graph/Master-P/Inner-P/MatteHelper")
 
     # Pivot math: origin = (2.0 * 0.25, -4.0 * 0.1875) = (0.5, -0.75) in 4:3 fields.
     assert master.param("origin").get() == pytest.approx((0.5, -0.75), abs=1e-5)
-    # CUTTER (inverted=true) clipped Pupil onto Body with BLEND_ONTO (13); Body stays normal composite!
-    assert pupil_sw.param("blend_method").get() == 13
-    assert "blend_method" not in body_sw.params or body_sw.param("blend_method").get() == 0
-    # Matte-only READ stays imported but disabled.
-    assert matte_sw.active is False
+    # MatteHelper stays active so Layer_LullabyNodeGraph can evaluate its alpha matte (it is NOT wired to Display).
+    assert matte_sw.active is True
     assert brow_sw.active is True
 
-    # Native OTVGfull decoded Body's fill+hole into a Group with BLEND_ALPHA_OVER (19) + linked Library colors!
+    # Native OTVGfull decoded Body's fill+hole into its named ColorArt sub-group with BLEND_ALPHA_OVER (19) + Library colors!
     body_dwg = body_sw.canvas.find("1")
-    hole_groups = [l for l in body_dwg.canvas.children if l.type == "group"]
-    pencils = [l for l in body_dwg.canvas.children if l.type == "advanced_outline"]
+    color_art = body_dwg.canvas.find("ColorArt")
+    hole_groups = [l for l in color_art.canvas.children if l.type == "group"]
+    pencils = [l for l in color_art.canvas.children if l.type == "advanced_outline"]
     assert len(hole_groups) == 1
     assert len(pencils) == 1
     outer_reg, hole_reg = hole_groups[0].canvas.children

@@ -354,9 +354,11 @@ A fase 3 traz o que falta para o Lullaby fazer tudo o que o Harmony faz, com cam
 
 **Portão 3:** o estúdio coloca uma série em produção no Lullaby.
 
-## Fase 4: Node View (estilo Harmony Premium)
+## Fase 4: Node View (estilo Harmony Premium — antecipada após T2.2)
 
-A fase 4 constrói uma Node View completa de rigging e compositing, funcionando no mesmo modelo do Toon Boom Harmony Premium, apoiada no motor moderno Cobra (que já compila o render como um grafo dirigido acíclico de `rendering::Task`) e no painel de grafo da T2.6. Toda cena clássica em pilha continua abrindo sem perda.
+> **Decisão do estúdio:** antecipada logo após T2.2 para dar suporte completo à hierarquia de Pegs, Composite Pass-Through/Bitmap, Cutter, Auto-Patch e roteamento de Art Layers do Harmony Premium antes de concluir o restante da Fase 2/3.
+
+A fase 4 constrói uma Node View completa de rigging e compositing, funcionando no mesmo modelo do Toon Boom Harmony Premium, apoiada no motor moderno Cobra (que já compila o render como um grafo dirigido acíclico de `rendering::Task`). Toda cena clássica em pilha continua abrindo sem perda.
 
 ### T4.1 · Formato de grafo de compositing (guia 13)
 

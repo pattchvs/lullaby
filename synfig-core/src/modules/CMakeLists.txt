@@ -34,6 +34,7 @@ set(MODS_ENABLED
     mod_jpeg
 #    mod_magickpp # - made optional
     mod_lullaby_ik
+    mod_lullaby_nodes
     mod_noise
     mod_openexr
     mod_particle

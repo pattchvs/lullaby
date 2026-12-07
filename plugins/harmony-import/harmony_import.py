@@ -16,6 +16,8 @@ from lullaby_sif import Cancelled, Context, PluginError, Scene, Waypoint, compos
 
 _STRUCTURAL_TYPES = frozenset({
     "PEG", "READ", "COMPOSITE", "DISPLAY", "WRITE", "GROUP", "MULTIPORT_IN", "MULTIPORT_OUT",
+    "CUTTER", "AUTOPATCHMODULE", "OVERLAY", "UNDERLAY", "LINE_ART", "COLOR_ART",
+    "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -33,7 +35,20 @@ _ART_EXTRACTOR_TAG = {
     "LINE_ART": b"tLAA",
     "OVERLAY": b"tOAA",
 }
-_BLEND_ONTO = 13  # Synfig Color::BLEND_ONTO: clips layer to alpha of siblings below inside the same Group.
+_ART_EXTRACTOR_NAME = {
+    "UNDERLAY": "underlay",
+    "COLOR_ART": "color_art",
+    "LINE_ART": "line_art",
+    "OVERLAY": "overlay",
+}
+_GRAPH_EFFECT_TYPES = frozenset({
+    "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
+})
+_GRAPH_IMAGE_SOURCE_TYPES = frozenset({
+    "READ", "COMPOSITE", "CUTTER", "AUTOPATCHMODULE",
+    "UNDERLAY", "COLOR_ART", "LINE_ART", "OVERLAY",
+}) | _GRAPH_EFFECT_TYPES
+_GRAPH_IMAGE_CONSUMER_TYPES = (_GRAPH_IMAGE_SOURCE_TYPES - {"READ"}) | {"DISPLAY"}
 
 
 @dataclass
@@ -510,6 +525,23 @@ def _apply_module_transform(scene, layer, mod_el, curve_cols, path3d_cols, unit_
 
     px, px_col = _attr_val_and_col(pos_parent, "x", 0.0)
     py, py_col = _attr_val_and_col(pos_parent, "y", 0.0)
+    pz, pz_col = _attr_val_and_col(pos_parent, "z", 0.0)
+
+    # Harmony +Z = closer to camera (front); Synfig z_depth smaller = closer to camera (front).
+    if use_3d_path and path3d_pts:
+        if any(abs(z3) > 1e-9 for _, _, _, z3 in path3d_pts):
+            if len(path3d_pts) == 1:
+                layer.set("z_depth", -path3d_pts[0][3], "real")
+            else:
+                z_wps = [
+                    Waypoint(scene.seconds(f), -z3, "clamped", "clamped")
+                    for f, _, _, z3 in path3d_pts
+                ]
+                layer.set("z_depth", nodes.animated("real", z_wps))
+    elif pz_col and curve_cols.get(pz_col):
+        layer.set("z_depth", _curve_to_node(scene, "real", pz, pz_col, curve_cols, scale_factor=-1.0))
+    elif abs(pz) > 1e-9:
+        layer.set("z_depth", -pz, "real")
 
     rot_parent = attrs.find("rotation")
     rz, rz_col = _attr_val_and_col(rot_parent, "anglez", 0.0)
@@ -634,7 +666,8 @@ def _find_drawing_asset(scene_dir, element_info, dwg_name):
 
 
 def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir, palette_result,
-                              unit_scale, pixel_per_model_unit, art_layers, decoder, report):
+                              unit_scale, pixel_per_model_unit, art_layers, decoder, report,
+                              group_art_layers=False):
     el_info = elements.get(col_info.get("element_id")) if col_info else None
     all_drawings = []
     if el_info:
@@ -665,6 +698,7 @@ def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir
                 canvas_height=scene.height,
                 pixel_per_model_unit=pixel_per_model_unit,
                 art_layers=art_layers,
+                group_art_layers=group_art_layers,
             )
             if created > 0 and err is None:
                 report.decoded_drawings.append(f"{switch_layer.name}/{dwg_name} ({asset.name}, {created} layers)")
@@ -675,6 +709,197 @@ def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir
                 report.placeholder_drawings.append(f"{switch_layer.name}/{dwg_name} ({asset.name}: {err})")
         else:
             report.placeholder_drawings.append(f"{switch_layer.name}/{dwg_name} (no drawing file found)")
+
+
+def _parse_module_pos(mod_el):
+    raw = mod_el.get("pos", "")
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    try:
+        x = float(parts[0]) if len(parts) >= 1 else 0.0
+        y = float(parts[1]) if len(parts) >= 2 else 0.0
+        return x, y
+    except ValueError:
+        return 0.0, 0.0
+
+
+def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
+                             find_transform_children, unit_scale_y):
+    """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
+    graph_el = xml.Element("lullaby_graph", {"version": "1.0"})
+    graph_node_ids = set()
+    display_ids = []
+    composite_ids = []
+
+    for full_name, mod in modules.items():
+        mtype_u = mod["type"].upper()
+        el = mod["element"]
+        x, y = _parse_module_pos(el)
+        group_path = full_name.rsplit("/", 1)[0] if "/" in full_name else ""
+        enabled = _is_module_enabled(el)
+
+        attrs = {"id": full_name, "name": mod["name"]}
+        extra_params = []
+
+        if mtype_u == "PEG":
+            attrs["type"] = "peg"
+            attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])
+        elif mtype_u == "READ":
+            attrs["type"] = "drawing"
+            attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])
+            art_mask = _read_art_layers_mask(el)
+            if art_mask:
+                if not art_mask.get(b"tUAA", True):
+                    attrs["underlay"] = "false"
+                if not art_mask.get(b"tCAA", True):
+                    attrs["color_art"] = "false"
+                if not art_mask.get(b"tLAA", True):
+                    attrs["line_art"] = "false"
+                if not art_mask.get(b"tOAA", True):
+                    attrs["overlay"] = "false"
+        elif mtype_u == "COMPOSITE":
+            attrs["type"] = "composite"
+            mode_el = el.find("attrs/compositeMode")
+            mode_val = mode_el.get("val", "") if mode_el is not None else ""
+            attrs["mode"] = "passthrough" if mode_val == "compositePassthrough" else "bitmap"
+            composite_ids.append(full_name)
+        elif mtype_u == "CUTTER":
+            attrs["type"] = "cutter"
+            inv_el = el.find("attrs/inverted")
+            is_inv = inv_el is not None and inv_el.get("val", "false").lower() == "true"
+            attrs["inverted"] = "true" if is_inv else "false"
+        elif mtype_u == "AUTOPATCHMODULE":
+            attrs["type"] = "auto_patch"
+        elif mtype_u in _ART_EXTRACTOR_NAME:
+            attrs["type"] = "art_layer"
+            attrs["art"] = _ART_EXTRACTOR_NAME[mtype_u]
+        elif mtype_u in ("BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL"):
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "blur"
+            rad_val, _ = _attr_val_and_col(el.find("attrs"), "radius", 0.0)
+            extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+        elif mtype_u in ("TRANSPARENCY", "FADE"):
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "transparency"
+            tr_val, _ = _attr_val_and_col(el.find("attrs"), "transparency", 50.0)
+            opacity = max(0.0, min(1.0, 1.0 - tr_val / 100.0))
+            if opacity < 0.999999:
+                attrs["opacity"] = f"{opacity:.6f}"
+        elif mtype_u == "VISIBILITY":
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "visibility"
+            soft_el = el.find("attrs/softrender")
+            if soft_el is not None and soft_el.get("val", "true").lower() == "false":
+                attrs["opacity"] = "0"
+        elif mtype_u == "DISPLAY":
+            attrs["type"] = "display"
+            display_ids.append(full_name)
+        else:
+            continue
+
+        if group_path:
+            attrs["group"] = group_path
+        if not enabled:
+            attrs["enabled"] = "false"
+        attrs["x"] = f"{x:g}"
+        attrs["y"] = f"{y:g}"
+
+        node_el = xml.SubElement(graph_el, "node", attrs)
+        for k, v in extra_params:
+            xml.SubElement(node_el, "param", {"key": k, "value": v})
+        graph_node_ids.add(full_name)
+
+    def _resolve_image_sources(src_id, visited=None):
+        visited = set() if visited is None else visited
+        if src_id in visited or src_id not in modules:
+            return []
+        visited.add(src_id)
+        stype_u = modules[src_id]["type"].upper()
+        if src_id in graph_node_ids and stype_u in _GRAPH_IMAGE_SOURCE_TYPES:
+            return [src_id]
+        if stype_u in ("PEG", "WRITE", "DISPLAY", "MULTIPORT_IN", "MULTIPORT_OUT"):
+            return []
+        # Bypass unsupported intermediate effects (e.g. Glow, Colour-Scale) so no limb is dropped.
+        found = []
+        for up_src, up_port in in_edges.get(src_id, ()):
+            if up_port == 0:
+                found.extend(_resolve_image_sources(up_src, visited.copy()))
+        return found
+
+    seen_links = set()
+
+    # 1. Transform links (PEG/READ -> child PEG/READ, transparently bypassing deformers).
+    for full_name, mod in modules.items():
+        if full_name not in graph_node_ids or mod["type"].upper() not in ("PEG", "READ"):
+            continue
+        for child_id in find_transform_children(full_name):
+            if child_id in graph_node_ids and child_id != full_name:
+                key = (full_name, 0, child_id, 0, "transform")
+                if key not in seen_links:
+                    seen_links.add(key)
+                    xml.SubElement(graph_el, "link", {
+                        "from": full_name, "from_port": "0",
+                        "to": child_id, "to_port": "0", "kind": "transform",
+                    })
+
+    # 2. Image links (READ/Composite/Cutter/Auto-Patch/ArtLayer/Effect -> consumer ports).
+    nodes_with_img_in = set()
+    for out_name, in_name, inport in links:
+        if in_name not in graph_node_ids:
+            continue
+        if modules[in_name]["type"].upper() not in _GRAPH_IMAGE_CONSUMER_TYPES:
+            continue
+        for src_id in _resolve_image_sources(out_name):
+            if src_id == in_name:
+                continue
+            key = (src_id, 0, in_name, inport, "image")
+            if key not in seen_links:
+                seen_links.add(key)
+                nodes_with_img_in.add(in_name)
+                xml.SubElement(graph_el, "link", {
+                    "from": src_id, "from_port": "0",
+                    "to": in_name, "to_port": str(inport), "kind": "image",
+                })
+
+    # 3. Pick root output node (prefer root Display, else any wired Display, else root Composite).
+    output_id = ""
+    if "Display" in display_ids and "Display" in nodes_with_img_in:
+        output_id = "Display"
+    else:
+        for d in display_ids:
+            if d in nodes_with_img_in:
+                output_id = d
+                break
+    if not output_id:
+        if "Composite" in composite_ids and "Composite" in nodes_with_img_in:
+            output_id = "Composite"
+        else:
+            for c in reversed(composite_ids):
+                if c in nodes_with_img_in:
+                    output_id = c
+                    break
+    if not output_id:
+        # Fallback for minimal scenes without Display/Composite: wire all READs into a synthetic Composite.
+        read_ids = [k for k, m in modules.items() if k in graph_node_ids and m["type"].upper() == "READ"]
+        if read_ids:
+            output_id = "__Composite"
+            xml.SubElement(graph_el, "node", {
+                "id": output_id, "type": "composite", "name": "Composite",
+                "mode": "passthrough", "x": "0", "y": "0",
+            })
+            for idx, rid in enumerate(read_ids):
+                xml.SubElement(graph_el, "link", {
+                    "from": rid, "from_port": "0",
+                    "to": output_id, "to_port": str(idx), "kind": "image",
+                })
+
+    if output_id:
+        graph_el.set("output", output_id)
+
+    raw_bytes = xml.serialize(graph_el)
+    text = raw_bytes.decode("utf-8")
+    if text.startswith("<?xml"):
+        _, _, text = text.partition("\n")
+    return text.strip()
 
 
 def _resolve_xstage_path(path):
@@ -781,7 +1006,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
 
     for mod in modules.values():
         mtype = mod["type"]
-        if mtype not in _STRUCTURAL_TYPES:
+        if mtype.upper() not in _STRUCTURAL_TYPES:
             report.untranslated_nodes.append((_classify_untranslated(mtype), mtype, mod["full_name"]))
 
     # Build adjacency maps for transform hierarchy (passing through Deformers) and Composite order.
@@ -821,115 +1046,16 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                 children_of.setdefault(name, []).append(child)
                 parent_of[child] = name
 
-    # Detect Harmony CUTTER (inverted=true) clipping where cut layers and their matte share a parent Group.
-    # In Harmony CUTTER: inport 0 = image being cut, inport 1 = matte.
-    def _collect_upstream_reads(node_name, visited=None):
-        visited = set() if visited is None else visited
-        if node_name in visited or node_name not in modules:
-            return set()
-        visited.add(node_name)
-        mtype = modules[node_name]["type"]
-        if mtype == "READ":
-            return {node_name}
-        if mtype == "COMPOSITE":
-            reads = set()
-            for src, _ in in_edges.get(node_name, ()):
-                reads.update(_collect_upstream_reads(src, visited))
-            return reads
-        if mtype.upper() in ("AUTOPATCHMODULE", "OVERLAY", "UNDERLAY", "LINE_ART", "COLOR_ART"):
-            reads = set()
-            for src, _ in in_edges.get(node_name, ()):
-                reads.update(_collect_upstream_reads(src, visited))
-            return reads
-        if mtype == "CUTTER":
-            reads = set()
-            for src, ip in in_edges.get(node_name, ()):
-                if ip == 0:
-                    reads.update(_collect_upstream_reads(src, visited))
-            return reads
-        return set()
-
-    def _ancestors(node_name):
-        chain = []
-        cur = node_name
-        seen = set()
-        while cur and cur not in seen:
-            seen.add(cur)
-            chain.append(cur)
-            cur = parent_of.get(cur)
-        return chain
-
-    def _subtree_reads(node_name, visited=None):
-        visited = set() if visited is None else visited
-        if node_name in visited or node_name not in modules:
-            return set()
-        visited.add(node_name)
-        res = {node_name} if modules[node_name]["type"] == "READ" else set()
-        for ch in children_of.get(node_name, ()):
-            res.update(_subtree_reads(ch, visited))
-        return res
-
-    # Classify each READ's compositing role:
-    # - direct_comp_reads: exits directly to a COMPOSITE (unclipped).
-    # - routed_art_tags[read]: when a READ only reaches a COMPOSITE via OVERLAY/LINE_ART/COLOR_ART/UNDERLAY,
-    #   restrict its visible art layers to those tags (e.g. eyebrow Overlay stays visible, cutter matte stays hidden).
-    # - matte_only_reads: only feeds CUTTER port 1 (matte) and never reaches a COMPOSITE -> keep layer disabled.
-    def _reaches_composite(node_name, visited=None):
-        visited = set() if visited is None else visited
-        if node_name in visited or node_name not in modules:
-            return False
-        visited.add(node_name)
-        mtype = modules[node_name]["type"]
-        if mtype == "COMPOSITE":
-            return True
-        for dst, ip in out_edges.get(node_name, ()):
-            if dst not in modules:
-                continue
-            dt = modules[dst]["type"]
-            if dt == "CUTTER" and ip != 0:
-                continue
-            if dt == "COMPOSITE" or dt.upper() in _COMPOSITE_PASSTHROUGH_TYPES or dt.upper() in _ART_EXTRACTOR_TAG or dt.upper() == "AUTOPATCHMODULE":
-                if _reaches_composite(dst, visited):
-                    return True
-        return False
-
-    direct_comp_reads = set()
-    routed_art_tags = {}
-    matte_only_reads = set()
-    for name, mod in modules.items():
-        if mod["type"] != "READ":
-            continue
-        outs = out_edges.get(name, ())
-        has_direct_comp = False
-        has_full_comp_path = False
-        extracted_tags = set()
-        feeds_matte = False
-        for dst, ip in outs:
-            if dst not in modules:
-                continue
-            dt = modules[dst]["type"]
-            dt_u = dt.upper()
-            if dt == "COMPOSITE":
-                has_direct_comp = True
-                has_full_comp_path = True
-            elif dt == "CUTTER" and ip == 1:
-                feeds_matte = True
-            elif dt_u in _COMPOSITE_PASSTHROUGH_TYPES:
-                if _reaches_composite(dst):
-                    has_full_comp_path = True
-            elif dt_u in _ART_EXTRACTOR_TAG:
-                if _reaches_composite(dst):
-                    extracted_tags.add(_ART_EXTRACTOR_TAG[dt_u])
-            elif dt_u == "AUTOPATCHMODULE":
-                if _reaches_composite(dst):
-                    extracted_tags.add(b"tCAA")
-        if has_direct_comp:
-            direct_comp_reads.add(name)
-        if not has_full_comp_path:
-            if extracted_tags:
-                routed_art_tags[name] = extracted_tags
-            elif feeds_matte:
-                matte_only_reads.add(name)
+    # Assign unique, human-readable layer descriptions for every PEG and READ module.
+    short_name_counts = {}
+    for mod in modules.values():
+        if mod["type"] in ("PEG", "READ"):
+            short_name_counts[mod["name"]] = short_name_counts.get(mod["name"], 0) + 1
+    layer_desc_by_id = {
+        full_name: (mod["name"] if short_name_counts.get(mod["name"], 0) == 1 else full_name)
+        for full_name, mod in modules.items()
+        if mod["type"] in ("PEG", "READ")
+    }
 
     # Harmony Composite XML: inport=0 is BACKMOST (rightmost in Harmony UI), higher inport is FRONTMOST.
     def composite_order_key(node_name, visited=None):
@@ -940,7 +1066,6 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         visited.add(node_name)
         best = None
 
-        # Prefer direct Composite / pass-through compositing exits (ignoring CUTTER matte port 1).
         for dst, inport in out_edges.get(node_name, ()):
             dst_mod = modules.get(dst)
             if not dst_mod:
@@ -951,22 +1076,12 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                 key = (parent_key + (inport,)) if parent_key is not None else (inport,)
                 if best is None or key < best:
                     best = key
-            elif dtype.upper() in _COMPOSITE_PASSTHROUGH_TYPES:
+            elif dtype.upper() in _COMPOSITE_PASSTHROUGH_TYPES or dtype.upper() in _ART_EXTRACTOR_TAG or dtype.upper() == "AUTOPATCHMODULE":
                 if dtype == "CUTTER" and inport != 0:
                     continue
                 key = composite_order_key(dst, visited.copy())
                 if key is not None and (best is None or key < best):
                     best = key
-
-        # If a READ only exits through an art-layer extractor (e.g. sobrancelha -> Overlay-Layer_5),
-        # follow that extractor so it still sorts accurately in Composite order.
-        if best is None and node_name in routed_art_tags:
-            for dst, _ in out_edges.get(node_name, ()):
-                dst_mod = modules.get(dst)
-                if dst_mod and (dst_mod["type"].upper() in _ART_EXTRACTOR_TAG or dst_mod["type"].upper() == "AUTOPATCHMODULE"):
-                    key = composite_order_key(dst, visited.copy())
-                    if key is not None and (best is None or key < best):
-                        best = key
 
         for child in children_of.get(node_name, ()):
             ckey = composite_order_key(child, visited.copy())
@@ -974,7 +1089,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                 best = ckey
         return best
 
-    # Precompute static Harmony Z per module (+Z = closer to camera = front).
+    # Precompute static Harmony Z per module (+Z = closer to camera = front) for Timeline panel ordering.
     node_local_z = {
         name: _static_z_for_module(mod["element"], curve_cols, path3d_cols)
         for name, mod in modules.items()
@@ -992,9 +1107,6 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             best_z = max(best_z, subtree_max_z(child, cur_z, visited))
         return best_z
 
-    # Synfig renders earlier XML layers in the back and later layers in front.
-    # Harmony sorts by Z ascending (+Z = closer to camera), breaking ties by Composite port
-    # ascending (inport 0 = backmost, higher inport = closer to front).
     def sort_back_to_front(names, parent_z=0.0):
         def sort_key(n):
             z = round(subtree_max_z(n, parent_z), 6)
@@ -1002,50 +1114,16 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             return (z, port_path if port_path is not None else (-1,), n.lower())
         return sorted(names, key=sort_key)
 
-    blend_onto_nodes = set()
-    for name, mod in modules.items():
-        if mod["type"] != "CUTTER":
-            continue
-        inv_el = mod["element"].find("attrs/inverted")
-        if inv_el is None or inv_el.get("val", "false").lower() != "true":
-            continue
-        cut_srcs = [src for src, ip in in_edges.get(name, ()) if ip == 0]
-        matte_srcs = [src for src, ip in in_edges.get(name, ()) if ip == 1]
-        cut_reads = set()
-        for s in cut_srcs:
-            cut_reads.update(_collect_upstream_reads(s))
-        # A READ that also connects directly to a COMPOSITE unclipped (e.g. tronco) is never clipped as a whole.
-        cut_reads -= direct_comp_reads
-        matte_reads = set()
-        for s in matte_srcs:
-            matte_reads.update(_collect_upstream_reads(s))
-        if not cut_reads or not matte_reads:
-            continue
-        # Only mark direct_child as BLEND_ONTO when EVERY READ inside direct_child is cut by this
-        # cutter AND the matte sits BEFORE direct_child inside the same parent Group.
-        for cr in cut_reads:
-            cr_anc = _ancestors(cr)
-            for mr in matte_reads:
-                if mr == cr:
-                    continue
-                mr_anc = _ancestors(mr)
-                mr_anc_set = set(mr_anc)
-                for idx in range(1, len(cr_anc)):
-                    anc = cr_anc[idx]
-                    if anc in mr_anc_set:
-                        direct_child = cr_anc[idx - 1]
-                        mr_idx = mr_anc.index(anc)
-                        matte_child = mr_anc[mr_idx - 1] if mr_idx > 0 else None
-                        if direct_child not in mr_anc_set and matte_child and matte_child != direct_child:
-                            sub_reads = _subtree_reads(direct_child)
-                            if sub_reads and sub_reads.issubset(cut_reads):
-                                ordered = sort_back_to_front(children_of.get(anc, []))
-                                if matte_child in ordered and direct_child in ordered:
-                                    if ordered.index(matte_child) < ordered.index(direct_child):
-                                        blend_onto_nodes.add(direct_child)
-                        break
-
     used_drawing_cols = set()
+    has_graph_nodes = any(m["type"] in ("PEG", "READ") for m in modules.values())
+    if has_graph_nodes:
+        graph_xml = _build_lullaby_graph_xml(
+            modules, links, in_edges, out_edges, layer_desc_by_id,
+            _find_transform_children, unit_scale_y,
+        )
+        root_target_canvas = scene.add_node_graph("Node Graph", graph_xml).canvas
+    else:
+        root_target_canvas = scene
 
     def build_node(parent_canvas, node_name, visited, parent_z=0.0):
         if node_name in visited:
@@ -1055,12 +1133,10 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         mtype = mod["type"]
         cur_z = parent_z + node_local_z.get(node_name, 0.0)
         kids = sort_back_to_front(children_of.get(node_name, []), parent_z=cur_z)
-        clip_onto = node_name in blend_onto_nodes
+        layer_desc = layer_desc_by_id.get(node_name, mod["name"])
 
         if mtype == "PEG":
-            group = parent_canvas.add_group(mod["name"])
-            if clip_onto:
-                group.set("blend_method", _BLEND_ONTO, "integer")
+            group = parent_canvas.add_group(layer_desc)
             _apply_module_transform(scene, group, mod["element"], curve_cols, path3d_cols, unit_scale_x, unit_scale_y)
             report.pegs_imported.append(mod["full_name"])
             for kid in kids:
@@ -1072,36 +1148,18 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             if col_name and col_info is not None:
                 used_drawing_cols.add(col_name)
 
-            target_canvas = parent_canvas
-            if kids:
-                # Wrap READ + its child nodes so children inherit its transform without Switch hiding them.
-                wrapper = parent_canvas.add_group(f"{mod['name']}_Hierarchy")
-                if clip_onto:
-                    wrapper.set("blend_method", _BLEND_ONTO, "integer")
-                _apply_module_transform(scene, wrapper, mod["element"], curve_cols, path3d_cols, unit_scale_x, unit_scale_y)
-                target_canvas = wrapper.canvas
-
             first_active = ""
             if col_info and col_info["frame_map"]:
                 first_active = col_info["frame_map"].get(0, "")
             elif col_info and col_info["drawings"]:
                 first_active = col_info["drawings"][0]
 
-            switch = target_canvas.add_switch(mod["name"], first_active)
-            if not kids:
-                if clip_onto:
-                    switch.set("blend_method", _BLEND_ONTO, "integer")
-                _apply_module_transform(scene, switch, mod["element"], curve_cols, path3d_cols, unit_scale_x, unit_scale_y)
-            if node_name in matte_only_reads:
-                switch.active = False
-            art_mask = _read_art_layers_mask(mod["element"])
-            if node_name in routed_art_tags:
-                allowed = routed_art_tags[node_name]
-                base_mask = art_mask or {t: True for t in (b"tUAA", b"tCAA", b"tLAA", b"tOAA")}
-                art_mask = {t: (base_mask.get(t, True) and t in allowed) for t in (b"tUAA", b"tCAA", b"tLAA", b"tOAA")}
+            switch = parent_canvas.add_switch(layer_desc, first_active)
+            _apply_module_transform(scene, switch, mod["element"], curve_cols, path3d_cols, unit_scale_x, unit_scale_y)
             _populate_switch_drawings(
                 scene, switch, col_info, elements, scene_dir, palette_result,
-                unit_scale_y, pixel_per_model_unit, art_mask, tvg_decoder, report,
+                unit_scale_y, pixel_per_model_unit, None, tvg_decoder, report,
+                group_art_layers=True,
             )
             if col_info and col_info["frame_map"]:
                 wps = _exposures_to_waypoints(scene, col_info["frame_map"], frames)
@@ -1109,8 +1167,11 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                     switch.param("layer_name").set_waypoints(wps)
             report.columns_imported.append(mod["name"])
 
-            for kid in kids:
-                build_node(target_canvas, kid, visited, parent_z=cur_z)
+            if kids:
+                # Keep child transform nodes visible in the Layers panel without double-applying READ's transform.
+                kids_grp = parent_canvas.add_group(f"{layer_desc}_Children")
+                for kid in kids:
+                    build_node(kids_grp.canvas, kid, visited, parent_z=cur_z)
 
     root_nodes = [
         name for name, mod in modules.items()
@@ -1118,7 +1179,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
     ]
     visited = set()
     for node_name in sort_back_to_front(root_nodes):
-        build_node(scene, node_name, visited)
+        build_node(root_target_canvas, node_name, visited)
 
     # Also import any drawing columns not attached to a READ module so no timing is lost.
     for col_name, col_info in drawing_cols.items():

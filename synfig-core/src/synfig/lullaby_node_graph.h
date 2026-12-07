@@ -1,0 +1,130 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file lullaby_node_graph.h
+**	\brief Harmony-style compositing and transform node graph model and XML I/O.
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifndef __SYNFIG_LULLABY_NODE_GRAPH_H
+#define __SYNFIG_LULLABY_NODE_GRAPH_H
+
+#include <map>
+#include <vector>
+
+#include <synfig/real.h>
+#include <synfig/string.h>
+
+namespace synfig {
+
+//! One node in a Harmony-style compositing and transform node graph.
+struct LullabyGraphNode
+{
+	String id;             //!< Unique node identifier (e.g. "Combinho-G/Composite_37")
+	String type;           //!< "peg", "drawing", "composite", "cutter", "art_layer", "auto_patch", "display", "effect", "group"
+	String name;           //!< Display label in Node View
+	String layer;          //!< Referenced layer description inside Layer_LullabyNodeGraph::sub_canvas (for peg/drawing)
+	String group;          //!< Parent group path in Node View (empty for root)
+	String mode;           //!< Composite mode: "passthrough" (default) or "bitmap"
+	String art;            //!< For art_layer node: "underlay", "color_art", "line_art", "overlay"
+	String effect_type;    //!< For effect node: "opacity", "visibility", "blur", "glow", "drop_shadow", "colour_override"
+	bool inverted;         //!< For cutter node: true = clip inside matte (BLEND_ALPHA), false = punch hole (BLEND_ALPHA_OVER)
+	bool enabled;          //!< Disabled nodes are bypassed (peg) or hidden (drawing/effect)
+	bool read_underlay;    //!< For drawing node: include Underlay art layer
+	bool read_color_art;   //!< For drawing node: include ColorArt art layer
+	bool read_line_art;    //!< For drawing node: include LineArt art layer
+	bool read_overlay;     //!< For drawing node: include Overlay art layer
+	Real x;                //!< Node View horizontal coordinate
+	Real y;                //!< Node View vertical coordinate
+	Real opacity;          //!< Effect opacity (0..1)
+	std::map<String, String> params; //!< Extra key/value parameters (blur radius, shadow offset, color overrides, etc.)
+
+	LullabyGraphNode():
+		mode("passthrough"),
+		inverted(false),
+		enabled(true),
+		read_underlay(true),
+		read_color_art(true),
+		read_line_art(true),
+		read_overlay(true),
+		x(0.0),
+		y(0.0),
+		opacity(1.0)
+	{}
+};
+
+//! One directed wire connecting a typed output port to an ordered input port.
+struct LullabyGraphLink
+{
+	String from;      //!< Source node ID
+	int from_port;    //!< Source output port index (default 0)
+	String to;        //!< Target node ID
+	int to_port;      //!< Target input port index (Composite: 0 = backmost, higher = frontmost; Cutter: 0 = image, 1 = matte)
+	String kind;      //!< "transform" (top green port) or "image" (bottom blue port)
+
+	LullabyGraphLink():
+		from_port(0),
+		to_port(0),
+		kind("image")
+	{}
+
+	LullabyGraphLink(const String& f, int fp, const String& t, int tp, const String& k):
+		from(f), from_port(fp), to(t), to_port(tp), kind(k)
+	{}
+};
+
+//! Serializable Harmony-style compositing & transform DAG.
+class LullabyNodeGraph
+{
+public:
+	int version;
+	String output_node_id;
+	std::vector<LullabyGraphNode> nodes;
+	std::vector<LullabyGraphLink> links;
+
+	LullabyNodeGraph():
+		version(1)
+	{}
+
+	void clear();
+	bool empty() const { return nodes.empty(); }
+
+	const LullabyGraphNode* find_node(const String& id) const;
+	LullabyGraphNode* find_node(const String& id);
+
+	//! Return incoming links to `node_id` matching `kind` (or all if `kind` is empty), sorted by `to_port` ascending.
+	std::vector<LullabyGraphLink> incoming_links(const String& node_id, const String& kind = String()) const;
+
+	//! Return outgoing links from `node_id` matching `kind` (or all if `kind` is empty).
+	std::vector<LullabyGraphLink> outgoing_links(const String& node_id, const String& kind = String()) const;
+
+	//! Detect whether the graph contains any directed cycle in transform or image links.
+	bool has_cycle() const;
+
+	//! Serialize this graph into canonical `<lullaby_graph version="1">...</lullaby_graph>` XML.
+	String to_xml() const;
+
+	//! Parse `<lullaby_graph>` XML into `out_graph`. Returns false on malformed XML.
+	static bool parse_xml(const String& xml_text, LullabyNodeGraph& out_graph, String* out_error = nullptr);
+};
+
+} // END of namespace synfig
+
+#endif

@@ -51,6 +51,7 @@ target_sources(libsynfig
         "${CMAKE_CURRENT_LIST_DIR}/paramdesc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/polynomial_root.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/product.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/lullaby_node_graph.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/rect.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/renddesc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/render.cpp"

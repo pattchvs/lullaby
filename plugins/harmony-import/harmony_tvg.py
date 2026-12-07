@@ -636,8 +636,13 @@ def _emit_fill_loops(canvas, label, color_value, loops, tvg_scale):
 
 
 def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height=1080,
-                       pixel_per_model_unit=0.288, art_layers=None):
+                       pixel_per_model_unit=0.288, art_layers=None, group_art_layers=False):
     """Natively decode a Harmony OTVGfull binary `.tvg` file into `canvas`.
+
+    When `group_art_layers=True`, each non-empty art layer (`Underlay`, `ColorArt`,
+    `LineArt`, `Overlay`) is placed inside its own named Group so `lullaby_node_graph`
+    can extract individual art layers (Overlay/Underlay/LineArt/ColorArt) and evaluate
+    Harmony Auto-Patch nodes accurately.
 
     Returns `(layers_created, error_message_or_None)`.
     """
@@ -662,6 +667,13 @@ def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height
         ppmu = tgrv if tgrv is not None else float(pixel_per_model_unit or 0.288)
         tvg_scale = px_scale * ppmu
 
+        art_group = None
+        target_canvas = canvas
+        if group_art_layers:
+            art_group = canvas.add_group(art_label)
+            target_canvas = art_group.canvas
+
+        art_created = 0
         for g_idx, strokes in enumerate(groups, start=1):
             # 1. Build fill regions from half-edges with distinct left/right colors.
             edges_by_cid = {}
@@ -684,7 +696,9 @@ def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height
             for c_idx, cid in enumerate(cid_order, start=1):
                 loops = _chain_directed_edges(edges_by_cid[cid])
                 color_val = _resolve_tvg_color(cid, palette_result, embedded_tpal)
-                created += _emit_fill_loops(canvas, f"{art_label}_{g_idx}_Fill_{c_idx}", color_val, loops, tvg_scale)
+                art_created += _emit_fill_loops(
+                    target_canvas, f"{art_label}_{g_idx}_Fill_{c_idx}", color_val, loops, tvg_scale
+                )
 
             # 2. Emit pencil strokes (flags & 0x04) on top of fills in this group.
             p_idx = 0
@@ -701,10 +715,14 @@ def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height
                 color_val = _resolve_tvg_color(scid, palette_result, embedded_tpal)
                 width = max(1e-4, float(thick_px) * px_scale)
                 if _add_advanced_outline(
-                    canvas, f"{art_label}_{g_idx}_Pencil_{p_idx}", color_val, pts, width,
+                    target_canvas, f"{art_label}_{g_idx}_Pencil_{p_idx}", color_val, pts, width,
                     loop=is_closed, width_points=[(0.0, 1.0), (1.0, 1.0)]
                 ):
-                    created += 1
+                    art_created += 1
+
+        if art_group is not None and art_created == 0:
+            canvas.element.remove(art_group.element)
+        created += art_created
 
     return created, None
 
@@ -975,7 +993,8 @@ def _populate_from_svg(canvas, svg_text, palette_result, view_box):
 
 
 def decode_tvg_into_canvas(tvg_path, canvas, palette_result, unit_scale, view_box, decoder=None,
-                           canvas_height=1080, pixel_per_model_unit=0.288, art_layers=None):
+                           canvas_height=1080, pixel_per_model_unit=0.288, art_layers=None,
+                           group_art_layers=False):
     """Decode a `.tvg` file into `canvas` using native OTVGfull support or an optional CLI decoder.
 
     Returns (layers_created, error_message_or_None).
@@ -1014,6 +1033,7 @@ def decode_tvg_into_canvas(tvg_path, canvas, palette_result, unit_scale, view_bo
             canvas_height=canvas_height,
             pixel_per_model_unit=pixel_per_model_unit,
             art_layers=art_layers,
+            group_art_layers=group_art_layers,
         )
     except Exception as error:
         return 0, f"native .tvg decode failed: {error}"

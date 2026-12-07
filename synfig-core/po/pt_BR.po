@@ -5377,3 +5377,9 @@ msgstr "Peso do IK"
 
 msgid "FK Angle"
 msgstr "Ângulo FK"
+
+msgid "Node Graph"
+msgstr "Grafo de Nós"
+
+msgid "Harmony-style compositing and transform node graph definition"
+msgstr "Definição de grafo de nós de composição e transformação no estilo Harmony"

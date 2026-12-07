@@ -9,9 +9,9 @@ from .nodes import BoneRef, Ref, Waypoint
 from .times import EPSILON, parse_time
 
 # Versions Synfig 1.4 and Lullaby both read.
-LAYER_VERSIONS = {"group": "0.3", "switch": "0.0", "sound": "0.1", "import": "0.1", "solid_color": "0.1",
-                  "circle": "0.2", "polygon": "0.1", "blur": "0.3", "translate": "0.1", "rotate": "0.1",
-                  "zoom": "0.1", "region": "0.1", "outline": "0.3", "advanced_outline": "0.3"}
+LAYER_VERSIONS = {"group": "0.3", "switch": "0.0", "lullaby_node_graph": "1.0", "sound": "0.1", "import": "0.1",
+                  "solid_color": "0.1", "circle": "0.2", "polygon": "0.1", "blur": "0.3", "translate": "0.1",
+                  "rotate": "0.1", "zoom": "0.1", "region": "0.1", "outline": "0.3", "advanced_outline": "0.3"}
 
 
 class Value:
@@ -212,6 +212,12 @@ class Canvas:
         """
         group = self.add_group(name, layers, "switch", index)
         group.set("layer_name", active, "string")
+        return group
+
+    def add_node_graph(self, name="Node Graph", graph_xml="", layers=(), index=None):
+        """Add a Lullaby Node Graph layer (Harmony-style compositing and transform DAG)."""
+        group = self.add_group(name, layers, "lullaby_node_graph", index)
+        group.set("graph_xml", graph_xml, "string")
         return group
 
     def add_sound(self, name, filename, delay=0.0, volume=1.0):
