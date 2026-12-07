@@ -6,9 +6,9 @@ import re
 from lullaby_sif.palette import Palette, PaletteEntry, export_names
 
 _SOLID_RE = re.compile(
-    r"^\s*Solid\s+(.+?)\s+([0-9a-fA-F]{8,32})\s+(\d+)\s+(\d+)\s+(\d+)(?:\s+(\d+))?\s*$"
+    r'^\s*Solid\s+(?:"([^"]+)"|(\S+))\s+(?:0x)?([0-9a-fA-F]{6,32})\s+(\d+)\s+(\d+)\s+(\d+)(?:\s+(\d+))?\s*$'
 )
-_NON_SOLID_RE = re.compile(r"^\s*(Linear|Radial|Texture)\s+(\S+)", re.IGNORECASE)
+_NON_SOLID_RE = re.compile(r'^\s*(Linear|Radial|Gradient|Texture)\s+(?:"([^"]+)"|(\S+))', re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,14 @@ class HarmonyPaletteResult:
     skipped_swatches: tuple
 
 
+def normalize_color_id(raw_id):
+    """Normalize a Harmony color ID hex string (strip optional 0x prefix, lowercase, zero-pad 16 chars)."""
+    text = str(raw_id or "").strip().lower()
+    if text.startswith("0x"):
+        text = text[2:]
+    return text.zfill(16) if text else ""
+
+
 def parse_harmony_plt(path):
     """Parse a Harmony .plt palette file into (colors, skipped_swatches)."""
     path = Path(path)
@@ -39,14 +47,14 @@ def parse_harmony_plt(path):
     skipped = []
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith(("ToonBoomAnimationInc", "Palette", "#")):
+        if not stripped or stripped.startswith(("ToonBoomAnimationInc", "Palette", "#", "{", "}")):
             continue
         match = _SOLID_RE.match(stripped)
         if match:
-            name = match.group(1).strip()
-            color_id = match.group(2).lower()
-            r, g, b = int(match.group(3)), int(match.group(4)), int(match.group(5))
-            a = int(match.group(6)) if match.group(6) is not None else 255
+            name = (match.group(1) if match.group(1) is not None else match.group(2)).strip()
+            color_id = normalize_color_id(match.group(3))
+            r, g, b = int(match.group(4)), int(match.group(5)), int(match.group(6))
+            a = int(match.group(7)) if match.group(7) is not None else 255
             rgba = (
                 max(0.0, min(1.0, r / 255.0)),
                 max(0.0, min(1.0, g / 255.0)),
@@ -57,7 +65,8 @@ def parse_harmony_plt(path):
             continue
         non_solid = _NON_SOLID_RE.match(stripped)
         if non_solid:
-            skipped.append(f"{palette_name}: {non_solid.group(1)} swatch '{non_solid.group(2)}'")
+            swatch_name = non_solid.group(2) if non_solid.group(2) is not None else non_solid.group(3)
+            skipped.append(f"{palette_name}: {non_solid.group(1)} swatch '{swatch_name}'")
     return colors, skipped
 
 
@@ -140,7 +149,8 @@ def match_palette_color(palette_result, color_id=None, color_name=None, rgba=Non
     """Resolve a Harmony color reference to an exported Library Ref, or fallback to literal RGBA."""
     if palette_result is not None:
         if color_id:
-            ref = palette_result.by_id.get(str(color_id).strip().lower())
+            norm = normalize_color_id(color_id)
+            ref = palette_result.by_id.get(norm)
             if ref is not None:
                 return ref
         if color_name:

@@ -1,8 +1,10 @@
 import os
 from pathlib import Path
 import stat
+import struct
 import subprocess
 import sys
+import zlib
 
 import pytest
 from lullaby_sif import Ref, Scene, export_xsheet
@@ -137,9 +139,9 @@ _SAMPLE_XSTAGE = """<?xml version="1.0" encoding="UTF-8"?>
           <link out="Character-P" in="Head-P"/>
           <link out="Head-P" in="Head"/>
           <link out="Head-P" in="Mouth"/>
-          <link out="Mouth" in="Composite" inport="0"/>
+          <link out="Body" in="Composite" inport="0"/>
           <link out="Head" in="Composite" inport="1"/>
-          <link out="Body" in="Composite" inport="2"/>
+          <link out="Mouth" in="Composite" inport="2"/>
           <link out="Composite" in="Display"/>
           <link out="Composite" in="Write"/>
         </linkedlist>
@@ -338,3 +340,272 @@ def test_importer_cli_writes_sif_and_companion_report(tmp_path):
                          capture_output=True, text=True, env=env)
     assert bad.returncode != 0
     assert "Traceback" not in bad.stderr
+
+
+def _build_synthetic_otvg(fill_cid, stroke_cid, fill_rgba=(200, 120, 40, 255), stroke_rgba=(20, 20, 25, 255),
+                          with_hole=True, with_overlay_only=False):
+    """Build a minimal valid OTVGfull binary .tvg with TPAL, ZLIB art layer, fill (+hole), and pencil stroke."""
+    def _chunk(tag, payload):
+        return tag + struct.pack("<I", len(payload)) + payload
+
+    def _tgco(cid_int):
+        # 1 byte + 6 float64s (49 bytes) + uint64 color_id + 9 trailing bytes = 66 bytes.
+        co = b"\x01" + (b"\x00" * 48) + struct.pack("<Q", cid_int) + (b"\x00" * 9)
+        return b"\x01\xcd\x00" + _chunk(b"TGCO", co)
+
+    def _tgbp(points, mask_bits):
+        n = len(points)
+        mb = bytearray((n + 7) // 8)
+        for k, bit in enumerate(mask_bits):
+            if bit:
+                mb[k // 8] |= (1 << (k % 8))
+        pts_bytes = b"".join(struct.pack("<ff", x, y) for x, y in points)
+        return b"\x01" + _chunk(b"TGBP", struct.pack("<I", n) + bytes(mb) + pts_bytes)
+
+    def _tpal_entry(name, cid_int, rgba):
+        name_u16 = name.encode("utf-16le")
+        tcsc = _chunk(b"TCSC", bytes(rgba))
+        tcid = _chunk(b"TCID", struct.pack("<I", len(name)) + name_u16 + struct.pack("<Q", cid_int) + struct.pack("<I", 0))
+        return tcsc + tcid
+
+    tpal = struct.pack("<I", 2) + _tpal_entry("Fill Swatch", fill_cid, fill_rgba) + _tpal_entry("Vectorized Line", stroke_cid, stroke_rgba)
+
+    # Outer CCW square (-400..400) split into 2 multi-segment edges to test edge chaining!
+    # Object #1 = TGCO(fill_cid), #2 = TGBP(outer edge 1), #3 = TGBP(outer edge 2).
+    e1 = _chunk(b"TGSD", b"\x00" + _tgco(fill_cid) + b"\x00" + struct.pack("<I", 0)) + _tgbp(
+        [(-400.0, -400.0), (400.0, -400.0), (400.0, 400.0)], [1, 1, 1]
+    )
+    e2 = _chunk(b"TGSD", b"\x00\x00" + struct.pack("<I", 1) + b"\x00" + struct.pack("<I", 0)) + _tgbp(
+        [(400.0, 400.0), (-400.0, 400.0), (-400.0, -400.0)], [1, 1, 1]
+    )
+    vs_list = [_chunk(b"TGVS", e1), _chunk(b"TGVS", e2)]
+    if with_hole:
+        # Hole square (-150..150) with fill on RIGHT side (R=ref 1, L=0) -> reversed into CW hole!
+        h1 = _chunk(b"TGSD", b"\x00\x00" + struct.pack("<I", 0) + b"\x00" + struct.pack("<I", 1)) + _tgbp(
+            [(-150.0, -150.0), (150.0, -150.0), (150.0, 150.0), (-150.0, 150.0), (-150.0, -150.0)],
+            [1, 1, 1, 1, 1],
+        )
+        vs_list.append(_chunk(b"TGVS", h1))
+
+    tgly_fill = _chunk(b"TGLY", struct.pack("<HI", 1, len(vs_list)) + b"".join(vs_list))
+
+    # Pencil stroke referencing TGBP #2 (unified 1-based object table!) with thickness=8.0 px.
+    p_sd = struct.pack("<BfQ", 0x04, 8.0, stroke_cid) + b"\x00" + struct.pack("<I", 0) + b"\x00" + struct.pack("<I", 0)
+    p_vs = _chunk(b"TGVS", _chunk(b"TGSD", p_sd) + b"\x00" + struct.pack("<I", 2))
+    tgly_pencil = _chunk(b"TGLY", struct.pack("<HI", 4, 1) + p_vs)
+
+    art_payload = b"\x00\x01" + tgly_fill + tgly_pencil + _chunk(b"TGRV", struct.pack("<d", 0.288))
+
+    def _sec(tag, raw, compress=False):
+        if compress:
+            comp = zlib.compress(raw)
+            return tag + b"ZLIB" + struct.pack("<II", len(comp) + 4, len(raw)) + comp
+        return tag + b"UNCO" + struct.pack("<I", len(raw)) + raw
+
+    body = (
+        _sec(b"TVCI", b"", False)
+        + _sec(b"CREA", b"", False)
+        + _sec(b"tUAA", b"", False)
+        + _sec(b"tCAA", b"" if with_overlay_only else art_payload, compress=not with_overlay_only)
+        + _sec(b"tLAA", b"", False)
+        + _sec(b"tOAA", art_payload if with_overlay_only else b"", compress=with_overlay_only)
+        + _sec(b"TPAL", tpal, False)
+    )
+    return b"OTVGfull" + struct.pack("<III", 0x03F1, 2, 1) + b"ENDT" + struct.pack("<I", 0) + b"UNCO" + struct.pack("<I", len(body)) + body
+
+
+def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_path, monkeypatch):
+    monkeypatch.delenv("LULLABY_TVG_DECODER", raising=False)
+    tpl_dir = tmp_path / "HeroRig.tpl"
+    tpl_dir.mkdir()
+
+    # Real-style Harmony .plt with 0x hex prefix, quoted names with spaces, and Gradient swatch.
+    pal_dir = tpl_dir / "palette-library"
+    pal_dir.mkdir()
+    (pal_dir / "Hero.plt").write_text(
+        'ToonBoomAnimationInc PaletteFile 2\n'
+        'Solid    "Vectorized Line"   0x0000000000000003   20  20  25 255\n'
+        'Solid    Hero_Orange         0x098ccf7b21707626  200 120  40 255\n'
+        'Gradient "Sky Grad"          0x098ccf7b21709999  0 0 0 255\n',
+        encoding="utf-8",
+    )
+
+    # Create genuine synthetic OTVGfull .tvg files (main shape with hole, clipped pupil, eyebrow overlay, pure matte).
+    for folder, fname, overlay_only in (
+        ("Body", "Body-1.tvg", False),
+        ("Pupil", "Pupil-1.tvg", False),
+        ("Brow", "Brow-1.tvg", True),
+        ("MatteHelper", "MatteHelper-1.tvg", False),
+    ):
+        d = tpl_dir / "elements" / folder
+        d.mkdir(parents=True, exist_ok=True)
+        (d / fname).write_bytes(
+            _build_synthetic_otvg(
+                0x098CCF7B21707626,
+                0x0000000000000003,
+                with_hole=(folder == "Body"),
+                with_overlay_only=overlay_only,
+            )
+        )
+
+    # Dummy audio file for Harmony sound column (type="1").
+    audio_dir = tpl_dir / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "voice.wav").write_bytes(b"RIFF\x00\x00\x00\x00WAVE")
+
+    # Real-style Harmony .xstage inside a .tpl folder:
+    # - nested <group> with MULTIPORT_IN / MULTIPORT_OUT
+    # - compressed curve <pt x="1,4-6,10" y="..."/>
+    # - 3D path column (type="2") + sound column (type="1")
+    # - deformer chain PEG -> OffsetModule -> CurveModule -> READ
+    # - CUTTER (inverted=true) clipping Pupil onto Body
+    # - OVERLAY routing on Brow (with cutter matte branch)
+    # - matte-only MatteHelper (disabled)
+    # - non-zero pivot on Character-P (origin + transformation.offset must both include pivot)
+    (tpl_dir / "scene.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0">
+  <elements>
+    <element id="1" elementName="Body" elementFolder="Body" rootFolder="elements"><drawings><dwg name="1"/></drawings></element>
+    <element id="2" elementName="Pupil" elementFolder="Pupil" rootFolder="elements"><drawings><dwg name="1"/></drawings></element>
+    <element id="3" elementName="Brow" elementFolder="Brow" rootFolder="elements"><drawings><dwg name="1"/></drawings></element>
+    <element id="4" elementName="MatteHelper" elementFolder="MatteHelper" rootFolder="elements"><drawings><dwg name="1"/></drawings></element>
+  </elements>
+  <options>
+    <metrics unitAspectRatioX="4" unitAspectRatioY="3" numberOfUnitsX="24" numberOfUnitsY="24" numberOfUnitsZ="12"/>
+    <resolution size="320,180" fovFit="VerticalFitFov"/>
+    <framerate val="24"/>
+    <pixelPerModelUnitForVectorLayers val="0.288"/>
+  </options>
+  <scenes>
+    <scene name="Top" nbframes="12">
+      <columns>
+        <column type="0" name="Col-Body" id="1"><elementSeq exposures="1-12" val="1" id="1"/></column>
+        <column type="0" name="Col-Pupil" id="2"><elementSeq exposures="1-12" val="1" id="2"/></column>
+        <column type="0" name="Col-Brow" id="3"><elementSeq exposures="1-12" val="1" id="3"/></column>
+        <column type="0" name="Col-Matte" id="4"><elementSeq exposures="1-12" val="1" id="4"/></column>
+        <column type="1" name="Voice">
+          <soundSequence startFrame="2" stopFrame="12" name="voice.wav"/>
+        </column>
+        <column type="2" name="Path-Root">
+          <path3D><points><pt val="1.0,2.0,0" lockedInTime="1"/><pt val="3.0,2.0,0" lockedInTime="12"/></points></path3D>
+        </column>
+        <column type="3" name="Rot-Compressed">
+          <points version="2">
+            <pt constSeg="true" x="1,4-6,10" y="15.0"/>
+            <pt constSeg="false" x="12" y="30.0"/>
+          </points>
+        </column>
+      </columns>
+      <rootgroup name="Top">
+        <nodeslist>
+          <module type="PEG" name="Master-P">
+            <attrs>
+              <position><separate val="false"/><attr3dpath col="Path-Root"/></position>
+              <pivot><x val="2.0"/><y val="-4.0"/></pivot>
+              <rotation><anglez val="0" col="Rot-Compressed"/></rotation>
+            </attrs>
+          </module>
+          <group name="Rig-G">
+            <nodeslist>
+              <module type="MULTIPORT_IN" name="Multi-Port-In"/>
+              <module type="MULTIPORT_OUT" name="Multi-Port-Out"/>
+              <module type="PEG" name="Inner-P"/>
+              <module type="OffsetModule" name="Off_1"/>
+              <module type="CurveModule" name="Crv_1"/>
+              <module type="READ" name="Body"><attrs><drawing><element col="Col-Body"/></drawing></attrs></module>
+              <module type="READ" name="Pupil"><attrs><drawing><element col="Col-Pupil"/></drawing></attrs></module>
+              <module type="READ" name="Brow"><attrs><drawing><element col="Col-Brow"/></drawing></attrs></module>
+              <module type="READ" name="MatteHelper"><attrs><drawing><element col="Col-Matte"/></drawing></attrs></module>
+              <module type="CUTTER" name="Clip_Pupil"><attrs><inverted val="true"/></attrs></module>
+              <module type="CUTTER" name="Cut_Brow"><attrs><inverted val="false"/></attrs></module>
+              <module type="OVERLAY" name="Overlay_Brow"/>
+              <module type="COMPOSITE" name="Rig_Comp"/>
+            </nodeslist>
+            <linkedlist>
+              <link out="Multi-Port-In" outport="0" in="Inner-P" inport="0"/>
+              <link out="Inner-P" in="Off_1"/>
+              <link out="Off_1" in="Crv_1"/>
+              <link out="Crv_1" in="Body"/>
+              <link out="Inner-P" in="Pupil"/>
+              <link out="Inner-P" in="Brow"/>
+              <link out="Inner-P" in="MatteHelper"/>
+              <link out="Body" in="Rig_Comp" inport="0"/>
+              <link out="Pupil" in="Clip_Pupil" inport="0"/>
+              <link out="Body" in="Clip_Pupil" inport="1"/>
+              <link out="Clip_Pupil" in="Rig_Comp" inport="1"/>
+              <link out="Brow" in="Overlay_Brow" inport="0"/>
+              <link out="Brow" in="Cut_Brow" inport="1"/>
+              <link out="MatteHelper" in="Cut_Brow" inport="1"/>
+              <link out="Overlay_Brow" in="Rig_Comp" inport="2"/>
+              <link out="Rig_Comp" in="Multi-Port-Out" inport="0"/>
+            </linkedlist>
+          </group>
+          <module type="COMPOSITE" name="Composite"/>
+          <module type="DISPLAY" name="Display"/>
+        </nodeslist>
+        <linkedlist>
+          <link out="Master-P" in="Rig-G" inport="0"/>
+          <link out="Rig-G" outport="0" in="Composite" inport="0"/>
+          <link out="Composite" in="Display"/>
+        </linkedlist>
+      </rootgroup>
+    </scene>
+  </scenes>
+</project>
+""", encoding="utf-8")
+
+    # Import directly from the .tpl directory with NO external decoder!
+    scene, report = harmony_import.import_harmony_scene(tpl_dir, decoder="")
+
+    assert not report.placeholder_drawings
+    assert len(report.decoded_drawings) == 4
+    assert len(report.sounds_imported) == 1
+    assert any("Gradient swatch 'Sky Grad'" in s for s in report.skipped_swatches)
+
+    # 0x hex IDs + quoted swatch names exported to Library.
+    lib = scene.library()
+    assert "Vectorized_Line" in lib and "Hero_Orange" in lib
+
+    # Group MULTIPORT_IN wired Master-P -> Inner-P, and deformer pass-through kept Body inside Inner-P!
+    master = scene.find("Master-P")
+    inner = scene.find("Master-P/Inner-P")
+    body_sw = scene.find("Master-P/Inner-P/Body")
+    pupil_sw = scene.find("Master-P/Inner-P/Pupil")
+    brow_sw = scene.find("Master-P/Inner-P/Brow")
+    matte_sw = scene.find("Master-P/Inner-P/MatteHelper")
+
+    # Pivot math: origin = (2.0 * 0.25, -4.0 * 0.1875) = (0.5, -0.75) in 4:3 fields.
+    assert master.param("origin").get() == pytest.approx((0.5, -0.75), abs=1e-5)
+    # CUTTER (inverted=true) clipped Pupil onto Body with BLEND_ONTO (13); Body stays normal composite!
+    assert pupil_sw.param("blend_method").get() == 13
+    assert "blend_method" not in body_sw.params or body_sw.param("blend_method").get() == 0
+    # Matte-only READ stays imported but disabled.
+    assert matte_sw.active is False
+    assert brow_sw.active is True
+
+    # Native OTVGfull decoded Body's fill+hole into a Group with BLEND_ALPHA_OVER (19) + linked Library colors!
+    body_dwg = body_sw.canvas.find("1")
+    hole_groups = [l for l in body_dwg.canvas.children if l.type == "group"]
+    pencils = [l for l in body_dwg.canvas.children if l.type == "advanced_outline"]
+    assert len(hole_groups) == 1
+    assert len(pencils) == 1
+    outer_reg, hole_reg = hole_groups[0].canvas.children
+    assert outer_reg.param("color").ref == Ref("Hero_Orange")
+    assert hole_reg.param("blend_method").get() == 19
+    assert pencils[0].param("color").ref == Ref("Vectorized_Line")
+
+    # Sound track imported as native Synfig sound layer.
+    snd = scene.find("Voice")
+    assert snd.type == "sound"
+
+    out_sif = tmp_path / "native_otvg.sif"
+    scene.save(out_sif)
+    if "LULLABY_RENDER" in os.environ:
+        png = tmp_path / "native_otvg.png"
+        res = subprocess.run(
+            [os.environ["LULLABY_RENDER"], "-t", "png", "--time", "0f", str(out_sif), "-o", str(png)],
+            capture_output=True, encoding="utf-8", errors="replace", env={**os.environ, "LC_ALL": "C"}, check=True,
+        )
+        errs = [line for line in (res.stdout + res.stderr).splitlines() if "error" in line.lower()]
+        assert not errs, "\n".join(errs)
+        assert png.stat().st_size > 200
