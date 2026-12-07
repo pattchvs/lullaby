@@ -53,6 +53,91 @@ jobs:
           name: lullaby-linux
           path: Lullaby-linux-x86_64.AppImage
           if-no-files-found: error
+      - name: Benchmark bundle
+        run: |
+          mkdir bench-bundle
+          cp Lullaby-linux-x86_64.AppImage bench-bundle/
+          cp build/output/Release/bin/lullaby-bench bench-bundle/lullaby-bench.bin
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: bench-bundle
+          path: bench-bundle
+          retention-days: 7
+      # Pull requests compare themselves with this one.
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: bench-bundle
+          key: bench-linux-${{ github.sha }}-${{ github.run_attempt }}
+
+  benchmark:
+    name: Benchmark
+    if: github.event_name == 'pull_request'
+    needs: linux
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: sudo apt-get update && sudo apt-get install -y python3-pytest
+      - run: python3 -m pytest -q bench
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-bundle
+          path: bench-new
+      # The checkout is a merge commit; its first parent is main.
+      - id: base
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      - id: baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: bench-bundle
+          key: bench-linux-${{ steps.base.outputs.sha }}-
+          restore-keys: |
+            bench-linux-${{ steps.base.outputs.sha }}-
+            bench-linux-
+      - name: Measure
+        env:
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'bench-approved') }}
+        run: |
+          bench/unpack.sh bench-new
+          args=(--build bench-new --markdown table.md --json bench.json)
+          if [ -d bench-bundle ]; then
+            bench/unpack.sh bench-bundle
+            args+=(--baseline bench-bundle)
+          fi
+          bench/run.py "${args[@]}" || [ "$APPROVED" = true ]
+      - name: Comment on the pull request
+        if: always() && hashFiles('table.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "<!-- lullaby-bench -->"
+            echo "### Benchmark"
+            [ -d bench-bundle ] && echo "\`main\` → this PR, lower is better." || echo "No \`main\` build to compare with; see bench/README.md."
+            echo
+            cat table.md
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- lullaby-bench -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@comment.md --silent
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark
+          path: bench.json
 
   windows:
     name: Windows build
