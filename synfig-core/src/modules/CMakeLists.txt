@@ -33,6 +33,7 @@ set(MODS_ENABLED
     mod_imagemagick
     mod_jpeg
 #    mod_magickpp # - made optional
+    mod_lullaby_ik
     mod_noise
     mod_openexr
     mod_particle

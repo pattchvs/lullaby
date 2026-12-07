@@ -3,6 +3,12 @@ target_link_libraries(test_app_layerduplicate PRIVATE synfigapp)
 target_include_directories(test_app_layerduplicate PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_layerduplicate COMMAND test_app_layerduplicate)
 
+add_executable(test_app_createik app_createik.cpp)
+target_link_libraries(test_app_createik PRIVATE synfigapp libsynfig)
+target_include_directories(test_app_createik PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_dependencies(test_app_createik mod_lullaby_ik)
+add_test(NAME test_app_createik COMMAND test_app_createik)
+
 add_executable(test_smach smach.cpp)
 target_link_libraries(test_smach PRIVATE synfigapp libsynfig)
 target_include_directories(test_smach PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -15,7 +21,7 @@ add_test(NAME test_app_settings_import COMMAND test_app_settings_import)
 
 if (NOT WIN32)
 set_target_properties(
-        test_app_layerduplicate test_app_settings_import test_smach
+        test_app_layerduplicate test_app_createik test_app_settings_import test_smach
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )

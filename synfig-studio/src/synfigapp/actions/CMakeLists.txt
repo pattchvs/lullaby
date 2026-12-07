@@ -38,6 +38,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/valuedescsetinterpolation.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuedescremovesmart.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuedescbonelink.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/valuedesccreateik.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuedescskeletonlink.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuedesccreatechildbone.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuedescresetpose.cpp"

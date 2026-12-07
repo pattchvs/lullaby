@@ -9,6 +9,7 @@ mod_gif
 mod_imagemagick
 mod_magickpp
 mod_mng
+mod_lullaby_ik
 mod_noise
 mod_filter
 mod_ffmpeg

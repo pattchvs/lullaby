@@ -102,6 +102,7 @@
 #include "actions/valuedescblinelink.h"
 #include "actions/valuedescremovesmart.h"
 #include "actions/valuedescbonelink.h"
+#include "actions/valuedesccreateik.h"
 #include "actions/valuedescskeletonlink.h"
 #include "actions/valuedesccreatechildbone.h"
 #include "actions/valuedescresetpose.h"
@@ -268,6 +269,7 @@ Action::Main::Main()
 	ADD_ACTION(Action::ValueDescBLineLink);
 	ADD_ACTION(Action::ValueDescRemoveSmart);
 	ADD_ACTION(Action::ValueDescBoneLink);
+	ADD_ACTION(Action::ValueDescCreateIK);
 	ADD_ACTION(Action::ValueDescSkeletonLink);
 	ADD_ACTION(Action::ValueDescCreateChildBone);
 	ADD_ACTION(Action::ValueDescBoneSetParent);
