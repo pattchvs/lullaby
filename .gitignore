@@ -270,3 +270,8 @@ CMakeSettings.json
 # ------------------------------------------------------------------------ 
 build-synfig-*
 CMakeLists.txt.user
+
+# Lullaby: plugin manifests and test scenes must be tracked
+!plugins/**/*.xml
+!tests/scenes/**
+!bench/scenes/**

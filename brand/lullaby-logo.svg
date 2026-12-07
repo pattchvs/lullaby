@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160" role="img" aria-label="lullaby">
+  <g transform="translate(8 16) scale(2)">
+    <path d="M38 6a26 26 0 1 0 20 42A22 22 0 1 1 38 6z" fill="#73A7B3"/>
+    <path d="M14 40c5-6 9-6 14 0s9 6 14 0" fill="none" stroke="#E596C4" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="156" y="118" font-family="Fredoka, 'Baloo 2', 'Nunito', sans-serif" font-weight="700" font-size="112" letter-spacing="-2" fill="#73A7B3">lullaby</text>
+</svg>
