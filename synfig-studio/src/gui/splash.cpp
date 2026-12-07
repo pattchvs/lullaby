@@ -36,6 +36,9 @@
 
 #include "splash.h"
 
+// Defines VERSION
+#include <autorevision.h>
+
 #include <string>
 
 #include <gtkmm/fixed.h>
