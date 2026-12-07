@@ -173,6 +173,7 @@ def animated(type, waypoints):
 CONVERTERS = {
     "linear": {"slope": None, "offset": None},
     "scale": {"link": None, "scalar": "real"},
+    "reciprocal": {"link": None, "epsilon": "real", "infinite": "real"},
     "switch": {"link_off": None, "link_on": None, "switch": "bool"},
     "timeloop": {"link": None, "link_time": "time", "local_time": "time", "duration": "time"},
     "random": {"link": None, "radius": "real", "seed": "integer", "speed": "real", "smooth": "integer",
@@ -219,6 +220,14 @@ def scale(type, link, scalar):
     >>> scale("vector", Ref("Hand"), 0.5)
     """
     return convert("scale", type, {"link": link, "scalar": scalar})
+
+
+def reciprocal(link, epsilon=1e-6, infinite=999999.0):
+    """1 / link for a real value.
+
+    >>> reciprocal(Ref("cam_zoom"))
+    """
+    return convert("reciprocal", "real", {"link": link, "epsilon": epsilon, "infinite": infinite})
 
 
 def composite(type, **parts):
