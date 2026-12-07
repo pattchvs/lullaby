@@ -139,6 +139,7 @@ jobs:
   linux-package:
     name: Linux package test
     needs: linux
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -164,6 +165,7 @@ jobs:
   windows-package:
     name: Windows package test
     needs: windows
+    timeout-minutes: 15
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -190,6 +192,7 @@ jobs:
   macos-package:
     name: macOS package test
     needs: macos
+    timeout-minutes: 15
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -207,6 +210,8 @@ jobs:
           app=/Applications/SynfigStudio.app/Contents/MacOS/SynfigStudio
           printf '#!/bin/sh\nLULLABY_TOOL=synfig exec %s "$@"\n' "$app" > renderer.sh
           chmod +x renderer.sh
+          # If the renderer hangs, show where and stop it.
+          (sleep 120; if pgrep -x synfig; then sample synfig 3 -mayDie | head -150; pkill -9 -x synfig; fi) &
           LULLABY_SCREENSHOT="screencapture -x" scripts/smoke-test.sh "$PWD/renderer.sh" "$app" smoke
       - uses: actions/upload-artifact@v4
         if: always()
