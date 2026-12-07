@@ -56,9 +56,13 @@ class Check(Text):
 class File(Text):
     """An existing file. types is like [("Palette", "*.gpl")]."""
     types: tuple = ()
+    optional: bool = False
 
     def parse(self, text):
+        text = text.strip()
         if not text:
+            if self.optional:
+                return ""
             raise ValueError(tr(f"{self.label}: choose a file", f"{self.label}: escolha um arquivo"))
         return text
 

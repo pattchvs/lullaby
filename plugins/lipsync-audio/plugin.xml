@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Lip Sync from Audio…</name>
+  <name lang="pt_BR">Lip sync a partir do áudio…</name>
+  <exec current_time="optional">lipsync_audio.py</exec>
+  <importer>
+    <description>Lip Sync Audio (*.wav, *.ogg)</description>
+    <description lang="pt_BR">Áudio para lip sync (*.wav, *.ogg)</description>
+    <extension>wav</extension>
+    <extension>ogg</extension>
+    <exec>lipsync_import.py</exec>
+  </importer>
+</plugin>

@@ -25,6 +25,7 @@ def test_number():
     for text, message in (("x", "type a number"), ("1.5", "type a number"), ("0", "at least 1"), ("21", "at most 20")):
         with pytest.raises(ValueError, match=message):
             whole.parse(text)
+    assert File("opt", "Optional", optional=True).parse("  ") == ""
 
 
 def test_form(display, monkeypatch):
