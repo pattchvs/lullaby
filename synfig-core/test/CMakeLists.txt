@@ -61,6 +61,11 @@ add_executable(test_lullaby_workarea_perf workarea_perf.cpp)
 target_link_libraries(test_lullaby_workarea_perf PRIVATE libsynfig)
 add_test(NAME test_lullaby_workarea_perf COMMAND test_lullaby_workarea_perf)
 
+add_executable(test_lullaby_ik2 lullaby_ik2.cpp)
+target_link_libraries(test_lullaby_ik2 PRIVATE libsynfig)
+add_dependencies(test_lullaby_ik2 mod_lullaby_ik)
+add_test(NAME test_lullaby_ik2 COMMAND test_lullaby_ik2)
+
 add_executable(test_synfig_reference_counter reference_counter.cpp)
 target_link_libraries(test_synfig_reference_counter PRIVATE libsynfig)
 add_test(NAME test_synfig_reference_counter COMMAND test_synfig_reference_counter)
@@ -79,7 +84,7 @@ add_test(NAME test_synfig_valuenode_maprange COMMAND test_synfig_valuenode_mapra
 
 if (NOT WIN32)
 set_target_properties(
-        test_lullaby_product test_lullaby_target_frames test_lullaby_workarea_perf test_synfig_angle test_synfig_benchmark test_synfig_bezier test_synfig_bline test_synfig_bone test_synfig_clock test_synfig_filesystem_path test_synfig_handle test_synfig_keyframe test_synfig_node test_synfig_pen test_synfig_reference_counter test_synfig_string test_synfig_surface_etl test_synfig_valuenode_maprange
+        test_lullaby_product test_lullaby_target_frames test_lullaby_workarea_perf test_lullaby_ik2 test_synfig_angle test_synfig_benchmark test_synfig_bezier test_synfig_bline test_synfig_bone test_synfig_clock test_synfig_filesystem_path test_synfig_handle test_synfig_keyframe test_synfig_node test_synfig_pen test_synfig_reference_counter test_synfig_string test_synfig_surface_etl test_synfig_valuenode_maprange
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )

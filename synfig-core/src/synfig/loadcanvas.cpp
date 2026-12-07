@@ -2033,25 +2033,35 @@ CanvasParser::parse_linkable_value_node(xmlpp::Element *element,Canvas::Handle c
 					break;
 				}
 
-				xmlpp::Element::NodeList list = child->get_children();
-				xmlpp::Element::NodeList::iterator iter;
+				xmlpp::Element* value_elem = nullptr;
+				{
+					xmlpp::Element::NodeList list = child->get_children();
+					for (auto iter = list.begin(); iter != list.end(); ++iter) {
+						auto* el = dynamic_cast<xmlpp::Element*>(*iter);
+						if (!el)
+							continue;
+						if (!value_elem)
+							value_elem = el;
+						const String tag = el->get_name();
+						if (tag.compare(0, 8, "lullaby_") == 0 && ValueNodeRegistry::book().count(tag)) {
+							value_elem = el;
+							break;
+						}
+					}
+				}
 
-				// Search for the first non-text XML element
-				for(iter = list.begin(); iter != list.end(); ++iter)
-					if(dynamic_cast<xmlpp::Element*>(*iter)) break;
-
-				if(iter==list.end())
+				if(!value_elem)
 				{
 					error(child,strprintf(_("element <%s> is missing its contents"),
 										  child_name.c_str()));
 					continue;
 				}
 
-				c[index]=parse_value_node(dynamic_cast<xmlpp::Element*>(*iter),canvas);
+				c[index]=parse_value_node(value_elem,canvas);
 
 				if(!c[index])
 				{
-					error((*iter),strprintf(_("Parse of '%s' failed"),
+					error(value_elem,strprintf(_("Parse of '%s' failed"),
 											child_name.c_str()));
 					continue;
 				}
@@ -2939,13 +2949,21 @@ CanvasParser::parse_layer(xmlpp::Element *element,Canvas::Handle canvas)
 				continue;
 			}
 
-			xmlpp::Element::NodeList::iterator iter;
+			xmlpp::Element::NodeList::iterator iter = list.end();
 
-			// Search for the first non-text XML element
-			for(iter = list.begin(); iter != list.end(); ++iter)
-				if(dynamic_cast<xmlpp::Element*>(*iter))
+			// Search for the first non-text XML element, preferring a registered lullaby_* extension sibling.
+			for(xmlpp::Element::NodeList::iterator scan = list.begin(); scan != list.end(); ++scan) {
+				auto* el = dynamic_cast<xmlpp::Element*>(*scan);
+				if(!el)
+					continue;
+				if(iter == list.end())
+					iter = scan;
+				const String tag = el->get_name();
+				if(tag.compare(0, 8, "lullaby_") == 0 && ValueNodeRegistry::book().count(tag)) {
+					iter = scan;
 					break;
-				//if(!(!dynamic_cast<xmlpp::Element*>(*iter) && (*iter)->get_name()=="text"||(*iter)->get_name()=="comment"   )) break;
+				}
+			}
 
 			if(iter==list.end())
 			{

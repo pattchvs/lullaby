@@ -8054,3 +8054,12 @@ msgstr "_Sobre o Lullaby"
 
 msgid "This copy of Synfig Studio was compiled against a different version of libsynfig than what is currently installed. Synfig Studio will now abort. Try installing it again."
 msgstr "Esta cópia do Synfig Studio foi compilada com uma versão da libsynfig diferente da que está instalada. O Synfig Studio será encerrado. Tente instalar de novo."
+
+msgid "Create IK"
+msgstr "Criar IK"
+
+msgid "IK Target (%s)"
+msgstr "Alvo IK (%s)"
+
+msgid "Select two connected bones (parent and child) to create IK."
+msgstr "Selecione dois ossos conectados (pai e filho) para criar o IK."

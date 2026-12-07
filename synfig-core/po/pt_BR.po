@@ -5356,3 +5356,24 @@ msgstr "s"
 # Lullaby texts
 msgid "Support wrong implementation of gradient in versions from 1.3.11 to 1.5.5"
 msgstr "Mantém a implementação incorreta de gradiente das versões 1.3.11 a 1.5.5"
+
+msgid "IK 2-Bone"
+msgstr "IK 2 Ossos"
+
+msgid "Bend Positive"
+msgstr "Direção da Dobra"
+
+msgid "Upper Bone"
+msgstr "Osso Superior"
+
+msgid "Lower Bone"
+msgstr "Osso Inferior"
+
+msgid "Parent Bone"
+msgstr "Osso Pai"
+
+msgid "IK Weight"
+msgstr "Peso do IK"
+
+msgid "FK Angle"
+msgstr "Ângulo FK"

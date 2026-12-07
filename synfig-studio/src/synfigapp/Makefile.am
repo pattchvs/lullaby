@@ -78,6 +78,7 @@ VALUEDESC_ACTION_HH = \
 	actions/valuedescsetinterpolation.h \
 	actions/valuedescremovesmart.h \
 	actions/valuedescbonelink.h \
+	actions/valuedesccreateik.h \
 	actions/valuedescskeletonlink.h \
 	actions/valuedesccreatechildbone.h \
 	actions/valuedescresetpose.h \
@@ -95,6 +96,7 @@ VALUEDESC_ACTION_CC = \
 	actions/valuedescsetinterpolation.cpp \
 	actions/valuedescremovesmart.cpp \
 	actions/valuedescbonelink.cpp \
+	actions/valuedesccreateik.cpp \
 	actions/valuedescskeletonlink.cpp \
 	actions/valuedesccreatechildbone.cpp \
 	actions/valuedescbonesetparent.cpp \

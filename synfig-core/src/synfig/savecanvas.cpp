@@ -607,6 +607,27 @@ xmlpp::Element* encode_dynamic_list(xmlpp::Element* root,ValueNode_DynamicList::
 	return root;
 }
 
+static bool is_lullaby_extension_valuenode(ValueNode::ConstHandle value_node)
+{
+	if (auto linkable = LinkableValueNode::ConstHandle::cast_dynamic(value_node))
+		return linkable->get_name().compare(0, 8, "lullaby_") == 0;
+	return false;
+}
+
+static xmlpp::Element* encode_inline_value_node_with_fallback(
+	xmlpp::Element* container,
+	ValueNode::ConstHandle value_node,
+	Canvas::ConstHandle canvas)
+{
+	if (is_lullaby_extension_valuenode(value_node)) {
+		// Emit the evaluated pose first so upstream Synfig (which reads only the first child element)
+		// opens the file cleanly at the last saved pose.
+		Time eval_time = canvas ? canvas->get_time() : Time(0);
+		encode_value(container->add_child("value_node"), (*value_node)(eval_time), canvas);
+	}
+	return encode_value_node(container->add_child("value_node"), value_node, canvas);
+}
+
 // Generic linkable data node entry
 xmlpp::Element* encode_linkable_value_node(xmlpp::Element* root,LinkableValueNode::ConstHandle value_node,Canvas::ConstHandle canvas=nullptr)
 {
@@ -648,7 +669,7 @@ xmlpp::Element* encode_linkable_value_node(xmlpp::Element* root,LinkableValueNod
 			{
 				DEBUG_LOG("SYNFIG_DEBUG_SAVE_CANVAS", "%s:%d saving bone's parent\n", __FILE__, __LINE__);
 			}
-			encode_value_node(root->add_child(value_node->link_name(i))->add_child("value_node"),link,canvas);
+			encode_inline_value_node_with_fallback(root->add_child(value_node->link_name(i)),link,canvas);
 		}
 	}
 
@@ -798,7 +819,7 @@ xmlpp::Element* encode_layer(xmlpp::Element* root,Layer::ConstHandle layer)
 			// If the valuenode has no ID, then it must be defined in-place
 			if(value_node->get_id().empty())
 			{
-				encode_value_node(node->add_child("value_node"),value_node,layer->get_canvas().constant());
+				encode_inline_value_node_with_fallback(node,value_node,layer->get_canvas().constant());
 			}
 			else
 			{
