@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-linux-${{ github.sha }}
@@ -39,6 +39,11 @@ jobs:
           cmake -S . -B build $CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.sha }}
       - name: Package
         run: |
           sudo apt-get install -y ffmpeg
@@ -64,7 +69,7 @@ jobs:
           msystem: UCRT64
           update: true
           install: git wget mingw-w64-ucrt-x86_64-nsis
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-windows-${{ github.sha }}
@@ -77,6 +82,11 @@ jobs:
           cmake -S . -B build $CMAKE_ARGS
           cmake --build build
           ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}
       - name: Package
         run: |
           cd build
@@ -95,7 +105,7 @@ jobs:
       HOMEBREW_NO_ANALYTICS: 1
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-macos-${{ github.sha }}
@@ -111,6 +121,11 @@ jobs:
           cmake -S . -B build $CMAKE_ARGS
           cmake --build build
           ctest --test-dir build --output-on-failure
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-macos-${{ github.sha }}
       - name: Package
         run: packaging/macos/build-dmg.sh build Lullaby-macos-arm64.dmg
       - uses: actions/upload-artifact@v4
