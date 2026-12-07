@@ -63,6 +63,7 @@
 #include <gui/workarearenderer/renderer_frameerror.h>
 #include <gui/workarearenderer/renderer_grid.h>
 #include <gui/workarearenderer/renderer_guides.h>
+#include <gui/workarearenderer/renderer_shifttrace.h>
 #include <gui/workarearenderer/renderer_timecode.h>
 
 #include <synfig/blinepoint.h>
@@ -159,6 +160,9 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	queued_render_refresh(false),
 	onion_skin(false),
 	onion_skin_keyframes(true),
+	shift_trace_edit_mode_(false),
+	shift_trace_active_frame_(0),
+	shift_trace_has_active_frame_(false),
 	background_rendering(false),
 	allow_duck_clicks(true),
 	allow_bezier_clicks(true),
@@ -184,6 +188,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	insert_renderer(new Renderer_Ducks,      300);
 	insert_renderer(new Renderer_BBox,       399);
 	insert_renderer(new Renderer_Dragbox,    400);
+	insert_renderer(new Renderer_ShiftTrace, 450);
 	insert_renderer(new Renderer_Timecode,   500);
 	insert_renderer(new Renderer_BoneSetup,  501);
 	insert_renderer(new Renderer_FrameError, 502);
@@ -784,6 +789,7 @@ WorkArea::set_onion_skin(bool x)
 	onion_skin = x;
 	save_meta_data();
 	queue_draw();
+	signal_onion_skin_changed_();
 }
 
 void
@@ -794,6 +800,7 @@ WorkArea::set_onion_skins(int *onions)
 	if (onion_skin)
 		queue_draw();
 	save_meta_data();
+	signal_onion_skin_changed_();
 }
 
 void
@@ -805,6 +812,173 @@ WorkArea::set_onion_skin_keyframes(bool x)
 	if (onion_skin)
 		queue_draw();
 	save_meta_data();
+	signal_onion_skin_changed_();
+}
+
+void
+WorkArea::set_onion_skin_config(const synfigapp::OnionSkinConfig& cfg)
+{
+	if (onion_skin_config_ == cfg)
+		return;
+	onion_skin_config_ = cfg;
+	if (onion_skin)
+		queue_draw();
+	signal_onion_skin_changed_();
+}
+
+void
+WorkArea::set_shift_trace_enabled(bool enabled)
+{
+	if (shift_trace_table_.is_enabled() == enabled)
+		return;
+	shift_trace_table_.set_enabled(enabled);
+	if (onion_skin)
+		queue_draw();
+	signal_onion_skin_changed_();
+}
+
+void
+WorkArea::set_shift_trace_edit_mode(bool active)
+{
+	if (shift_trace_edit_mode_ == active)
+		return;
+	shift_trace_edit_mode_ = active;
+	queue_draw();
+	signal_onion_skin_changed_();
+}
+
+std::vector<WorkArea::OnionReferenceFrame>
+WorkArea::get_onion_reference_frames() const
+{
+	std::vector<OnionReferenceFrame> result;
+	if (!canvas || !onion_skin)
+		return result;
+
+	const int past = std::max(0, onion_skins[0]);
+	const int future = std::max(0, onion_skins[1]);
+	if (past == 0 && future == 0)
+		return result;
+
+	const RendDesc rend_desc = canvas->rend_desc();
+	const float fps = rend_desc.get_frame_rate();
+	if (!approximate_greater_lp(fps, 0.f))
+		return result;
+	const Time frame_duration(1.0 / static_cast<double>(fps));
+
+	Time base_time;
+	if (CanvasView::Handle cv = get_canvas_view())
+		base_time = Time(cv->get_time());
+
+	std::vector<Time> past_times;
+	std::vector<Time> future_times;
+
+	if (onion_skin_keyframes) {
+		Time kf_time = base_time;
+		for (int i = 0; i < past; ++i) {
+			KeyframeList::iterator iter;
+			if (canvas->keyframe_list().find_prev(kf_time, iter)) {
+				const Time candidate = iter->get_time();
+				if (candidate >= rend_desc.get_time_start() && candidate <= rend_desc.get_time_end()) {
+					kf_time = candidate;
+					past_times.push_back(kf_time);
+				} else {
+					break;
+				}
+			} else {
+				break;
+			}
+		}
+		kf_time = base_time;
+		for (int i = 0; i < future; ++i) {
+			KeyframeList::iterator iter;
+			if (canvas->keyframe_list().find_next(kf_time, iter)) {
+				const Time candidate = iter->get_time();
+				if (candidate >= rend_desc.get_time_start() && candidate <= rend_desc.get_time_end()) {
+					kf_time = candidate;
+					future_times.push_back(kf_time);
+				} else {
+					break;
+				}
+			} else {
+				break;
+			}
+		}
+	} else {
+		for (int i = 1; i <= past; ++i) {
+			const Time frame_time = base_time - frame_duration * i;
+			if (frame_time >= rend_desc.get_time_start() && frame_time <= rend_desc.get_time_end())
+				past_times.push_back(frame_time);
+		}
+		for (int i = 1; i <= future; ++i) {
+			const Time frame_time = base_time + frame_duration * i;
+			if (frame_time >= rend_desc.get_time_start() && frame_time <= rend_desc.get_time_end())
+				future_times.push_back(frame_time);
+		}
+	}
+
+	// Closest-first ordering for UI selection: -1, -2, ..., +1, +2, ...
+	for (size_t i = 0; i < past_times.size(); ++i) {
+		result.push_back(OnionReferenceFrame(
+			synfigapp::ShiftTraceTable::frame_key(past_times[i], fps),
+			past_times[i],
+			-1,
+			static_cast<int>(i) + 1
+		));
+	}
+	for (size_t i = 0; i < future_times.size(); ++i) {
+		result.push_back(OnionReferenceFrame(
+			synfigapp::ShiftTraceTable::frame_key(future_times[i], fps),
+			future_times[i],
+			+1,
+			static_cast<int>(i) + 1
+		));
+	}
+	return result;
+}
+
+bool
+WorkArea::get_shift_trace_target_frame(OnionReferenceFrame& out_frame) const
+{
+	const std::vector<OnionReferenceFrame> refs = get_onion_reference_frames();
+	if (refs.empty())
+		return false;
+
+	if (shift_trace_has_active_frame_) {
+		for (size_t i = 0; i < refs.size(); ++i) {
+			if (refs[i].frame_key == shift_trace_active_frame_) {
+				out_frame = refs[i];
+				return true;
+			}
+		}
+	}
+	// Default to closest past frame, or closest future frame if no past frames
+	out_frame = refs.front();
+	return true;
+}
+
+void
+WorkArea::set_shift_trace_target_frame(int frame_key)
+{
+	shift_trace_active_frame_ = frame_key;
+	shift_trace_has_active_frame_ = true;
+	queue_draw();
+	signal_onion_skin_changed_();
+}
+
+void
+WorkArea::reset_shift_trace_frame(int frame_key)
+{
+	shift_trace_table_.reset_frame(frame_key);
+	queue_draw();
+	signal_onion_skin_changed_();
+}
+
+void
+WorkArea::reset_shift_trace_all()
+{
+	shift_trace_table_.reset_all();
+	queue_draw();
+	signal_onion_skin_changed_();
 }
 
 void

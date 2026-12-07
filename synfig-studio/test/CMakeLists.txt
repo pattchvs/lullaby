@@ -29,9 +29,14 @@ target_link_libraries(test_app_python PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_python PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_python COMMAND test_app_python)
 
+add_executable(test_app_onion_shift_trace app_onion_shift_trace.cpp)
+target_link_libraries(test_app_onion_shift_trace PRIVATE synfigapp libsynfig)
+target_include_directories(test_app_onion_shift_trace PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_app_onion_shift_trace COMMAND test_app_onion_shift_trace)
+
 if (NOT WIN32)
 set_target_properties(
-        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_smach
+        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_app_onion_shift_trace test_smach
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )

@@ -547,6 +547,23 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	toggling_snap_guides=false;
 	toggling_onion_skin=false;
 	toggling_onion_skin_keyframes=false;
+	toggling_shift_trace=false;
+	updating_onion_popover_=false;
+	shift_trace_button=nullptr;
+	onion_options_button=nullptr;
+	onion_options_popover=nullptr;
+	onion_tint_check=nullptr;
+	onion_past_color_btn=nullptr;
+	onion_future_color_btn=nullptr;
+	onion_opacity_scale=nullptr;
+	onion_falloff_scale=nullptr;
+	onion_outline_check=nullptr;
+	onion_on_top_check=nullptr;
+	shift_trace_apply_check=nullptr;
+	shift_trace_edit_check=nullptr;
+	shift_trace_frame_combo=nullptr;
+	shift_trace_reset_frame_btn=nullptr;
+	shift_trace_reset_all_btn=nullptr;
 	toggling_background_rendering=false;
 
 	set_use_scrolled(false);
@@ -613,6 +630,7 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	work_area->signal_layer_selected().connect(sigc::mem_fun(*this,&CanvasView::workarea_layer_selected));
 	work_area->signal_input_device_changed().connect(sigc::mem_fun(*this,&CanvasView::on_input_device_changed));
 	work_area->signal_meta_data_changed().connect(sigc::mem_fun(*this,&CanvasView::on_meta_data_changed));
+	work_area->signal_onion_skin_changed().connect(sigc::mem_fun(*this,&CanvasView::refresh_onion_skin_ui));
 
 	canvas_interface()->signal_canvas_added().connect(
 		sigc::hide( sigc::mem_fun(*instance,&studio::Instance::refresh_canvas_tree)));
@@ -1195,6 +1213,154 @@ CanvasView::create_top_toolbar()
 		top_toolbar->append(*onion_skin_keyframes);
 	}
 
+	{ // Shift & Trace interactive edit mode toggle button
+		shift_trace_button = Gtk::manage(new Gtk::ToggleToolButton());
+		shift_trace_button->set_active(work_area->get_shift_trace_edit_mode());
+		shift_trace_button->set_icon_name("tool_rotate_icon");
+		shift_trace_button->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::toggle_shift_trace));
+		shift_trace_button->set_label(_("Shift & Trace"));
+		shift_trace_button->set_tooltip_text(_("Shift & Trace: temporarily move and rotate onion skin reference frames on canvas (never alters file or final render)"));
+		shift_trace_button->show();
+
+		top_toolbar->append(*shift_trace_button);
+	}
+
+	{ // Advanced Onion Skin & Shift & Trace popover menu button
+		onion_options_button = Gtk::manage(new Gtk::MenuButton());
+		onion_options_button->set_image_from_icon_name("pan-down-symbolic", Gtk::ICON_SIZE_SMALL_TOOLBAR);
+		onion_options_button->set_relief(Gtk::RELIEF_NONE);
+		onion_options_button->set_tooltip_text(_("Onion Skin & Shift & Trace Settings"));
+
+		onion_options_popover = Gtk::manage(new Gtk::Popover(*onion_options_button));
+		onion_options_popover->set_border_width(10);
+		onion_options_popover->signal_show().connect(
+			sigc::mem_fun(*this, &CanvasView::refresh_onion_skin_ui));
+
+		Gtk::Grid *grid = Gtk::manage(new Gtk::Grid());
+		grid->set_row_spacing(6);
+		grid->set_column_spacing(8);
+
+		int row = 0;
+
+		Gtk::Label *os_header = Gtk::manage(new Gtk::Label());
+		os_header->set_markup(strprintf("<b>%s</b>", _("Onion Skin Appearance")));
+		os_header->set_halign(Gtk::ALIGN_START);
+		grid->attach(*os_header, 0, row++, 2, 1);
+
+		onion_tint_check = Gtk::manage(new Gtk::CheckButton(_("Tint past / future frames")));
+		onion_tint_check->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*onion_tint_check, 0, row++, 2, 1);
+
+		Gtk::Box *color_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		Gtk::Label *past_lbl = Gtk::manage(new Gtk::Label(_("Past:")));
+		onion_past_color_btn = Gtk::manage(new Gtk::ColorButton());
+		onion_past_color_btn->set_title(_("Past Onion Skin Color"));
+		onion_past_color_btn->signal_color_set().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+
+		Gtk::Label *future_lbl = Gtk::manage(new Gtk::Label(_("Future:")));
+		onion_future_color_btn = Gtk::manage(new Gtk::ColorButton());
+		onion_future_color_btn->set_title(_("Future Onion Skin Color"));
+		onion_future_color_btn->signal_color_set().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+
+		color_box->pack_start(*past_lbl, Gtk::PACK_SHRINK);
+		color_box->pack_start(*onion_past_color_btn, Gtk::PACK_SHRINK);
+		color_box->pack_start(*future_lbl, Gtk::PACK_SHRINK);
+		color_box->pack_start(*onion_future_color_btn, Gtk::PACK_SHRINK);
+		grid->attach(*color_box, 0, row++, 2, 1);
+
+		Gtk::Label *op_lbl = Gtk::manage(new Gtk::Label(_("Opacity:")));
+		op_lbl->set_halign(Gtk::ALIGN_START);
+		onion_opacity_scale = Gtk::manage(new Gtk::Scale(Gtk::ORIENTATION_HORIZONTAL));
+		onion_opacity_scale->set_range(0.05, 1.0);
+		onion_opacity_scale->set_increments(0.05, 0.10);
+		onion_opacity_scale->set_digits(2);
+		onion_opacity_scale->set_size_request(150, -1);
+		onion_opacity_scale->signal_value_changed().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*op_lbl, 0, row, 1, 1);
+		grid->attach(*onion_opacity_scale, 1, row++, 1, 1);
+
+		Gtk::Label *falloff_lbl = Gtk::manage(new Gtk::Label(_("Falloff curve:")));
+		falloff_lbl->set_halign(Gtk::ALIGN_START);
+		onion_falloff_scale = Gtk::manage(new Gtk::Scale(Gtk::ORIENTATION_HORIZONTAL));
+		onion_falloff_scale->set_range(0.25, 4.0);
+		onion_falloff_scale->set_increments(0.1, 0.25);
+		onion_falloff_scale->set_digits(2);
+		onion_falloff_scale->set_size_request(150, -1);
+		onion_falloff_scale->signal_value_changed().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*falloff_lbl, 0, row, 1, 1);
+		grid->attach(*onion_falloff_scale, 1, row++, 1, 1);
+
+		onion_outline_check = Gtk::manage(new Gtk::CheckButton(_("Outline only")));
+		onion_outline_check->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*onion_outline_check, 0, row++, 2, 1);
+
+		onion_on_top_check = Gtk::manage(new Gtk::CheckButton(_("Show onion skin on top")));
+		onion_on_top_check->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*onion_on_top_check, 0, row++, 2, 1);
+
+		Gtk::Separator *sep = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+		grid->attach(*sep, 0, row++, 2, 1);
+
+		Gtk::Label *st_header = Gtk::manage(new Gtk::Label());
+		st_header->set_markup(strprintf("<b>%s</b>", _("Shift & Trace")));
+		st_header->set_halign(Gtk::ALIGN_START);
+		grid->attach(*st_header, 0, row++, 2, 1);
+
+		shift_trace_apply_check = Gtk::manage(new Gtk::CheckButton(_("Apply Shift & Trace offsets")));
+		shift_trace_apply_check->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*shift_trace_apply_check, 0, row++, 2, 1);
+
+		shift_trace_edit_check = Gtk::manage(new Gtk::CheckButton(_("Show move / rotate handles on canvas")));
+		shift_trace_edit_check->signal_toggled().connect(
+			sigc::mem_fun(*this, &CanvasView::on_onion_options_changed));
+		grid->attach(*shift_trace_edit_check, 0, row++, 2, 1);
+
+		Gtk::Label *ref_lbl = Gtk::manage(new Gtk::Label(_("Reference frame:")));
+		ref_lbl->set_halign(Gtk::ALIGN_START);
+		shift_trace_frame_combo = Gtk::manage(new Gtk::ComboBoxText());
+		shift_trace_frame_combo->signal_changed().connect(
+			sigc::mem_fun(*this, &CanvasView::on_shift_trace_frame_selected));
+		grid->attach(*ref_lbl, 0, row, 1, 1);
+		grid->attach(*shift_trace_frame_combo, 1, row++, 1, 1);
+
+		Gtk::Box *reset_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		shift_trace_reset_frame_btn = Gtk::manage(new Gtk::Button(_("Reset Frame")));
+		shift_trace_reset_frame_btn->signal_clicked().connect(
+			sigc::mem_fun(*this, &CanvasView::on_shift_trace_reset_frame));
+		shift_trace_reset_all_btn = Gtk::manage(new Gtk::Button(_("Reset All")));
+		shift_trace_reset_all_btn->signal_clicked().connect(
+			sigc::mem_fun(*this, &CanvasView::on_shift_trace_reset_all));
+		reset_box->pack_start(*shift_trace_reset_frame_btn, Gtk::PACK_EXPAND_WIDGET);
+		reset_box->pack_start(*shift_trace_reset_all_btn, Gtk::PACK_EXPAND_WIDGET);
+		grid->attach(*reset_box, 0, row++, 2, 1);
+
+		Gtk::Label *note_lbl = Gtk::manage(new Gtk::Label());
+		note_lbl->set_markup(strprintf("<small><i>%s</i></small>", _("Temporary only — never alters saved file or final render.")));
+		note_lbl->set_halign(Gtk::ALIGN_START);
+		grid->attach(*note_lbl, 0, row++, 2, 1);
+
+		grid->show_all();
+		onion_options_popover->add(*grid);
+		onion_options_button->set_popover(*onion_options_popover);
+		onion_options_button->show();
+
+		Gtk::ToolItem *toolitem = Gtk::manage(new Gtk::ToolItem());
+		toolitem->add(*onion_options_button);
+		toolitem->show();
+		top_toolbar->append(*toolitem);
+
+		refresh_onion_skin_ui();
+	}
+
 	if(App::enable_mainwin_toolbar)
 		top_toolbar->show();
 	else
@@ -1471,6 +1637,7 @@ CanvasView::init_menus()
 		{"toggle-background-rendering", "background_rendering_icon", N_("Enable rendering in background"), "", &WorkArea::get_background_rendering, &CanvasView::toggle_background_rendering },
 		{"toggle-onion-skin",           "onion_skin_icon",           N_("Show Onion Skin"),         "", &WorkArea::get_onion_skin, &CanvasView::toggle_onion_skin },
 		{"toggle-onion-skin-keyframes", "keyframe_icon",             N_("Onion Skin on Keyframes"), "", &WorkArea::get_onion_skin_keyframes, &CanvasView::toggle_onion_skin_keyframes },
+		{"toggle-shift-trace",          "tool_rotate_icon",          N_("Shift & Trace"),           "", &WorkArea::get_shift_trace_edit_mode, &CanvasView::toggle_shift_trace },
 		{"toggle-keyframe-lock-past",   "keyframe_lock_past_on_icon",   N_("Lock Past Keyframes"),    "", &WorkArea::get_keyframe_lock_past, &CanvasView::toggle_past_keyframe_button },
 		{"toggle-keyframe-lock-future", "keyframe_lock_future_on_icon", N_("Lock Future Keyframes"),  "", &WorkArea::get_keyframe_lock_future, &CanvasView::toggle_future_keyframe_button },
 	};
@@ -1496,6 +1663,7 @@ CanvasView::init_menus()
 	background_rendering_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-background-rendering"));
 	onion_skin_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-onion-skin"));
 	onion_skin_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-onion-skin-keyframes"));
+	shift_trace_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-shift-trace"));
 	past_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-keyframe-lock-past"));
 	future_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-keyframe-lock-future"));
 
@@ -2395,6 +2563,182 @@ CanvasView::toggle_onion_skin_keyframes()
 	set_onion_skin_keyframes_toggle(work_area->get_onion_skin_keyframes());
 	onion_skin_keyframes->set_active(work_area->get_onion_skin_keyframes());
 	toggling_onion_skin_keyframes=false;
+}
+
+void
+CanvasView::toggle_shift_trace()
+{
+	if (toggling_shift_trace)
+		return;
+	toggling_shift_trace = true;
+	const bool next = !work_area->get_shift_trace_edit_mode();
+	work_area->set_shift_trace_edit_mode(next);
+	if (shift_trace_toggle)
+		shift_trace_toggle->set_active(next);
+	if (shift_trace_button)
+		shift_trace_button->set_active(next);
+	toggling_shift_trace = false;
+	refresh_onion_skin_ui();
+}
+
+void
+CanvasView::on_onion_options_changed()
+{
+	if (updating_onion_popover_ || !work_area)
+		return;
+
+	synfigapp::OnionSkinConfig cfg = work_area->get_onion_skin_config();
+	if (onion_tint_check)
+		cfg.tint_enabled = onion_tint_check->get_active();
+	if (onion_past_color_btn) {
+		Gdk::RGBA c = onion_past_color_btn->get_rgba();
+		cfg.past_color = Color(c.get_red(), c.get_green(), c.get_blue(), 1.0f);
+	}
+	if (onion_future_color_btn) {
+		Gdk::RGBA c = onion_future_color_btn->get_rgba();
+		cfg.future_color = Color(c.get_red(), c.get_green(), c.get_blue(), 1.0f);
+	}
+	if (onion_opacity_scale)
+		cfg.base_opacity = static_cast<float>(onion_opacity_scale->get_value());
+	if (onion_falloff_scale)
+		cfg.falloff_curve = static_cast<float>(onion_falloff_scale->get_value());
+	if (onion_outline_check)
+		cfg.outline_only = onion_outline_check->get_active();
+	if (onion_on_top_check)
+		cfg.draw_on_top = onion_on_top_check->get_active();
+
+	work_area->set_onion_skin_config(cfg);
+
+	if (shift_trace_apply_check)
+		work_area->set_shift_trace_enabled(shift_trace_apply_check->get_active());
+	if (shift_trace_edit_check) {
+		const bool want_edit = shift_trace_edit_check->get_active();
+		if (work_area->get_shift_trace_edit_mode() != want_edit) {
+			toggling_shift_trace = true;
+			work_area->set_shift_trace_edit_mode(want_edit);
+			if (shift_trace_toggle)
+				shift_trace_toggle->set_active(want_edit);
+			if (shift_trace_button)
+				shift_trace_button->set_active(want_edit);
+			toggling_shift_trace = false;
+		}
+	}
+}
+
+void
+CanvasView::on_shift_trace_frame_selected()
+{
+	if (updating_onion_popover_ || !work_area || !shift_trace_frame_combo)
+		return;
+	const int idx = shift_trace_frame_combo->get_active_row_number();
+	if (idx >= 0 && static_cast<size_t>(idx) < shift_trace_frame_keys_.size())
+		work_area->set_shift_trace_target_frame(shift_trace_frame_keys_[idx]);
+}
+
+void
+CanvasView::on_shift_trace_reset_frame()
+{
+	if (!work_area)
+		return;
+	WorkArea::OnionReferenceFrame target;
+	if (work_area->get_shift_trace_target_frame(target))
+		work_area->reset_shift_trace_frame(target.frame_key);
+}
+
+void
+CanvasView::on_shift_trace_reset_all()
+{
+	if (!work_area)
+		return;
+	work_area->reset_shift_trace_all();
+}
+
+void
+CanvasView::refresh_onion_skin_ui()
+{
+	if (!work_area)
+		return;
+
+	const bool edit_mode = work_area->get_shift_trace_edit_mode();
+	if (!toggling_shift_trace) {
+		toggling_shift_trace = true;
+		if (shift_trace_toggle)
+			shift_trace_toggle->set_active(edit_mode);
+		if (shift_trace_button)
+			shift_trace_button->set_active(edit_mode);
+		toggling_shift_trace = false;
+	}
+
+	if (!onion_options_popover)
+		return;
+
+	updating_onion_popover_ = true;
+
+	const synfigapp::OnionSkinConfig& cfg = work_area->get_onion_skin_config();
+	if (onion_tint_check)
+		onion_tint_check->set_active(cfg.tint_enabled);
+	if (onion_past_color_btn) {
+		Gdk::RGBA c;
+		c.set_rgba(cfg.past_color.get_r(), cfg.past_color.get_g(), cfg.past_color.get_b(), 1.0);
+		onion_past_color_btn->set_rgba(c);
+		onion_past_color_btn->set_sensitive(cfg.tint_enabled);
+	}
+	if (onion_future_color_btn) {
+		Gdk::RGBA c;
+		c.set_rgba(cfg.future_color.get_r(), cfg.future_color.get_g(), cfg.future_color.get_b(), 1.0);
+		onion_future_color_btn->set_rgba(c);
+		onion_future_color_btn->set_sensitive(cfg.tint_enabled);
+	}
+	if (onion_opacity_scale)
+		onion_opacity_scale->set_value(cfg.base_opacity);
+	if (onion_falloff_scale)
+		onion_falloff_scale->set_value(cfg.falloff_curve);
+	if (onion_outline_check)
+		onion_outline_check->set_active(cfg.outline_only);
+	if (onion_on_top_check)
+		onion_on_top_check->set_active(cfg.draw_on_top);
+	if (shift_trace_apply_check)
+		shift_trace_apply_check->set_active(work_area->get_shift_trace_enabled());
+	if (shift_trace_edit_check)
+		shift_trace_edit_check->set_active(edit_mode);
+
+	if (shift_trace_frame_combo) {
+		shift_trace_frame_combo->remove_all();
+		shift_trace_frame_keys_.clear();
+		const std::vector<WorkArea::OnionReferenceFrame> refs = work_area->get_onion_reference_frames();
+		WorkArea::OnionReferenceFrame target;
+		const bool has_target = work_area->get_shift_trace_target_frame(target);
+		int active_idx = -1;
+		for (size_t i = 0; i < refs.size(); ++i) {
+			const WorkArea::OnionReferenceFrame& r = refs[i];
+			const bool shifted = work_area->get_shift_trace_table().has_transform(r.frame_key);
+			const char* dir_str = (r.direction < 0) ? _("Past") : _("Future");
+			const std::string label = strprintf(
+				_("Frame %d (%s %d)%s"),
+				r.frame_key,
+				dir_str,
+				r.distance,
+				shifted ? " *" : "" );
+			shift_trace_frame_combo->append(label);
+			shift_trace_frame_keys_.push_back(r.frame_key);
+			if (has_target && r.frame_key == target.frame_key)
+				active_idx = static_cast<int>(i);
+		}
+		if (refs.empty()) {
+			shift_trace_frame_combo->append(_("(no onion frames)"));
+			shift_trace_frame_combo->set_active(0);
+			shift_trace_frame_combo->set_sensitive(false);
+		} else {
+			shift_trace_frame_combo->set_sensitive(true);
+			shift_trace_frame_combo->set_active(active_idx >= 0 ? active_idx : 0);
+		}
+		if (shift_trace_reset_frame_btn)
+			shift_trace_reset_frame_btn->set_sensitive(has_target && work_area->get_shift_trace_table().has_transform(target.frame_key));
+		if (shift_trace_reset_all_btn)
+			shift_trace_reset_all_btn->set_sensitive(!work_area->get_shift_trace_table().empty());
+	}
+
+	updating_onion_popover_ = false;
 }
 
 void

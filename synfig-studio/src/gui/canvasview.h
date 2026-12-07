@@ -45,10 +45,16 @@
 #include <glibmm/dispatcher.h>
 
 #include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/colorbutton.h>
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/grid.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/menubutton.h>
+#include <gtkmm/popover.h>
 #include <gtkmm/progressbar.h>
 #include <gtkmm/radiobuttongroup.h>
+#include <gtkmm/scale.h>
 #include <gtkmm/separatortoolitem.h>
 #include <gtkmm/spinbutton.h>
 #include <gtkmm/statusbar.h>
@@ -309,12 +315,30 @@ private:
 	Gtk::ToolButton *render_options_button;
 	Gtk::ToolButton *preview_options_button;
 	Gtk::ToggleToolButton *onion_skin_keyframes;
+	Gtk::ToggleToolButton *shift_trace_button;
+	Gtk::MenuButton *onion_options_button;
+	Gtk::Popover *onion_options_popover;
+	Gtk::CheckButton *onion_tint_check;
+	Gtk::ColorButton *onion_past_color_btn;
+	Gtk::ColorButton *onion_future_color_btn;
+	Gtk::Scale *onion_opacity_scale;
+	Gtk::Scale *onion_falloff_scale;
+	Gtk::CheckButton *onion_outline_check;
+	Gtk::CheckButton *onion_on_top_check;
+	Gtk::CheckButton *shift_trace_apply_check;
+	Gtk::CheckButton *shift_trace_edit_check;
+	Gtk::ComboBoxText *shift_trace_frame_combo;
+	Gtk::Button *shift_trace_reset_frame_btn;
+	Gtk::Button *shift_trace_reset_all_btn;
+	std::vector<int> shift_trace_frame_keys_;
 	bool toggling_show_grid;
 	bool toggling_snap_grid;
 	bool toggling_show_guides;
 	bool toggling_snap_guides;
 	bool toggling_onion_skin;
 	bool toggling_onion_skin_keyframes;
+	bool toggling_shift_trace;
+	bool updating_onion_popover_;
 	bool toggling_background_rendering;
 	//! Shows current time and allows edition
 	Widget_Time *current_time_widget;
@@ -342,6 +366,7 @@ private:
 	Glib::RefPtr<Gtk::ToggleAction> guides_show_toggle;
 	Glib::RefPtr<Gtk::ToggleAction> onion_skin_toggle;
 	Glib::RefPtr<Gtk::ToggleAction> onion_skin_keyframes_toggle;
+	Glib::RefPtr<Gtk::ToggleAction> shift_trace_toggle;
 	Glib::RefPtr<Gtk::ToggleAction> background_rendering_toggle;
 	Glib::RefPtr<Gtk::ToggleAction> past_keyframes_toggle;
 	Glib::RefPtr<Gtk::ToggleAction> future_keyframes_toggle;
@@ -469,6 +494,12 @@ private:
 	void toggle_snap_guides();
 	void toggle_onion_skin();
 	void toggle_onion_skin_keyframes();
+	void toggle_shift_trace();
+	void on_onion_options_changed();
+	void on_shift_trace_frame_selected();
+	void on_shift_trace_reset_frame();
+	void on_shift_trace_reset_all();
+	void refresh_onion_skin_ui();
 	void toggle_background_rendering();
 
 	void toggle_animatebutton();
