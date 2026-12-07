@@ -8198,3 +8198,78 @@ msgstr "Salvar arquivo"
 
 msgid "Choose File"
 msgstr "Escolher arquivo"
+
+msgid "Shift & Trace"
+msgstr "Shift & Trace"
+
+msgid "Toggle Shift & Trace"
+msgstr "Alternar Shift & Trace"
+
+msgid "Shift & Trace: temporarily move and rotate onion skin reference frames on canvas (never alters file or final render)"
+msgstr "Shift & Trace: mover e girar temporariamente quadros de referência da pele de cebola na tela (nunca altera o arquivo nem o render final)"
+
+msgid "Onion Skin & Shift & Trace Settings"
+msgstr "Configurações de Pele de Cebola e Shift & Trace"
+
+msgid "Onion Skin Appearance"
+msgstr "Aparência da Pele de Cebola"
+
+msgid "Tint past / future frames"
+msgstr "Tingir quadros passados / futuros"
+
+msgid "Past:"
+msgstr "Passado:"
+
+msgid "Past Onion Skin Color"
+msgstr "Cor da pele de cebola passada"
+
+msgid "Future:"
+msgstr "Futuro:"
+
+msgid "Future Onion Skin Color"
+msgstr "Cor da pele de cebola futura"
+
+msgid "Falloff curve:"
+msgstr "Curva de atenuação:"
+
+msgid "Outline only"
+msgstr "Somente contorno"
+
+msgid "Show onion skin on top"
+msgstr "Mostrar pele de cebola por cima"
+
+msgid "Apply Shift & Trace offsets"
+msgstr "Aplicar deslocamentos do Shift & Trace"
+
+msgid "Show move / rotate handles on canvas"
+msgstr "Mostrar alças de mover / girar na tela"
+
+msgid "Reference frame:"
+msgstr "Quadro de referência:"
+
+msgid "Reset Frame"
+msgstr "Resetar quadro"
+
+msgid "Reset All"
+msgstr "Resetar tudo"
+
+msgid "Temporary only — never alters saved file or final render."
+msgstr "Apenas temporário — nunca altera o arquivo salvo nem o render final."
+
+msgid "Past"
+msgstr "Passado"
+
+msgid "Future"
+msgstr "Futuro"
+
+msgid "Frame %d (%s %d)%s"
+msgstr "Quadro %d (%s %d)%s"
+
+msgid "(no onion frames)"
+msgstr "(sem quadros de referência)"
+
+msgid "Shift & Trace: no onion skin reference frame at this time"
+msgstr "Shift & Trace: nenhum quadro de referência da pele de cebola neste tempo"
+
+msgid "Shift & Trace  •  Frame %d (%s)  |  Offset: %.2f, %.2f  •  Rot: %.1f°  |  Drag: Move • Knob/Alt: Rotate • Shift: Pivot • R: Reset • Esc: Done"
+msgstr "Shift & Trace  •  Quadro %d (%s)  |  Desloc.: %.2f, %.2f  •  Rot.: %.1f°  |  Arrastar: Mover • Alça/Alt: Girar • Shift: Pivô • R: Resetar • Esc: Concluir"

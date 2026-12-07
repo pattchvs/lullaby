@@ -45,6 +45,7 @@
 #include <synfig/handle.h>
 #include <synfig/time.h>
 #include <synfig/vector.h>
+#include <synfigapp/onion_shift_trace.h>
 
 #include <gui/dials/zoomdial.h>
 #include <gui/duckmatic.h>
@@ -71,6 +72,7 @@ class CanvasView;
 class WorkAreaRenderer;
 class Renderer_Canvas;
 class Renderer_BrushOverlay;
+class Renderer_ShiftTrace;
 class LockDucks;
 class Dialog_Guide;
 
@@ -92,6 +94,17 @@ public:
 		DRAG_BEZIER,
 		DRAG_ZOOM_WINDOW,
 		DRAG_ROTATE_WINDOW
+	};
+
+	struct OnionReferenceFrame
+	{
+		int frame_key;
+		synfig::Time time;
+		int direction; // -1 = past, +1 = future
+		int distance;  // 1 = closest
+		OnionReferenceFrame(): frame_key(0), direction(0), distance(0) { }
+		OnionReferenceFrame(int fk, const synfig::Time& t, int dir, int dist):
+			frame_key(fk), time(t), direction(dir), distance(dist) { }
 	};
 
 	/*! \class WorkArea::PushState
@@ -230,6 +243,14 @@ private:
 	// Onion Skin on Keyframes or Frames
 	bool onion_skin_keyframes;
 
+	// Display-only advanced Onion Skin config & in-memory Shift & Trace state
+	// (never saved into the document or affecting final renders)
+	synfigapp::OnionSkinConfig onion_skin_config_;
+	synfigapp::ShiftTraceTable shift_trace_table_;
+	bool shift_trace_edit_mode_;
+	int shift_trace_active_frame_;
+	bool shift_trace_has_active_frame_;
+
 	// render future and past frames in background
 	bool background_rendering;
 
@@ -278,6 +299,7 @@ private:
 	sigc::signal<void> signal_popup_menu_;
 	sigc::signal<void, synfig::Point> signal_user_click_[5]; //!< One signal per button
 	sigc::signal<void, synfig::Layer::Handle> signal_layer_selected_; //!< Signal for when the user clicks on a layer
+	sigc::signal<void> signal_onion_skin_changed_;
 
 public:
 	sigc::signal<void>& signal_rendering() { return signal_rendering_; }
@@ -289,6 +311,7 @@ public:
 	sigc::signal<void> &signal_popup_menu() { return signal_popup_menu_; }
 	sigc::signal<void, synfig::Point> &signal_user_click(int button=0){ return signal_user_click_[button]; } //!< One signal per button (5 buttons)
 	sigc::signal<void, synfig::Layer::Handle>& signal_layer_selected() { return signal_layer_selected_; }
+	sigc::signal<void>& signal_onion_skin_changed() { return signal_onion_skin_changed_; }
 
 private:
 	/*
@@ -336,6 +359,22 @@ public:
 	int const * get_onion_skins() const { return onion_skins; }
 	void set_onion_skin_keyframes(bool x);
 	bool get_onion_skin_keyframes() const { return onion_skin_keyframes; }
+
+	const synfigapp::OnionSkinConfig& get_onion_skin_config() const { return onion_skin_config_; }
+	void set_onion_skin_config(const synfigapp::OnionSkinConfig& cfg);
+
+	const synfigapp::ShiftTraceTable& get_shift_trace_table() const { return shift_trace_table_; }
+	synfigapp::ShiftTraceTable& get_shift_trace_table() { return shift_trace_table_; }
+	bool get_shift_trace_enabled() const { return shift_trace_table_.is_enabled(); }
+	void set_shift_trace_enabled(bool enabled);
+	bool get_shift_trace_edit_mode() const { return shift_trace_edit_mode_; }
+	void set_shift_trace_edit_mode(bool active);
+	std::vector<OnionReferenceFrame> get_onion_reference_frames() const;
+	bool get_shift_trace_target_frame(OnionReferenceFrame& out_frame) const;
+	void set_shift_trace_target_frame(int frame_key);
+	void reset_shift_trace_frame(int frame_key);
+	void reset_shift_trace_all();
+	void notify_onion_skin_changed() { signal_onion_skin_changed_(); }
 
 	bool get_keyframe_lock_past() const;
 	bool get_keyframe_lock_future() const;

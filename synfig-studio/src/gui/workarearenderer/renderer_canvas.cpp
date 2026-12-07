@@ -374,82 +374,94 @@ Renderer_Canvas::build_onion_frames()
 	  && frame_duration
 	  && (past > 0 || future > 0) )
 	{
-		// Store vector of Past and Future Frames to use
+		const synfigapp::OnionSkinConfig cfg = get_work_area()->get_onion_skin_config();
+		const synfigapp::ShiftTraceTable &st = get_work_area()->get_shift_trace_table();
+
+		// Store closest-first lists of Past and Future reference times
 		std::vector<Time> past_times, future_times;
 
-		const Color color_past  (1.f, 0.f, 0.f, 0.2f);
-		const Color color_future(0.f, 1.f, 0.f, 0.2f);
-		const ColorReal base_alpha = 1.f;
-		const ColorReal current_alpha = 0.5f;
-
 		if (keyframes) {
-			// Onion Skin on Keyframes
-			// Find and push_back valid Past Keyframes Times
 			Time keyframe_time = base_time;
-			for(int i = past; i > 0; --i) {
+			for(int i = 0; i < past; ++i) {
 				KeyframeList::iterator iter;
 				if (canvas->keyframe_list().find_prev(keyframe_time, iter)) {
-					if (keyframe_time >= rend_desc.get_time_start() && keyframe_time <= rend_desc.get_time_end()) {
-						keyframe_time = iter->get_time();
+					Time candidate = iter->get_time();
+					if (candidate >= rend_desc.get_time_start() && candidate <= rend_desc.get_time_end()) {
+						keyframe_time = candidate;
 						past_times.push_back(keyframe_time);
+					} else {
+						break;
 					}
-				}
-				else
+				} else {
 					break;
+				}
 			}
 
-			// Find and push_back valid Future Keyframes Times
 			keyframe_time = base_time;
-			for(int i = future; i > 0; --i) {
+			for(int i = 0; i < future; ++i) {
 				KeyframeList::iterator iter;
 				if (canvas->keyframe_list().find_next(keyframe_time, iter)) {
-					if (keyframe_time >= rend_desc.get_time_start() && keyframe_time <= rend_desc.get_time_end()) {
-						keyframe_time = iter->get_time();
+					Time candidate = iter->get_time();
+					if (candidate >= rend_desc.get_time_start() && candidate <= rend_desc.get_time_end()) {
+						keyframe_time = candidate;
 						future_times.push_back(keyframe_time);
+					} else {
+						break;
 					}
-				}
-				else
+				} else {
 					break;
+				}
 			}
 		} else {
-			// Onion Skin on Frames
-			// Find and push_back valid Past Frames Times
-			for(int i = past; i > 0; --i) {
+			for(int i = 1; i <= past; ++i) {
 				Time frame_time = base_time - frame_duration * i;
 				if (frame_time >= rend_desc.get_time_start() && frame_time <= rend_desc.get_time_end())
 					past_times.push_back(frame_time);
 			}
 
-			// Find and push_back valid Future Frames Times
-			for(int i = future; i > 0; --i) {
+			for(int i = 1; i <= future; ++i) {
 				Time frame_time = base_time + frame_duration * i;
 				if (frame_time >= rend_desc.get_time_start() && frame_time <= rend_desc.get_time_end())
 					future_times.push_back(frame_time);
 			}
 		}
 
-		// Cycle through past_times and retrieve their Time values
-		for(int i = past_times.size(); i > 0; --i) {
-			ColorReal alpha = base_alpha + (ColorReal)(past_times.size() - i + 1)/(ColorReal)(past_times.size() + 1);
-			onion_frames.push_back(FrameDesc(past_times[past_times.size() - i], w, h, alpha));
+		const int cur_frame_key = synfigapp::ShiftTraceTable::frame_key(base_time, fps);
+		const FrameDesc cur_desc(current_frame, 1.f, 0, cur_frame_key);
+
+		if (cfg.draw_on_top)
+			onion_frames.push_back(cur_desc);
+
+		// Paint past frames farthest -> closest so closer references sit cleanly on top
+		const int past_count = static_cast<int>(past_times.size());
+		const uint64_t past_hash = cfg.style_hash(-1);
+		const Color past_tint = cfg.color_for_direction(-1);
+		for(int idx = past_count - 1; idx >= 0; --idx) {
+			const int distance = idx + 1;
+			const ColorReal alpha = cfg.compute_opacity(distance, past_count);
+			const int fk = synfigapp::ShiftTraceTable::frame_key(past_times[idx], fps);
+			onion_frames.push_back(FrameDesc(
+				past_times[idx], w, h, alpha, -1, fk,
+				past_hash, past_tint, cfg.tint_enabled, cfg.outline_only,
+				st.get_effective(fk) ));
 		}
 
-		// Cycle through future_times and retrieve their Time values
-		for(int i = future_times.size(); i > 0; --i) {
-			ColorReal alpha = base_alpha + (ColorReal)(future_times.size() - i + 1)/(ColorReal)(future_times.size() + 1);
-			onion_frames.push_back(FrameDesc(future_times[future_times.size() - i], w, h, alpha));
+		// Paint future frames farthest -> closest
+		const int future_count = static_cast<int>(future_times.size());
+		const uint64_t future_hash = cfg.style_hash(+1);
+		const Color future_tint = cfg.color_for_direction(+1);
+		for(int idx = future_count - 1; idx >= 0; --idx) {
+			const int distance = idx + 1;
+			const ColorReal alpha = cfg.compute_opacity(distance, future_count);
+			const int fk = synfigapp::ShiftTraceTable::frame_key(future_times[idx], fps);
+			onion_frames.push_back(FrameDesc(
+				future_times[idx], w, h, alpha, +1, fk,
+				future_hash, future_tint, cfg.tint_enabled, cfg.outline_only,
+				st.get_effective(fk) ));
 		}
 
-		// Add current time Frame
-		onion_frames.push_back(FrameDesc(current_frame, base_alpha + 1.f + current_alpha));
-
-		// normalize
-		ColorReal summary = 0.f;
-		for(FrameList::const_iterator i = onion_frames.begin(); i != onion_frames.end(); ++i)
-			summary += i->alpha;
-		ColorReal k = approximate_greater(summary, ColorReal(1.f)) ? 1.f/summary : 1.f;
-		for(FrameList::iterator i = onion_frames.begin(); i != onion_frames.end(); ++i)
-			i->alpha *= k;
+		if (!cfg.draw_on_top)
+			onion_frames.push_back(cur_desc);
 	} else {
 		onion_frames.push_back(FrameDesc(current_frame, 1.f));
 	}
@@ -900,52 +912,70 @@ Renderer_Canvas::render_vfunc(
 			Cairo::FORMAT_ARGB32, expose_rect.get_width(), expose_rect.get_height() );
 		canvas_context = Cairo::Context::create(canvas_surface);
 		canvas_context->translate(-(double)expose_rect.minx, -(double)expose_rect.miny);
-		canvas_context->set_operator(Cairo::OPERATOR_SOURCE);
-
-		if ( onion_frames.size() > 1
-		  || !approximate_equal_lp(onion_frames.front().alpha, ColorReal(1.f)) )
-		{
-			canvas_context->set_operator(Cairo::OPERATOR_ADD);
-
-			// prepare background to tune alpha
-			alpha_context->set_operator(canvas_context->get_operator());
-			alpha_context->set_source(alpha_src_surface, 0, 0);
-			int alpha_offset = FLAGS(pixel_format, PF_A_START) ? 0 : 3;
-			unsigned char base[] = {0, 0, 0, 0};
-			memcpy(alpha_dst_surface->get_data(), base, sizeof(base));
-			alpha_dst_surface->mark_dirty();
-			alpha_dst_surface->flush();
-			for(FrameList::const_iterator j = onion_frames.begin(), i = j++; j != onion_frames.end(); i = j++)
-				alpha_context->paint_with_alpha(i->alpha);
-			alpha_dst_surface->flush();
-			memcpy(base, alpha_dst_surface->get_data(), sizeof(base));
-
-			// tune alpha
-			while(true) {
-				memcpy(alpha_dst_surface->get_data(), base, sizeof(base));
-				alpha_dst_surface->mark_dirty();
-				alpha_dst_surface->flush();
-				alpha_context->paint_with_alpha(onion_frames.back().alpha);
-				int alpha = alpha_dst_surface->get_data()[alpha_offset];
-				if (alpha >= 255) break;
-				onion_frames.back().alpha += (ColorReal)(255 - alpha)/ColorReal(128.f);
-			}
-		}
+		const bool multi_frame = (onion_frames.size() > 1);
+		canvas_context->set_operator(multi_frame ? Cairo::OPERATOR_OVER : Cairo::OPERATOR_SOURCE);
 
 		// draw tiles
 		canvas_context->save();
 		for(FrameList::const_iterator i = onion_frames.begin(); i != onion_frames.end(); ++i) {
 			TileMap::const_iterator ii = tiles.find(i->id);
 			if (ii == tiles.end()) continue;
+
+			const bool has_shift = (i->direction != 0) && !i->shift_trace.is_identity();
+			Cairo::Matrix shift_matrix = Cairo::identity_matrix();
+			if (has_shift) {
+				double xx, yx, xy, yy, x0, y0;
+				i->shift_trace.to_pixel_matrix(rend_desc.get_tl(), pw, ph, xx, yx, xy, yy, x0, y0);
+				shift_matrix = Cairo::Matrix(xx, yx, xy, yy, x0, y0);
+			}
+
 			for(TileList::const_iterator j = ii->second.begin(); j != ii->second.end(); ++j) {
 				if (!*j) continue;
 				if ((*j)->cairo_surface) {
-					rects_subtract(empty_rects, (*j)->rect); // mark area as not empty
+					if (!multi_frame || i->direction == 0)
+						rects_subtract(empty_rects, (*j)->rect); // mark area as not empty
+
+					Cairo::RefPtr<Cairo::ImageSurface> paint_surface = (*j)->cairo_surface;
+					if (i->style_hash != 0) {
+						Tile::Handle tile = *j;
+						if (tile->filtered_hash != i->style_hash || !tile->filtered_surface) {
+							const int tw = tile->cairo_surface->get_width();
+							const int th = tile->cairo_surface->get_height();
+							if (!tile->filtered_surface
+							 || tile->filtered_surface->get_width() != tw
+							 || tile->filtered_surface->get_height() != th)
+							{
+								tile->filtered_surface = Cairo::ImageSurface::create(Cairo::FORMAT_ARGB32, tw, th);
+							}
+							tile->cairo_surface->flush();
+							tile->filtered_surface->flush();
+							const uint32_t* src_px = reinterpret_cast<const uint32_t*>(tile->cairo_surface->get_data());
+							uint32_t* dst_px = reinterpret_cast<uint32_t*>(tile->filtered_surface->get_data());
+							const int src_stride_px = tile->cairo_surface->get_stride() / 4;
+							const int dst_stride_px = tile->filtered_surface->get_stride() / 4;
+							if (i->outline_only) {
+								synfigapp::apply_onion_outline_argb32(
+									dst_px, src_px, tw, th, dst_stride_px, src_stride_px,
+									i->tint, i->use_tint );
+							} else {
+								synfigapp::apply_onion_tint_argb32(
+									dst_px, src_px, tw, th, dst_stride_px, src_stride_px,
+									i->tint );
+							}
+							tile->filtered_surface->mark_dirty();
+							tile->filtered_surface->flush();
+							tile->filtered_hash = i->style_hash;
+						}
+						paint_surface = tile->filtered_surface;
+					}
+
 					canvas_context->save();
+					if (has_shift)
+						canvas_context->transform(shift_matrix);
 					canvas_context->rectangle((*j)->rect.minx, (*j)->rect.miny, (*j)->rect.get_width(), (*j)->rect.get_height());
 					canvas_context->clip();
-					canvas_context->set_source((*j)->cairo_surface, (*j)->rect.minx, (*j)->rect.miny);
-					if (canvas_surface)
+					canvas_context->set_source(paint_surface, (*j)->rect.minx, (*j)->rect.miny);
+					if (i->alpha < ColorReal(0.999f))
 						canvas_context->paint_with_alpha(i->alpha);
 					else
 						canvas_context->paint();

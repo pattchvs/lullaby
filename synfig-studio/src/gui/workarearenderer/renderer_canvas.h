@@ -38,6 +38,7 @@
 #include <synfig/rendering/task.h>
 #include <synfig/rendering/renderer.h>
 #include <synfig/time.h>
+#include <synfigapp/onion_shift_trace.h>
 
 #include "workarearenderer.h"
 
@@ -100,17 +101,45 @@ public:
 	public:
 		FrameId id;
 		synfig::ColorReal alpha;
-		FrameDesc(): alpha() { }
+		int direction; // -1 = past, 0 = current, +1 = future
+		int frame_key;
+		uint64_t style_hash;
+		synfig::Color tint;
+		bool use_tint;
+		bool outline_only;
+		synfigapp::ShiftTraceTransform shift_trace;
+
+		FrameDesc():
+			alpha(), direction(0), frame_key(0), style_hash(0),
+			use_tint(false), outline_only(false) { }
 		FrameDesc(
 			const FrameId &id,
-			synfig::ColorReal alpha ):
-				id(id), alpha(alpha) { }
+			synfig::ColorReal alpha,
+			int direction = 0,
+			int frame_key = 0,
+			uint64_t style_hash = 0,
+			const synfig::Color &tint = synfig::Color::white(),
+			bool use_tint = false,
+			bool outline_only = false,
+			const synfigapp::ShiftTraceTransform &shift_trace = synfigapp::ShiftTraceTransform() ):
+				id(id), alpha(alpha), direction(direction), frame_key(frame_key),
+				style_hash(style_hash), tint(tint), use_tint(use_tint),
+				outline_only(outline_only), shift_trace(shift_trace) { }
 		FrameDesc(
 			const synfig::Time &time,
 			int width,
 			int height,
-			synfig::ColorReal alpha ):
-				id(time, width, height), alpha(alpha) { }
+			synfig::ColorReal alpha,
+			int direction = 0,
+			int frame_key = 0,
+			uint64_t style_hash = 0,
+			const synfig::Color &tint = synfig::Color::white(),
+			bool use_tint = false,
+			bool outline_only = false,
+			const synfigapp::ShiftTraceTransform &shift_trace = synfigapp::ShiftTraceTransform() ):
+				id(time, width, height), alpha(alpha), direction(direction), frame_key(frame_key),
+				style_hash(style_hash), tint(tint), use_tint(use_tint),
+				outline_only(outline_only), shift_trace(shift_trace) { }
 	};
 
 	class Tile: public etl::shared_object {
@@ -123,10 +152,12 @@ public:
 		synfig::rendering::TaskEvent::Handle event;
 		synfig::rendering::SurfaceResource::Handle surface;
 		Cairo::RefPtr<Cairo::ImageSurface> cairo_surface;
+		uint64_t filtered_hash;
+		Cairo::RefPtr<Cairo::ImageSurface> filtered_surface;
 
-		Tile() { }
+		Tile(): filtered_hash(0) { }
 		Tile(const FrameId &frame_id, synfig::RectInt &rect):
-			frame_id(frame_id), rect(rect) { }
+			frame_id(frame_id), rect(rect), filtered_hash(0) { }
 	};
 
 	typedef std::map<synfig::Time, FrameStatus> StatusMap;

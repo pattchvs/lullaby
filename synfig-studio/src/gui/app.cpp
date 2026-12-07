@@ -1050,6 +1050,7 @@ DEFINE_ACTION("increase-low-res-pixel-size", _("Increase Low-Res Pixel Size"))
 DEFINE_ACTION("toggle-background-rendering", _("Toggle Background Rendering"))
 DEFINE_ACTION("toggle-onion-skin",           _("Toggle Onion Skin"))
 DEFINE_ACTION("toggle-onion-skin-keyframes", _("Toggle Onion Skin on Keyframes"))
+DEFINE_ACTION("toggle-shift-trace",          _("Toggle Shift & Trace"))
 DEFINE_ACTION("toggle-keyframe-lock-past",   _("Toggle Keyframe Lock Past"))
 DEFINE_ACTION("toggle-keyframe-lock-future", _("Toggle Keyframe Lock Future"))
 DEFINE_ACTION("canvas-zoom-in",              Gtk::StockID("gtk-zoom-in"))
@@ -1212,6 +1213,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='toggle-background-rendering'/>"
 "		<menuitem action='toggle-onion-skin'/>"
 "		<menuitem action='toggle-onion-skin-keyframes'/>"
+"		<menuitem action='toggle-shift-trace'/>"
 "		<menuitem action='toggle-keyframe-lock-past'/>"
 "		<menuitem action='toggle-keyframe-lock-future'/>"
 "		<separator name='sep-view2'/>"
