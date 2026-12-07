@@ -3,4 +3,5 @@
   <name>Breakdown Pose…</name>
   <name lang="pt_BR">Pose intermediária (Breakdown)…</name>
   <exec current_time="optional" selected_layers="optional">breakdown.py</exec>
+  <exec-live>breakdown_live.py</exec-live>
 </plugin>

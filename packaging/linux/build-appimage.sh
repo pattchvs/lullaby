@@ -49,11 +49,25 @@ cp -rL /etc/ImageMagick-* "$appdir/usr/etc/ImageMagick"
 mkdir -p "$appdir/usr/optional"
 cp -L "$libdir/libjack.so.0" "$appdir/usr/optional/"
 
+# Bundle Python stdlib for the embedded interpreter (T2.4), excluding test/GUI bloat.
+pyver=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+pystdlib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+pyplatlib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("platstdlib"))')
+mkdir -p "$appdir/usr/lib/python$pyver"
+cp -a "$pystdlib/." "$appdir/usr/lib/python$pyver/"
+if [ "$pyplatlib" != "$pystdlib" ] && [ -d "$pyplatlib" ]; then
+	cp -a "$pyplatlib/." "$appdir/usr/lib/python$pyver/"
+fi
+rm -rf "$appdir/usr/lib/python$pyver"/{test,tests,idlelib,tkinter,turtledemo,ensurepip,distutils,venv}
+find "$appdir/usr/lib/python$pyver" -type d -name "__pycache__" -exec rm -rf {} +
+
 mkdir -p "$appdir/apprun-hooks"
 cat > "$appdir/apprun-hooks/lullaby.sh" <<HOOK
 # Set by the GTK hook; it would override the light/dark preference.
 unset GTK_THEME
 export PATH="\$APPDIR/usr/bin:\$PATH"
+export PYTHONHOME="\$APPDIR/usr"
+export PYTHONDONTWRITEBYTECODE=1
 export SYNFIG_ROOT="\$APPDIR/usr"
 export SYNFIG_MODULE_LIST="\$APPDIR/usr/etc/synfig_modules.cfg"
 export MLT_REPOSITORY="\$APPDIR/usr/lib/mlt-7"
@@ -67,7 +81,7 @@ fi
 HOOK
 
 deploy_only=()
-for dir in "$appdir/usr/lib/synfig/modules" "$appdir/usr/lib/mlt-7" "$appdir/usr/lib/$magick/coders"; do
+for dir in "$appdir/usr/lib/synfig/modules" "$appdir/usr/lib/mlt-7" "$appdir/usr/lib/$magick/coders" "$appdir/usr/lib/python$pyver/lib-dynload"; do
 	deploy_only+=(--deploy-deps-only "$dir")
 done
 

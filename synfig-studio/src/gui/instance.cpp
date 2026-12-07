@@ -72,6 +72,7 @@
 #include <synfig/zstreambuf.h>
 
 #include <synfigapp/main.h>
+#include <synfigapp/python_engine.h>
 
 #endif
 
@@ -307,6 +308,16 @@ Instance::set_redo_status(bool x)
 void
 studio::Instance::run_plugin(std::string plugin_id, bool modify_canvas, std::vector<std::string> extra_args)
 {
+	// Live Python plugins (T2.4) operate directly on the open scene with native Undo/Redo —
+	// no temporary file save, no "cannot be undone" warning, no reload!
+	if (modify_canvas && App::plugin_manager.is_live(plugin_id)) {
+		if (auto ci = find_canvas_interface(get_canvas())) {
+			synfigapp::PythonEngine::instance().set_active_canvas_interface(ci);
+		}
+		App::plugin_manager.run_live(plugin_id);
+		return;
+	}
+
 	etl::handle<synfigapp::UIInterface> uim = this->find_canvas_view(this->get_canvas())->get_ui_interface();
 
 	std::unordered_map<std::string,std::string> view_state;

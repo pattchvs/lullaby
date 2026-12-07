@@ -8147,3 +8147,54 @@ msgstr "Nenhuma Switch Group nesta cena.\nAdicione uma camada Switch Group (ou i
 
 msgid "No Switch Groups match the current filter."
 msgstr "Nenhuma Switch Group corresponde ao filtro atual."
+
+msgid "Python Console"
+msgstr "Console Python"
+
+msgid "Init Embedded Python..."
+msgstr "Iniciando Python embutido..."
+
+msgid "Init Python Console..."
+msgstr "Iniciando Console Python..."
+
+msgid "Run"
+msgstr "Executar"
+
+msgid "Run code (Ctrl+Enter)"
+msgstr "Executar código (Ctrl+Enter)"
+
+msgid "Run File..."
+msgstr "Executar arquivo..."
+
+msgid "Run a Python script file against the open scene"
+msgstr "Executar um script Python sobre a cena aberta"
+
+msgid "Clear console output"
+msgstr "Limpar saída do console"
+
+msgid "Reset console variables"
+msgstr "Reiniciar variáveis do console"
+
+msgid "Run Python Script"
+msgstr "Executar script Python"
+
+msgid "_Run"
+msgstr "_Executar"
+
+msgid "Python scripts (*.py)"
+msgstr "Scripts Python (*.py)"
+
+msgid "Live plugin not found"
+msgstr "Plugin ao vivo não encontrado"
+
+msgid "Live plugin failed."
+msgstr "O plugin ao vivo falhou."
+
+msgid "Browse..."
+msgstr "Procurar..."
+
+msgid "Save File"
+msgstr "Salvar arquivo"
+
+msgid "Choose File"
+msgstr "Escolher arquivo"

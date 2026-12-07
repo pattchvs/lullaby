@@ -96,6 +96,7 @@
 #include <gui/docks/dock_layers.h>
 #include <gui/docks/dock_layergroups.h>
 #include <gui/docks/dock_params.h>
+#include <gui/docks/dock_pythonconsole.h>
 #include <gui/docks/dock_metadata.h>
 #include <gui/docks/dock_navigator.h>
 #include <gui/docks/dock_soundwave.h>
@@ -108,8 +109,11 @@
 #include <gui/localization.h>
 #include <gui/modules/mod_palette/mod_palette.h>
 #include <gui/onemoment.h>
+#include <gui/python_ui.h>
 #include <gui/resourcehelper.h>
 #include <gui/splash.h>
+#include <gui/workarea.h>
+#include <synfigapp/python_engine.h>
 
 #include <gui/statemanager.h>
 #include <gui/states/state_bline.h>
@@ -257,6 +261,7 @@ static studio::Dock_Layers        *dock_layers;
 static studio::Dock_LayerGroups   *dock_layer_groups;
 static studio::Dock_MetaData      *dock_meta_data;
 static studio::Dock_Params        *dock_params;
+static studio::Dock_PythonConsole *dock_python_console;
 static studio::Dock_Navigator     *dock_navigator;
 static studio::Dock_SoundWave     *dock_soundwave;
 static studio::Dock_Timetrack_Old *dock_timetrack_old;
@@ -1105,6 +1110,7 @@ DEFINE_ACTION("panel-pal_edit",        _("Palette Editor"))
 DEFINE_ACTION("panel-soundwave",       _("Sound"))
 DEFINE_ACTION("panel-timetrack",       _("Timetrack"))
 DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
+DEFINE_ACTION("panel-python_console",  _("Python Console"))
 
 // actions in Help menu
 DEFINE_ACTION("help",           Gtk::Stock::HELP)
@@ -1263,6 +1269,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-timetrack-old' />"
 "		<menuitem action='panel-timetrack' />"
 "		<menuitem action='panel-xsheet' />"
+"		<menuitem action='panel-python_console' />"
 "		<menuitem action='panel-curves' />"
 "		<menuitem action='panel-groups' />"
 "		<menuitem action='panel-pal_edit' />"
@@ -1652,6 +1659,30 @@ void App::init(const synfig::String& rootpath)
 		plugin_manager.load_dir(path_to_plugins);
 		plugin_manager.load_dir(path_to_user_plugins.u8string());
 
+		studio_init_cb.task(_("Init Embedded Python..."));
+		{
+			auto& py = synfigapp::PythonEngine::instance();
+			py.set_ui_module_initializer(&studio::register_python_ui_module);
+			py.set_active_scene_provider([]() -> etl::loose_handle<synfigapp::CanvasInterface> {
+				if (auto cv = App::get_selected_canvas_view())
+					return cv->canvas_interface();
+				return etl::loose_handle<synfigapp::CanvasInterface>();
+			});
+			py.set_redraw_callback([](etl::loose_handle<synfigapp::CanvasInterface> ci) {
+				if (auto cv = App::get_selected_canvas_view()) {
+					if (cv->canvas_interface() == ci) {
+						if (cv->time_model())
+							cv->time_model()->set_time(ci->get_time());
+						cv->queue_rebuild_ducks();
+						if (auto* wa = cv->get_work_area())
+							wa->queue_render(true);
+					}
+				}
+			});
+			py.add_sys_path((synfig::filesystem::Path(path_to_plugins) / synfig::filesystem::Path("lib")).u8string());
+			py.initialize();
+		}
+
 		studio_init_cb.task(_("Init UI Manager..."));
 		App::ui_manager_=studio::UIManager::create();
 		init_ui_manager();
@@ -1731,6 +1762,10 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Init Xsheet..."));
 		dock_xsheet = new studio::Dock_Xsheet();
 		dock_manager->register_dockable(*dock_xsheet);
+
+		studio_init_cb.task(_("Init Python Console..."));
+		dock_python_console = new studio::Dock_PythonConsole();
+		dock_manager->register_dockable(*dock_python_console);
 
 		studio_init_cb.task(_("Init Curve Editor..."));
 		dock_curves = new studio::Dock_Curves();

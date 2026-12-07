@@ -63,6 +63,7 @@
 
 #include <synfig/general.h>
 #include <synfig/os.h>
+#include <synfigapp/python_engine.h>
 
 #endif
 
@@ -382,11 +383,29 @@ studio::PluginManager::load_plugin( const std::string &file, const std::string &
 		}
 
 		auto execlist = pNode->find("./exec");
-		if ( !execlist.empty() )
+		auto livelist = pNode->find("./exec-live");
+		if ( !execlist.empty() || !livelist.empty() )
 		{
 			Plugin plugin;
 			plugin.name = PluginString::load(*pNode, "name");
-			PluginScript script = PluginScript::load(*execlist[0], plugindir);
+			PluginScript script;
+			if (!execlist.empty()) {
+				script = PluginScript::load(*execlist[0], plugindir);
+			} else {
+				script.working_directory = plugindir;
+			}
+			if (!livelist.empty()) {
+				if (const xmlpp::Element* el = dynamic_cast<const xmlpp::Element*>(livelist[0])) {
+					if (const xmlpp::TextNode* tn = el->get_child_text()) {
+						const std::string rel = synfig::trim(tn->get_content());
+						if (!rel.empty()) {
+							script.live_script = (synfig::filesystem::Path(plugindir) / synfig::filesystem::Path(rel)).u8string();
+							if (script.working_directory.empty())
+								script.working_directory = plugindir;
+						}
+					}
+				}
+			}
 			plugin.id = id;
 
 			plugin.release = PluginString::load(*pNode, "release");
@@ -416,7 +435,8 @@ studio::PluginManager::load_plugin( const std::string &file, const std::string &
 			}
 			plugin.description = PluginString::load(*pNode, "description");
 
-			if ( !plugin.is_valid() || !script.is_valid() )
+			const bool has_valid_entry = script.is_valid() || !script.live_script.empty();
+			if ( !plugin.is_valid() || !has_valid_entry )
 			{
 				synfig::warning("Invalid plugin metadata description");
 			}
@@ -684,6 +704,34 @@ bool studio::PluginManager::run(const std::string& script_id, const std::vector<
 
 	studio::App::dialog_message_1b("Error", _("Plugin not found"), "details", _("Close"));
 	return false;
+}
+
+bool studio::PluginManager::is_live(const std::string& script_id) const
+{
+	auto it = scripts_.find(script_id);
+	return it != scripts_.end() && !it->second.live_script.empty();
+}
+
+bool studio::PluginManager::run_live(const std::string& script_id) const
+{
+	auto it = scripts_.find(script_id);
+	if (it == scripts_.end() || it->second.live_script.empty()) {
+		studio::App::dialog_message_1b("Error", _("Live plugin not found"), "details", _("Close"));
+		return false;
+	}
+	const synfigapp::PythonExecResult res =
+		synfigapp::PythonEngine::instance().exec_file(it->second.live_script);
+	if (!res.ok) {
+		studio::App::dialog_message_1b(
+			"ERROR",
+			_("Live plugin failed."),
+			res.stderr_text.empty() ? res.error_message : res.stderr_text,
+			_("Close"));
+		return false;
+	}
+	if (!res.stdout_text.empty())
+		synfig::info("Plugin [%s]: %s", script_id.c_str(), res.stdout_text.c_str());
+	return true;
 }
 
 studio::Plugin studio::PluginManager::get_plugin(const std::string& id) const

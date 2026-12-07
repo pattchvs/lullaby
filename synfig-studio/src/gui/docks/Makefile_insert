@@ -12,6 +12,7 @@ DOCKS_HH = \
 	docks/dock_metadata.h \
 	docks/dock_navigator.h \
 	docks/dock_params.h \
+	docks/dock_pythonconsole.h \
 	docks/dock_soundwave.h \
 	docks/dock_timetrack.h \
 	docks/dock_timetrack2.h \
@@ -37,6 +38,7 @@ DOCKS_CC = \
 	docks/dock_metadata.cpp \
 	docks/dock_navigator.cpp \
 	docks/dock_params.cpp \
+	docks/dock_pythonconsole.cpp \
 	docks/dock_soundwave.cpp \
 	docks/dock_timetrack.cpp \
 	docks/dock_timetrack2.cpp \
