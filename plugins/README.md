@@ -109,6 +109,15 @@ link_palette(scene, day, tolerance=0.02, prefix="Hero")
 swap_palette(scene, load_palette("hero_night.gpl"), prefix="Hero")
 ```
 
+## Xsheet (CSV)
+
+```python
+from lullaby_sif import export_xsheet_file, import_xsheet_file
+
+export_xsheet_file(scene, "shot.csv")
+import_xsheet_file(scene, "shot.csv")   # empty cells hold the previous drawing
+```
+
 ## Converters
 
 Each input takes a plain value, another converter, an animation or a `Ref`.

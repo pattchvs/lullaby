@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Import Xsheet CSV…</name>
+  <name lang="pt_BR">Importar Xsheet CSV…</name>
+  <exec>xsheet_import.py</exec>
+  <exporter>
+    <description>Xsheet Spreadsheet (*.csv)</description>
+    <description lang="pt_BR">Planilha Xsheet (*.csv)</description>
+    <extension>csv</extension>
+    <exec>xsheet_export.py</exec>
+  </exporter>
+</plugin>
