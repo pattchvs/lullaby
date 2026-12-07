@@ -39,13 +39,13 @@ jobs:
       - run: pip install pytest pytest-cov
       # Plugins must also work on machines that only have plain Python.
       - name: Without lxml
-        run: python -m pytest -q plugins
+        run: python -m pytest -q plugins tools
       - name: With lxml
         run: |
           pip install lxml
           run=
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; fi
-          $run python -m pytest -q -rs plugins --cov=lullaby_sif --cov-report=term --cov-fail-under=80
+          $run python -m pytest -q -rs plugins tools --cov=lullaby_sif --cov-report=term --cov-fail-under=80
 
   linux:
     name: Linux build
@@ -66,10 +66,10 @@ jobs:
           cmake -S . -B build $CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           ctest --test-dir build --output-on-failure
-      - name: Plugins with the real engine
+      - name: Plugins and tools with the real engine
         run: |
-          sudo apt-get install -y python3-pytest python3-lxml
-          LULLABY_RENDER=$PWD/build/output/Release/bin/lullaby-render python3 -m pytest -q plugins
+          sudo apt-get install -y python3-pytest python3-lxml ffmpeg
+          LULLABY_RENDER=$PWD/build/output/Release/bin/lullaby-render python3 -m pytest -q plugins tools
       - uses: actions/cache/save@v4
         if: always()
         with:
