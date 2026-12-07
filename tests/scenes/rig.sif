@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<canvas version="1.2" width="480" height="270" xres="2834.645752" yres="2834.645752" view-box="-4.000000 2.250000 4.000000 -2.250000" antialias="1" fps="24.000" begin-time="0f" end-time="1s 23f" bgcolor="1.000000 1.000000 1.000000 1.000000">
+  <name>Ação &amp; ossos</name>
+  <!-- Small rig used by the plugin tests -->
+  <keyframe time="0f" active="true">Start</keyframe>
+  <bones>
+    <bone_root type="bone_object" guid="00000000000000000000000000000001"/>
+    <bone type="bone_object" guid="00000000000000000000000000000002">
+      <name><string>Arm</string></name>
+      <parent><bone_valuenode type="bone_object" guid="00000000000000000000000000000001"/></parent>
+      <origin><vector><x>1.0000000000</x><y>0.0000000000</y></vector></origin>
+      <angle><angle value="0.000000"/></angle>
+      <scalelx><real value="1.0000000000"/></scalelx>
+      <width><real value="0.1000000000"/></width>
+      <scalex><real value="1.0000000000"/></scalex>
+      <tipwidth><real value="0.1000000000"/></tipwidth>
+      <bone_depth><real value="0.0000000000"/></bone_depth>
+      <length><real value="1.0000000000"/></length>
+    </bone>
+  </bones>
+  <defs>
+    <color id="Skin"><r>0.800000</r><g>0.500000</g><b>0.400000</b><a>1.000000</a></color>
+    <animated type="real" id="Beat">
+      <waypoint time="0s" before="clamped" after="clamped"><real value="0.5000000000"/></waypoint>
+      <waypoint time="1s" before="auto" after="linear" tension="0.500000"><real value="1.0000000000"/></waypoint>
+    </animated>
+    <canvas id="Prop">
+      <layer type="circle" active="true" version="0.2" desc="Ball">
+        <param name="radius"><real value="0.2000000000"/></param>
+      </layer>
+    </canvas>
+  </defs>
+  <layer type="group" active="true" version="0.3" desc="Body">
+    <param name="canvas">
+      <canvas>
+        <layer type="circle" active="true" version="0.2" desc="Head">
+          <param name="color" use=":Skin"/>
+          <param name="radius" use=":Beat"/>
+          <param name="origin"><vector><x>0.0000000000</x><y>1.0000000000</y></vector></param>
+        </layer>
+        <layer type="circle" active="false" version="0.2" desc="Hand">
+          <param name="color" use=":Skin"/>
+          <param name="radius"><real value="0.3000000000" static="true"/></param>
+        </layer>
+      </canvas>
+    </param>
+  </layer>
+</canvas>

@@ -88,6 +88,7 @@ add_subdirectory(synfig-core)
 
 include_directories(synfig-core/src)
 add_subdirectory(synfig-studio)
+add_subdirectory(plugins)
 
 if(ENABLE_TESTS)
 	add_subdirectory(bench)

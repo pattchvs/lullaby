@@ -20,6 +20,33 @@ env:
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
 
 jobs:
+  plugins:
+    name: Plugin tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - run: pip install pytest pytest-cov
+      # Plugins must also work on machines that only have plain Python.
+      - name: Without lxml
+        run: python -m pytest -q plugins
+      - name: With lxml
+        run: |
+          pip install lxml
+          run=
+          if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; fi
+          $run python -m pytest -q -rs plugins --cov=lullaby_sif --cov-report=term --cov-fail-under=80
+
   linux:
     name: Linux build
     runs-on: ubuntu-24.04
@@ -39,6 +66,10 @@ jobs:
           cmake -S . -B build $CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           ctest --test-dir build --output-on-failure
+      - name: Plugins with the real engine
+        run: |
+          sudo apt-get install -y python3-pytest python3-lxml
+          LULLABY_RENDER=$PWD/build/output/Release/bin/lullaby-render python3 -m pytest -q plugins
       - uses: actions/cache/save@v4
         if: always()
         with:
