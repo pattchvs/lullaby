@@ -39,9 +39,9 @@ for module in core avformat sdl2 xml resample; do
 	cp -L "$mlt"/lib/mlt*/libmlt$module.* "$res/lib/mlt/"
 done
 cp -RL "$mlt"/share/mlt* "$res/share/mlt"
-# Homebrew's SDL2 is sdl2-compat, which loads SDL3 at startup from its own folder
+# Homebrew's SDL2 is sdl2-compat, which loads libSDL3.dylib at startup from its own folder
 # and shows a blocking error dialog when it is missing.
-cp -L "$(brew --prefix sdl3)/lib/libSDL3.0.dylib" "$res/lib/"
+cp -L "$(brew --prefix sdl3)/lib/libSDL3.dylib" "$res/lib/libSDL3.dylib"
 
 magick=$(brew --prefix imagemagick)
 mkdir -p "$res/lib/magick-coders" "$res/etc/ImageMagick"
