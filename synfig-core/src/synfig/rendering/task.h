@@ -529,6 +529,13 @@ public:
 	typedef etl::handle<TaskSurface> Handle;
 	SYNFIG_EXPORT static Token token;
 	virtual Token::Handle get_token() const { return token.handle(); }
+	// When true (e.g. padded preview sprite caches), calc_bounds() returns source_rect
+	// instead of Rect::infinite() so downstream tasks stay tightly bounded.
+	bool use_source_bounds;
+
+	TaskSurface(): use_source_bounds(false) { }
+	virtual void assign(const Task &other);
+	virtual Rect calc_bounds() const;
 };
 
 

@@ -89,6 +89,11 @@ public:
 
 	//! Sets z_range* fields of specified ContextParams \a cp
 	virtual void apply_z_range_to_params(ContextParams &cp)const;
+
+protected:
+	virtual void set_time_vfunc(IndependentContext context, Time time) const override;
+	virtual void load_resources_vfunc(IndependentContext context, Time time) const override;
+	virtual void set_outline_grow_vfunc(IndependentContext context, Real outline_grow) override;
 }; // END of class Layer_Switch
 
 }; // END of namespace synfig

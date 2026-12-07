@@ -323,6 +323,7 @@ Layer::connect_dynamic_param(const String& param, ValueNode::LooseHandle value_n
 		return true;
 
 	dynamic_param_list_[param]=ValueNode::Handle(value_node);
+	static_param_stamp_.erase(param);
 
 	if (previous)
 	{
@@ -356,6 +357,7 @@ Layer::disconnect_dynamic_param(const String& param)
 
 	ValueNode::Handle previous(i->second);
 	dynamic_param_list_.erase(i);
+	static_param_stamp_.erase(param);
 
 	if(previous)
 	{
@@ -611,11 +613,27 @@ Layer::set_time(IndependentContext context, Time time)
 {
 	Layer::ParamList params;
 	Layer::DynamicParamList::const_iterator iter;
-	// For each parameter of the layer sets the value by the operator()(time)
-	for (iter = dynamic_param_list().begin(); iter != dynamic_param_list().end(); ++iter)
-		params[iter->first]=(*iter->second)(time);
+	// For each parameter of the layer sets the value by the operator()(time).
+	// Skip unchanged time-invariant ValueNodes (e.g. static BLine/WPList/palette colors)
+	// so static shapes do not re-tessellate on every frame scrub!
+	for (iter = dynamic_param_list().begin(); iter != dynamic_param_list().end(); ++iter) {
+		const ValueNode::Handle& vn = iter->second;
+		if (vn && !vn->is_time_dependent()) {
+			const uint64_t serial = vn->get_change_serial();
+			auto stamp_it = static_param_stamp_.find(iter->first);
+			if (stamp_it != static_param_stamp_.end()
+				&& stamp_it->second.first == vn.get()
+				&& stamp_it->second.second == serial)
+				continue;
+			static_param_stamp_[iter->first] = std::make_pair(vn.get(), serial);
+		} else {
+			static_param_stamp_.erase(iter->first);
+		}
+		params[iter->first] = (*vn)(time);
+	}
 	// Sets the modified parameter list to the current context layer
-	const_cast<Layer*>(this)->set_param_list(params);
+	if (!params.empty())
+		const_cast<Layer*>(this)->set_param_list(params);
 
 	set_time_mark(time);
 

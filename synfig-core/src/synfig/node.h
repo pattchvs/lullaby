@@ -34,6 +34,7 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <cstdint>
 #include <ctime>
 #include <mutex>
 #include <set>
@@ -159,6 +160,9 @@ private:
 	//! The last time the node was modified since the program started
 	mutable clock_t time_last_changed_;
 
+	//! Strictly monotonic change counter (invalidates caches reliably even within the same clock tick)
+	mutable uint64_t change_serial_;
+
 	//! \writeme
 	mutable Glib::Threads::RWLock rw_lock_;
 
@@ -245,6 +249,9 @@ public:
 
 	//! Gets the time when the Node was changed
 	int get_time_last_changed()const;
+
+	//! Gets the strictly monotonic change counter for this Node
+	uint64_t get_change_serial() const { return change_serial_; }
 
 	//! Adds the parameter \p x as the child of the current Node
 	void add_child(Node *x);

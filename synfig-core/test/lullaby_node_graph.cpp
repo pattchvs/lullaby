@@ -41,6 +41,8 @@
 #include <synfig/savecanvas.h>
 #include <synfig/surface.h>
 #include <synfig/transformation.h>
+#include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_const.h>
 
 using namespace synfig;
 
@@ -145,7 +147,7 @@ Layer::Handle make_circle_group(Canvas::Handle parent_canvas, const String& desc
 	return grp;
 }
 
-Surface render_canvas_to_surface(Canvas::Handle canvas, int w, int h)
+Surface render_canvas_to_surface(Canvas::Handle canvas, int w, int h, bool preview_mode = false, Time t = Time(0))
 {
 	RendDesc rd = canvas->rend_desc();
 	rd.set_w(w);
@@ -153,8 +155,8 @@ Surface render_canvas_to_surface(Canvas::Handle canvas, int w, int h)
 	rd.set_tl(Point(-4.0, 2.25));
 	rd.set_br(Point(4.0, -2.25));
 
-	canvas->set_time(Time(0));
-	ContextParams cp;
+	canvas->set_time(t);
+	ContextParams cp(preview_mode);
 	rendering::Task::Handle task = canvas->build_rendering_task(cp);
 
 	rendering::SurfaceResource::Handle surface(new rendering::SurfaceResource());
@@ -176,7 +178,7 @@ Surface render_canvas_to_surface(Canvas::Handle canvas, int w, int h)
 		task->target_rect = RectInt(VectorInt(), surface->get_size());
 		task->source_rect = Rect(p0, p1);
 
-		rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer("software");
+		rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer(preview_mode ? "software-preview" : "software");
 		rendering::Task::List list;
 		list.push_back(task);
 		renderer->run(list);
@@ -420,6 +422,146 @@ int test_nested_mirrored_peg_transform_order_and_autopatch()
 	return 0;
 }
 
+int test_preview_sprite_cache_invalidation_rotated_cutter_and_lazy_set_time()
+{
+	// 1. ValueNode::is_time_dependent() + change_serial basics
+	ValueNode_Const::Handle const_col = ValueNode_Const::Handle::cast_dynamic(
+		ValueNode_Const::create(Color(1.0f, 0.0f, 0.0f, 1.0f)));
+	CHECK(const_col);
+	CHECK(!const_col->is_time_dependent());
+	const uint64_t s0 = const_col->get_change_serial();
+
+	ValueNode_Animated::Handle anim_vec = ValueNode_Animated::create(Vector(0.0, 0.0), Time(0));
+	anim_vec->new_waypoint(Time(1), Vector(2.0, 0.0));
+	CHECK(anim_vec->is_time_dependent());
+
+	// 2. Build a Node Graph with a rotated Peg (25 deg) driving a large Lid (r=2.0)
+	//    connected to const_col and cut (inverted Cutter = BLEND_ALPHA) by a small Eye matte (r=0.8).
+	Canvas::Handle root = Canvas::create();
+	root->rend_desc().set_w(160);
+	root->rend_desc().set_h(90);
+	root->rend_desc().set_tl(Point(-4.0, 2.25));
+	root->rend_desc().set_br(Point(4.0, -2.25));
+
+	Canvas::Handle sub = Canvas::create_inline(root);
+
+	Layer::Handle peg_layer = Layer::create("group");
+	peg_layer->set_description("Rot-P");
+	peg_layer->set_param("canvas", ValueBase(Canvas::create_inline(sub)));
+	Transformation tr;
+	tr.angle = Angle::deg(25.0);
+	peg_layer->set_param("transformation", ValueBase(tr));
+	sub->push_back(peg_layer);
+
+	// Eye matte drawing (r=0.8 white)
+	Canvas::Handle eye_frame_canvas = Canvas::create_inline(sub);
+	eye_frame_canvas->push_back(make_circle_group(eye_frame_canvas, "ColorArt", 0.8, Color(1.0f, 1.0f, 1.0f, 1.0f)));
+	Layer::Handle eye_frame = Layer::create("group");
+	eye_frame->set_description("1");
+	eye_frame->set_param("canvas", ValueBase(eye_frame_canvas));
+
+	Canvas::Handle eye_sw_canvas = Canvas::create_inline(sub);
+	eye_sw_canvas->push_back(eye_frame);
+	Layer::Handle eye_sw = Layer::create("switch");
+	eye_sw->set_description("Eye");
+	eye_sw->set_param("canvas", ValueBase(eye_sw_canvas));
+	eye_sw->set_param("layer_name", ValueBase(String("1")));
+	sub->push_back(eye_sw);
+
+	// Lid drawing (r=2.0) with dynamic ValueNode_Const color + second Switch frame with animated origin
+	Canvas::Handle lid_c_sub = Canvas::create_inline(sub);
+	Layer::Handle lid_circ = Layer::create("circle");
+	lid_circ->set_param("radius", ValueBase(Real(2.0)));
+	lid_circ->connect_dynamic_param("color", ValueNode::Handle(const_col));
+	lid_c_sub->push_back(lid_circ);
+	Layer::Handle lid_colorart = Layer::create("group");
+	lid_colorart->set_description("ColorArt");
+	lid_colorart->set_param("canvas", ValueBase(lid_c_sub));
+
+	Canvas::Handle lid_f1_canvas = Canvas::create_inline(sub);
+	lid_f1_canvas->push_back(lid_colorart);
+	Layer::Handle lid_f1 = Layer::create("group");
+	lid_f1->set_description("1");
+	lid_f1->set_param("canvas", ValueBase(lid_f1_canvas));
+
+	// Second switch frame "2": animated blue circle moving from (0,0) to (2,0) at t=1s
+	Canvas::Handle lid_f2_c = Canvas::create_inline(sub);
+	Layer::Handle lid_circ2 = Layer::create("circle");
+	lid_circ2->set_param("radius", ValueBase(Real(0.5)));
+	lid_circ2->set_param("color", ValueBase(Color(0.0f, 0.0f, 1.0f, 1.0f)));
+	lid_circ2->connect_dynamic_param("origin", ValueNode::Handle(anim_vec));
+	lid_f2_c->push_back(lid_circ2);
+	Layer::Handle lid_f2 = Layer::create("group");
+	lid_f2->set_description("2");
+	lid_f2->set_param("canvas", ValueBase(lid_f2_c));
+
+	Canvas::Handle lid_sw_canvas = Canvas::create_inline(sub);
+	lid_sw_canvas->push_back(lid_f1);
+	lid_sw_canvas->push_back(lid_f2);
+	Layer::Handle lid_sw = Layer::create("switch");
+	lid_sw->set_description("Lid");
+	lid_sw->set_param("canvas", ValueBase(lid_sw_canvas));
+	lid_sw->set_param("layer_name", ValueBase(String("1")));
+	sub->push_back(lid_sw);
+
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+	auto add_node = [&](const String& id, const String& type, bool inverted = false) {
+		LullabyGraphNode n;
+		n.id = id; n.name = id; n.layer = id; n.type = type; n.inverted = inverted;
+		g.nodes.push_back(n);
+	};
+	add_node("Rot-P", "peg");
+	add_node("Eye", "drawing");
+	add_node("Lid", "drawing");
+	add_node("CutLid", "cutter", true); // inverted Cutter -> BLEND_ALPHA!
+	add_node("Comp", "composite");
+	add_node("Display", "display");
+
+	g.links.emplace_back("Rot-P", 0, "Eye", 0, "transform");
+	g.links.emplace_back("Rot-P", 0, "Lid", 0, "transform");
+	g.links.emplace_back("Lid", 0, "CutLid", 0, "image");
+	g.links.emplace_back("Eye", 0, "CutLid", 1, "image");
+	g.links.emplace_back("CutLid", 0, "Comp", 0, "image");
+	g.links.emplace_back("Comp", 0, "Display", 0, "image");
+
+	Layer::Handle ng = Layer::create("lullaby_node_graph");
+	CHECK(ng);
+	ng->set_param("canvas", ValueBase(sub));
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	root->push_back(ng);
+
+	// Render twice in Preview mode (first populates DrawingSpriteCache, second hits cache).
+	Surface prev0 = render_canvas_to_surface(root, 160, 90, true, Time(0));
+	Surface prev1 = render_canvas_to_surface(root, 160, 90, true, Time(1.0 / 24.0));
+
+	// Center (0, 0) -> (80, 45) must be opaque red inside the Eye matte.
+	const Color c_in = prev1[45][80];
+	CHECK(c_in.get_a() > 0.9f && c_in.get_r() > 0.9f && c_in.get_g() < 0.1f);
+
+	// Outside Eye (r=0.8) but INSIDE Lid (r=2.0), e.g. x=+1.35 -> px 80 + 27 = 107, y=45:
+	// MUST be 100% transparent (tests straight BLEND_ALPHA clipping outside rotated sprite bounds!).
+	const Color c_out = prev1[45][107];
+	CHECK(c_out.get_a() < 0.02f);
+
+	// Mutate shared static ValueNode_Const color (red -> green) and verify both
+	// Layer::set_time() static stamp AND DrawingSpriteCache invalidate immediately!
+	const_col->set_value(Color(0.0f, 1.0f, 0.0f, 1.0f));
+	CHECK(const_col->get_change_serial() > s0);
+
+	Surface prev_green = render_canvas_to_surface(root, 160, 90, true, Time(2.0 / 24.0));
+	const Color c_green = prev_green[45][80];
+	CHECK(c_green.get_a() > 0.9f && c_green.get_g() > 0.9f && c_green.get_r() < 0.1f);
+
+	// 3. Test Layer_Switch lazy set_time when switching to frame "2" with animated origin at t=1s
+	lid_sw->set_param("layer_name", ValueBase(String("2")));
+	root->set_time(Time(1.0));
+	const Vector moved = lid_circ2->get_param("origin").get(Vector());
+	CHECK(std::fabs(moved[0] - 2.0) < 1e-4);
+
+	return 0;
+}
+
 } // anonymous namespace
 
 int main(int /*argc*/, const char* argv[])
@@ -436,6 +578,8 @@ int main(int /*argc*/, const char* argv[])
 	if (test_cobra_dag_cutter_multioutput_autopatch_and_peg() != 0)
 		return 1;
 	if (test_nested_mirrored_peg_transform_order_and_autopatch() != 0)
+		return 1;
+	if (test_preview_sprite_cache_invalidation_rotated_cutter_and_lazy_set_time() != 0)
 		return 1;
 
 	std::cout << "test_lullaby_node_graph: ALL PASSED" << std::endl;

@@ -34,7 +34,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <list>
+#include <map>
+#include <mutex>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -47,6 +51,7 @@
 #include <synfig/rendering/common/task/taskblur.h>
 #include <synfig/rendering/common/task/taskpixelprocessor.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
+#include <synfig/rendering/renderer.h>
 
 #endif
 
@@ -88,6 +93,166 @@ struct CompositeItem
 	std::vector<int> port_path;
 	size_t stable_order;
 };
+
+// Preview/WorkArea Drawing Sprite Cache (Harmony-style texture cache for cutout rigs):
+// Static drawings inside a Node Graph are rasterized ONCE into tight uncompressed SurfaceSW
+// sprites and re-used across playback/scrub frames so Peg animation composites sprites
+// instead of re-tessellating hundreds of thousands of Bezier chunks every frame.
+// Final renders (render_excluded_contexts == false) always bypass this cache for bit-identical vector output.
+struct SpriteKey
+{
+	GUID frame_guid;
+	int art_mask;
+	uint64_t content_serial;
+
+	bool operator<(const SpriteKey& o) const
+	{
+		if (art_mask != o.art_mask) return art_mask < o.art_mask;
+		if (content_serial != o.content_serial) return content_serial < o.content_serial;
+		return frame_guid < o.frame_guid;
+	}
+};
+
+struct SpriteEntry
+{
+	SpriteKey key;
+	rendering::SurfaceResource::Handle surface;
+	Rect world_bounds;
+	int width;
+	int height;
+	size_t bytes;
+	bool empty;
+};
+
+class DrawingSpriteCache
+{
+private:
+	static constexpr size_t MAX_BYTES = 128u * 1024u * 1024u;
+	static constexpr size_t MAX_ITEMS = 1024u;
+	std::mutex mutex_;
+	std::list<SpriteEntry> lru_;
+	std::map<SpriteKey, std::list<SpriteEntry>::iterator> index_;
+	size_t total_bytes_;
+
+	DrawingSpriteCache(): total_bytes_(0) {}
+
+public:
+	static DrawingSpriteCache& instance()
+	{
+		// Process-lifetime heap singleton avoids static-destruction-order issues on macOS/Windows.
+		static DrawingSpriteCache* cache = new DrawingSpriteCache();
+		return *cache;
+	}
+
+	bool lookup(const SpriteKey& key, SpriteEntry& out)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		auto it = index_.find(key);
+		if (it == index_.end())
+			return false;
+		lru_.splice(lru_.begin(), lru_, it->second);
+		out = *it->second;
+		return true;
+	}
+
+	void store(const SpriteEntry& entry)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		auto it = index_.find(entry.key);
+		if (it != index_.end()) {
+			total_bytes_ -= it->second->bytes;
+			lru_.erase(it->second);
+			index_.erase(it);
+		}
+		lru_.push_front(entry);
+		index_[entry.key] = lru_.begin();
+		total_bytes_ += entry.bytes;
+		while (lru_.size() > MAX_ITEMS || total_bytes_ > MAX_BYTES) {
+			const SpriteEntry& back = lru_.back();
+			total_bytes_ -= back.bytes;
+			index_.erase(back.key);
+			lru_.pop_back();
+		}
+	}
+};
+
+inline void fnv_mix(uint64_t& h, uint64_t v)
+{
+	h ^= v;
+	h *= 1099511628211ULL;
+}
+
+inline int art_mask_for(const LullabyGraphNode& node, ArtFilter filter)
+{
+	switch (filter) {
+	case ART_UNDERLAY:  return 1;
+	case ART_COLOR_ART: return 2;
+	case ART_LINE_ART:  return 4;
+	case ART_OVERLAY:   return 8;
+	case ART_DEFAULT:
+	default:
+		return (node.read_underlay  ? 1 : 0)
+		     | (node.read_color_art ? 2 : 0)
+		     | (node.read_line_art  ? 4 : 0)
+		     | (node.read_overlay   ? 8 : 0);
+	}
+}
+
+inline int art_bit_for_name(const String& d)
+{
+	if (d == "Underlay") return 1;
+	if (d == "ColorArt") return 2;
+	if (d == "LineArt")  return 4;
+	if (d == "Overlay")  return 8;
+	return 0;
+}
+
+bool compute_drawing_fingerprint(const Layer::Handle& layer, int art_mask, uint64_t& h, int depth = 0)
+{
+	if (!layer)
+		return true;
+	fnv_mix(h, layer->get_change_serial());
+	fnv_mix(h, layer->active() ? 1ULL : 0ULL);
+	if (!layer->active())
+		return true;
+
+	for (const auto& kv : layer->dynamic_param_list()) {
+		const ValueNode::Handle& vn = kv.second;
+		if (!vn)
+			continue;
+		if (vn->is_time_dependent())
+			return false; // Animated geometry/color inside drawing -> render live.
+		fnv_mix(h, vn->get_change_serial());
+	}
+
+	if (auto pc = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
+		Canvas::Handle sub = pc->get_sub_canvas();
+		if (sub) {
+			bool has_art_groups = false;
+			if (depth == 0) {
+				for (auto it = sub->begin(); it != sub->end(); ++it) {
+					if (*it && art_bit_for_name((*it)->get_description()) != 0) {
+						has_art_groups = true;
+						break;
+					}
+				}
+			}
+			for (auto it = sub->begin(); it != sub->end(); ++it) {
+				Layer::Handle child = *it;
+				if (!child)
+					continue;
+				if (has_art_groups) {
+					const int bit = art_bit_for_name(child->get_description());
+					if (bit != 0 && (art_mask & bit) == 0)
+						continue;
+				}
+				if (!compute_drawing_fingerprint(child, art_mask, h, depth + 1))
+					return false;
+			}
+		}
+	}
+	return true;
+}
 
 struct GraphEvalContext
 {
@@ -272,9 +437,18 @@ struct GraphEvalContext
 		return ctx.build_rendering_task();
 	}
 
-	rendering::Task::Handle build_drawing_art_task(const LullabyGraphNode& node, Layer::Handle layer, ArtFilter filter) const
+	rendering::Task::Handle build_drawing_art_task(const LullabyGraphNode& node, Layer::Handle layer, ArtFilter filter, bool* out_is_sprite = nullptr) const
 	{
+		if (out_is_sprite)
+			*out_is_sprite = false;
 		if (!layer || !layer->active() || !node.enabled)
+			return rendering::Task::Handle();
+
+		// Early opacity check before building any tasks or looking up cache.
+		Real amount = node.opacity;
+		if (auto comp = etl::handle<Layer_Composite>::cast_dynamic(layer))
+			amount *= comp->get_amount();
+		if (amount <= Real(1e-6))
 			return rendering::Task::Handle();
 
 		Layer::Handle active_frame;
@@ -284,6 +458,38 @@ struct GraphEvalContext
 				return rendering::Task::Handle();
 		} else {
 			active_frame = layer;
+		}
+
+		// In WorkArea preview (render_excluded_contexts == true), cache static vector drawings
+		// as tight uncompressed SurfaceSW sprites so playback composites sprites instead of
+		// re-rasterizing Bezier contours every frame. Final renders stay 100% vector.
+		const bool use_sprite_cache = context_params.render_excluded_contexts
+			&& static_cast<bool>(etl::handle<Layer_PasteCanvas>::cast_dynamic(active_frame));
+		SpriteKey sprite_key;
+		bool can_cache_sprite = false;
+		if (use_sprite_cache) {
+			const int amask = art_mask_for(node, filter);
+			uint64_t serial = 14695981039346656037ULL;
+			if (compute_drawing_fingerprint(active_frame, amask, serial, 0)) {
+				sprite_key.frame_guid = active_frame->get_guid();
+				sprite_key.art_mask = amask;
+				sprite_key.content_serial = serial;
+				can_cache_sprite = true;
+
+				SpriteEntry hit;
+				if (DrawingSpriteCache::instance().lookup(sprite_key, hit)) {
+					if (hit.empty || !hit.surface)
+						return rendering::Task::Handle();
+					rendering::TaskSurface::Handle ts(new rendering::TaskSurface());
+					ts->target_surface = hit.surface;
+					ts->source_rect = hit.world_bounds;
+					ts->target_rect = RectInt(0, 0, hit.width, hit.height);
+					ts->use_source_bounds = true;
+					if (out_is_sprite)
+						*out_is_sprite = true;
+					return ts;
+				}
+			}
 		}
 
 		// Check if active_frame is a PasteCanvas containing Harmony's 4 art-layer sub-groups
@@ -372,17 +578,77 @@ struct GraphEvalContext
 			}
 		}
 
-		if (!content_task)
+		if (!content_task) {
+			if (can_cache_sprite) {
+				SpriteEntry empty_entry;
+				empty_entry.key = sprite_key;
+				empty_entry.width = 0;
+				empty_entry.height = 0;
+				empty_entry.bytes = 0;
+				empty_entry.empty = true;
+				DrawingSpriteCache::instance().store(empty_entry);
+			}
 			return rendering::Task::Handle();
+		}
 
-		// Apply drawing opacity (Layer_Composite::get_amount()).
-		Real amount = node.opacity;
-		if (auto comp = etl::handle<Layer_Composite>::cast_dynamic(layer))
-			amount *= comp->get_amount();
-		if (amount <= Real(1e-6))
-			return rendering::Task::Handle();
-		if (amount < Real(1.0) - Real(1e-6))
-			content_task = blend_pair(rendering::Task::Handle(), content_task, Color::BLEND_COMPOSITE, amount);
+		// Populate sprite cache on miss in WorkArea preview mode.
+		if (can_cache_sprite) {
+			const Rect b = content_task->get_bounds();
+			if (b.is_valid() && !b.is_full_infinite() && b.maxx > b.minx && b.maxy > b.miny) {
+				const Real bw = b.maxx - b.minx;
+				const Real bh = b.maxy - b.miny;
+				Real ppu = 180.0; // ~1440x810 equivalent crispness on standard 8x4.5 stage
+				const int max_dim = 768;
+				const Real max_extent = std::max(bw, bh);
+				if (max_extent * ppu + 4.0 > max_dim)
+					ppu = std::max(Real(16.0), (max_dim - 4.0) / max_extent);
+
+				const int w = std::max(4, std::min(max_dim, static_cast<int>(std::ceil(bw * ppu)) + 4));
+				const int h = std::max(4, std::min(max_dim, static_cast<int>(std::ceil(bh * ppu)) + 4));
+				const Real cx = 0.5 * (b.minx + b.maxx);
+				const Real cy = 0.5 * (b.miny + b.maxy);
+				const Real half_w = 0.5 * w / ppu;
+				const Real half_h = 0.5 * h / ppu;
+				const Rect padded(cx - half_w, cy - half_h, cx + half_w, cy + half_h);
+
+				rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer("software-preview");
+				if (!renderer)
+					renderer = rendering::Renderer::get_renderer("software");
+				if (renderer) {
+					rendering::SurfaceResource::Handle tmp_surf(new rendering::SurfaceResource());
+					tmp_surf->create(w, h);
+					rendering::Task::Handle bake_task = content_task->clone_recursive();
+					bake_task->target_surface = tmp_surf;
+					bake_task->target_rect = RectInt(0, 0, w, h);
+					bake_task->source_rect = padded;
+
+					rendering::Task::List bake_list;
+					bake_list.push_back(bake_task);
+					renderer->run(bake_list);
+
+					if (tmp_surf->is_exists()) {
+						SpriteEntry entry;
+						entry.key = sprite_key;
+						entry.surface = tmp_surf;
+						entry.world_bounds = padded;
+						entry.width = w;
+						entry.height = h;
+						entry.bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * sizeof(Color);
+						entry.empty = false;
+						DrawingSpriteCache::instance().store(entry);
+
+						rendering::TaskSurface::Handle ts(new rendering::TaskSurface());
+						ts->target_surface = tmp_surf;
+						ts->source_rect = padded;
+						ts->target_rect = RectInt(0, 0, w, h);
+						ts->use_source_bounds = true;
+						if (out_is_sprite)
+							*out_is_sprite = true;
+						return ts;
+					}
+				}
+			}
+		}
 
 		return content_task;
 	}
@@ -425,15 +691,23 @@ struct GraphEvalContext
 
 		if (node->type == "drawing") {
 			Layer::Handle layer = find_layer(*node);
-			rendering::Task::Handle task = build_drawing_art_task(*node, layer, filter);
+			bool is_sprite = false;
+			rendering::Task::Handle task = build_drawing_art_task(*node, layer, filter, &is_sprite);
 			if (task) {
 				const TransformResult tr = eval_transform(node_id);
-				if (!tr.matrix.is_identity()) {
+				if (is_sprite || !tr.matrix.is_identity()) {
 					rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
 					txf->transformation->matrix = tr.matrix;
+					if (is_sprite)
+						txf->interpolation = Color::INTERPOLATION_LINEAR;
 					txf->sub_task() = task;
 					task = txf;
 				}
+				Real amount = node->opacity;
+				if (auto comp = etl::handle<Layer_Composite>::cast_dynamic(layer))
+					amount *= comp->get_amount();
+				if (amount < Real(1.0) - Real(1e-6))
+					task = blend_pair(rendering::Task::Handle(), task, Color::BLEND_COMPOSITE, amount);
 				CompositeItem item;
 				item.task = task;
 				item.z_depth = tr.z_depth;

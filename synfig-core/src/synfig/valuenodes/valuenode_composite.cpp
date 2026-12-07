@@ -862,3 +862,24 @@ ValueNode_Composite::get_children_vocab_vfunc()const
 
 	return ret;
 }
+
+bool
+ValueNode_Composite::is_time_dependent() const
+{
+	const uint64_t serial = get_change_serial();
+	if (time_dep_serial_ == serial)
+		return time_dep_cached_;
+
+	bool dep = false;
+	const int count = link_count();
+	for (int i = 0; i < count; ++i) {
+		ValueNode::LooseHandle child = get_link(i);
+		if (child && child->is_time_dependent()) {
+			dep = true;
+			break;
+		}
+	}
+	time_dep_cached_ = dep;
+	time_dep_serial_ = serial;
+	return dep;
+}

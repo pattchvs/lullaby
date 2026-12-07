@@ -60,6 +60,7 @@ public:
 
 	virtual String get_name() const override;
 	virtual String get_local_name() const override;
+	virtual bool is_time_dependent() const override { return false; }
 
 	virtual Interpolation get_interpolation() const override {return get_value().get_interpolation();}
 	virtual void set_interpolation(Interpolation x) override { get_value().set_interpolation(x); }

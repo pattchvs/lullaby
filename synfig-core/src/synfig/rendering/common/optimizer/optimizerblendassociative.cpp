@@ -74,7 +74,7 @@ OptimizerBlendAssociative::run(const RunParams& params) const
 	// if each task in list suits for this optimization
 	//
 
-	int max_count = 50;
+	int max_count = 512;
 
 	if ( !params.parent
 	  || !params.parent->ref_task.type_is<TaskList>()
