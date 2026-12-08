@@ -84,6 +84,9 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T6.2 | Propriedades dos nós, com animação | Arquitetura e C++ | T6.1 | 13 |
 | T6.3 | Seleção ligada ao palco | C++ (GTK) | T6.1 | 13 |
 | T6.4 | Grupos e organização da rede | C++ (GTK) | T6.1 | 13 |
+| T7.1 | Borracha e cortador vetoriais (adiantada) | C++ (GTK) | T5.2, T5.7 | 10 |
+| T7.2 | Painel de troca de desenhos (adiantada) | C++ (GTK) | T5.1, T6.3 | 13 |
+| T7.3 | Pivô por desenho (adiantada) | C++ | T6.3, T7.2 | 13 |
 | T6.5 | Mesclagem, máscaras e visibilidade | C++ | T6.2 | 13, 16 |
 | T6.6 | Biblioteca de efeitos | C++ | T6.5 | 16 |
 | T6.7 | Nós de transformação | C++ | T6.2 | 4 |
@@ -92,6 +95,12 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T6.10 | Saídas, cache e desempenho | C++ | T6.4 | 13 |
 | T6.11 | Tinta ligada às linhas | C++ | T5.7 | 10, 11 |
 | **Portão 6** | Um braço completo refeito, espelhado e animado em tempo igual ou menor que no Harmony |  |  |  |
+| T7.4 | Mesa de luz | C++ (GTK) | T2.5, T5.2 | 8 |
+| T7.5 | Guias de desenho | C++ (GTK) | T5.2 | 10 |
+| T7.6 | Colar especial e ciclos | C++ (GTK) | T2.3, T6.1 | 5, 7 |
+| T7.7 | Morphing entre desenhos | C++ | T7.2 | 10 |
+| T7.8 | Pintura avançada | C++ (GTK) | T5.7, T6.11 | 10, 11 |
+| **Portão 7** | Uma cena de cut-out e uma de quadro a quadro feitas do desenho ao render só no Lullaby |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
 
@@ -589,6 +598,82 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Portão 6:** refazer do zero um braço completo do Combinho, espelhar para o outro lado, controlar com um joystick e aplicar um blur animado, em tempo igual ou menor que no Harmony.
 
+## Fase 7: Desenho e animação do dia a dia
+
+Estas tarefas vieram da comparação do Lullaby com o manual do Harmony Premium (2.734 funções, 2026-12-08). São as faltas fora do plano que mais pesam no trabalho diário. O estúdio aprovou a fase em 2026-12-08 e adiantou T7.1, T7.2 e T7.3 para logo depois da T6.4.
+
+### T7.1 · Borracha e cortador vetoriais (guia 10)
+
+**Objetivo:** corrigir um desenho vetorial apagando e cortando, sem editar ponto por ponto.
+
+**Faz:** borracha que apaga pedaços de linha e de cor e mantém o resto vetorial; cortador por laço ou retângulo, para mover, copiar ou apagar a parte escolhida; tirar sobras de linha num cruzamento; opção de agir só na camada de arte atual ou em todas.
+
+**Aceite:** apagar o meio de uma linha com espessura variável e cortar metade de uma área pintada, sem mudar o que sobrou; um Ctrl+Z por ação.
+
+### T7.2 · Painel de troca de desenhos (guia 13)
+
+**Objetivo:** trocar boca, mão e olho com um clique, como no Drawing Substitutions.
+
+**Faz:** painel com miniaturas dos desenhos da peça selecionada; clicar troca o desenho no quadro atual; teclas para anterior e próximo; criar, duplicar e renomear desenhos. As miniaturas têm limite de memória.
+
+**Aceite:** fazer dez trocas de boca e de mão num rig importado, usando só o palco e o painel; a timeline e o Xsheet mostram as trocas.
+
+### T7.3 · Pivô por desenho (guia 13)
+
+**Objetivo:** cada desenho de uma peça girar pelo próprio ponto, como uma mão aberta e uma fechada.
+
+**Antes de começar:** definir onde o pivô fica guardado. Se a cena precisar guardar algo novo, pedir aprovação do estúdio.
+
+**Faz:** ferramenta para mover o pivô do desenho atual; opção de usar o pivô no desenho ou no Peg; importar os pivôs do Harmony.
+
+**Aceite:** duas mãos com pivôs diferentes giram certo na mesma animação; as cenas atuais renderizam igual.
+
+### T7.4 · Mesa de luz (guia 8)
+
+**Objetivo:** desenhar vendo as outras peças e camadas de arte esmaecidas.
+
+**Faz:** mostrar as outras camadas com opacidade ajustável; mesa de luz entre Line, Color, Overlay e Underlay; funciona junto com o onion skin e não aparece no render final.
+
+**Aceite:** limpar um rascunho em outra camada com a mesa de luz ligada; o render final não muda.
+
+### T7.5 · Guias de desenho (guia 10)
+
+**Objetivo:** desenhar em perspectiva e simetria com o traço preso às guias.
+
+**Faz:** guias de um, dois e três pontos de fuga, isométrica, paralela e elipse; simetria; o traço se encaixa na guia; guias salvas para reusar.
+
+**Antes de começar:** definir onde as guias ficam guardadas. Se a cena precisar guardar algo novo, pedir aprovação do estúdio.
+
+**Aceite:** desenhar uma sala em dois pontos de fuga e um rosto com simetria; as guias não saem no render.
+
+### T7.6 · Colar especial e ciclos (guias 5 e 7)
+
+**Objetivo:** reusar animação sem refazer keyframes.
+
+**Faz:** colar só posição, rotação, escala, desenho ou deformação; colar invertido ou somado à pose atual; repetir um trecho como ciclo, com opção de ida e volta.
+
+**Aceite:** transformar um passo em uma caminhada de oito passos e copiar só a troca de desenhos de uma mão para a outra.
+
+### T7.7 · Morphing entre desenhos (guia 10)
+
+**Objetivo:** gerar os intermediários entre dois desenhos vetoriais.
+
+**Antes de começar:** definir como as dicas ficam guardadas. Se a cena precisar guardar algo novo, pedir aprovação do estúdio.
+
+**Faz:** ligar dois desenhos-chave; dicas que dizem qual ponto vira qual; ajuste de velocidade; transformar os intermediários em desenhos editáveis.
+
+**Aceite:** uma mecha e uma mancha de cor passam de uma forma a outra em doze quadros, sem cruzar linhas, e renderizam igual em qualquer ordem de quadros.
+
+### T7.8 · Pintura avançada (guias 10 e 11)
+
+**Objetivo:** pintar muitos desenhos com poucos cliques.
+
+**Faz:** pintar por laço; pintar só o que está vazio; repintar uma cor e despintar; pintar vários desenhos da peça de uma vez; fechar frestas ao pintar; mostrar áreas sem tinta.
+
+**Aceite:** pintar e repintar doze desenhos de uma mão em menos de um minuto.
+
+**Portão 7:** o estúdio faz uma cena de cut-out e uma de quadro a quadro, do desenho ao render, só no Lullaby.
+
 ## Modelos e limites do plano Pro
 
 O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara de errar: arquitetura do core, desempenho e revisão nos portões. Isso deixa o plano Pro durar a semana inteira.
@@ -643,6 +728,14 @@ O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara
 | T6.9 Controles dentro do rig | O, depois P | 1 + 3 | A forma do controle vai durar anos |
 | T6.10 Saídas, cache e desempenho | P | 3 | Cache no preview e render em lote |
 | T6.11 Tinta ligada às linhas | O, depois P | 1 + 2 | Pode mudar o que a cena guarda |
+| T7.1 Borracha e cortador vetoriais | P | 3 | Geometria de linhas com espessura |
+| T7.2 Painel de troca de desenhos | P | 2 | Painel novo sobre o Switch que já existe |
+| T7.3 Pivô por desenho | O, depois P | 1 + 1 | Pode mudar o que a cena guarda |
+| T7.4 Mesa de luz | P | 2 | Renderizador da área de trabalho |
+| T7.5 Guias de desenho | P | 3 | Encaixe do traço e alças na tela |
+| T7.6 Colar especial e ciclos | P | 2 | Muitas ações, todas com desfazer |
+| T7.7 Morphing entre desenhos | O, depois P | 1 + 3 | Correspondência entre formas |
+| T7.8 Pintura avançada | P | 2 | Construída sobre a T5.7 e a T6.11 |
 | Revisão de cada portão | O | 1 por portão | Ler os PRs da fase com olhos novos |
 
 O Haiku pode cuidar de tarefas mecânicas dentro das sessões S (trocar strings no rebrand, traduzir textos de interface), pelo `/model haiku`. O Fable não entra no plano: no Pro ele é pago com créditos de uso à parte.
