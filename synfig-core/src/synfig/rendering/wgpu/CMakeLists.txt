@@ -1,0 +1,14 @@
+target_sources(libsynfig
+    PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}/wgpucontext.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/wgpupipelines.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/surfacewgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/rendererwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskblendwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskblurwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskcontourwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskpixelcolormatrixwgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/taskpixelgammawgpu.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/task/tasktransformationaffinewgpu.cpp"
+)

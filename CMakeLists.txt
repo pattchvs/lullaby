@@ -11,6 +11,7 @@ set(STUDIO_VERSION_MINOR 5)
 set(STUDIO_VERSION_PATCH 5)
 
 option(ENABLE_TCMALLOC "Enable use of tcmalloc library" OFF)
+option(WITH_WGPU "Enable WebGPU (Metal/D3D12/Vulkan) hardware rendering backend" ON)
 
 if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE Debug)
