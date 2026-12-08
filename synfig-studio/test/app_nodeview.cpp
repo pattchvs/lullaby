@@ -311,6 +311,61 @@ static void test_create_deformer()
 	CHECK(parent_of(arm_id) == peg_id && !model.graph().find_node(id) && arm->get_canvas()->size() == 1, "undo removes node and layer");
 }
 
+//! T5.4: the lines of two pieces disappear where they meet, in any pose.
+static void test_quick_joint()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-3.0, 3.0));
+	canvas->rend_desc().set_br(Point(3.0, -3.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer("Rig");
+	ArtLayers::set_current(ArtLayers::AUTO);
+
+	// A red limb with a black line at the end that meets the other one.
+	auto add_box = [&](const Layer::Handle& drawing, ArtLayers::Art art, const Point& p1, const Point& p2, const Color& color) {
+		ArtLayers::set_current(art);
+		Layer::Handle box = ci->add_drawn_layer("rectangle", drawing->get_canvas(), drawing->get_depth());
+		box->set_param("point1", ValueBase(p1));
+		box->set_param("point2", ValueBase(p2));
+		box->set_param("color", ValueBase(color));
+		ArtLayers::set_current(ArtLayers::AUTO);
+	};
+	const Color red(1, 0, 0, 1), black(0, 0, 0, 1);
+	const String upper = model.add_node("drawing", "Upper", 0.0, 0.0);
+	const String lower = model.add_node("drawing", "Lower", 130.0, 0.0);
+	Layer::Handle upper_layer = model.find_layer_for_node(upper), lower_layer = model.find_layer_for_node(lower);
+	add_box(upper_layer, ArtLayers::COLOR_ART, Point(-2.0, -0.6), Point(0.6, 0.6), red);
+	add_box(upper_layer, ArtLayers::LINE_ART, Point(0.4, -0.6), Point(0.6, 0.6), black);
+	add_box(lower_layer, ArtLayers::COLOR_ART, Point(-0.5, -0.6), Point(2.0, 0.6), red);
+	add_box(lower_layer, ArtLayers::LINE_ART, Point(-0.5, -0.6), Point(-0.3, 0.6), black);
+	add_box(lower_layer, ArtLayers::LINE_ART, Point(1.8, -0.6), Point(2.0, 0.6), black);
+
+	const int W = 120, H = 120;
+	auto red_at = [&](const Point& p) {
+		return sample_world(render_canvas(canvas, W, H), W, H, canvas->rend_desc(), p).get_r() > 0.9f;
+	};
+	CHECK(!red_at(Point(-0.4, 0.0)), "the line shows before the joint");
+	CHECK(model.add_quick_joint(std::vector<String>(2, upper)).empty(), "a joint needs two drawings");
+	const String patch = model.add_quick_joint({ lower, upper });
+	CHECK(!patch.empty() && red_at(Point(-0.4, 0.0)) && red_at(Point(0.5, 0.0)), "no line at the joint");
+	CHECK(!red_at(Point(1.9, 0.0)), "lines away from the joint stay");
+
+	Transformation bent;
+	bent.angle = Angle::deg(90.0);
+	CHECK(ci->change_value(ValueDesc(lower_layer, "transformation"), ValueBase(bent)), "bent the limb");
+	canvas->set_time(Time(1.0));
+	CHECK(red_at(Point(0.0, -0.4)), "no line at the joint when bent");
+	CHECK(!red_at(Point(0.0, 1.9)), "the far line followed the limb");
+
+	const String third = model.add_node("drawing", "Hand", 260.0, 0.0);
+	CHECK(!model.add_quick_joint({ lower, third }).empty(), "a drawing can have two joints");
+	CHECK(instance->undo() && instance->undo() && instance->undo() && instance->undo(), "undo");
+	model.reload();
+	CHECK(!model.graph().find_node(patch) && !red_at(Point(-0.4, 0.0)), "one undo removes the joint");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -323,6 +378,7 @@ int main(int /*argc*/, const char* argv[])
 	test_nodes_create_and_keep_their_layers();
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
+	test_quick_joint();
 
 	const int W = 96, H = 96;
 	Canvas::Handle canvas = Canvas::create();

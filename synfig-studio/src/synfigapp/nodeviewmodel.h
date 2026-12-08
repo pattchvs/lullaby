@@ -204,6 +204,10 @@ public:
 	//! Returns the node ID, or an empty string when there is no drawing. Makes the Node Graph of `layer` active.
 	synfig::String add_deformer(const synfig::Layer::Handle& layer, const std::vector<synfig::Point>& points);
 
+	//! Hide the lines where drawings meet: adds an Auto-Patch of them right above the front one.
+	//! They must be linked to the same Composite. Returns the Auto-Patch ID, or an empty string.
+	synfig::String add_quick_joint(const std::vector<synfig::String>& node_ids);
+
 	//! Deformers of each drawing of a Node Graph layer, the closest to the drawing first.
 	typedef std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > DeformerMap;
 	static DeformerMap find_deformers(const synfig::Layer::Handle& graph_layer);

@@ -8603,3 +8603,12 @@ msgstr "Selecione um Drawing na Node View para criar um deformador, ou um deform
 
 msgid "Unable to create the deformer. Select a Drawing in the Node View first."
 msgstr "Não foi possível criar o deformador. Selecione antes um Drawing na Node View."
+
+msgid "Quick Joint"
+msgstr "Junta rápida"
+
+msgid "Quick Joint with Auto-Patch (J)"
+msgstr "Junta rápida com Auto-Patch (J)"
+
+msgid "Connect the drawings to the same Composite to create a joint."
+msgstr "Ligue os desenhos ao mesmo Composite para criar a junta."

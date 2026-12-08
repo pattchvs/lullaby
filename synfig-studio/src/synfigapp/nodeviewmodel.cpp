@@ -128,6 +128,17 @@ static String transform_parent(const LullabyNodeGraph& graph, const String& node
 	return links.empty() ? String() : links.front().from;
 }
 
+//! Move a node to the right until it covers no other one.
+static void find_free_place(LullabyNodeGraph& graph, const String& node_id)
+{
+	LullabyGraphNode* n = graph.find_node(node_id);
+	for (size_t i = 0; i < graph.nodes.size(); ++i)
+		for (const LullabyGraphNode& other : graph.nodes)
+			if (other.id != n->id && other.group == n->group
+			 && std::fabs(other.x - n->x) < 120.0 && std::fabs(other.y - n->y) < 30.0)
+				n->x = other.x + 130.0;
+}
+
 //! Composite where a new drawing shows up: one of the current group, else the one before the output.
 static String find_main_composite(const LullabyNodeGraph& graph, const String& group)
 {
@@ -1321,17 +1332,8 @@ NodeViewModel::add_node(
 	if (updated.output_node_id.empty() && (type == "display" || type == "composite"))
 		updated.output_node_id = node.id;
 
-	auto find_free_place = [&]() {
-		LullabyGraphNode* n = updated.find_node(node.id);
-		for (size_t i = 0; i < updated.nodes.size(); ++i)
-			for (const LullabyGraphNode& other : updated.nodes)
-				if (other.id != n->id && other.group == n->group
-				 && std::fabs(other.x - n->x) < 120.0 && std::fabs(other.y - n->y) < 30.0)
-					n->x = other.x + 130.0;
-	};
-
 	if (!creates_layer) {
-		find_free_place();
+		find_free_place(updated, node.id);
 		return commit_graph(updated, _("Add Node")) ? node.id : String();
 	}
 
@@ -1362,7 +1364,7 @@ NodeViewModel::add_node(
 		added->x = target->x;
 		added->y = target->y - 60.0;
 	}
-	find_free_place();
+	find_free_place(updated, node.id);
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Node"));
 	if (!create_node_layer(type, node.id) || !commit_graph(updated, _("Add Node"))) {
@@ -1574,6 +1576,71 @@ NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>
 		return String();
 	}
 	return node.id;
+}
+
+String
+NodeViewModel::add_quick_joint(const std::vector<String>& node_ids)
+{
+	if (!active_layer_)
+		return String();
+
+	// The drawings, from back to front, and the Composite that all of them share.
+	std::map<String, std::map<int, String> > by_composite;
+	std::set<String> drawings;
+	for (const String& id : node_ids) {
+		const LullabyGraphNode* n = graph_.find_node(id);
+		if (!n || n->type != "drawing" || !drawings.insert(id).second)
+			continue;
+		for (const LullabyGraphLink& l : graph_.links) {
+			const LullabyGraphNode* dst = l.kind == "image" && l.from == id ? graph_.find_node(l.to) : nullptr;
+			if (dst && dst->type == "composite")
+				by_composite[l.to][l.to_port] = id;
+		}
+	}
+	// A drawing also feeds the Composites of its other joints, which show nothing by themselves.
+	String composite;
+	for (const auto& entry : by_composite) {
+		bool is_joint = false;
+		for (const LullabyGraphLink& l : graph_.links) {
+			const LullabyGraphNode* dst = l.kind == "image" && l.from == entry.first ? graph_.find_node(l.to) : nullptr;
+			is_joint = is_joint || (dst && dst->type == "auto_patch");
+		}
+		if (!is_joint && entry.second.size() == drawings.size())
+			composite = entry.first;
+	}
+	if (drawings.size() < 2 || composite.empty())
+		return String();
+
+	const std::map<int, String>& ordered = by_composite[composite];
+	const LullabyGraphNode* front = graph_.find_node(ordered.rbegin()->second);
+	LullabyNodeGraph updated = graph_;
+
+	LullabyGraphNode joint;
+	joint.type = "composite";
+	joint.mode = "passthrough";
+	joint.id = joint.name = updated.make_unique_id("Joint");
+	joint.group = front->group;
+	joint.x = front->x + 130.0;
+	joint.y = front->y;
+	if (!updated.add_node(joint))
+		return String();
+	find_free_place(updated, joint.id);
+
+	LullabyGraphNode patch;
+	patch.type = "auto_patch";
+	patch.id = patch.name = updated.make_unique_id("AutoPatch");
+	patch.group = front->group;
+	patch.x = updated.find_node(joint.id)->x;
+	patch.y = joint.y + 40.0;
+	if (!updated.add_node(patch))
+		return String();
+	find_free_place(updated, patch.id);
+
+	for (const auto& entry : ordered)
+		updated.add_link({ entry.second, 0, joint.id, -1, "image" });
+	updated.add_link({ joint.id, 0, patch.id, 0, "image" });
+	updated.add_link({ patch.id, 0, composite, ordered.rbegin()->first + 1, "image" });
+	return commit_graph(updated, _("Quick Joint")) ? patch.id : String();
 }
 
 std::vector<Point>

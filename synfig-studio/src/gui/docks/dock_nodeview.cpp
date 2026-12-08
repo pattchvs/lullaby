@@ -995,6 +995,29 @@ private:
 			fit_view();
 	}
 
+	std::vector<String> selected_drawings() const
+	{
+		std::vector<String> ids;
+		for (const String& id : selected_items_) {
+			const LullabyGraphNode* n = model_.graph().find_node(id);
+			if (n && n->type == "drawing")
+				ids.push_back(id);
+		}
+		return ids;
+	}
+
+	//! Hide the lines where the selected drawings meet.
+	void action_quick_joint()
+	{
+		const std::vector<String> ids = selected_drawings();
+		if (ids.size() < 2 || !canvas_view_)
+			return;
+		if (model_.add_quick_joint(ids).empty())
+			canvas_view_->get_ui_interface()->error(_("Connect the drawings to the same Composite to create a joint."));
+		refresh_scene();
+		fit_view();
+	}
+
 	//! Add an empty drawing to a Drawing node, such as another mouth, and show it from the current frame on.
 	void action_new_drawing(const String& node_id)
 	{
@@ -1181,6 +1204,12 @@ private:
 				Gtk::MenuItem* mi_new = Gtk::manage(new Gtk::MenuItem(_("New Drawing at Current Frame")));
 				mi_new->signal_activate().connect([this, nid]() { action_new_drawing(nid); });
 				active_menu_->append(*mi_new);
+			}
+
+			if (selected_drawings().size() > 1) {
+				Gtk::MenuItem* mi_joint = Gtk::manage(new Gtk::MenuItem(_("Quick Joint with Auto-Patch (J)")));
+				mi_joint->signal_activate().connect([this]() { action_quick_joint(); });
+				active_menu_->append(*mi_joint);
 			}
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));
@@ -2050,7 +2079,11 @@ private:
 				action_group_selected();
 			return true;
 		}
-		if (ev->keyval == GDK_KEY_d || ev->keyval == GDK_KEY_D) {
+		if (!accel && (ev->keyval == GDK_KEY_j || ev->keyval == GDK_KEY_J)) {
+			action_quick_joint();
+			return true;
+		}
+		if (!accel && (ev->keyval == GDK_KEY_d || ev->keyval == GDK_KEY_D)) {
 			bool changed = false;
 			for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
 				if (model_.toggle_node_enabled(*it))
