@@ -49,6 +49,7 @@
 #include <gui/localization.h>
 #include <gui/macos_pinch.h>
 #include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/xsheetmodel.h>
 
 #endif
 
@@ -994,6 +995,20 @@ private:
 			fit_view();
 	}
 
+	//! Add an empty drawing to a Drawing node, such as another mouth, and show it from the current frame on.
+	void action_new_drawing(const String& node_id)
+	{
+		XsheetModel xsheet(model_.get_canvas_interface());
+		xsheet.refresh();
+		const Layer::Handle layer = model_.find_layer_for_node(node_id);
+		for (int i = 0; layer && i < xsheet.column_count(); ++i)
+			if (xsheet.columns()[i].layer == layer) {
+				xsheet.add_drawing(i, xsheet.frame_of_time(canvas_view_->get_time()));
+				sync_studio_layer_selection(node_id);
+				break;
+			}
+	}
+
 	void action_rename_node(const String& node_id)
 	{
 		const LullabyGraphNode* node = model_.graph().find_node(node_id);
@@ -1080,8 +1095,10 @@ private:
 		if (!canvas_view_)
 			return;
 		Layer::Handle layer = model_.find_layer_for_node(node_id);
-		if (layer && canvas_view_->get_selection_manager())
+		if (layer && canvas_view_->get_selection_manager()) {
+			canvas_view_->get_selection_manager()->clear_selected_layers();
 			canvas_view_->get_selection_manager()->set_selected_layer(layer);
+		}
 	}
 
 	void show_context_menu(GdkEventButton* ev, double wx, double wy)
@@ -1158,6 +1175,12 @@ private:
 					mi_bind->set_submenu(*sub);
 					active_menu_->append(*mi_bind);
 				}
+			}
+
+			if (ntype == "drawing") {
+				Gtk::MenuItem* mi_new = Gtk::manage(new Gtk::MenuItem(_("New Drawing at Current Frame")));
+				mi_new->signal_activate().connect([this, nid]() { action_new_drawing(nid); });
+				active_menu_->append(*mi_new);
 			}
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));

@@ -36,6 +36,7 @@
 
 #include <gui/widgets/widget_defaults.h>
 
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/icontheme.h>
 #include <gtkmm/stylecontext.h>
 #include <gtkmm/toolitem.h>
@@ -52,6 +53,7 @@
 #include <gui/widgets/widget_distance.h>
 #include <gui/widgets/widget_gradient.h>
 
+#include <synfigapp/artlayers.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -389,6 +391,21 @@ Widget_Defaults::Widget_Defaults():
 		//Gtk::ScrolledWindow *scrolled_window = manage(new Gtk::ScrolledWindow());
 		//scrolled_window->add(*palette);
 		//scrolled_window->show();
+
+		// Art layer for new artwork. Entries follow the order of synfigapp::ArtLayers::Art.
+		Gtk::ComboBoxText *widget_art_layer = manage(new Gtk::ComboBoxText());
+		widget_art_layer->append(_("Art: Auto"));
+		widget_art_layer->append(_("Art: Underlay"));
+		widget_art_layer->append(_("Art: Color"));
+		widget_art_layer->append(_("Art: Line"));
+		widget_art_layer->append(_("Art: Overlay"));
+		widget_art_layer->set_active(synfigapp::ArtLayers::get_current());
+		widget_art_layer->set_tooltip_text(_("Art layer for what you draw in a Node View drawing.\nAuto puts lines in Line Art and fills in Color Art."));
+		widget_art_layer->signal_changed().connect([widget_art_layer]() {
+			synfigapp::ArtLayers::set_current(synfigapp::ArtLayers::Art(widget_art_layer->get_active_row_number()));
+		});
+		widget_art_layer->show();
+		pack_start(*widget_art_layer, Gtk::PACK_SHRINK, 4);
 
 		//pack_start(*scrolled_window, Gtk::PACK_EXPAND_PADDING, 4);
 		pack_start(*palette, Gtk::PACK_EXPAND_WIDGET|Gtk::PACK_SHRINK, 4);

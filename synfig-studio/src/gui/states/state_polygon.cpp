@@ -717,7 +717,7 @@ StatePolygon_Context::run()
 
 	if (get_layer_polygon_flag())
 	{
-		layer=get_canvas_interface()->add_layer_to("polygon",canvas,depth);
+		layer=get_canvas_interface()->add_drawn_layer("polygon",canvas,depth);
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -794,7 +794,7 @@ StatePolygon_Context::run()
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("curve_gradient",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("curve_gradient",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -865,7 +865,7 @@ StatePolygon_Context::run()
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("plant",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("plant",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -933,7 +933,7 @@ StatePolygon_Context::run()
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("region",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("region",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -1009,7 +1009,7 @@ StatePolygon_Context::run()
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("outline",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("outline",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -1086,7 +1086,7 @@ StatePolygon_Context::run()
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("advanced_outline",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("advanced_outline",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));

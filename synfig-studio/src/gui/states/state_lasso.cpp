@@ -1268,7 +1268,7 @@ StateLasso_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synf
 		{
 			if(get_layer_outline_flag())
 			{
-				layer=get_canvas_interface()->add_layer_to("outline",canvas,depth);
+				layer=get_canvas_interface()->add_drawn_layer("outline",canvas,depth);
 				if (!layer)
 				{
 					get_canvas_view()->get_selection_manager()->set_selected_layers(layer_list);
@@ -1295,7 +1295,7 @@ StateLasso_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synf
 			}
 			if(get_layer_advanced_outline_flag())
 			{
-				layer2=get_canvas_interface()->add_layer_to("advanced_outline",canvas,depth);
+				layer2=get_canvas_interface()->add_drawn_layer("advanced_outline",canvas,depth);
 				if (!layer2)
 				{
 					get_canvas_view()->get_selection_manager()->set_selected_layers(layer_list);
@@ -1335,7 +1335,7 @@ StateLasso_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synf
 		}
 		else if(get_layer_region_flag())
 		{
-			layer=get_canvas_interface()->add_layer_to("region",canvas,depth);
+			layer=get_canvas_interface()->add_drawn_layer("region",canvas,depth);
 			if (!layer)
 			{
 				get_canvas_view()->get_selection_manager()->set_selected_layers(layer_list);
@@ -2143,7 +2143,7 @@ StateLasso_Context::new_region(std::list<synfig::BLinePoint> bline, synfig::Real
 
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		layer=get_canvas_interface()->add_layer_to("region",canvas,depth);
+		layer=get_canvas_interface()->add_drawn_layer("region",canvas,depth);
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -2609,7 +2609,7 @@ StateLasso_Context::fill_last_stroke_and_unselect_other_layers()
 	}
 
 	get_canvas_interface()->get_selection_manager()->clear_selected_layers();
-	layer=get_canvas_interface()->add_layer_to("region", canvas, depth);
+	layer=get_canvas_interface()->add_drawn_layer("region", canvas, depth);
 	if (!layer) return Smach::RESULT_ERROR;
 	layer->set_description(last_stroke_id + _(" Region"));
 

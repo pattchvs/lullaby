@@ -1230,6 +1230,16 @@ private:
 		}
 
 		{
+			auto* new_item = Gtk::manage(new Gtk::MenuItem(_("New Drawing")));
+			new_item->signal_activate().connect([this, mcol, frame]() {
+				const String name = model_.add_drawing(mcol, frame);
+				if (!name.empty())
+					queue_draw();
+			});
+			context_menu_.append(*new_item);
+		}
+
+		{
 			auto* blank_item = Gtk::manage(new Gtk::MenuItem(_("Set Blank (-)")));
 			blank_item->signal_activate().connect([this]() {
 				apply_drawing_to_selection("-");
