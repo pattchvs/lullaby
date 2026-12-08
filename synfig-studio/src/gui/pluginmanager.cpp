@@ -500,6 +500,15 @@ std::string studio::PluginManager::interpreter_executable(const std::string& int
 			// Set path to python binary depending on the os type.
 			// For Windows case Python binary is expected
 			// at INSTALL_PREFIX/python/python.exe
+#ifdef __APPLE__
+			// Finder-launched .app bundles inherit a minimal PATH (/usr/bin:/bin:...)
+			// that omits Homebrew; prefer Homebrew Python when installed before
+			// falling back to /usr/bin/python3.
+			for (const char* brew_python : {"/opt/homebrew/bin/python3", "/usr/local/bin/python3"}) {
+				if (Glib::file_test(brew_python, Glib::FILE_TEST_IS_EXECUTABLE))
+					search_paths.emplace_back(brew_python);
+			}
+#endif
 			for (std::string python_bin : {"python3", "python"} ) {
 #ifdef _WIN32
 				search_paths.emplace_back(App::get_base_path() + "/python/" + python_bin + ".exe");
@@ -650,17 +659,35 @@ bool studio::PluginManager::run(const studio::PluginScript& script, std::vector<
 	std::string stderr_str;
 	int exit_status;
 
+	const std::vector<std::string> envp =
+		(script.interpreter == "python")
+			? studio::App::sanitized_python_env(exec)
+			: std::vector<std::string>();
+
 	studio::OneMoment one_moment;
 	try {
-		Glib::spawn_sync(
-			script.working_directory,
-			args,
-			Glib::SPAWN_SEARCH_PATH,
-			Glib::SlotSpawnChildSetup(),
-			&stdout_str,
-			&stderr_str,
-			&exit_status
-		);
+		if (script.interpreter == "python") {
+			Glib::spawn_sync(
+				script.working_directory,
+				args,
+				envp,
+				Glib::SPAWN_SEARCH_PATH,
+				Glib::SlotSpawnChildSetup(),
+				&stdout_str,
+				&stderr_str,
+				&exit_status
+			);
+		} else {
+			Glib::spawn_sync(
+				script.working_directory,
+				args,
+				Glib::SPAWN_SEARCH_PATH,
+				Glib::SlotSpawnChildSetup(),
+				&stdout_str,
+				&stderr_str,
+				&exit_status
+			);
+		}
 	} catch ( const Glib::SpawnError& err ) {
 		studio::App::dialog_message_1b("Error", synfig::strprintf(_("Plugin execution failed: %s"), err.what().c_str()), "details", _("Close"));
 		return false;
@@ -675,7 +702,7 @@ bool studio::PluginManager::run(const studio::PluginScript& script, std::vector<
 		studio::App::dialog_message_1b("Error", _("Plugin execution failed"), "details", _("Close"));
 	}
 
-	return true;
+	return exit_status == 0;
 }
 
 void studio::PluginManager::handle_stream(studio::PluginStream behaviour, const std::string& output) const

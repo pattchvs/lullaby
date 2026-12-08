@@ -38,6 +38,7 @@
 #	include <config.h>
 #endif
 
+#include <cctype>
 #include <fstream>
 #include <iostream>
 
@@ -4320,6 +4321,44 @@ studio::App::process_all_events()
 	}
 }
 
+std::vector<std::string>
+studio::App::sanitized_python_env(const std::string& python_exe)
+{
+	const std::string pyhome = Glib::getenv("PYTHONHOME");
+	bool strip_pythonhome = false;
+	if (!pyhome.empty()) {
+		// Keep PYTHONHOME only when the target interpreter lives under PYTHONHOME
+		// (with a path separator boundary). Otherwise an inherited PYTHONHOME
+		// pointing at Lullaby's bundled stdlib causes external python3 binaries of
+		// a different minor version to abort with "No module named 'encodings'".
+		const bool inside_pyhome =
+			python_exe.size() > pyhome.size() &&
+			python_exe.compare(0, pyhome.size(), pyhome) == 0 &&
+			(pyhome.back() == '/' || pyhome.back() == '\\' ||
+			 python_exe[pyhome.size()] == '/' || python_exe[pyhome.size()] == '\\');
+		strip_pythonhome = !inside_pyhome;
+	}
+
+	auto iequals_pythonhome = [](const std::string& key) {
+		static const char target[] = "PYTHONHOME";
+		if (key.size() != sizeof(target) - 1)
+			return false;
+		for (size_t i = 0; i < key.size(); ++i) {
+			if (std::toupper(static_cast<unsigned char>(key[i])) != static_cast<unsigned char>(target[i]))
+				return false;
+		}
+		return true;
+	};
+
+	std::vector<std::string> envp;
+	for (const auto& key : Glib::listenv()) {
+		if (strip_pythonhome && iequals_pythonhome(key))
+			continue;
+		envp.emplace_back(key + "=" + Glib::getenv(key));
+	}
+	return envp;
+}
+
 bool
 studio::App::check_python_version(const std::string& path)
 {
@@ -4327,8 +4366,9 @@ studio::App::check_python_version(const std::string& path)
 	int exit_status;
 	const char* err_msg = _("Failed to detect Python 3 executable:\n Error: %s");
 	const std::vector<std::string> argv = {path, "--version"};
+	const std::vector<std::string> envp = sanitized_python_env(path);
 	try {
-		Glib::spawn_sync(working_directory, argv, Glib::SPAWN_SEARCH_PATH, Glib::SlotSpawnChildSetup(), &std_out, &std_err, &exit_status);
+		Glib::spawn_sync(working_directory, argv, envp, Glib::SPAWN_SEARCH_PATH, Glib::SlotSpawnChildSetup(), &std_out, &std_err, &exit_status);
 	} catch (const Glib::SpawnError& e) {
 		synfig::error(err_msg, e.what().c_str());
 		return false;

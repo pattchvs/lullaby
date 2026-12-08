@@ -66,7 +66,9 @@ cat > "$appdir/apprun-hooks/lullaby.sh" <<HOOK
 # Set by the GTK hook; it would override the light/dark preference.
 unset GTK_THEME
 export PATH="\$APPDIR/usr/bin:\$PATH"
-export PYTHONHOME="\$APPDIR/usr"
+# Do not export PYTHONHOME here: PythonEngine sets PyConfig.home internally for the
+# embedded interpreter, whereas exporting PYTHONHOME breaks external python3 plugins
+# whenever host python3 has a different minor version.
 export PYTHONDONTWRITEBYTECODE=1
 export SYNFIG_ROOT="\$APPDIR/usr"
 export SYNFIG_MODULE_LIST="\$APPDIR/usr/etc/synfig_modules.cfg"
