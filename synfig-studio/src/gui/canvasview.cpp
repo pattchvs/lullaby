@@ -1561,6 +1561,12 @@ CanvasView::init_menus()
 		{"select-all-layers",   "", N_("Select All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_select_layers) },
 		{"unselect-all-layers", "", N_("Unselect All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_unselect_layers) },
 		{"select-parent-layer", "", N_("Select Parent Layer"), "", sigc::mem_fun(*this, &CanvasView::on_select_parent_layer) },
+		{"select-parent-node", "", N_("Select Parent Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, true) },
+		{"select-child-node", "", N_("Select Child Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, true) },
+		{"select-prev-node", "", N_("Select Previous Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PREVIOUS, true) },
+		{"select-next-node", "", N_("Select Next Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_NEXT, true) },
+		{"select-parent-node-all", "", N_("Select Parent Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, false) },
+		{"select-child-node-all", "", N_("Select Child Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, false) },
 
 		{"pause",               "animate_pause_icon",  N_("Pause"), "", sigc::mem_fun(*this, &CanvasView::stop_async) },
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
@@ -1755,6 +1761,17 @@ CanvasView::on_select_parent_layer()
 
 	get_selection_manager()->clear_selected_layers();
 	get_selection_manager()->set_selected_layer(parent_layer);
+}
+
+void
+CanvasView::select_related_node(synfigapp::NodeViewModel::Relation relation, bool skip_effects)
+{
+	const SelectionManager::LayerList layers = synfigapp::NodeViewModel::find_related(
+		get_selection_manager()->get_selected_layers(), relation, skip_effects );
+	if (layers.empty())
+		return;
+	get_selection_manager()->clear_selected_layers();
+	get_selection_manager()->set_selected_layers(layers);
 }
 
 void
@@ -3805,6 +3822,7 @@ CanvasView::set_ext_widget(const String& x, Gtk::Widget* y, bool own)
 		if ((layer_tree=dynamic_cast<LayerTree*>(y))) {
 			layer_tree->get_selection()->signal_changed().connect(SLOT_EVENT(EVENT_LAYER_SELECTION_CHANGED));
 			layer_tree->get_selection()->signal_changed().connect(SLOT_EVENT(EVENT_REFRESH_DUCKS));
+			layer_tree->get_selection()->signal_changed().connect([this]() { signal_layer_selection_changed_(); });
 			layer_tree->signal_layer_user_click().connect(sigc::mem_fun(*this, &CanvasView::on_layer_user_click));
 	//		layer_tree->signal_param_user_click().connect(sigc::mem_fun(*this, &CanvasView::on_param_user_click));
 			layer_tree->signal_waypoint_clicked_layertree().connect(sigc::mem_fun(*this, &CanvasView::on_waypoint_clicked_canvasview));

@@ -41,6 +41,7 @@
 #include <cstring>
 #include <list>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <unordered_map>
@@ -362,7 +363,14 @@ struct CompositeItem
 	std::vector<int> port_path;
 	size_t stable_order;
 
-	CompositeItem(): z_depth(0.0), amount(1.0), stable_order(0) {}
+	// Only filled to find the drawing under a click.
+	Layer::Handle drawing;
+	std::shared_ptr<const std::vector<CompositeItem>> parts; // what a Cutter, an effect or a bitmap Composite joined
+	Matrix matrix;                                           // of the drawing inside its parents, or of `parts`
+	bool is_cut;
+	bool is_locked;
+
+	CompositeItem(): z_depth(0.0), amount(1.0), stable_order(0), is_cut(false), is_locked(false) {}
 };
 
 // Preview/WorkArea Drawing Sprite Cache (Harmony-style texture cache for cutout rigs):
@@ -538,6 +546,7 @@ struct GraphEvalContext
 	std::unordered_map<String, std::vector<CompositeItem>> image_cache;
 	std::set<String> image_visiting;
 	size_t next_order;
+	bool picking = false; // keep in the items what find_drawing_at() needs
 
 	GraphEvalContext(const LullabyNodeGraph& g, const ContextParams& cp, Canvas::ConstHandle sub_canvas, Canvas::ConstHandle root_c):
 		graph(g),
@@ -586,6 +595,11 @@ struct GraphEvalContext
 			copy.amount = item.amount;
 			copy.port_path = item.port_path;
 			copy.stable_order = item.stable_order;
+			copy.drawing = item.drawing;
+			copy.parts = item.parts;
+			copy.matrix = item.matrix;
+			copy.is_cut = item.is_cut;
+			copy.is_locked = item.is_locked;
 			out.push_back(copy);
 		}
 		return out;
@@ -610,11 +624,8 @@ struct GraphEvalContext
 		return tb;
 	}
 
-	static rendering::Task::Handle flatten_items(std::vector<CompositeItem> items)
+	static void sort_items(std::vector<CompositeItem>& items)
 	{
-		if (items.empty())
-			return rendering::Task::Handle();
-
 		// Back-to-front sort: higher z_depth = further back (Synfig convention),
 		// tie-break by Composite port_path ascending (Harmony port 0 = backmost).
 		std::stable_sort(items.begin(), items.end(),
@@ -626,6 +637,71 @@ struct GraphEvalContext
 					return a.port_path < b.port_path;
 				return a.stable_order < b.stable_order;
 			});
+	}
+
+	//! Remember what was joined in an item, to look inside it on a click.
+	void keep_parts(CompositeItem& item, const std::vector<CompositeItem>& parts) const
+	{
+		if (picking)
+			item.parts = std::make_shared<std::vector<CompositeItem>>(clone_items(parts));
+	}
+
+	static bool is_visible_at(const rendering::Task::Handle& task, const Point& point)
+	{
+		rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer("software");
+		if (!task || !renderer)
+			return false;
+		// One pixel, with the size it has in a small preview, so thin lines can be clicked.
+		const Vector half(1.0/240.0, 1.0/240.0);
+		rendering::SurfaceResource::Handle surface(new rendering::SurfaceResource());
+		surface->create(1, 1);
+		rendering::Task::Handle pixel = task->clone_recursive();
+		pixel->target_surface = surface;
+		pixel->target_rect = RectInt(0, 0, 1, 1);
+		pixel->source_rect = Rect(point - half, point + half);
+		renderer->run(rendering::Task::List(1, pixel));
+		rendering::SurfaceResource::LockRead<rendering::SurfaceSW> lock(surface);
+		return lock && lock->get_surface()[0][0].get_a() >= 0.25f;
+	}
+
+	//! The drawing in front at a point, from items made with `picking`.
+	static Layer::Handle find_drawing_at(std::vector<CompositeItem> items, const Point& point, const ContextParams& params)
+	{
+		sort_items(items);
+		for (std::vector<CompositeItem>::const_reverse_iterator item = items.rbegin(); item != items.rend(); ++item) {
+			if (item->amount <= 1e-6 || (item->is_locked && !params.ignore_hit_locked))
+				continue;
+			if ((item->is_cut || !item->parts) && !is_visible_at(item->task, point))
+				continue;
+			Matrix back = item->matrix;
+			if (!back.is_invertible())
+				continue;
+			const Point inner = back.invert().get_transformed(point);
+			if (item->parts) {
+				if (Layer::Handle drawing = find_drawing_at(*item->parts, inner, params))
+					return drawing;
+				continue;
+			}
+			if (!item->drawing || (item->drawing->is_hit_locked() && !params.ignore_hit_locked))
+				continue;
+			// Layers that became nodes can still be opened with a click, as outside of a graph.
+			if (!etl::handle<Layer_Switch>::cast_dynamic(item->drawing)) {
+				CanvasBase queue;
+				queue.push_back(item->drawing);
+				queue.push_back(Layer::Handle());
+				if (Layer::Handle layer = Context(queue.begin(), params).hit_check(inner))
+					return layer;
+			}
+			return item->drawing;
+		}
+		return Layer::Handle();
+	}
+
+	static rendering::Task::Handle flatten_items(std::vector<CompositeItem> items)
+	{
+		if (items.empty())
+			return rendering::Task::Handle();
+		sort_items(items);
 
 		rendering::Task::Handle acc;
 		for (const auto& item : items) {
@@ -1102,6 +1178,8 @@ struct GraphEvalContext
 				item.z_depth = tr.z_depth;
 				item.amount = amount;
 				item.stable_order = next_order++;
+				item.drawing = layer;
+				item.matrix = tr.parent_matrix;
 				result.push_back(item);
 			}
 		} else if (node->type == "art_layer") {
@@ -1166,6 +1244,8 @@ struct GraphEvalContext
 					CompositeItem item;
 					item.task = cut_task;
 					item.z_depth = z;
+					item.is_cut = true;
+					keep_parts(item, img_items);
 					item.stable_order = next_order++;
 					result.push_back(item);
 				}
@@ -1191,6 +1271,7 @@ struct GraphEvalContext
 						item.task = flat;
 						item.z_depth = z;
 						item.stable_order = next_order++;
+						keep_parts(item, collected);
 						result.push_back(item);
 					}
 				}
@@ -1211,10 +1292,18 @@ struct GraphEvalContext
 						txf->sub_task() = item.task;
 						item.task = txf;
 					}
+					item.matrix = tr.matrix*item.matrix;
 					item.z_depth += tr.z_depth;
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "effect" && node->effect_type == "selection_lock") {
+			// Harmony Selection Lock: the image does not change, but clicks go through it.
+			for (const auto& l : graph.incoming_links(node_id, "image"))
+				for (CompositeItem& item : eval_image(l.from, filter)) {
+					item.is_locked = true;
+					result.push_back(item);
+				}
 		} else if (node->type == "effect") {
 			const auto in_links = graph.incoming_links(node_id, "image");
 			std::vector<CompositeItem> img_items;
@@ -1409,6 +1498,7 @@ struct GraphEvalContext
 						item.task = flat;
 						item.z_depth = z;
 						item.stable_order = next_order++;
+						keep_parts(item, img_items);
 						result.push_back(item);
 					}
 				}
@@ -1429,6 +1519,26 @@ struct GraphEvalContext
 		return result;
 	}
 };
+
+String find_output(const LullabyNodeGraph& graph)
+{
+	String output_id = graph.output_node_id;
+	if (output_id.empty()) {
+		for (const auto& n : graph.nodes) {
+			if (n.type == "display") {
+				output_id = n.id;
+				break;
+			}
+		}
+	}
+	if (output_id.empty()) {
+		for (const auto& n : graph.nodes) {
+			if (n.type == "composite")
+				output_id = n.id;
+		}
+	}
+	return output_id;
+}
 
 } // anonymous namespace
 
@@ -1507,6 +1617,36 @@ Layer_LullabyNodeGraph::get_full_bounding_rect(Context context) const
 	return Rect::infinite();
 }
 
+Layer::Handle
+Layer_LullabyNodeGraph::hit_check(Context context, const Point& point) const
+{
+	const LullabyNodeGraph& graph = get_parsed_graph();
+	const String output_id = find_output(graph);
+	if (output_id.empty() || !get_sub_canvas())
+		return Layer_PasteCanvas::hit_check(context, point);
+
+	bool check_myself_first;
+	Layer::Handle layer = basic_hit_check(context, point, check_myself_first);
+	if (!check_myself_first)
+		return layer;
+
+	const Matrix matrix = get_summary_transformation().get_matrix();
+	if (matrix.is_invertible()) {
+		ContextParams params(context.get_params());
+		apply_z_range_to_params(params);
+		Canvas::ConstHandle root;
+		if (get_canvas())
+			root = Canvas::Handle(get_canvas()->get_root());
+		GraphEvalContext eval(graph, params, get_sub_canvas(), root);
+		eval.picking = true;
+		layer = GraphEvalContext::find_drawing_at(
+			eval.eval_image(output_id, ART_DEFAULT), Matrix(matrix).invert().get_transformed(point), params );
+		if (layer)
+			return get_param("children_lock").get(bool()) ? Layer::Handle(const_cast<Layer_LullabyNodeGraph*>(this)) : layer;
+	}
+	return context.hit_check(point);
+}
+
 rendering::Task::Handle
 Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 {
@@ -1514,21 +1654,7 @@ Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 	if (graph.empty() || !get_sub_canvas())
 		return Layer_PasteCanvas::build_rendering_task_vfunc(context);
 
-	String output_id = graph.output_node_id;
-	if (output_id.empty()) {
-		for (const auto& n : graph.nodes) {
-			if (n.type == "display") {
-				output_id = n.id;
-				break;
-			}
-		}
-	}
-	if (output_id.empty()) {
-		for (const auto& n : graph.nodes) {
-			if (n.type == "composite")
-				output_id = n.id;
-		}
-	}
+	const String output_id = find_output(graph);
 	if (output_id.empty())
 		return context.build_rendering_task();
 

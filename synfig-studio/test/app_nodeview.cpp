@@ -746,6 +746,104 @@ static void test_quick_joint()
 	CHECK(!model.graph().find_node(patch) && !red_at(Point(-0.4, 0.0)), "one undo removes the joint");
 }
 
+static void test_stage_selection()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-4.0, 4.0));
+	canvas->rend_desc().set_br(Point(4.0, -4.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer();
+
+	auto add_box = [&](const String& drawing, const Point& p1, const Point& p2) {
+		ArtLayers::set_current(ArtLayers::COLOR_ART);
+		Layer::Handle layer = model.find_layer_for_node(drawing);
+		Layer::Handle box = ci->add_drawn_layer("rectangle", layer->get_canvas(), layer->get_depth());
+		box->set_param("point1", ValueBase(p1));
+		box->set_param("point2", ValueBase(p2));
+		ArtLayers::set_current(ArtLayers::AUTO);
+	};
+	auto layer_of = [&](const String& id) { return model.find_layer_for_node(id); };
+	auto hit = [&](const Point& p) { return canvas->find_layer(ContextParams(), p); };
+
+	// ArmPeg > Arm and HandPeg > Hand
+	const String arm_peg = model.add_node("peg", "ArmPeg", 0.0, -100.0);
+	const String arm = model.add_node("drawing", "Arm", -50.0, 0.0, "", "", arm_peg);
+	const String hand_peg = model.add_node("peg", "HandPeg", 50.0, -50.0);
+	CHECK(model.connect_ports(arm_peg, 0, hand_peg, 0, "transform"), "the hand follows the arm");
+	const String hand = model.add_node("drawing", "Hand", 50.0, 0.0, "", "", hand_peg);
+	add_box(arm, Point(-1.0, -0.5), Point(1.0, 0.5));
+	add_box(hand, Point(0.5, -0.5), Point(2.0, 0.5));
+
+	CHECK(hit(Point(0.0, 0.0)) == layer_of(arm), "a click gives the drawing");
+	CHECK(hit(Point(1.8, 0.0)) == layer_of(hand), "a click on the other drawing");
+	const Layer::Handle front = hit(Point(0.8, 0.0));
+	const String composite = model.graph().outgoing_links(arm, "image").front().to;
+	CHECK(model.reorder_composite_input(composite, 0, 1), "changed the order");
+	CHECK(front && hit(Point(0.8, 0.0)) && hit(Point(0.8, 0.0)) != front, "a click follows the order of the Composite");
+	CHECK(!hit(Point(3.0, 3.0)), "nothing there");
+
+	typedef NodeViewModel M;
+	auto go = [&](const String& from, M::Relation relation, bool skip = true) {
+		const M::LayerList found = M::find_related({ layer_of(from) }, relation, skip);
+		return found.empty() ? Layer::Handle() : found.front();
+	};
+	CHECK(go(hand, M::RELATION_PARENT) == layer_of(hand_peg), "parent of a drawing");
+	CHECK(go(hand_peg, M::RELATION_PARENT) == layer_of(arm_peg), "parent of a Peg");
+	CHECK(!go(arm_peg, M::RELATION_PARENT), "the top has no parent");
+	CHECK(go(arm_peg, M::RELATION_CHILD) == layer_of(arm), "the child on the left");
+	CHECK(go(arm, M::RELATION_NEXT) == layer_of(hand_peg) && go(hand_peg, M::RELATION_NEXT) == layer_of(arm), "siblings go around");
+	CHECK(M::find_related({ layer_of(arm), layer_of(hand) }, M::RELATION_PARENT).size() == 2, "parents of several drawings");
+
+	// Two Pegs that are not related turn together around the dragged one.
+	const String hat_peg = model.add_node("peg", "HatPeg", 200.0, -100.0);
+	model.add_node("drawing", "Hat", 200.0, 0.0, "", "", hat_peg);
+	Transformation away;
+	away.offset = Vector(2.0, 0.0);
+	CHECK(ci->change_value(ValueDesc(layer_of(hat_peg), "transformation"), ValueBase(away)), "moved the hat");
+	canvas->set_time(Time(0.0));
+	auto read = [&](const String& id) { return ValueDesc(layer_of(id), "transformation").get_value(Time(0.0)).get(Transformation()); };
+	Transformation turned;
+	turned.angle = Angle::deg(90.0);
+	CHECK(!M::transform_together(*ci, layer_of(arm_peg), turned, { layer_of(arm_peg) }), "a Peg alone takes the usual path");
+	CHECK(M::transform_together(*ci, layer_of(arm_peg), turned, { layer_of(arm_peg), layer_of(hat_peg), layer_of(hand_peg) }), "turned together");
+	CHECK((read(hat_peg).offset - Vector(0.0, 2.0)).mag() < 1e-5 && std::fabs(Angle::deg(read(hat_peg).angle).get() - 90.0) < 1e-3, "the hat went around");
+	CHECK(std::fabs(Angle::deg(read(arm_peg).angle).get() - 90.0) < 1e-3, "the dragged Peg turned");
+	CHECK(read(hand_peg).is_identity(), "a selected child only follows");
+	CHECK(instance->undo() && read(hat_peg).offset[0] > 1.9 && read(arm_peg).is_identity(), "one undo");
+	canvas->set_time(Time(0.0));
+
+	// Harmony rigs hang Pegs on drawings, here a mirrored one.
+	const String mirror = model.add_node("drawing", "Mirror", 400.0, -200.0);
+	const String hung_peg = model.add_node("peg", "HungPeg", 400.0, -100.0);
+	CHECK(model.connect_ports(mirror, 0, hung_peg, 0, "transform"), "hung a Peg on a drawing");
+	Transformation flip;
+	flip.scale = Vector(-1.0, 1.0);
+	CHECK(ci->change_value(ValueDesc(layer_of(mirror), "transformation"), ValueBase(flip))
+	   && ci->change_value(ValueDesc(layer_of(hung_peg), "transformation"), ValueBase(away)), "mirrored");
+	canvas->set_time(Time(0.0));
+	CHECK(M::transform_together(*ci, layer_of(arm_peg), turned, { layer_of(arm_peg), layer_of(hung_peg) }), "turned a mirrored Peg");
+	CHECK((read(hung_peg).offset - Vector(0.0, -2.0)).mag() < 1e-5 && std::fabs(Angle::deg(read(hung_peg).angle).get() + 90.0) < 1e-3, "angles are mirrored too");
+	CHECK(instance->undo(), "undo");
+	canvas->set_time(Time(0.0));
+
+	// Clicks go through a Selection Lock, until it is turned off.
+	const LullabyGraphLink wire = model.graph().outgoing_links(hand, "image").front();
+	const String lock = model.add_node_on_link("effect", "Lock", 50.0, 50.0, "selection_lock", wire);
+	CHECK(!lock.empty() && hit(Point(0.8, 0.0)) == layer_of(arm) && !hit(Point(1.8, 0.0)), "locked");
+	CHECK(sample_world(render_canvas(canvas, 80, 80), 80, 80, canvas->rend_desc(), Point(1.8, 0.0)).get_a() > 0.9f, "still visible");
+	CHECK(model.toggle_node_enabled(lock) && hit(Point(1.8, 0.0)) == layer_of(hand), "unlocked");
+
+	// A click does not hit what a Cutter hides.
+	const String mask = model.add_node("drawing", "Mask", 300.0, 0.0);
+	add_box(mask, Point(1.5, -1.0), Point(3.0, 1.0));
+	CHECK(model.disconnect_link(model.graph().outgoing_links(mask, "image").front()), "the mask is not in the picture");
+	const String cutter = model.add_node_on_link("cutter", "Cutter", 50.0, 80.0, "", model.graph().outgoing_links(lock, "image").front());
+	CHECK(!cutter.empty() && model.connect_ports(mask, 0, cutter, 1, "image"), "added a Cutter");
+	CHECK(!hit(Point(1.8, 0.0)) && hit(Point(1.2, 0.0)) == layer_of(hand), "only the part that shows");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -758,6 +856,7 @@ int main(int /*argc*/, const char* argv[])
 	test_nodes_create_and_keep_their_layers();
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
+	test_stage_selection();
 	test_quick_joint();
 	test_node_properties();
 	test_copy_nodes();

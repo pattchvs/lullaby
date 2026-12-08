@@ -1090,6 +1090,12 @@ Duckmatic::on_duck_changed(const studio::Duck &duck,const synfigapp::ValueDesc& 
 				break;
 			}
 
+			// One handle moves all the selected Pegs. With more handles selected, each one moves its own.
+			if (value_desc.parent_is_layer() && get_selected_ducks().size() == 1
+			 && synfigapp::NodeViewModel::transform_together(
+					*canvas_interface, value_desc.get_layer(), transformation,
+					canvas_interface->get_selection_manager()->get_selected_layers(), lock_animation ))
+				return true;
 			return canvas_interface->change_value(value_desc, transformation, lock_animation);
 		}
 		return false;
@@ -1622,17 +1628,25 @@ int push_deformers(const std::vector<Layer::Handle>& deformers, size_t first, Tr
 int
 Duckmatic::push_followed_deformers(const Layer::Handle& layer, const std::set<Layer::Handle>& selected_layer_set, TransformStack& transform_stack)
 {
-	if (layer->get_name() != "group")
+	if (!Layer_PasteCanvas::Handle::cast_dynamic(layer) && layer->get_name() != "lullaby_curve_deform")
 		return 0;
 	Layer::Handle graph_layer = graph_layer_for_handles(layer, selected_layer_set);
 	if (!graph_layer)
 		return 0;
-	if (!node_graph_followers.count(graph_layer))
+	if (!node_graph_followers.count(graph_layer)) {
 		node_graph_followers[graph_layer] = synfigapp::NodeViewModel::find_deformers(graph_layer, "peg");
+		node_graph_parent_drawings[graph_layer] = synfigapp::NodeViewModel::find_parent_drawings(graph_layer);
+	}
+	const std::vector<Layer::Handle>& drawings = node_graph_parent_drawings[graph_layer][layer];
+	for (size_t i = drawings.size(); i-- > 0; )
+		transform_stack.push_back(new Transform_Matrix(
+			drawings[i]->get_guid(),
+			Layer_PasteCanvas::Handle::cast_dynamic(drawings[i])->get_summary_transformation().get_matrix() ));
+	const int drawing_count = drawings.size();
 	const std::vector<Layer::Handle>& deformers = node_graph_followers[graph_layer][layer];
 	if (deformers.empty())
-		return 0;
-	const int count = push_deformers(deformers, 1, transform_stack);
+		return drawing_count;
+	const int count = drawing_count + push_deformers(deformers, 1, transform_stack);
 	transform_stack.push_back(new Transform_Matrix(
 		deformers.front()->get_guid(), synfigapp::NodeViewModel::get_tip_matrix(deformers.front()) ));
 	return count + 1;

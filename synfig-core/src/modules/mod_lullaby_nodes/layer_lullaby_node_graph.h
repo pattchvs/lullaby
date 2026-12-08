@@ -54,6 +54,9 @@ public:
 
 	virtual Rect get_full_bounding_rect(Context context) const override;
 
+	//! Gives the drawing seen at a point, in the order and with the cuts of the graph.
+	virtual Layer::Handle hit_check(Context context, const Point& point) const override;
+
 protected:
 	virtual rendering::Task::Handle build_rendering_task_vfunc(Context context) const override;
 };

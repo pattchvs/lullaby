@@ -73,6 +73,7 @@
 #include <synfig/time.h>
 
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/selectionmanager.h>
 
 #include "dialogs/canvasoptions.h"
@@ -385,6 +386,7 @@ private:
 	synfig::Time playing_time;
 
 	sigc::signal<void> signal_deleted_;
+	sigc::signal<void> signal_layer_selection_changed_;
 
 	sigc::connection queue_rebuild_ducks_connection;
 
@@ -415,6 +417,7 @@ private:
 public:
 	void queue_rebuild_ducks();
 	sigc::signal<void>& signal_deleted() { return signal_deleted_; }
+	sigc::signal<void>& signal_layer_selection_changed() { return signal_layer_selection_changed_; }
 
 private:
 	//! This is for the IsWorking class.
@@ -677,6 +680,7 @@ protected:
 	void on_select_layers();
 	void on_unselect_layers();
 	void on_select_parent_layer();
+	void select_related_node(synfigapp::NodeViewModel::Relation relation, bool skip_effects);
 	void on_input_device_changed(GdkDevice*);
 	void on_hide();
 	bool on_button_press_event(GdkEventButton *event);

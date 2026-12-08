@@ -8690,3 +8690,27 @@ msgstr "Propriedades (duplo clique)"
 
 msgid "Node Properties"
 msgstr "Propriedades do nó"
+
+msgid "Select Parent Node"
+msgstr "Selecionar nó pai"
+
+msgid "Select Child Node"
+msgstr "Selecionar nó filho"
+
+msgid "Select Previous Sibling Node"
+msgstr "Selecionar nó irmão anterior"
+
+msgid "Select Next Sibling Node"
+msgstr "Selecionar próximo nó irmão"
+
+msgid "Select Parent Node or Effect"
+msgstr "Selecionar nó ou efeito pai"
+
+msgid "Select Child Node or Effect"
+msgstr "Selecionar nó ou efeito filho"
+
+msgid "Selection Lock"
+msgstr "Trava de seleção (Selection Lock)"
+
+msgid "Transform Nodes"
+msgstr "Transformar nós"

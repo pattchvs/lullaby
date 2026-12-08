@@ -205,6 +205,7 @@ private:
 	std::map<synfig::Layer::Handle, std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > > node_graph_deformers;
 	//! The same for the Pegs that follow the end of a deformer.
 	std::map<synfig::Layer::Handle, std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > > node_graph_followers;
+	std::map<synfig::Layer::Handle, std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > > node_graph_parent_drawings;
 	//! Add the move of the deformer that a Peg follows to the stack and return how many transforms.
 	int push_followed_deformers(const synfig::Layer::Handle& layer, const std::set<synfig::Layer::Handle>& selected_layer_set, synfig::TransformStack& transform_stack);
 	//! Add the curve deformers of a Node Graph drawing to the stack and return how many.
@@ -412,7 +413,7 @@ public:
 
 	const synfig::TransformStack& get_curr_transform_stack()const { return curr_transform_stack; }
 
-	inline void clear_curr_transform_stack() { curr_transform_stack.clear(); curr_transform_stack_set=false; node_graph_deformers.clear(); node_graph_followers.clear(); }
+	inline void clear_curr_transform_stack() { curr_transform_stack.clear(); curr_transform_stack_set=false; node_graph_deformers.clear(); node_graph_followers.clear(); node_graph_parent_drawings.clear(); }
 
 
 	etl::handle<Bezier> get_selected_bezier()const;

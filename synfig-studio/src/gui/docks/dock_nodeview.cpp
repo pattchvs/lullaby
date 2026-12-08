@@ -474,6 +474,8 @@ private:
 	sigc::connection conn_layer_inserted_;
 	sigc::connection conn_layer_removed_;
 	sigc::connection conn_layer_desc_;
+	sigc::connection conn_selection_;
+	sigc::connection conn_show_selection_;
 
 	Gtk::Menu* active_menu_;
 
@@ -1280,11 +1282,60 @@ private:
 	{
 		if (!canvas_view_)
 			return;
-		Layer::Handle layer = model_.find_layer_for_node(node_id);
-		if (layer && canvas_view_->get_selection_manager()) {
+		NodeViewModel::LayerList layers;
+		if (selected_items_.count(node_id))
+			layers = selected_layers();
+		else if (Layer::Handle layer = model_.find_layer_for_node(node_id))
+			layers.push_back(layer);
+		if (!layers.empty() && canvas_view_->get_selection_manager()) {
 			canvas_view_->get_selection_manager()->clear_selected_layers();
-			canvas_view_->get_selection_manager()->set_selected_layer(layer);
+			canvas_view_->get_selection_manager()->set_selected_layers(layers);
 		}
+	}
+
+	//! Layers of the selected nodes.
+	NodeViewModel::LayerList selected_layers() const
+	{
+		NodeViewModel::LayerList layers;
+		for (const String& id : selected_items_)
+			if (Layer::Handle layer = model_.find_layer_for_node(id))
+				layers.push_back(layer);
+		return layers;
+	}
+
+	//! Select and show the nodes of the layers selected on the stage or in the Layers panel.
+	void show_selected_layers()
+	{
+		if (!canvas_view_ || drag_mode_ != DRAG_NONE)
+			return;
+		const NodeViewModel::LayerList layers = canvas_view_->get_selection_manager()->get_selected_layers();
+		const NodeViewModel::LayerList current = selected_layers();
+		// Already shown. Clones share a layer, so the selected node must not change here.
+		if (std::set<Layer::Handle>(layers.begin(), layers.end()) == std::set<Layer::Handle>(current.begin(), current.end()))
+			return;
+
+		Layer::Handle graph_layer = layers.empty() ? Layer::Handle() : NodeViewModel::find_graph_layer_of(layers.front());
+		if (graph_layer && graph_layer != layers.front() && graph_layer != model_.get_active_layer()) {
+			model_.set_active_layer(graph_layer);
+			refresh_layer_combo();
+		}
+		const std::vector<String> ids = model_.nodes_of_layers(layers);
+		selected_items_ = std::set<String>(ids.begin(), ids.end());
+		selected_wire_idx_ = -1;
+		if (!ids.empty())
+			model_.set_current_group(model_.graph().find_node(ids.front())->group);
+		refresh_scene();
+
+		const NodeViewItem* item = ids.empty() ? nullptr : scene_.find_item(ids.front());
+		double x0, y0, x1, y1;
+		screen_to_world(0.0, 0.0, x0, y0);
+		screen_to_world(area_.get_allocated_width(), area_.get_allocated_height(), x1, y1);
+		if (item && (item->x - 0.5*item->width < x0 || item->x + 0.5*item->width > x1
+		          || item->y - item->height < y0 || item->y + item->height > y1)) {
+			pan_x_ = -item->x;
+			pan_y_ = -item->y;
+		}
+		area_.queue_draw();
 	}
 
 	void show_context_menu(GdkEventButton* ev, double wx, double wy)
@@ -2250,6 +2301,8 @@ private:
 					selected_items_.insert(it.id);
 			}
 			drag_mode_ = DRAG_NONE;
+			if (!selected_items_.empty())
+				sync_studio_layer_selection(*selected_items_.begin());
 			update_selection_buttons();
 			area_.queue_draw();
 			return true;
@@ -2667,6 +2720,11 @@ public:
 					refresh_layer_combo();
 					refresh_scene();
 				});
+			// The selection is cleared before it is set, so wait for the end.
+			conn_selection_ = canvas_view_->signal_layer_selection_changed().connect([this]() {
+				conn_show_selection_.disconnect();
+				conn_show_selection_ = Glib::signal_idle().connect([this]() { show_selected_layers(); return false; });
+			});
 			conn_layer_desc_ = ci->signal_layer_new_description().connect(
 				[this](Layer::Handle, String) {
 					refresh_layer_combo();
@@ -2687,6 +2745,8 @@ public:
 		conn_layer_inserted_.disconnect();
 		conn_layer_removed_.disconnect();
 		conn_layer_desc_.disconnect();
+		conn_selection_.disconnect();
+		conn_show_selection_.disconnect();
 		if (active_menu_) {
 			delete active_menu_;
 			active_menu_ = nullptr;
