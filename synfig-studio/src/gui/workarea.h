@@ -72,6 +72,7 @@ class CanvasView;
 class WorkAreaRenderer;
 class Renderer_Canvas;
 class Renderer_BrushOverlay;
+class Renderer_ToolShape;
 class Renderer_ShiftTrace;
 class LockDucks;
 class Dialog_Guide;
@@ -153,6 +154,7 @@ private:
 	etl::loose_handle<studio::CanvasView> canvas_view;
 	etl::handle<Renderer_Canvas> renderer_canvas;
 	etl::handle<Renderer_BrushOverlay> renderer_brush_overlay;
+	etl::handle<Renderer_ToolShape> renderer_tool_shape;
 
 	// Widgets
 	Gtk::Button* menubutton_box;
@@ -412,6 +414,7 @@ public:
 	const etl::loose_handle<studio::CanvasView>& get_canvas_view() const { return canvas_view; }
 	const etl::handle<Renderer_Canvas>& get_renderer_canvas() const { return renderer_canvas; }
 	const etl::handle<Renderer_BrushOverlay>& get_renderer_brush_overlay() const { return renderer_brush_overlay; }
+	const etl::handle<Renderer_ToolShape>& get_renderer_tool_shape() const { return renderer_tool_shape; }
 
 	void refresh_dimension_info();
 

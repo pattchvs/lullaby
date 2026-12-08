@@ -124,6 +124,7 @@
 #include <gui/states/state_bone.h>
 #include <gui/states/state_brush.h>
 #include <gui/states/state_circle.h>
+#include <gui/states/state_cut.h>
 #include <gui/states/state_deformer.h>
 #include <gui/states/state_draw.h>
 #include <gui/states/state_eyedrop.h>
@@ -1417,6 +1418,8 @@ App::get_default_accel_map()
 		{"n",             "<Actions>/action_group_state_manager/set-state-bone"},
 		{"t",             "<Actions>/action_group_state_manager/set-state-text"},
 		{"u",             "<Actions>/action_group_state_manager/set-state-fill"},
+		{"<Shift>e",      "<Actions>/action_group_state_manager/set-state-eraser"},
+		{"<Shift>c",      "<Actions>/action_group_state_manager/set-state-cutter"},
 		{"d",             "<Actions>/action_group_state_manager/set-state-eyedrop"},
 		{"c",             "<Actions>/action_group_state_manager/set-state-lasso"},
 		{"z",             "<Actions>/action_group_state_manager/set-state-zoom"},
@@ -1884,6 +1887,8 @@ void App::init(const synfig::String& rootpath)
 		if(!getenv("SYNFIG_DISABLE_DRAW"   )) state_manager->add_state(&state_draw ); // Enabled for now.  Let's see whether they're good enough yet.
 		state_manager->add_state(&state_lasso);
 		if(!getenv("SYNFIG_DISABLE_WIDTH"  )) state_manager->add_state(&state_width); // Enabled since 0.61.09
+		state_manager->add_state(&state_eraser);
+		state_manager->add_state(&state_cutter);
 		state_manager->add_state(&state_fill);
 		state_manager->add_state(&state_eyedrop);
 

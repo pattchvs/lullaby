@@ -480,6 +480,18 @@
                     <attribute name="accel">W</attribute>
                 </item>
                 <item>
+                    <attribute name="label" translatable="yes">_Eraser Tool</attribute>
+                    <attribute name="action">app.state-eraser</attribute>
+                    <attribute name="icon">tool_eraser_icon</attribute>
+                    <attribute name="accel">&lt;Shift&gt;E</attribute>
+                </item>
+                <item>
+                    <attribute name="label" translatable="yes">C_utter Tool</attribute>
+                    <attribute name="action">app.state-cutter</attribute>
+                    <attribute name="icon">tool_cutter_icon</attribute>
+                    <attribute name="accel">&lt;Shift&gt;C</attribute>
+                </item>
+                <item>
                     <attribute name="label" translatable="yes">_Fill Tool</attribute>
                     <attribute name="action">app.state-fill</attribute>
                     <attribute name="icon">tool_fill_icon</attribute>

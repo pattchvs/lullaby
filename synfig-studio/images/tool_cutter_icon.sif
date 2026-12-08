@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<canvas version="0.7" width="128" height="128" xres="2834.645752" yres="2834.645752" view-box="-1.000000 1.000000 1.000000 -1.000000" antialias="1" fps="24.000" begin-time="0f" end-time="0f" bgcolor="0.500000 0.500000 0.500000 1.000000">
+  <name>Lullaby: Tool: Cutter Icon</name>
+  <layer type="polygon" active="true" version="0.1" desc="blade border">
+    <param name="color"><color><r>0.014</r><g>0.042</g><b>0.054</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>-0.551</x><y>-0.6925</y></vector></entry><entry><vector><x>-0.1056</x><y>-0.5015</y></vector></entry><entry><vector><x>0.3541</x><y>-0.0419</y></vector></entry><entry><vector><x>-0.0419</x><y>0.3541</y></vector></entry><entry><vector><x>-0.2541</x><y>0.1419</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="blade">
+    <param name="color"><color><r>1</r><g>0.93</g><b>0.855</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>-0.3884</x><y>-0.5298</y></vector></entry><entry><vector><x>-0.1409</x><y>-0.4096</y></vector></entry><entry><vector><x>0.2268</x><y>-0.0419</y></vector></entry><entry><vector><x>-0.0349</x><y>0.2197</y></vector></entry><entry><vector><x>-0.1551</x><y>0.0995</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="handle border">
+    <param name="color"><color><r>0.014</r><g>0.042</g><b>0.054</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>0.347</x><y>-0.1338</y></vector></entry><entry><vector><x>0.9975</x><y>0.5167</y></vector></entry><entry><vector><x>0.5167</x><y>0.9975</y></vector></entry><entry><vector><x>-0.1338</x><y>0.347</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="handle">
+    <param name="color"><color><r>0.171</r><g>0.386</g><b>0.451</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>0.347</x><y>-0.0066</y></vector></entry><entry><vector><x>0.8702</x><y>0.5167</y></vector></entry><entry><vector><x>0.5167</x><y>0.8702</y></vector></entry><entry><vector><x>-0.0066</x><y>0.347</y></vector></entry></dynamic_list></param>
+  </layer>
+</canvas>

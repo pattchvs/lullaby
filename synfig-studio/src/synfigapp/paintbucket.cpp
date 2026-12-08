@@ -45,7 +45,7 @@ using namespace synfigapp;
 namespace {
 
 typedef std::vector<unsigned char> Mask;
-typedef std::vector<Vector> Points;
+typedef PaintBucket::Points Points;
 
 const int RASTER_SIZE = 1600;       // longest side of the picture of the lines
 const float WALL_ALPHA = 0.3f;      // line pixels with less than this are empty
@@ -415,6 +415,43 @@ bool add_walls(const Layer::Handle& group, const Rect& window, int w, int h, Mas
 }
 
 } // anonymous namespace
+
+std::vector<Points>
+PaintBucket::trace_mask(const Mask& mask, int w, int h)
+{
+	std::vector<Points> outlines = trace_outlines(mask, w, h);
+	for (Points& points : outlines)
+		smooth(points);
+	return outlines;
+}
+
+std::vector<BLinePoint>
+PaintBucket::fit_closed(const Points& points)
+{
+	return fit_outline(points);
+}
+
+std::vector<BLinePoint>
+PaintBucket::fit_open(const Points& p)
+{
+	std::vector<BLinePoint> curve;
+	if (p.size() < 2)
+		return curve;
+	curve.resize(1);
+	curve[0].set_width(1.0);
+	curve[0].set_split_tangent_both(true);
+	curve[0].set_vertex(p[0]);
+	const size_t last = p.size() - 1, step = std::min(size_t(3), last);
+	fit_curve(p, 0, last, unit(p[step] - p[0]), unit(p[last - step] - p[last]), curve);
+	return curve;
+}
+
+void
+PaintBucket::join_loops(std::vector<BLinePoint>& outline, std::vector<std::vector<BLinePoint> > loops)
+{
+	while (!loops.empty())
+		join_hole(outline, loops);
+}
 
 std::vector<BLinePoint>
 PaintBucket::trace_area(const Mask& walls, int w, int h, int x, int y, Real max_gap, Mask* out_area)

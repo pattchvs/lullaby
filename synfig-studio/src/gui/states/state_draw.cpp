@@ -57,6 +57,7 @@
 #include <synfig/valuenodes/valuenode_composite.h>
 
 #include <synfigapp/blineconvert.h>
+#include <synfigapp/vectorcut.h>
 #include <synfigapp/main.h>
 #include <synfigapp/wplistconverter.h>
 
@@ -186,6 +187,10 @@ class studio::StateDraw_Context : public sigc::trackable
 	Gtk::Label round_ends_label;
 	Gtk::CheckButton round_ends_checkbutton;
 	Gtk::Box round_ends_box;
+
+	// what is left over where a closed line crosses itself
+	Gtk::CheckButton trim_checkbutton;
+	Gtk::CheckButton align_trim_checkbutton;
 
 	Gtk::Label auto_loop_label;
 	Gtk::CheckButton auto_loop_checkbutton;
@@ -379,6 +384,8 @@ StateDraw_Context::load_settings()
 		set_pressure_width_flag(settings.get_value("draw.pressure_width", true));
 
 		set_auto_loop_flag(settings.get_value("draw.auto_loop", true));
+		trim_checkbutton.set_active(settings.get_value("draw.trim_extra", false));
+		align_trim_checkbutton.set_active(settings.get_value("draw.trim_align", true));
 
 		set_auto_extend_flag(settings.get_value("draw.auto_extend", true));
 
@@ -435,6 +442,8 @@ StateDraw_Context::save_settings()
 		settings.set_value("draw.bline_width", bline_width_dist.get_value());
 		settings.set_value("draw.pressure_width",get_pressure_width_flag());
 		settings.set_value("draw.auto_loop",get_auto_loop_flag());
+		settings.set_value("draw.trim_extra", trim_checkbutton.get_active());
+		settings.set_value("draw.trim_align", align_trim_checkbutton.get_active());
 		settings.set_value("draw.auto_extend",get_auto_extend_flag());
 		settings.set_value("draw.auto_link",get_auto_link_flag());
 		settings.set_value("draw.region",get_layer_region_flag());
@@ -671,6 +680,14 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 	auto_export_box.pack_start(auto_export_label, true, true, 0);
 	auto_export_box.pack_start(auto_export_checkbutton, false, false, 0);
 
+	trim_checkbutton.set_label(_("Trim Extra Lines"));
+	trim_checkbutton.set_tooltip_text(_("Remove the ends of a line that crosses itself, and close it"));
+	align_trim_checkbutton.set_label(_("Align Handles After Trim"));
+	align_trim_checkbutton.set_tooltip_text(_("Close the line with a smooth curve instead of a corner"));
+	align_trim_checkbutton.set_sensitive(false);
+	trim_checkbutton.signal_toggled().connect([this]() {
+		align_trim_checkbutton.set_sensitive(trim_checkbutton.get_active()); });
+
 	nested=0;
 	load_settings();
 
@@ -735,6 +752,10 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 		0, 18, 2, 1);
 	options_grid.attach(auto_export_box,
 		0, 19, 2, 1);
+	options_grid.attach(trim_checkbutton,
+		0, 20, 2, 1);
+	options_grid.attach(align_trim_checkbutton,
+		0, 21, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -1000,8 +1021,18 @@ StateDraw_Context::process_stroke(StrokeData stroke_data, WidthData width_data, 
 			synfigapp::WPListConverter::EnforceMinWidth(wplist,get_min_pressure());
 	}
 
+	if (trim_checkbutton.get_active()) {
+		std::vector<BLinePoint> points(bline.begin(), bline.end());
+		std::vector<WidthPoint> widths(wplist.begin(), wplist.end());
+		if (synfigapp::VectorCut::trim_loop(points, widths, align_trim_checkbutton.get_active())) {
+			bline.assign(points.begin(), points.end());
+			wplist.assign(widths.begin(), widths.end());
+			loop_bline_flag = true;
+		}
+	}
+
 	// If the start and end points are similar, then make them the same point
-	if (get_auto_loop_flag() &&
+	if (!loop_bline_flag && get_auto_loop_flag() &&
 		bline.size() > 2 &&
 		(bline.front().get_vertex() - bline.back().get_vertex()).mag() <= radius)
 	{

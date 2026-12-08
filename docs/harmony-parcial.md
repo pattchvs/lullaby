@@ -6,9 +6,9 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 1. T7.1 · Borracha e cortador vetoriais (3)
 
-- [ ] **Eraser tool:** Brush Tool com Eraser marcado apaga só em camada bitmap; em vetor não corta formas
-- [ ] **Trim Extra Lines / Align Handles After Trim:** Auto Loop e Auto Extend da Draw tool fecham e estendem traços; sem aparar sobras
-- [ ] **Remove Art Inside Selection:** Selecionar e apagar camadas ou pontos; sem corte em todos os desenhos
+- [x] **Eraser tool:** Eraser Tool (Shift+E) apaga linhas e áreas vetoriais, com tamanho e pressão; o Brush Tool continua apagando em bitmap
+- [x] **Trim Extra Lines / Align Handles After Trim:** opções da Draw Tool; o Cutter Tool também apara linhas já desenhadas
+- [x] **Remove Art Inside Selection:** Cutter Tool (Shift+C), Apagar dentro ou fora, com a opção Todos os desenhos
 
 ## 2. T7.2 · Painel de troca de desenhos (8)
 
