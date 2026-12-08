@@ -501,7 +501,7 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Faz:** clicar no nó mostra seus parâmetros no painel Params, com keyframes na timeline e curvas; duplo clique abre as propriedades; os efeitos importados do Harmony trazem a animação.
 
-**Antes de começar:** os parâmetros passam a ficar em uma camada `lullaby_` nova dentro do grafo. Versões antigas do Lullaby não leem os efeitos animados. Pedir aprovação do estúdio.
+**Antes de começar:** os parâmetros passam a ficar em uma camada `lullaby_` nova dentro do grafo. Versões antigas do Lullaby não leem os efeitos animados. Aprovado pelo estúdio em 2026-12-08.
 
 **Aceite:** um Blur e uma Transparency animados batem com os keyframes; as cenas atuais renderizam igual.
 

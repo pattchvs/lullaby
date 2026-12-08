@@ -436,6 +436,149 @@ static void test_paint_bucket()
 	CHECK(count(red) == 0 && count(green) == 0, "undo removes the paint");
 }
 
+//! T6.1: copies of a limb, mirrored or sharing its drawings.
+static void test_copy_nodes()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-3.0, 3.0));
+	canvas->rend_desc().set_br(Point(3.0, -3.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	Layer::Handle graph_layer = model.create_node_graph_layer("Rig");
+	Canvas::Handle sub = Layer_PasteCanvas::Handle::cast_dynamic(graph_layer)->get_sub_canvas();
+	ArtLayers::set_current(ArtLayers::AUTO);
+	auto add_box = [&](const String& node, const Point& a, const Point& b, const Color& color) {
+		Layer::Handle drawing = model.find_layer_for_node(node);
+		Layer::Handle box = ci->add_drawn_layer("rectangle", drawing->get_canvas(), drawing->get_depth());
+		box->set_param("point1", ValueBase(a));
+		box->set_param("point2", ValueBase(b));
+		box->set_param("color", ValueBase(color));
+		return box;
+	};
+	const int W = 120, H = 120;
+	auto at = [&](const Point& p) { return sample_world(render_canvas(canvas, W, H), W, H, canvas->rend_desc(), p); };
+	auto move = [&](const String& node, const Vector& offset) {
+		Transformation t;
+		t.offset = offset;
+		Layer::Handle layer = model.find_layer_for_node(node);
+		layer->disconnect_dynamic_param("transformation");
+		layer->set_param("transformation", ValueBase(t));
+	};
+
+	// Body Peg at x = 0.5 with an arm (own Peg, deformer, hand at the tip) that goes left to right.
+	const Color red(1, 0, 0, 1), green(0, 1, 0, 1);
+	const String body = model.add_node("peg", "Body", 0.0, 0.0);
+	const String arm = model.add_node("drawing", "Arm", 0.0, 0.0, String(), String(), body);
+	const String arm_peg = model.add_node("peg", "Arm-P", 0.0, 0.0, String(), String(), arm);
+	move(body, Vector(0.5, 0.0));
+	Layer::Handle arm_box = add_box(arm, Point(0.5, -0.2), Point(1.5, 0.2), red);
+	canvas->set_time(Time(1.0));
+	const String bend = model.add_deformer(model.find_layer_for_node(arm), { Point(1.0, 0.0), Point(2.0, 0.0) });
+	const String hand = model.attach_drawing(bend);
+	const String hand_peg = model.graph().incoming_links(hand, "transform").front().from;
+	add_box(hand, Point(0.0, -0.1), Point(0.4, 0.1), green);
+	CHECK(at(Point(1.5, 0.0)).get_r() > 0.9f && at(Point(2.2, 0.0)).get_g() > 0.9f, "arm and hand");
+
+	const size_t nodes = model.graph().nodes.size(), layers = sub->size();
+	const std::vector<String> limb = { arm_peg, bend, arm, hand_peg, hand };
+	const std::vector<String> mirrored = model.copy_items(limb, NodeViewModel::COPY_MIRROR);
+	CHECK(mirrored.size() == 6 && model.graph().nodes.size() == nodes + 6, "mirrored the limb below one new Peg");
+	canvas->set_time(Time(2.0));
+	// Flipped around the body Peg, at x = 0.5.
+	CHECK(at(Point(-0.5, 0.0)).get_r() > 0.9f && at(Point(-1.2, 0.0)).get_g() > 0.9f, "the copy is on the other side");
+	CHECK(at(Point(1.5, 0.0)).get_r() > 0.9f && at(Point(2.2, 0.0)).get_g() > 0.9f, "the original stays");
+	Layer::Handle new_arm = model.find_layer_for_node(arm + "_1");
+	CHECK(new_arm && new_arm != model.find_layer_for_node(arm) && new_arm->get_canvas() ==
+	      Layer_PasteCanvas::Handle::cast_dynamic(model.find_layer_for_node(arm_peg + "_1"))->get_sub_canvas(), "new layers, nested in the new Peg");
+	arm_box->set_param("color", ValueBase(Color(0, 0, 1, 1)));
+	CHECK(at(Point(1.5, 0.0)).get_b() > 0.9f && at(Point(-0.5, 0.0)).get_r() > 0.9f, "a duplicate has its own drawings");
+	CHECK(instance->undo(), "undo the mirror");
+	model.reload();
+	CHECK(model.graph().nodes.size() == nodes && sub->size() == layers && at(Point(-0.5, 0.0)).get_a() < 0.1f, "one undo removes the copy");
+
+	// Only the arm, without the hand that hangs from it.
+	CHECK(model.copy_items({ arm_peg, bend, arm }, NodeViewModel::COPY_DUPLICATE).size() == 3, "duplicated a part");
+	CHECK(Layer_PasteCanvas::Handle::cast_dynamic(model.find_layer_for_node(arm_peg + "_1"))->get_sub_canvas()->size() == 2, "the hand was left out");
+	CHECK(instance->undo(), "undo the duplicate");
+	model.reload();
+
+	// A clone shows the same drawing in another place.
+	CHECK(model.copy_items({ arm_peg, bend, arm }, NodeViewModel::COPY_CLONE).size() == 3, "pasted a clone");
+	move(arm_peg + "_1", Vector(0.0, -2.0));
+	CHECK(model.find_layer_for_node(arm + "_1") == model.find_layer_for_node(arm), "the clone uses the same drawing");
+	CHECK(at(Point(1.5, -2.0)).get_b() > 0.9f && at(Point(1.5, 0.0)).get_b() > 0.9f, "both show up");
+	CHECK(model.remove_nodes({ arm_peg, bend, arm }), "removed the original");
+	CHECK(at(Point(1.5, -2.0)).get_b() > 0.9f && at(Point(1.5, 0.0)).get_b() < 0.1f, "the clone keeps the drawing");
+	CHECK(model.find_layer_for_node(arm + "_1")->get_canvas() ==
+	      Layer_PasteCanvas::Handle::cast_dynamic(model.find_layer_for_node(arm_peg + "_1"))->get_sub_canvas(), "and takes its layer");
+	CHECK(instance->undo() && at(Point(1.5, 0.0)).get_b() > 0.9f, "undo the removal");
+	model.reload();
+
+	// A group box is copied with everything inside.
+	CHECK(instance->undo(), "undo the clone");
+	model.reload();
+	CHECK(model.group_selection(limb, "Limb"), "grouped");
+	const std::vector<String> box = model.copy_items({ "__grp__:Limb" }, NodeViewModel::COPY_DUPLICATE);
+	CHECK(box.size() == 1 && box[0] == "__grp__:Limb_1" && model.nodes_of_items(box).size() == 5, "copied the group");
+	CHECK(model.remove_nodes(model.nodes_of_items(box)) && !model.graph().find_group_pos("Limb_1") && sub->size() == layers, "removed the copied group");
+}
+
+//! T6.1: nodes go in and out of wires.
+static void test_rewire_nodes()
+{
+	Canvas::Handle canvas = Canvas::create();
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer("Rig");
+	const String a = model.add_node("drawing", "A", 0.0, 0.0);
+	const String b = model.add_node("drawing", "B", 200.0, 0.0);
+	const String c = model.add_node("drawing", "C", 400.0, 0.0);
+	const String composite = model.graph().outgoing_links(a, "image").front().to;
+	auto inputs = [&](const String& id, const String& kind) {
+		String list;
+		for (const LullabyGraphLink& l : model.graph().incoming_links(id, kind))
+			list += l.from + " ";
+		return list;
+	};
+	CHECK(inputs(composite, "image") == "A B C ", "three drawings");
+
+	LullabyGraphLink wire = model.graph().outgoing_links(b, "image").front();
+	const String blur = model.add_node_on_link("effect", "Blur", 200.0, 50.0, "blur", wire);
+	CHECK(inputs(composite, "image") == "A Blur C " && inputs(blur, "image") == "B ", "the effect went into the wire, at the same port");
+	CHECK(model.add_node_on_link("peg", "P", 0.0, 0.0, "", wire).empty(), "a Peg does not fit in an image wire");
+	wire = model.graph().outgoing_links(c, "image").front();
+	CHECK(!model.can_insert(blur, model.graph().outgoing_links(b, "image").front()) && model.can_insert(blur, wire), "not into its own wire");
+	CHECK(model.rewire_node(blur, Point(400.0, 50.0), &wire), "moved to another wire");
+	CHECK(inputs(composite, "image") == "A B Blur " && inputs(blur, "image") == "C ", "the old wire closed");
+	CHECK(instance->undo(), "undo the move");
+	model.reload();
+	CHECK(inputs(composite, "image") == "A Blur C ", "one undo");
+	CHECK(model.rewire_node(blur, Point(600.0, 50.0)) && inputs(composite, "image") == "A B C " && inputs(blur, "image").empty(), "detached");
+	CHECK(instance->undo(), "undo the detach");
+	model.reload();
+	CHECK(model.remove_nodes({ blur }) && inputs(composite, "image") == "A B C ", "removing closes the wire");
+
+	const String joined = model.add_composite({ a, b });
+	CHECK(inputs(composite, "image") == joined + " C " && inputs(joined, "image") == "A B ", "a new Composite takes the place of its drawings");
+	CHECK(model.remove_nodes({ joined }) && inputs(composite, "image") == "A B C ", "and gives it back");
+
+	const std::vector<LullabyGraphLink> all = model.graph().incoming_links(composite, "image");
+	CHECK(model.disconnect_links(all) && inputs(composite, "image").empty() && instance->undo(), "cut three wires in one step");
+	model.reload();
+	CHECK(inputs(composite, "image") == "A B C ", "undo the cut");
+
+	const String top = model.add_node("peg", "Top", 0.0, -200.0);
+	CHECK(model.connect_links({ { top, 0, a, 0, "transform" }, { top, 0, b, 0, "transform" } }), "one Peg for two drawings");
+	wire = model.graph().outgoing_links(top, "transform").front();
+	const String middle = model.add_node_on_link("peg", "Middle", 0.0, -100.0, "", wire);
+	CHECK(inputs(a, "transform") == "Middle " && inputs(middle, "transform") == "Top ", "a Peg went into the wire");
+	CHECK(model.find_layer_for_node(a)->get_canvas() ==
+	      Layer_PasteCanvas::Handle::cast_dynamic(model.find_layer_for_node(middle))->get_sub_canvas(), "with the layer of the drawing");
+	CHECK(model.remove_nodes({ middle }) && inputs(a, "transform") == "Top ", "removing a Peg keeps the chain");
+}
+
 //! T5.4: the lines of two pieces disappear where they meet, in any pose.
 static void test_quick_joint()
 {
@@ -504,6 +647,8 @@ int main(int /*argc*/, const char* argv[])
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
 	test_quick_joint();
+	test_copy_nodes();
+	test_rewire_nodes();
 	test_paint_bucket();
 	test_attached_drawing_follows_the_tip();
 

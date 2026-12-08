@@ -229,7 +229,29 @@ public:
 	//! Move one point of the rest curve. The pose follows while it is still equal to the rest.
 	bool move_rest_point(const synfig::Layer::Handle& deformer, int index, const synfig::Point& point);
 
-	//! Also removes the layers that only these nodes use. Layers inside a removed Peg are kept.
+	enum CopyMode {
+		COPY_CLONE,     //!< Drawings share the layer of the original. Pegs and deformers are new.
+		COPY_DUPLICATE, //!< Everything is new.
+		COPY_MIRROR     //!< A duplicate, with its deformers, below a Peg that flips it around the Peg of the original.
+	};
+	//! Node IDs behind Node View items. A group box gives all the nodes inside it.
+	std::vector<synfig::String> nodes_of_items(const std::vector<synfig::String>& item_ids) const;
+	//! Copy items into the current group, linked to the same Pegs and Composites, right in front of the originals.
+	//! Returns the new items.
+	std::vector<synfig::String> copy_items(const std::vector<synfig::String>& item_ids, CopyMode mode);
+
+	//! Check if a node can go in the middle of a wire.
+	bool can_insert(const synfig::String& node_id, const synfig::LullabyGraphLink& link) const;
+	//! Take a node out of its wires, which close behind it, and move it. With `link`, put it in the middle of that wire.
+	bool rewire_node(const synfig::String& node_id, const synfig::Point& position, const synfig::LullabyGraphLink* link = nullptr);
+	//! Add a node in the middle of a wire. Returns an empty string when it does not fit there.
+	synfig::String add_node_on_link(
+		const synfig::String& type, const synfig::String& name, synfig::Real x, synfig::Real y,
+		const synfig::String& effect_type, const synfig::LullabyGraphLink& link );
+	//! Join images in a new Composite. It takes their place when they all go to the same one.
+	synfig::String add_composite(const std::vector<synfig::String>& node_ids);
+
+	//! The wires close behind the removed nodes. Also removes the layers that only these nodes use. Layers inside a removed Peg are kept.
 	bool remove_nodes(const std::vector<synfig::String>& node_ids);
 	bool move_nodes(const std::map<synfig::String, synfig::Point>& new_positions);
 
@@ -240,7 +262,11 @@ public:
 		int to_port,
 		const synfig::String& kind );
 
-	bool disconnect_link(const synfig::LullabyGraphLink& link);
+	//! Add several wires in one undo step.
+	bool connect_links(const std::vector<synfig::LullabyGraphLink>& links);
+
+	bool disconnect_link(const synfig::LullabyGraphLink& link) { return disconnect_links({ link }); }
+	bool disconnect_links(std::vector<synfig::LullabyGraphLink> links);
 
 	bool reorder_composite_input(
 		const synfig::String& composite_id,
