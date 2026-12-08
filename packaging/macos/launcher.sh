@@ -5,7 +5,9 @@ CACHE="$HOME/Library/Caches/Lullaby"
 mkdir -p "$CACHE"
 
 export PATH="$RES/bin:$PATH"
-export PYTHONHOME="$RES"
+# Do not export PYTHONHOME here: PythonEngine sets PyConfig.home internally for the
+# embedded interpreter, whereas exporting PYTHONHOME breaks external python3 plugins
+# (e.g. .xstage import) whenever system python3 has a different minor version.
 export PYTHONDONTWRITEBYTECODE=1
 export SYNFIG_ROOT="$RES"
 export SYNFIG_MODULE_LIST="$RES/etc/synfig_modules.cfg"

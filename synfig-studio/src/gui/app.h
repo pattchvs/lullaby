@@ -490,6 +490,7 @@ public:
 	static void setup_changed();
 
 	static void process_all_events();
+	static std::vector<std::string> sanitized_python_env(const std::string& python_exe);
 	static bool check_python_version(const std::string& path);
 }; // END of class App
 
