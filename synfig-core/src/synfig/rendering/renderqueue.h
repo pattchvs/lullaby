@@ -71,6 +71,15 @@ private:
 	TaskSet single_not_ready_tasks;
 
 	bool started;
+	bool profile_enabled_;
+	std::mutex profile_mutex_;
+	struct TaskProfileStats {
+		long long calls;
+		long long cpu_us;
+		long long pixels;
+		TaskProfileStats(): calls(0), cpu_us(0), pixels(0) { }
+	};
+	std::map<String, TaskProfileStats> profile_stats_;
 
 	ThreadList threads;
 	ThreadTaskMap tasks_in_process;
@@ -92,6 +101,8 @@ public:
 	~RenderQueue();
 
 	int get_threads_count() const;
+	bool is_profile_enabled() const { return profile_enabled_; }
+	void record_profile_sample(const String& name, long long cpu_us, long long pixels = 0);
 	void enqueue(const Task::Handle &task, const Task::RunParams &params);
 	void enqueue(const Task::List &tasks, const Task::RunParams &params);
 	void cancel(const Task::Handle &task);

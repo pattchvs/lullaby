@@ -35,6 +35,11 @@
 #include <cstdlib>
 
 
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
 #include <synfig/general.h>
 #include <synfig/localization.h>
 #include <synfig/debug/debugsurface.h>
@@ -86,8 +91,24 @@ Task::Token TaskSubQueue::token(
 } // end of anonimous namespace
 
 
-RenderQueue::RenderQueue(): started(false) { start(); }
+RenderQueue::RenderQueue(): started(false), profile_enabled_(false)
+{
+	const char* env = std::getenv("LULLABY_PROFILE_TASKS");
+	profile_enabled_ = (env && env[0] != '\0' && env[0] != '0');
+	start();
+}
 RenderQueue::~RenderQueue() { stop(); }
+
+void
+RenderQueue::record_profile_sample(const String& name, long long cpu_us, long long pixels)
+{
+	if (!profile_enabled_) return;
+	std::lock_guard<std::mutex> lock(profile_mutex_);
+	TaskProfileStats& st = profile_stats_[name];
+	++st.calls;
+	st.cpu_us += cpu_us;
+	st.pixels += pixels;
+}
 
 void
 RenderQueue::start()
@@ -129,6 +150,25 @@ RenderQueue::stop()
 	}
 	while(!threads.empty())
 		{ threads.front().join(); threads.pop_front(); }
+
+	if (profile_enabled_ && !profile_stats_.empty()) {
+		std::fprintf(stderr, "LULLABY_TASK_PROFILE_JSON:{");
+		bool first = true;
+		for (std::map<String, TaskProfileStats>::const_iterator it = profile_stats_.begin();
+		     it != profile_stats_.end(); ++it)
+		{
+			if (!first) std::fprintf(stderr, ",");
+			first = false;
+			std::fprintf(
+				stderr,
+				"\"%s\":{\"calls\":%lld,\"cpu_ms\":%.3f,\"mpix\":%.3f}",
+				it->first.c_str(),
+				it->second.calls,
+				static_cast<double>(it->second.cpu_us) / 1000.0,
+				static_cast<double>(it->second.pixels) / 1000000.0 );
+		}
+		std::fprintf(stderr, "}\n");
+	}
 }
 
 void
@@ -152,9 +192,24 @@ RenderQueue::process(int thread_index)
 		}
 
 		bool success = false;
-		try {
-			success = task->run(task->renderer_data.params);
-		} catch(...) { }
+		if (profile_enabled_) {
+			const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+			try {
+				success = task->run(task->renderer_data.params);
+			} catch(...) { }
+			const long long us = std::chrono::duration_cast<std::chrono::microseconds>(
+				std::chrono::steady_clock::now() - t0).count();
+			long long px = 0;
+			if (task->target_rect.is_valid())
+				px = static_cast<long long>(task->target_rect.get_width())
+				   * static_cast<long long>(task->target_rect.get_height());
+			const String tname = task->get_token() ? task->get_token()->name : String("unknown");
+			record_profile_sample(tname, us, px);
+		} else {
+			try {
+				success = task->run(task->renderer_data.params);
+			} catch(...) { }
+		}
 		if (!success)
 			task->renderer_data.success = false;
 

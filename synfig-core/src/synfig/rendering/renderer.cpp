@@ -37,6 +37,9 @@
 #include <climits>
 #include <typeinfo>
 
+#include <chrono>
+#include <cstdlib>
+
 #include <synfig/general.h>
 #include <synfig/localization.h>
 #include <synfig/threadpool.h>
@@ -827,8 +830,20 @@ Renderer::enqueue(const Task::List &list, const TaskEvent::Handle &finish_event_
 		log(get_debug_options().task_list_log, list, "input list");
 
 	Task::List optimized_list(list);
-	optimize(optimized_list);
-	find_deps(optimized_list, ++last_batch_index);
+	if (queue && queue->is_profile_enabled()) {
+		const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+		optimize(optimized_list);
+		const std::chrono::steady_clock::time_point t1 = std::chrono::steady_clock::now();
+		find_deps(optimized_list, ++last_batch_index);
+		const std::chrono::steady_clock::time_point t2 = std::chrono::steady_clock::now();
+		queue->record_profile_sample("Optimizer",
+			std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count(), 0);
+		queue->record_profile_sample("FindDeps",
+			std::chrono::duration_cast<std::chrono::microseconds>(t2 - t1).count(), 0);
+	} else {
+		optimize(optimized_list);
+		find_deps(optimized_list, ++last_batch_index);
+	}
 
 	#ifdef DEBUG_TASK_LIST
 	if (!quiet) log("", optimized_list, "optimized list");
