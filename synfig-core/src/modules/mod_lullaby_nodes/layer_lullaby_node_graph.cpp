@@ -1433,10 +1433,15 @@ Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 		}
 	}
 
+	rendering::Task::Handle below = context.build_rendering_task();
+	const Real vis_amount = get_amount() * Context::z_depth_visibility(context.get_params(), *this);
+	if (!below && get_blend_method() == Color::BLEND_COMPOSITE && std::fabs(vis_amount - Real(1.0)) < 1e-6)
+		return sub_task;
+
 	rendering::TaskBlend::Handle task_blend(new rendering::TaskBlend());
-	task_blend->amount = get_amount() * Context::z_depth_visibility(context.get_params(), *this);
+	task_blend->amount = vis_amount;
 	task_blend->blend_method = get_blend_method();
-	task_blend->sub_task_a() = context.build_rendering_task();
+	task_blend->sub_task_a() = below;
 	task_blend->sub_task_b() = sub_task;
 	return task_blend;
 }
