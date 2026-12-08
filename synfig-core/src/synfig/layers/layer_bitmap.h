@@ -31,6 +31,9 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <utility>
+#include <vector>
+
 #include "layer_composite.h"
 #include <synfig/surface.h>
 #include <synfig/guid.h>
@@ -76,12 +79,23 @@ public:
 
 	GUID get_surface_modification_id() const
 		{ return surface_modification_id; }
-	bool is_surface_modified() const
+	virtual bool is_surface_modified() const
 		{ return (bool)get_surface_modification_id(); }
 	void add_surface_modification_id(const GUID &modification_id)
 		{ surface_modification_id ^= modification_id; }
 	void reset_surface_modification_id()
 		{ surface_modification_id = GUID::zero(); }
+
+	//! Animated frame-by-frame raster layer hooks (overridden by lullaby_raster_anim)
+	virtual bool is_animated_raster() const { return false; }
+	virtual String get_active_cel_name() const { return String(); }
+	virtual std::vector<String> list_cel_names() const { return std::vector<String>(); }
+	virtual String cel_filename_for(const String& /*cel_name*/) const { return String(); }
+	virtual String allocate_next_cel_name() const { return "0001"; }
+	virtual bool ensure_cel_surface(const String& /*cel_name*/, int /*w*/, int /*h*/) { return false; }
+	virtual void commit_active_surface_to_cel() { }
+	virtual void get_dirty_cels(std::vector<std::pair<String, rendering::SurfaceResource::Handle> >& /*out*/) const { }
+	virtual void clear_dirty_cels() { reset_surface_modification_id(); }
 
 	virtual bool set_param(const String & param, const ValueBase & value);
 

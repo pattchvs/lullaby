@@ -302,11 +302,15 @@ bool Instance::save_surface(const synfig::Surface& surface, const synfig::String
 		return false;
 
 	ext.erase(0, 1);
-	filesystem::Path tmpfile = FileSystemTemporary::generate_system_temporary_filename("surface");
+	filesystem::Path tmpfile = FileSystemTemporary::generate_system_temporary_filename("surface")
+		+ filesystem::Path("." + ext);
 
+	String target_name = (ext == "png" && Target::book().count("png"))
+		? String("png")
+		: Target::ext_book()[ext];
 	Target_Scanline::Handle target =
 		Target_Scanline::Handle::cast_dynamic(
-			Target::create(Target::ext_book()[ext],tmpfile,TargetParam()) );
+			Target::create(target_name, tmpfile, TargetParam()) );
 	if (!target)
 		return false;
 
@@ -530,6 +534,26 @@ Instance::save_layer(const synfig::Layer::Handle& layer)
 {
 	if (Layer_Bitmap::Handle layer_bitmap = Layer_Bitmap::Handle::cast_dynamic(layer))
 	{
+		if (layer_bitmap->is_animated_raster())
+		{
+			std::vector<std::pair<String, rendering::SurfaceResource::Handle> > dirty;
+			layer_bitmap->get_dirty_cels(dirty);
+			bool all_ok = true;
+			for (size_t i = 0; i < dirty.size(); ++i) {
+				const String& filename = dirty[i].first;
+				const String full_filename = CanvasFileNaming::make_full_filename(get_canvas()->get_file_name(), filename);
+				if (!save_surface(dirty[i].second, full_filename)) {
+					error("Cannot save raster animation cel: %s", filename.c_str());
+					all_ok = false;
+				}
+			}
+			if (all_ok) {
+				layer_bitmap->clear_dirty_cels();
+				return true;
+			}
+			return false;
+		}
+
 		if ( layer_bitmap->is_surface_modified()
 		  && layer_bitmap->get_param_list().count("filename"))
 		{

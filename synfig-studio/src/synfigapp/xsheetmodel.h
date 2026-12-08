@@ -31,6 +31,7 @@
 
 #include <synfig/canvas.h>
 #include <synfig/handle.h>
+#include <synfig/layers/layer_bitmap.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/string.h>
 #include <synfig/time.h>
@@ -44,7 +45,9 @@ struct XsheetColumn
 {
 	synfig::String name;
 	synfig::String path;
-	etl::handle<synfig::Layer_Switch> layer;
+	synfig::Layer::Handle layer;
+	synfig::String exposure_param; // "layer_name" for Layer_Switch, "drawing" for lullaby_raster_anim
+	bool is_raster_anim = false;
 	std::vector<synfig::String> available_drawings;
 };
 
@@ -133,6 +136,14 @@ public:
 	//! Paste a clipboard block starting at (dest_col, dest_frame) in a single Undo step.
 	bool paste_block(int dest_col, int dest_frame, const XsheetClipboard& clip);
 
+	//! Ensures a lullaby_raster_anim layer has an active cel surface ready to paint at `time`.
+	//! If the frame is blank or holding an earlier cel (no explicit key at `time`),
+	//! allocates a fresh blank cel and creates a Constant waypoint on `drawing` (undoable).
+	static synfig::String prepare_raster_frame_for_paint(
+		const etl::loose_handle<CanvasInterface>& canvas_interface,
+		const synfig::Layer_Bitmap::Handle& layer,
+		const synfig::Time& time);
+
 private:
 	etl::loose_handle<CanvasInterface> canvas_interface_;
 	std::vector<XsheetColumn> columns_;
@@ -140,8 +151,9 @@ private:
 	int first_frame_ = 0;
 	int last_frame_ = 0;
 
-	synfig::ValueNode_Animated::Handle ensure_animated_layer_name(
-		const etl::handle<synfig::Layer_Switch>& sw,
+	synfig::ValueNode_Animated::Handle ensure_animated_param(
+		const synfig::Layer::Handle& layer,
+		const synfig::String& param_name,
 		int seed_frame);
 
 	bool set_waypoint_at_frame(
@@ -154,7 +166,7 @@ private:
 		int frame,
 		bool allow_blank_fallback);
 
-	void notify_switch_changed(const etl::handle<synfig::Layer_Switch>& sw);
+	void notify_column_changed(const synfig::Layer::Handle& layer, const synfig::String& param_name);
 };
 
 } // namespace synfigapp
