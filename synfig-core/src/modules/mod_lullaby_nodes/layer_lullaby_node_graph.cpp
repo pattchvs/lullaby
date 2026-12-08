@@ -32,10 +32,13 @@
 
 #include "layer_lullaby_node_graph.h"
 
+#include "curve_deformation.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <list>
 #include <map>
 #include <mutex>
@@ -73,7 +76,8 @@ enum ArtFilter
 	ART_UNDERLAY = 1,
 	ART_COLOR_ART = 2,
 	ART_LINE_ART = 3,
-	ART_OVERLAY = 4
+	ART_OVERLAY = 4,
+	ART_PATCH = 5 // Auto-Patch: each drawing's Color Art without its own Line Art
 };
 
 struct ColorOverrideRule
@@ -298,7 +302,9 @@ SYNFIG_EXPORT rendering::Task::Token TaskNodeColourOverrideSW::token(
 
 struct TransformResult
 {
-	Matrix matrix;
+	Matrix matrix;        // parent_matrix * local_matrix
+	Matrix parent_matrix;
+	Matrix local_matrix;
 	Real z_depth;
 	bool valid;
 
@@ -414,6 +420,7 @@ inline int art_mask_for(const LullabyGraphNode& node, ArtFilter filter)
 	case ART_COLOR_ART: return 2;
 	case ART_LINE_ART:  return 4;
 	case ART_OVERLAY:   return 8;
+	case ART_PATCH:
 	case ART_DEFAULT:
 	default:
 		return (node.read_underlay  ? 1 : 0)
@@ -639,6 +646,7 @@ struct GraphEvalContext
 
 		Matrix local_m;
 		Real local_z = 0.0;
+		// Deformer nodes only carry the parent transform; they act on the drawing's contours.
 		if (node->enabled && (node->type == "peg" || node->type == "drawing")) {
 			Layer::Handle layer = find_layer(*node);
 			if (layer && (node->type != "peg" || layer->active())) {
@@ -655,11 +663,41 @@ struct GraphEvalContext
 		// Synfig Matrix3::operator*(rhs) computes row_i = (*this).get_transformed(rhs.row_i),
 		// so (parent_m * local_m).get_transformed(v) == parent_m.get_transformed(local_m.get_transformed(v)):
 		// child local transform applies first, then parent transform!
+		result.parent_matrix = parent_m;
+		result.local_matrix = local_m;
 		result.matrix = parent_m * local_m;
 		result.z_depth = parent_z + local_z;
 
 		transform_visiting.erase(node_id);
 		transform_cache[node_id] = result;
+		return result;
+	}
+
+	//! Curve deformers between a drawing and its Peg, the closest to the drawing first.
+	std::vector<CurveDeformation> find_deformations(const String& drawing_id) const
+	{
+		std::vector<CurveDeformation> result;
+		std::set<String> visited;
+		String id = drawing_id;
+		while (visited.insert(id).second) {
+			const auto tlinks = graph.incoming_links(id, "transform");
+			if (tlinks.empty())
+				break;
+			id = tlinks.front().from;
+			const LullabyGraphNode* node = graph.find_node(id);
+			if (!node || node->type != "deformer")
+				break;
+			Layer::Handle layer = node->enabled ? find_layer(*node) : Layer::Handle();
+			if (!layer || !layer->active())
+				continue;
+			const ValueBase rest = layer->get_param("rest_bline");
+			const ValueBase deformed = layer->get_param("deform_bline");
+			if (rest.get_type() != type_list || deformed.get_type() != type_list)
+				continue;
+			CurveDeformation deformation(rest.get_list_of(BLinePoint()), deformed.get_list_of(BLinePoint()));
+			if (deformation.is_active())
+				result.push_back(deformation);
+		}
 		return result;
 	}
 
@@ -672,7 +710,8 @@ struct GraphEvalContext
 		return ctx.build_rendering_task();
 	}
 
-	rendering::Task::Handle build_drawing_art_task(const LullabyGraphNode& node, Layer::Handle layer, ArtFilter filter, bool* out_is_sprite = nullptr) const
+	rendering::Task::Handle build_drawing_art_task(const LullabyGraphNode& node, Layer::Handle layer, ArtFilter filter,
+		const std::vector<CurveDeformation>& deformations, const Matrix& local_matrix, bool* out_is_sprite = nullptr) const
 	{
 		if (out_is_sprite)
 			*out_is_sprite = false;
@@ -706,6 +745,18 @@ struct GraphEvalContext
 			const int amask = art_mask_for(node, filter);
 			uint64_t serial = 14695981039346656037ULL;
 			if (compute_drawing_fingerprint(active_frame, amask, serial, 0)) {
+				if (!deformations.empty()) {
+					// The sprite holds the deformed drawing, already placed by its own transform.
+					for (const CurveDeformation& deformation : deformations)
+						deformation.mix_hash(serial);
+					for (int i = 0; i < 3; ++i)
+						for (int j = 0; j < 2; ++j) {
+							const double value = local_matrix.m[i][j];
+							uint64_t bits;
+							std::memcpy(&bits, &value, sizeof(bits));
+							fnv_mix(serial, bits);
+						}
+				}
 				sprite_key.frame_guid = active_frame->get_guid();
 				sprite_key.art_mask = amask;
 				sprite_key.content_serial = serial;
@@ -750,6 +801,7 @@ struct GraphEvalContext
 						case ART_COLOR_ART: return String(art_name) == "ColorArt";
 						case ART_LINE_ART:  return String(art_name) == "LineArt";
 						case ART_OVERLAY:   return String(art_name) == "Overlay";
+						case ART_PATCH: // never asked here: eval_image() builds it from Color Art and Line Art
 						case ART_DEFAULT:
 						default:
 							if (String(art_name) == "Underlay") return node.read_underlay;
@@ -825,6 +877,12 @@ struct GraphEvalContext
 				DrawingSpriteCache::instance().store(empty_entry);
 			}
 			return rendering::Task::Handle();
+		}
+
+		Matrix deform_matrix = local_matrix;
+		for (const CurveDeformation& deformation : deformations) {
+			content_task = deformation.map(content_task, deform_matrix);
+			deform_matrix.set_identity();
 		}
 
 		// Populate sprite cache on miss in WorkArea preview mode.
@@ -927,18 +985,36 @@ struct GraphEvalContext
 
 		if (node->type == "drawing") {
 			Layer::Handle layer = find_layer(*node);
-			bool is_sprite = false;
-			rendering::Task::Handle task = build_drawing_art_task(*node, layer, filter, &is_sprite);
-			if (task) {
-				const TransformResult tr = eval_transform(node_id);
-				if (is_sprite || !tr.matrix.is_identity()) {
+			const TransformResult tr = eval_transform(node_id);
+			const std::vector<CurveDeformation> deformations = find_deformations(node_id);
+			// Deformed drawings come back already placed by their own transform.
+			const Matrix& matrix = deformations.empty() ? tr.matrix : tr.parent_matrix;
+
+			auto build = [&](ArtFilter art) -> rendering::Task::Handle {
+				bool is_sprite = false;
+				rendering::Task::Handle art_task =
+					build_drawing_art_task(*node, layer, art, deformations, tr.local_matrix, &is_sprite);
+				if (art_task && (is_sprite || !matrix.is_identity())) {
 					rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
-					txf->transformation->matrix = tr.matrix;
+					txf->transformation->matrix = matrix;
 					if (is_sprite)
 						txf->interpolation = Color::INTERPOLATION_LINEAR;
-					txf->sub_task() = task;
-					task = txf;
+					txf->sub_task() = art_task;
+					art_task = txf;
 				}
+				return art_task;
+			};
+
+			rendering::Task::Handle task;
+			if (filter == ART_PATCH) {
+				task = build(ART_COLOR_ART);
+				if (task)
+					if (rendering::Task::Handle line_task = build(ART_LINE_ART))
+						task = blend_pair(task, line_task, Color::BLEND_ALPHA_OVER, 1.0);
+			} else {
+				task = build(filter);
+			}
+			if (task) {
 				Real amount = node->opacity;
 				if (auto pc_layer = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
 					amount *= pc_layer->get_amount();
@@ -968,32 +1044,13 @@ struct GraphEvalContext
 				result.insert(result.end(), sub.begin(), sub.end());
 			}
 		} else if (node->type == "auto_patch") {
-			// Harmony Auto-Patch: ColorArt cut (normal / inverted=false) by LineArt!
+			// Harmony Auto-Patch: every drawing gives its Color Art without its own Line Art.
+			// Placed over the drawings, each patch hides the lines of the others at the joints.
+			// Patches keep the depth of their drawing, so a limb never jumps over its neighbours.
 			const auto in_links = graph.incoming_links(node_id, "image");
-			std::vector<CompositeItem> color_items;
-			std::vector<CompositeItem> line_items;
 			for (const auto& l : in_links) {
-				auto ci = eval_image(l.from, ART_COLOR_ART);
-				auto li = eval_image(l.from, ART_LINE_ART);
-				color_items.insert(color_items.end(), ci.begin(), ci.end());
-				line_items.insert(line_items.end(), li.begin(), li.end());
-			}
-			if (!color_items.empty()) {
-				Real z = color_items.front().z_depth;
-				for (const auto& ci : color_items)
-					z = std::min(z, ci.z_depth);
-				rendering::Task::Handle color_task = flatten_items(color_items);
-				rendering::Task::Handle line_task = flatten_items(line_items);
-				rendering::Task::Handle patched = line_task
-					? blend_pair(color_task, line_task, Color::BLEND_ALPHA_OVER, 1.0)
-					: color_task;
-				if (patched) {
-					CompositeItem item;
-					item.task = patched;
-					item.z_depth = z;
-					item.stable_order = next_order++;
-					result.push_back(item);
-				}
+				auto sub = eval_image(l.from, ART_PATCH);
+				result.insert(result.end(), sub.begin(), sub.end());
 			}
 		} else if (node->type == "cutter") {
 			// Harmony Cutter: to_port 0 = image being cut, to_port 1 = matte.

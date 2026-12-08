@@ -14,6 +14,7 @@ sys.path.insert(0, str(PLUGIN_DIR))
 
 import harmony_import  # noqa: E402
 import harmony_palette  # noqa: E402
+import harmony_tvg  # noqa: E402
 
 PLUGIN = PLUGIN_DIR / "harmony_import.py"
 
@@ -517,8 +518,15 @@ def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_
               <module type="MULTIPORT_IN" name="Multi-Port-In"/>
               <module type="MULTIPORT_OUT" name="Multi-Port-Out"/>
               <module type="PEG" name="Inner-P"/>
-              <module type="OffsetModule" name="Off_1"/>
-              <module type="CurveModule" name="Crv_1"/>
+              <module type="OffsetModule" name="Off_1"><attrs>
+                <offset><x val="4"/><y val="0"/></offset><restingoffset><x val="4"/><y val="0"/></restingoffset>
+              </attrs></module>
+              <module type="CurveModule" name="Crv_1"><attrs>
+                <offset><x val="4"/><y val="8"/></offset><restingoffset><x val="8"/><y val="0"/></restingoffset>
+                <orientation0 val="90"/><restingorientation0 val="0"/>
+                <orientation1 val="0" col="Rot-Compressed"/><restingorientation1 val="0"/>
+                <length0 val="2"/><restlength0 val="1"/><length1 val="1"/><restlength1 val="1"/>
+              </attrs></module>
               <module type="READ" name="Body"><attrs><drawing><element col="Col-Body"/></drawing></attrs></module>
               <module type="READ" name="Pupil"><attrs><drawing><element col="Col-Pupil"/></drawing></attrs></module>
               <module type="READ" name="Brow"><attrs><drawing><element col="Col-Brow"/></drawing></attrs></module>
@@ -594,6 +602,22 @@ def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_
     # MatteHelper stays active so Layer_LullabyNodeGraph can evaluate its alpha matte (it is NOT wired to Display).
     assert matte_sw.active is True
     assert brow_sw.active is True
+
+    # Offset + Curve become one deformer between the Peg and the drawing, with rest and animated splines.
+    assert report.deformers_imported == ["Rig-G/Crv_1"]
+    assert 'id="Rig-G/Crv_1"' in graph_xml and 'type="deformer"' in graph_xml
+    assert 'from="Rig-G/Inner-P" from_port="0" to="Rig-G/Crv_1"' in graph_xml
+    assert 'from="Rig-G/Crv_1" from_port="0" to="Rig-G/Body"' in graph_xml
+    deform = inner.canvas.find("Crv_1")
+    assert deform.type == "lullaby_curve_deform"
+    rest = deform.element.find("param[@name='rest_bline']/bline")
+    posed = deform.element.find("param[@name='deform_bline']/bline")
+    assert len(rest.findall("entry")) == len(posed.findall("entry")) == 2
+    # Handle of 2 fields pointing up: 2 * 0.1875 units, times 3 for a Synfig tangent.
+    handle = posed.find("entry/composite/t2/radial_composite")
+    assert float(handle.find("radius/real").get("value")) == pytest.approx(1.125, abs=1e-5)
+    assert float(handle.find("theta/angle").get("value")) == pytest.approx(90.0, abs=1e-4)
+    assert posed.find(".//theta/animated") is not None and rest.find(".//animated") is None
 
     # Native OTVGfull decoded Body's fill+hole into its named ColorArt sub-group with BLEND_ALPHA_OVER (19) + Library colors!
     body_dwg = body_sw.canvas.find("1")
@@ -815,3 +839,44 @@ def test_harmony_import_preserves_group_positions_and_backdrops(tmp_path):
     assert float(bds[0].get("h")) == 200.0
 
 
+def test_drawing_layer_of_shared_element_and_thickness_profile(tmp_path):
+    folder = tmp_path / "elements" / "Foot"
+    folder.mkdir(parents=True)
+    for name in ("Foot-1.tvg", "toe-1.tvg"):
+        (folder / name).write_bytes(b"")
+    info = {"name": "Foot", "folder": "Foot", "root_folder": "elements"}
+    assert harmony_import._find_drawing_asset(tmp_path, info, "1").name == "Foot-1.tvg"
+    assert harmony_import._find_drawing_asset(tmp_path, info, "1", "toe").name == "toe-1.tvg"
+
+    def chunk(body):
+        return b"tGTB" + struct.pack("<I", len(body)) + body
+
+    def key(position, radius):
+        return struct.pack("<11f", position, *([radius, 0.0, radius, 0.0, radius] * 2))
+
+    # The first piece carries the profile of the whole line; the second one only refers to it.
+    first = chunk(b"\x01" + struct.pack("<i", -1) + b"\xcf\x00" + struct.pack("<I", 2) + key(0.0, 6.0) + key(1.0, 0.0)
+                  + struct.pack("<6f", 0.0, 0.0, 0.0, 0.5, 0.0, 0.0))
+    second = chunk(b"\x00" + struct.pack("<i", -1) + b"\x00" + struct.pack("<6f", 0.5, 0.0, 0.0, 1.0, 0.0, 0.0))
+    profiles = {}
+    head = harmony_tvg._parse_thickness(first, profiles)
+    tail = harmony_tvg._parse_thickness(second, profiles)
+    assert head[0] == (0.0, pytest.approx(6.0)) and head[-1] == (1.0, pytest.approx(3.0))
+    assert tail[0] == (0.0, pytest.approx(3.0)) and tail[-1] == (1.0, pytest.approx(0.0))
+    assert harmony_tvg._parse_thickness(b"tGTB\xff", profiles) is None
+
+
+def test_template_without_display_outputs_the_whole_character(tmp_path):
+    (tmp_path / "scene.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0"><elements/><options/><scenes><scene name="Top" nbframes="1"><columns/>
+<rootgroup name="Top"><nodeslist><group name="Rig"><nodeslist>
+  <module type="READ" name="Arm"/><module type="READ" name="Eye"/><module type="READ" name="Lid"/>
+  <module type="COMPOSITE" name="All"/><module type="COMPOSITE" name="Face"/>
+  <module type="MULTIPORT_OUT" name="Multi-Port-Out"/>
+</nodeslist><linkedlist>
+  <link out="Eye" in="Face" inport="0"/><link out="Lid" in="Face" inport="1"/>
+  <link out="Face" in="All" inport="0"/><link out="Arm" in="All" inport="1"/><link out="All" in="Multi-Port-Out"/>
+</linkedlist></group></nodeslist><linkedlist/></rootgroup></scene></scenes></project>
+""", encoding="utf-8")
+    scene, _ = harmony_import.import_harmony_scene(tmp_path / "scene.xstage", decoder="")
+    assert 'output="Rig/All"' in scene.find("Node Graph").param("graph_xml").get()

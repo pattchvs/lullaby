@@ -68,7 +68,7 @@ add_test(NAME test_lullaby_ik2 COMMAND test_lullaby_ik2)
 
 add_executable(test_lullaby_node_graph lullaby_node_graph.cpp)
 target_link_libraries(test_lullaby_node_graph PRIVATE libsynfig)
-add_dependencies(test_lullaby_node_graph mod_lullaby_nodes)
+add_dependencies(test_lullaby_node_graph mod_lullaby_nodes mod_lullaby_deform mod_geometry)
 add_test(NAME test_lullaby_node_graph COMMAND test_lullaby_node_graph)
 
 add_executable(test_lullaby_node_effects lullaby_node_effects.cpp)

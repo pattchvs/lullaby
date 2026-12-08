@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <iostream>
 
+#include <synfig/blinepoint.h>
 #include <synfig/canvas.h>
 #include <synfig/context.h>
 #include <synfig/filesystemnative.h>
@@ -584,6 +585,132 @@ int test_preview_sprite_cache_invalidation_rotated_cutter_and_lazy_set_time()
 	return 0;
 }
 
+int test_curve_deformer_bends_drawing_in_final_and_preview()
+{
+	Canvas::Handle root = Canvas::create();
+	root->rend_desc().set_tl(Point(-4.0, 2.25));
+	root->rend_desc().set_br(Point(4.0, -2.25));
+	Canvas::Handle sub = Canvas::create_inline(root);
+
+	// A horizontal bar from x = -1.4 to 1.4, 0.4 tall.
+	Canvas::Handle frame_canvas = Canvas::create_inline(sub);
+	Layer::Handle bar = Layer::create("rectangle");
+	CHECK(bar);
+	bar->set_param("point1", ValueBase(Point(-1.4, -0.2)));
+	bar->set_param("point2", ValueBase(Point(1.4, 0.2)));
+	bar->set_param("color", ValueBase(Color(1.0f, 0.0f, 0.0f, 1.0f)));
+	frame_canvas->push_back(bar);
+	Layer::Handle frame = Layer::create("group");
+	frame->set_description("1");
+	frame->set_param("canvas", ValueBase(frame_canvas));
+	Canvas::Handle switch_canvas = Canvas::create_inline(sub);
+	switch_canvas->push_back(frame);
+	Layer::Handle drawing = Layer::create("switch");
+	drawing->set_description("Arm");
+	drawing->set_param("canvas", ValueBase(switch_canvas));
+	drawing->set_param("layer_name", ValueBase(String("1")));
+	sub->push_back(drawing);
+
+	auto straight = [](const Point& a, const Point& b) {
+		std::vector<BLinePoint> points(2);
+		points[0].set_vertex(a);
+		points[1].set_vertex(b);
+		for (BLinePoint& p : points) {
+			p.set_split_tangent_both(true);
+			p.set_tangent1(b - a);
+			p.set_tangent2(b - a);
+		}
+		return points;
+	};
+	Layer::Handle curve = Layer::create("lullaby_curve_deform");
+	CHECK(curve);
+	curve->set_description("Arm curve");
+	const std::vector<BLinePoint> rest = straight(Point(-1.0, 0.0), Point(1.0, 0.0));
+	CHECK(curve->set_param("rest_bline", ValueBase(rest)));
+	CHECK(curve->set_param("deform_bline", ValueBase(rest)));
+	sub->push_back(curve);
+
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+	LullabyGraphNode n_c; n_c.id = "Curve"; n_c.type = "deformer"; n_c.name = "Curve"; n_c.layer = "Arm curve";
+	LullabyGraphNode n_d; n_d.id = "Arm"; n_d.type = "drawing"; n_d.name = "Arm"; n_d.layer = "Arm";
+	LullabyGraphNode n_o; n_o.id = "Display"; n_o.type = "display"; n_o.name = "Display";
+	g.nodes = {n_c, n_d, n_o};
+	g.links = {{"Curve", 0, "Arm", 0, "transform"}, {"Arm", 0, "Display", 0, "image"}};
+	Layer::Handle ng = Layer::create("lullaby_node_graph");
+	ng->set_param("canvas", ValueBase(sub));
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	root->push_back(ng);
+
+	for (bool preview : {false, true}) {
+		curve->set_param("deform_bline", ValueBase(rest));
+		Surface s = render_canvas_to_surface(root, 160, 90, preview);
+		CHECK(s[45][104].get_a() > 0.9f); // x = 1.2, past the end of the curve
+		CHECK(s[25][80].get_a() < 0.1f);
+
+		// Turn the curve upright: the bar follows, and nothing stays from the cached sprite.
+		curve->set_param("deform_bline", ValueBase(straight(Point(0.0, -1.0), Point(0.0, 1.0))));
+		s = render_canvas_to_surface(root, 160, 90, preview);
+		CHECK(s[45][104].get_a() < 0.1f);
+		CHECK(s[45][80].get_a() > 0.9f);
+		CHECK(s[21][80].get_a() > 0.9f); // y = 1.2
+		CHECK(s[69][80].get_a() > 0.9f); // y = -1.2
+		CHECK(s[25][87].get_a() < 0.1f); // keeps its thickness
+	}
+	return 0;
+}
+
+int test_auto_patch_keeps_each_drawing_depth()
+{
+	Canvas::Handle root = Canvas::create();
+	root->rend_desc().set_tl(Point(-4.0, 2.25));
+	root->rend_desc().set_br(Point(4.0, -2.25));
+	Canvas::Handle sub = Canvas::create_inline(root);
+
+	LullabyNodeGraph g;
+	g.output_node_id = "Display";
+	auto add_node = [&](const String& id, const String& type) {
+		LullabyGraphNode n; n.id = id; n.name = id; n.layer = id; n.type = type;
+		g.nodes.push_back(n);
+	};
+	auto add_drawing = [&](const String& name, Real z, Real color_radius, const Color& color, Real line_radius) {
+		Canvas::Handle canvas = Canvas::create_inline(sub);
+		canvas->push_back(make_circle_group(canvas, "ColorArt", color_radius, color));
+		if (line_radius > 0.0)
+			canvas->push_back(make_circle_group(canvas, "LineArt", line_radius, Color(0.0f, 0.0f, 1.0f, 1.0f)));
+		Layer::Handle layer = Layer::create("group");
+		layer->set_description(name);
+		layer->set_param("canvas", ValueBase(canvas));
+		layer->set_param("z_depth", ValueBase(z));
+		sub->push_back(layer);
+		add_node(name, "drawing");
+	};
+	// Synfig depth: smaller is in front.
+	add_drawing("Near", -0.2, 0.3, Color(0.0f, 1.0f, 0.0f, 1.0f), 0.0);
+	add_drawing("Hand", -0.1, 0.8, Color(1.0f, 0.0f, 0.0f, 1.0f), 0.0);
+	add_drawing("Arm", 0.0, 1.2, Color(0.0f, 1.0f, 0.0f, 1.0f), 0.2);
+	add_node("Patch", "auto_patch");
+	add_node("Comp", "composite");
+	add_node("Display", "display");
+	g.links = {
+		{"Near", 0, "Patch", 0, "image"},
+		{"Arm", 0, "Patch", 1, "image"},
+		{"Patch", 0, "Comp", 0, "image"},
+		{"Hand", 0, "Comp", 1, "image"},
+		{"Comp", 0, "Display", 0, "image"},
+	};
+	Layer::Handle ng = Layer::create("lullaby_node_graph");
+	ng->set_param("canvas", ValueBase(sub));
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	root->push_back(ng);
+
+	const Surface s = render_canvas_to_surface(root, 160, 90);
+	CHECK(s[45][80].get_g() > 0.9f && s[45][80].get_r() < 0.1f); // Near is not cut by the line of Arm
+	CHECK(s[45][92].get_r() > 0.9f && s[45][92].get_g() < 0.1f); // Hand stays over the patch of Arm
+	CHECK(s[45][100].get_g() > 0.9f);
+	return 0;
+}
+
 } // anonymous namespace
 
 int main(int /*argc*/, const char* argv[])
@@ -596,6 +723,10 @@ int main(int /*argc*/, const char* argv[])
 	synfig::Main synfig_main(root_path);
 
 	if (test_graph_xml_roundtrip_and_cycle_detection() != 0)
+		return 1;
+	if (test_curve_deformer_bends_drawing_in_final_and_preview() != 0)
+		return 1;
+	if (test_auto_patch_keeps_each_drawing_depth() != 0)
 		return 1;
 	if (test_cobra_dag_cutter_multioutput_autopatch_and_peg() != 0)
 		return 1;

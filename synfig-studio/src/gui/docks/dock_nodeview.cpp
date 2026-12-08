@@ -160,6 +160,7 @@ static const char* item_badge_glyph(const String& type)
 {
 	if (type == "peg")            return "P";
 	if (type == "apply_peg")      return "A";
+	if (type == "deformer")       return "~";
 	if (type == "drawing")        return "D";
 	if (type == "composite")      return "C";
 	if (type == "cutter")         return "M";
@@ -197,6 +198,7 @@ static void composite_trapezoid(const Cairo::RefPtr<Cairo::Context>& cr, double 
 static void item_accent_color(const String& type, double& r, double& g, double& b)
 {
 	if (type == "peg")            { r = 0.28; g = 0.72; b = 0.48; } // Harmony Peg green
+	else if (type == "deformer")  { r = 0.55; g = 0.45; b = 0.82; } // Curve deformer violet
 	else if (type == "apply_peg") { r = 0.24; g = 0.68; b = 0.62; } // Peg-apply teal
 	else if (type == "drawing")   { r = 0.36; g = 0.62; b = 0.78; } // Harmony Drawing blue
 	else if (type == "composite") { r = 0.26; g = 0.54; b = 0.74; } // Composite cyan-blue
@@ -1096,7 +1098,7 @@ private:
 				});
 				active_menu_->append(*mi_inv);
 			}
-			if (ntype == "drawing" || ntype == "peg") {
+			if (ntype == "drawing" || ntype == "peg" || ntype == "deformer") {
 				const std::vector<String> child_layers = model_.available_child_layers();
 				if (!child_layers.empty()) {
 					Gtk::MenuItem* mi_bind = Gtk::manage(new Gtk::MenuItem(_("Bind to Child Layer")));

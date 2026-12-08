@@ -9,7 +9,8 @@ from .nodes import BoneRef, Ref, Waypoint
 from .times import EPSILON, parse_time
 
 # Versions Synfig 1.4 and Lullaby both read.
-LAYER_VERSIONS = {"group": "0.3", "switch": "0.0", "lullaby_node_graph": "1.0", "sound": "0.1", "import": "0.1",
+LAYER_VERSIONS = {"group": "0.3", "switch": "0.0", "lullaby_node_graph": "1.0", "lullaby_curve_deform": "0.1",
+                  "sound": "0.1", "import": "0.1",
                   "solid_color": "0.1", "circle": "0.2", "polygon": "0.1", "blur": "0.3", "translate": "0.1",
                   "rotate": "0.1", "zoom": "0.1", "region": "0.1", "outline": "0.3", "advanced_outline": "0.3"}
 

@@ -105,6 +105,10 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.has_transform_in = true;
 		item.has_transform_out = true;
 		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Peg";
+	} else if (n.type == "deformer") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Curve Deformer";
 	} else if (n.type == "drawing") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
@@ -155,17 +159,17 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 
 static bool node_accepts_transform_out(const LullabyGraphNode& n)
 {
-	return n.type == "peg" || n.type == "drawing" || n.type == "group";
+	return n.type == "peg" || n.type == "deformer" || n.type == "drawing" || n.type == "group";
 }
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return n.type == "peg" || n.type == "drawing" || n.type == "apply_peg" || n.type == "group";
+	return n.type == "peg" || n.type == "deformer" || n.type == "drawing" || n.type == "apply_peg" || n.type == "group";
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
 {
-	return n.type != "peg" && n.type != "display";
+	return n.type != "peg" && n.type != "deformer" && n.type != "display";
 }
 
 static bool node_accepts_image_in(const LullabyGraphNode& n)

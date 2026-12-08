@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Import a Toon Boom Harmony (.xstage or .tpl) scene folder into Lullaby (.sif)."""
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -65,6 +66,7 @@ class HarmonyImportReport:
     frames: int
     columns_imported: list = field(default_factory=list)
     pegs_imported: list = field(default_factory=list)
+    deformers_imported: list = field(default_factory=list)
     palette_colors: list = field(default_factory=list)
     decoded_drawings: list = field(default_factory=list)
     placeholder_drawings: list = field(default_factory=list)
@@ -84,6 +86,8 @@ class HarmonyImportReport:
             + (", ".join(self.columns_imported) if self.columns_imported else "none"),
             f"Imported pegs ({len(self.pegs_imported)}): "
             + (", ".join(self.pegs_imported) if self.pegs_imported else "none"),
+            f"Imported curve deformers ({len(self.deformers_imported)}): "
+            + (", ".join(self.deformers_imported) if self.deformers_imported else "none"),
             f"Exported palette colors ({len(self.palette_colors)}): "
             + (", ".join(self.palette_colors) if self.palette_colors else "none"),
             f"Decoded vector/bitmap drawings: {len(self.decoded_drawings)}",
@@ -692,8 +696,100 @@ def _apply_module_transform(scene, layer, mod_el, curve_cols, path3d_cols, unit_
     )
 
 
-def _find_drawing_asset(scene_dir, element_info, dwg_name):
-    """Find a .tvg or .png drawing file for `dwg_name` inside the Harmony element folder."""
+def _find_deformer_chain(node_name, modules, in_edges):
+    """Return the `[Offset, Curve, ...]` module names that deform `node_name`, or None."""
+    chain = []
+    current = node_name
+    while True:
+        source = next((src for src, port in in_edges.get(current, ()) if port == 0), None)
+        if source is None or source in chain:
+            return None
+        mtype = modules[source]["type"].upper()
+        if mtype not in ("CURVEMODULE", "OFFSETMODULE"):
+            return None
+        chain.insert(0, source)
+        if mtype == "OFFSETMODULE":
+            return chain if len(chain) > 1 else None
+        current = source
+
+
+def _value_at(static_val, col_name, curve_cols, frame):
+    """Value and hold flag of a Harmony function at a frame."""
+    points = curve_cols.get(col_name) if col_name else None
+    if not points:
+        return static_val, True
+    if frame <= points[0][0]:
+        return points[0][1], points[0][2]
+    for (f0, v0, hold), (f1, v1, _) in zip(points, points[1:]):
+        if f0 <= frame < f1:
+            return (v0 if hold else v0 + (v1 - v0) * (frame - f0) / (f1 - f0)), hold
+    return points[-1][1], points[-1][2]
+
+
+def _deformer_spline(scene, chain, modules, curve_cols, unit_scale_x, unit_scale_y, resting):
+    """Build the rest or the animated spline of a Harmony deformer chain.
+
+    Offset holds the first point and each Curve adds a Bezier segment: the handle leaving the
+    last point, the next point and the handle arriving there. Handles are a length and an angle
+    in Harmony fields, which are wider than tall, so they are converted to scene units.
+    """
+    def attribute(module, rest_name, name):
+        attrs = modules[module]["element"].find("attrs")
+        value, column = _attr_val_and_col(attrs, rest_name if resting else name, 0.0)
+        return value, None if resting else column
+
+    def point(module):
+        x, x_col = attribute(module, "restingoffset/x", "offset/x")
+        y, y_col = attribute(module, "restingoffset/y", "offset/y")
+        return composite(
+            "vector",
+            x=_curve_to_node(scene, "real", x, x_col, curve_cols, unit_scale_x),
+            y=_curve_to_node(scene, "real", y, y_col, curve_cols, unit_scale_y),
+        )
+
+    def tangent(module, end):
+        length, length_col = attribute(module, f"restlength{end}", f"length{end}")
+        angle, angle_col = attribute(module, f"restingorientation{end}", f"orientation{end}")
+        frames = sorted({f for col in (length_col, angle_col) for f, _, _ in curve_cols.get(col) or ()}) or [0]
+        radius_keys, theta_keys = [], []
+        previous_hold = False
+        for frame in frames:
+            size, size_hold = _value_at(length, length_col, curve_cols, frame)
+            degrees, angle_hold = _value_at(angle, angle_col, curve_cols, frame)
+            x = size * math.cos(math.radians(degrees)) * unit_scale_x
+            y = size * math.sin(math.radians(degrees)) * unit_scale_y
+            # Stay on the same turn as Harmony, so a handle never spins the long way round.
+            theta = math.degrees(math.atan2(y, x)) if x or y else degrees
+            theta += 360.0 * round((degrees - theta) / 360.0)
+            hold = size_hold and angle_hold
+            before, after = ("constant" if flag else "clamped" for flag in (previous_hold, hold))
+            # Synfig tangents are three times the Bezier handle.
+            radius_keys.append(Waypoint(scene.seconds(frame), 3.0 * math.hypot(x, y), before, after))
+            theta_keys.append(Waypoint(scene.seconds(frame), theta, before, after))
+            previous_hold = hold
+        node = xml.Element("radial_composite", {"type": "vector"})
+        for tag, kind, keys in (("radius", "real", radius_keys), ("theta", "angle", theta_keys)):
+            value = nodes.constant(keys[0].value, kind) if len(keys) == 1 else nodes.animated(kind, keys)
+            xml.SubElement(node, tag).append(value)
+        return node
+
+    offset, *curves = chain
+    spline = xml.Element("bline", {"type": "bline_point", "loop": "false"})
+    for index, module in enumerate(chain):
+        arriving = tangent(module, 1) if index else tangent(curves[0], 0)
+        leaving = tangent(curves[index], 0) if index < len(curves) else tangent(module, 1)
+        xml.SubElement(spline, "entry").append(composite(
+            "bline_point", point=point(module), width=1.0, origin=0.5, split=True,
+            t1=arriving, t2=leaving, split_radius=True, split_angle=True,
+        ))
+    return spline
+
+
+def _find_drawing_asset(scene_dir, element_info, dwg_name, drawing_layer=""):
+    """Find a .tvg or .png drawing file for `dwg_name` inside the Harmony element folder.
+
+    An element can hold several drawing layers (`<layer val="toe"/>`), saved as `toe-1.tvg`.
+    """
     if not element_info:
         return None
     folder = Path(scene_dir) / element_info["root_folder"] / element_info["folder"]
@@ -702,6 +798,8 @@ def _find_drawing_asset(scene_dir, element_info, dwg_name):
     el_name = element_info["name"]
     el_folder = element_info["folder"]
     candidates = [
+        folder / f"{drawing_layer}-{dwg_name}{suffix}" for suffix in (".tvg", ".png") if drawing_layer
+    ] + [
         folder / f"{el_name}-{dwg_name}.tvg",
         folder / f"{el_folder}-{dwg_name}.tvg",
         folder / f"{dwg_name}.tvg",
@@ -717,7 +815,7 @@ def _find_drawing_asset(scene_dir, element_info, dwg_name):
 
 def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir, palette_result,
                               unit_scale, pixel_per_model_unit, art_layers, decoder, report,
-                              group_art_layers=False):
+                              group_art_layers=False, drawing_layer=""):
     el_info = elements.get(col_info.get("element_id")) if col_info else None
     all_drawings = []
     if el_info:
@@ -730,7 +828,7 @@ def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir
                 all_drawings.append(d)
 
     for dwg_name in all_drawings:
-        asset = _find_drawing_asset(scene_dir, el_info, dwg_name)
+        asset = _find_drawing_asset(scene_dir, el_info, dwg_name, drawing_layer)
         if asset is not None and asset.suffix.lower() == ".png":
             switch_layer.canvas.add_image(dwg_name, asset.resolve().as_posix())
             report.decoded_drawings.append(f"{switch_layer.name}/{dwg_name} ({asset.name})")
@@ -808,8 +906,10 @@ def _parse_harmony_color(attrs_el, default_hex="#000000", default_alpha=None):
 
 def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
                              find_transform_children, unit_scale_y,
-                             group_positions=None, backdrops=None):
+                             group_positions=None, backdrops=None, deformer_of=None):
     """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
+    deformer_of = deformer_of or {}
+    deformer_ids = set(deformer_of.values())
     graph_el = xml.Element("lullaby_graph", {"version": "1.0"})
     graph_node_ids = set()
     display_ids = []
@@ -828,6 +928,10 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
         if mtype_u == "PEG":
             attrs["type"] = "peg"
             attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])
+        elif full_name in deformer_ids:
+            # The last Curve of a chain stands for the whole deformer.
+            attrs["type"] = "deformer"
+            attrs["layer"] = layer_desc_by_id[full_name]
         elif mtype_u == "READ":
             attrs["type"] = "drawing"
             attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])
@@ -970,18 +1074,21 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
 
     seen_links = set()
 
-    # 1. Transform links (PEG/READ -> child PEG/READ, transparently bypassing deformers).
+    # 1. Transform links (PEG/READ -> child PEG/READ, through the deformer of the child if it has one).
     for full_name, mod in modules.items():
         if full_name not in graph_node_ids or mod["type"].upper() not in ("PEG", "READ"):
             continue
         for child_id in find_transform_children(full_name):
-            if child_id in graph_node_ids and child_id != full_name:
-                key = (full_name, 0, child_id, 0, "transform")
+            if child_id not in graph_node_ids or child_id == full_name:
+                continue
+            path = [full_name, deformer_of[child_id], child_id] if child_id in deformer_of else [full_name, child_id]
+            for src_id, dst_id in zip(path, path[1:]):
+                key = (src_id, 0, dst_id, 0, "transform")
                 if key not in seen_links:
                     seen_links.add(key)
                     xml.SubElement(graph_el, "link", {
-                        "from": full_name, "from_port": "0",
-                        "to": child_id, "to_port": "0", "kind": "transform",
+                        "from": src_id, "from_port": "0",
+                        "to": dst_id, "to_port": "0", "kind": "transform",
                     })
 
     # 2. Image links (READ/Composite/Cutter/Auto-Patch/ArtLayer/Effect/ApplyPeg -> consumer ports).
@@ -1018,7 +1125,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
                     "to": in_name, "to_port": str(target_port), "kind": "image",
                 })
 
-    # 3. Pick root output node (prefer root Display, else any wired Display, else root Composite).
+    # 3. Pick root output node (prefer root Display, else any wired Display, else the main Composite).
     output_id = ""
     if "Display" in display_ids and "Display" in nodes_with_img_in:
         output_id = "Display"
@@ -1031,10 +1138,23 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
         if "Composite" in composite_ids and "Composite" in nodes_with_img_in:
             output_id = "Composite"
         else:
-            for c in reversed(composite_ids):
-                if c in nodes_with_img_in:
-                    output_id = c
-                    break
+            # Templates have no Display: the whole character is the composite fed by most nodes.
+            sources = {}
+            for src_id, _, dst_id, _, kind in seen_links:
+                if kind == "image":
+                    sources.setdefault(dst_id, set()).add(src_id)
+
+            def count_upstream(node_id):
+                found, pending = set(), [node_id]
+                while pending:
+                    new = sources.get(pending.pop(), set()) - found
+                    found |= new
+                    pending.extend(new)
+                return len(found)
+
+            output_id = max(reversed(composite_ids), key=count_upstream, default="")
+            if output_id not in nodes_with_img_in:
+                output_id = ""
     if not output_id:
         # Fallback for minimal scenes without Display/Composite: wire all READs into a synthetic Composite.
         read_ids = [k for k, m in modules.items() if k in graph_node_ids and m["type"].upper() == "READ"]
@@ -1190,11 +1310,6 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
     else:
         modules, links, group_positions, backdrops = {}, [], {}, []
 
-    for mod in modules.values():
-        mtype = mod["type"]
-        if mtype.upper() not in _STRUCTURAL_TYPES:
-            report.untranslated_nodes.append((_classify_untranslated(mtype), mtype, mod["full_name"]))
-
     # Build adjacency maps for transform hierarchy (passing through Deformers) and Composite order.
     out_edges = {}
     in_edges = {}
@@ -1202,6 +1317,21 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         if out_name in modules and in_name in modules:
             out_edges.setdefault(out_name, []).append((in_name, inport))
             in_edges.setdefault(in_name, []).append((out_name, inport))
+
+    # Curve deformer chains that end in a drawing. The last Curve names the deformer.
+    deformer_chains = {}
+    deformer_of = {}
+    for name, mod in modules.items():
+        chain = _find_deformer_chain(name, modules, in_edges) if mod["type"] == "READ" else None
+        if chain:
+            deformer_chains[chain[-1]] = chain
+            deformer_of[name] = chain[-1]
+    imported_deformers = {name for chain in deformer_chains.values() for name in chain}
+
+    for mod in modules.values():
+        mtype = mod["type"]
+        if mtype.upper() not in _STRUCTURAL_TYPES and mod["full_name"] not in imported_deformers:
+            report.untranslated_nodes.append((_classify_untranslated(mtype), mtype, mod["full_name"]))
 
     def _find_transform_children(start_name):
         """Follow transform links from a PEG/READ, passing transparently through deformer chains."""
@@ -1234,13 +1364,13 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
 
     # Assign unique, human-readable layer descriptions for every PEG and READ module.
     short_name_counts = {}
-    for mod in modules.values():
-        if mod["type"] in ("PEG", "READ"):
+    for full_name, mod in modules.items():
+        if mod["type"] in ("PEG", "READ") or full_name in deformer_chains:
             short_name_counts[mod["name"]] = short_name_counts.get(mod["name"], 0) + 1
     layer_desc_by_id = {
         full_name: (mod["name"] if short_name_counts.get(mod["name"], 0) == 1 else full_name)
         for full_name, mod in modules.items()
-        if mod["type"] in ("PEG", "READ")
+        if mod["type"] in ("PEG", "READ") or full_name in deformer_chains
     }
 
     # Harmony Composite XML: inport=0 is BACKMOST (rightmost in Harmony UI), higher inport is FRONTMOST.
@@ -1308,6 +1438,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             _find_transform_children, unit_scale_y,
             group_positions=group_positions,
             backdrops=backdrops,
+            deformer_of=deformer_of,
         )
         root_target_canvas = scene.add_node_graph("Node Graph", graph_xml).canvas
     else:
@@ -1332,6 +1463,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         elif mtype == "READ":
             col_el = mod["element"].find("attrs/drawing/element")
             col_name = col_el.get("col") if col_el is not None else None
+            layer_el = col_el.find("layer") if col_el is not None else None
             col_info = drawing_cols.get(col_name) if col_name else None
             if col_name and col_info is not None:
                 used_drawing_cols.add(col_name)
@@ -1348,12 +1480,23 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                 scene, switch, col_info, elements, scene_dir, palette_result,
                 unit_scale_y, pixel_per_model_unit, None, tvg_decoder, report,
                 group_art_layers=True,
+                drawing_layer=(layer_el.get("val") or "") if layer_el is not None else "",
             )
             if col_info and col_info["frame_map"]:
                 wps = _exposures_to_waypoints(scene, col_info["frame_map"], frames)
                 if wps:
                     switch.param("layer_name").set_waypoints(wps)
             report.columns_imported.append(mod["name"])
+
+            deformer = deformer_of.get(node_name)
+            if deformer is not None and deformer not in visited:
+                visited.add(deformer)
+                layer = parent_canvas.add_layer("lullaby_curve_deform", layer_desc_by_id[deformer])
+                for param, resting in (("rest_bline", True), ("deform_bline", False)):
+                    layer.set(param, _deformer_spline(
+                        scene, deformer_chains[deformer], modules, curve_cols,
+                        unit_scale_x, unit_scale_y, resting))
+                report.deformers_imported.append(modules[deformer]["full_name"])
 
             if kids:
                 # Keep child transform nodes visible in the Layers panel without double-applying READ's transform.
