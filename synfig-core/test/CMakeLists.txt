@@ -76,6 +76,11 @@ target_link_libraries(test_lullaby_curve_deform PRIVATE libsynfig)
 add_dependencies(test_lullaby_curve_deform mod_lullaby_deform mod_lullaby_raster mod_geometry lyr_std)
 add_test(NAME test_lullaby_curve_deform COMMAND test_lullaby_curve_deform)
 
+add_executable(test_lullaby_particles lullaby_particles.cpp)
+target_link_libraries(test_lullaby_particles PRIVATE libsynfig)
+add_dependencies(test_lullaby_particles mod_lullaby_particles mod_geometry lyr_std)
+add_test(NAME test_lullaby_particles COMMAND test_lullaby_particles)
+
 add_executable(test_synfig_reference_counter reference_counter.cpp)
 target_link_libraries(test_synfig_reference_counter PRIVATE libsynfig)
 add_test(NAME test_synfig_reference_counter COMMAND test_synfig_reference_counter)
@@ -94,7 +99,7 @@ add_test(NAME test_synfig_valuenode_maprange COMMAND test_synfig_valuenode_mapra
 
 if (NOT WIN32)
 set_target_properties(
-        test_lullaby_product test_lullaby_target_frames test_lullaby_workarea_perf test_lullaby_ik2 test_lullaby_node_graph test_lullaby_curve_deform test_synfig_angle test_synfig_benchmark test_synfig_bezier test_synfig_bline test_synfig_bone test_synfig_clock test_synfig_filesystem_path test_synfig_handle test_synfig_keyframe test_synfig_node test_synfig_pen test_synfig_reference_counter test_synfig_string test_synfig_surface_etl test_synfig_valuenode_maprange
+        test_lullaby_product test_lullaby_target_frames test_lullaby_workarea_perf test_lullaby_ik2 test_lullaby_node_graph test_lullaby_curve_deform test_lullaby_particles test_synfig_angle test_synfig_benchmark test_synfig_bezier test_synfig_bline test_synfig_bone test_synfig_clock test_synfig_filesystem_path test_synfig_handle test_synfig_keyframe test_synfig_node test_synfig_pen test_synfig_reference_counter test_synfig_string test_synfig_surface_etl test_synfig_valuenode_maprange
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )
