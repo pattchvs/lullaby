@@ -28,6 +28,7 @@ Brand rules are in brand/BRAND.md.
 - Every task ships tests: pytest for plugins, the project test suite for C++. Test scenes live in tests/scenes/ and stay small.
 - Run bench/run.py before opening a PR (once T0.3 exists). A regression above 10% on any measure blocks the PR unless explained and approved.
 - New render layers must be deterministic: the same frame renders identically on any machine, in any order.
+- Lullaby must run well on Linux with 4 GB of RAM, an older CPU and an older GPU or none. Every cache has a size limit, every GPU feature has a CPU path, and no build flag requires a newer CPU.
 
 ## Layout
 - synfig-core/: render engine, file IO, modules (layers, valuenodes, importers, targets) in synfig-core/src/modules.

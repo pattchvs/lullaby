@@ -27,6 +27,7 @@ Estas regras valem para todas as tarefas. Elas também estão no CLAUDE.md do fi
 8. **Pergunte antes de decisões caras.** Mudar o formato de arquivo, trocar biblioteca de interface, apagar código do Synfig ou tudo que não dá para desfazer depois do merge espera aprovação.
 9. **Escreva em português para o estúdio e em inglês no código.** Comentários, nomes e mensagens de commit em inglês, como no Synfig. Textos de interface passam pelo sistema de tradução existente, com português e inglês.
 10. **Windows, Linux e macOS, sempre.** Uma tarefa só termina quando compila e passa nos testes da CI nos três sistemas. Caminhos de arquivo, chamadas de processo e bibliotecas novas têm que funcionar nos três; nada de atalho que só existe num sistema.
+11. **Leve em máquina antiga.** O Lullaby roda bem num Linux com 4 GB de RAM, processador antigo e GPU antiga ou nenhuma (decisão do estúdio, 2026-12-08). Todo cache tem limite, todo recurso de GPU tem caminho pela CPU e nenhuma opção de compilação exige processador novo. Referência medida em 2026-12-08, com a cena de acting importada, sem GPU, 2 núcleos e limite de 2 GB: 683 MB ao abrir, 920 MB depois de tocar, 566 MB para renderizar um quadro em 1080p. Antes da T6.5, o benchmark passa a medir também o pico de memória, e o cache do preview (até 640 MB) passa a se ajustar à RAM da máquina.
 
 ## Ordem de execução
 
@@ -730,6 +731,7 @@ The full task list, order and acceptance criteria are in docs/PLAN.md. Always wo
 - Every task ships tests: pytest for plugins, the project test suite for C++. Test scenes live in tests/scenes/ and stay small.
 - Run bench/run.py before opening a PR. A regression above 10% on any measure blocks the PR unless explained and approved.
 - New render layers must be deterministic: the same frame renders identically on any machine, in any order.
+- Lullaby must run well on Linux with 4 GB of RAM, an older CPU and an older GPU or none. Every cache has a size limit, every GPU feature has a CPU path, and no build flag requires a newer CPU.
 
 ## Layout
 - synfig-core/: render engine, file IO, modules (layers, valuenodes, importers, targets) in synfig-core/src/modules.
