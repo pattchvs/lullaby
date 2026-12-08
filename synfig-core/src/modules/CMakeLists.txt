@@ -33,6 +33,7 @@ set(MODS_ENABLED
     mod_imagemagick
     mod_jpeg
 #    mod_magickpp # - made optional
+    mod_lullaby_deform
     mod_lullaby_ik
     mod_lullaby_nodes
     mod_lullaby_raster
