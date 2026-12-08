@@ -19,6 +19,7 @@
 #include "nodeviewmodel.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <set>
 #include <sstream>
@@ -97,23 +98,23 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 	item.has_transform_out = false;
 	item.image_in_count = 0;
 	item.has_image_out = false;
-	item.width = 160.0;
-	item.height = 48.0;
+	item.width = 112.0;
+	item.height = 22.0;
 
 	if (n.type == "peg") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
-		item.sublabel = n.layer.empty() ? "Transform" : n.layer;
+		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Peg";
 	} else if (n.type == "drawing") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
 		item.has_image_out = true;
-		item.sublabel = n.layer.empty() ? "Drawing" : n.layer;
+		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Drawing";
 	} else if (n.type == "composite") {
 		item.image_in_count = std::max(2, connected_img_in + 1);
 		item.has_image_out = true;
-		item.width = std::max(Real(180.0), Real(40.0 + item.image_in_count * 26.0));
-		item.height = 40.0;
+		item.width = std::max(Real(92.0), std::min(Real(220.0), Real(76.0 + item.image_in_count * 10.0)));
+		item.height = 16.0;
 		item.sublabel = (n.mode == "bitmap") ? "Bitmap" : "Pass-Through";
 	} else if (n.type == "cutter") {
 		item.image_in_count = 2; // port 0 = image, port 1 = matte
@@ -141,8 +142,8 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 	} else if (n.type == "display") {
 		item.image_in_count = 1;
 		item.has_image_out = false;
-		item.width = 148.0;
-		item.height = 42.0;
+		item.width = 96.0;
+		item.height = 20.0;
 		item.sublabel = "Output";
 	} else {
 		item.has_transform_in = true;
@@ -813,18 +814,43 @@ NodeViewModel::build_scene() const
 		}
 	}
 
-	// Build collapsed child group boxes positioned at the centroid of their members
+	// Collect backdrops belonging to the current group, sorted largest-area-first so outer backdrops render behind inner ones.
+	for (size_t i = 0; i < graph_.backdrops.size(); ++i) {
+		const LullabyGraphBackdrop& b = graph_.backdrops[i];
+		if (b.group != current_group_ || b.w <= 0.0 || b.h <= 0.0)
+			continue;
+		NodeViewBackdrop vbd;
+		vbd.title = b.title;
+		vbd.description = b.description;
+		vbd.color = b.color;
+		vbd.x = b.x;
+		vbd.y = b.y;
+		vbd.width = b.w;
+		vbd.height = b.h;
+		scene.backdrops.push_back(vbd);
+	}
+	std::stable_sort(scene.backdrops.begin(), scene.backdrops.end(),
+		[](const NodeViewBackdrop& a, const NodeViewBackdrop& b) {
+			return (a.width * a.height) > (b.width * b.height);
+		});
+
+	// Build collapsed child group boxes using explicit Harmony <group pos> if present, falling back to member centroid.
 	for (auto it = child_groups.begin(); it != child_groups.end(); ++it) {
 		const String& gpath = it->first;
 		const std::vector<const LullabyGraphNode*>& members = it->second;
 		Real gx = 0.0, gy = 0.0;
-		for (size_t k = 0; k < members.size(); ++k) {
-			gx += members[k]->x;
-			gy += members[k]->y;
-		}
-		if (!members.empty()) {
-			gx /= static_cast<Real>(members.size());
-			gy /= static_cast<Real>(members.size());
+		if (const LullabyGraphGroupPos* explicit_pos = graph_.find_group_pos(gpath)) {
+			gx = explicit_pos->x;
+			gy = explicit_pos->y;
+		} else {
+			for (size_t k = 0; k < members.size(); ++k) {
+				gx += members[k]->x;
+				gy += members[k]->y;
+			}
+			if (!members.empty()) {
+				gx /= static_cast<Real>(members.size());
+				gy /= static_cast<Real>(members.size());
+			}
 		}
 
 		NodeViewItem gitem;
@@ -836,8 +862,8 @@ NodeViewModel::build_scene() const
 		gitem.sublabel = std::to_string(gitem.member_count) + " nodes";
 		gitem.x = gx;
 		gitem.y = gy;
-		gitem.width = 172.0;
-		gitem.height = 54.0;
+		gitem.width = 128.0;
+		gitem.height = 24.0;
 		gitem.enabled = true;
 		gitem.is_group_box = true;
 		gitem.has_transform_in = true;
@@ -852,9 +878,15 @@ NodeViewModel::build_scene() const
 		++visible_count;
 	}
 
-	// When inside a group, synthesize Multi-Port-In (top) and Multi-Port-Out (bottom)
+	// When inside a group, synthesize Multi-Port-In (top) and Multi-Port-Out (bottom) clear of nodes and backdrops.
 	const bool in_subgroup = !current_group_.empty();
 	const Real center_x = (visible_count > 0) ? (sum_x / static_cast<Real>(visible_count)) : 0.0;
+	for (size_t i = 0; i < scene.backdrops.size(); ++i) {
+		if (scene.backdrops[i].y < min_y)
+			min_y = scene.backdrops[i].y;
+		if (scene.backdrops[i].y + scene.backdrops[i].height > max_y)
+			max_y = scene.backdrops[i].y + scene.backdrops[i].height;
+	}
 	if (min_y > max_y) {
 		min_y = 0.0;
 		max_y = 0.0;
@@ -867,9 +899,9 @@ NodeViewModel::build_scene() const
 		min_bar.type = "multi_in";
 		min_bar.sublabel = group_leaf_name(current_group_);
 		min_bar.x = center_x;
-		min_bar.y = min_y - 110.0;
-		min_bar.width = 210.0;
-		min_bar.height = 34.0;
+		min_bar.y = min_y - 68.0;
+		min_bar.width = 176.0;
+		min_bar.height = 22.0;
 		min_bar.is_port_bar = true;
 		min_bar.has_transform_out = true;
 		min_bar.has_image_out = true;
@@ -881,9 +913,9 @@ NodeViewModel::build_scene() const
 		mout_bar.type = "multi_out";
 		mout_bar.sublabel = group_leaf_name(current_group_);
 		mout_bar.x = center_x;
-		mout_bar.y = max_y + 110.0;
-		mout_bar.width = 210.0;
-		mout_bar.height = 34.0;
+		mout_bar.y = max_y + 68.0;
+		mout_bar.width = 176.0;
+		mout_bar.height = 22.0;
 		mout_bar.is_port_bar = true;
 		mout_bar.has_transform_in = true;
 		mout_bar.image_in_count = 1;
@@ -1085,6 +1117,15 @@ NodeViewModel::move_nodes(const std::map<String, Point>& new_positions)
 	LullabyNodeGraph updated = graph_;
 	bool moved_any = false;
 	for (auto it = new_positions.begin(); it != new_positions.end(); ++it) {
+		if (it->first.compare(0, 8, "__grp__:") == 0) {
+			const String gpath = it->first.substr(8);
+			const LullabyGraphGroupPos* prev = updated.find_group_pos(gpath);
+			if (!prev || std::fabs(prev->x - it->second[0]) > 1e-4 || std::fabs(prev->y - it->second[1]) > 1e-4) {
+				updated.set_group_pos(gpath, it->second[0], it->second[1]);
+				moved_any = true;
+			}
+			continue;
+		}
 		LullabyGraphNode* n = updated.find_node(it->first);
 		if (!n)
 			continue;
@@ -1328,4 +1369,43 @@ NodeViewModel::available_child_layers() const
 			out.push_back((*it)->get_description());
 	}
 	return out;
+}
+
+std::vector<NodeSearchHit>
+NodeViewModel::search_nodes(const String& query) const
+{
+	std::vector<NodeSearchHit> results;
+	String q = query;
+	for (size_t i = 0; i < q.size(); ++i)
+		q[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(q[i])));
+	if (q.empty())
+		return results;
+
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		String hay = n.name + " " + n.id + " " + n.type + " " + n.layer + " " + n.group;
+		for (size_t k = 0; k < hay.size(); ++k)
+			hay[k] = static_cast<char>(std::tolower(static_cast<unsigned char>(hay[k])));
+		if (hay.find(q) == String::npos)
+			continue;
+		NodeSearchHit hit;
+		hit.id = n.id;
+		hit.label = n.name.empty() ? n.id : n.name;
+		hit.type = n.type;
+		hit.group = n.group;
+		hit.x = n.x;
+		hit.y = n.y;
+		results.push_back(hit);
+	}
+
+	const String cur_grp = current_group_;
+	std::stable_sort(results.begin(), results.end(),
+		[&](const NodeSearchHit& a, const NodeSearchHit& b) {
+			const bool a_here = (a.group == cur_grp);
+			const bool b_here = (b.group == cur_grp);
+			if (a_here != b_here)
+				return a_here;
+			return a.label < b.label;
+		});
+	return results;
 }

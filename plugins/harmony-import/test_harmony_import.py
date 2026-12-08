@@ -746,3 +746,72 @@ def test_xstage_reconstructs_full_t45_effect_network(tmp_path):
     assert ("ApplyMaster", "Composite", "0", "image") in link_set
     assert ("Composite", "Display", "0", "image") in link_set
 
+
+def test_harmony_import_preserves_group_positions_and_backdrops(tmp_path):
+    """Harmony <group pos> and <backdrops> are preserved in <lullaby_graph> XML for clean Node View layout."""
+    import xml.etree.ElementTree as ET
+    xstage = tmp_path / "rig_backdrops.xstage"
+    xstage.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony">
+  <elements>
+    <element id="1" elementName="Eye" elementFolder="Eye"/>
+  </elements>
+  <scenes>
+    <scene name="Top">
+      <resolution width="1920" height="1080" fov="41.112"/>
+      <columns>
+        <column type="0" name="ATV-Eye" elementId="1"/>
+      </columns>
+      <rootgroup name="Top">
+        <nodeslist>
+          <module type="COMPOSITE" name="Composite" pos="0,0,0"/>
+          <module type="DISPLAY" name="Display" pos="50,50,0"/>
+          <group name="Rig-G" pos="88,-149,5">
+            <nodeslist>
+              <module type="MULTIPORT_IN" name="Multi-Port-In" pos="0,-600,0"/>
+              <module type="READ" name="Eye" pos="-200,-400,0">
+                <attrs><drawing><element col="ATV-Eye"/></drawing></attrs>
+              </module>
+              <module type="MULTIPORT_OUT" name="Multi-Port-Out" pos="0,-200,0"/>
+            </nodeslist>
+            <linkedlist>
+              <link out="Eye" in="Multi-Port-Out" inport="0"/>
+            </linkedlist>
+            <backdrops>
+              <backdrop topLeft="-320,-500" bottomRight="-80,-300">
+                <background color="#DCAA32FF"/>
+                <title text="OLHOS "/>
+                <description text="PALPEBRAS SEPARADAS "/>
+              </backdrop>
+            </backdrops>
+          </group>
+        </nodeslist>
+        <linkedlist>
+          <link out="Rig-G" in="Composite" inport="0"/>
+          <link out="Composite" in="Display" inport="0"/>
+        </linkedlist>
+      </rootgroup>
+    </scene>
+  </scenes>
+</project>
+""", encoding="utf-8")
+
+    scene, _ = harmony_import.import_harmony_scene(xstage)
+    ng = scene.find("Node Graph")
+    root = ET.fromstring(ng.param("graph_xml").get())
+
+    gpos = {el.get("path"): (float(el.get("x")), float(el.get("y"))) for el in root.findall("group_pos")}
+    assert gpos["Rig-G"] == (88.0, -149.0)
+
+    bds = root.findall("backdrop")
+    assert len(bds) == 1
+    assert bds[0].get("group") == "Rig-G"
+    assert bds[0].get("title") == "OLHOS"
+    assert bds[0].get("description") == "PALPEBRAS SEPARADAS"
+    assert bds[0].get("color") == "#DCAA32FF"
+    assert float(bds[0].get("x")) == -320.0
+    assert float(bds[0].get("y")) == -500.0
+    assert float(bds[0].get("w")) == 240.0
+    assert float(bds[0].get("h")) == 200.0
+
+

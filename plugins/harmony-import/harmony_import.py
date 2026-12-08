@@ -312,15 +312,29 @@ def _port_int(val, default=0):
         return default
 
 
+def _parse_xy_pair(raw):
+    parts = [p.strip() for p in (raw or "").split(",") if p.strip()]
+    if len(parts) < 2:
+        return None
+    try:
+        return float(parts[0]), float(parts[1])
+    except ValueError:
+        return None
+
+
 def _collect_network(group_el, prefix=""):
-    """Collect modules and links recursively, resolving nested <group> MULTIPORT_IN/OUT wiring."""
+    """Collect modules, links, collapsed group positions, and backdrops recursively."""
     modules = {}
     groups = {}  # group_full_name -> {"mp_in": full_name|None, "mp_out": full_name|None}
+    group_positions = {}  # group_full_name -> (x, y)
+    backdrops = []  # [{"group": str, "title": str, "description": str, "color": str, "x": float, "y": float, "w": float, "h": float}]
     raw_links = []
 
     def walk(el, pfx):
         mp_in = None
         mp_out = None
+        owner_group = pfx[:-1] if pfx.endswith("/") else pfx
+
         nodeslist = el.find("nodeslist")
         if nodeslist is not None:
             for child in xml.elements(nodeslist):
@@ -336,8 +350,40 @@ def _collect_network(group_el, prefix=""):
                 elif child.tag == "group":
                     gname = child.get("name", "Group")
                     gfull = f"{pfx}{gname}" if pfx else gname
+                    if child.get("pos"):
+                        group_positions[gfull] = _parse_module_pos(child)
                     sub_in, sub_out = walk(child, f"{gfull}/")
                     groups[gfull] = {"mp_in": sub_in, "mp_out": sub_out}
+
+        backdrops_el = el.find("backdrops")
+        if backdrops_el is not None:
+            for bd in backdrops_el.findall("backdrop"):
+                tl = _parse_xy_pair(bd.get("topLeft"))
+                br = _parse_xy_pair(bd.get("bottomRight"))
+                if not tl or not br:
+                    continue
+                x = min(tl[0], br[0])
+                y = min(tl[1], br[1])
+                w = abs(br[0] - tl[0])
+                h = abs(br[1] - tl[1])
+                if w <= 1.0 or h <= 1.0:
+                    continue
+                bg_el = bd.find("background")
+                title_el = bd.find("title")
+                desc_el = bd.find("description")
+                color = (bg_el.get("color", "").strip() if bg_el is not None else "") or "#3C4654FF"
+                title = (title_el.get("text", "").strip() if title_el is not None else "")
+                desc = (desc_el.get("text", "").strip() if desc_el is not None else "")
+                backdrops.append({
+                    "group": owner_group,
+                    "title": title,
+                    "description": desc,
+                    "color": color,
+                    "x": x,
+                    "y": y,
+                    "w": w,
+                    "h": h,
+                })
 
         linkedlist = el.find("linkedlist")
         if linkedlist is not None:
@@ -409,7 +455,7 @@ def _collect_network(group_el, prefix=""):
                     seen_links.add(key)
                     links.append(key)
 
-    return modules, links
+    return modules, links, group_positions, backdrops
 
 
 def _attr_val_and_col(parent_el, path, default=0.0):
@@ -761,7 +807,8 @@ def _parse_harmony_color(attrs_el, default_hex="#000000", default_alpha=None):
 
 
 def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
-                             find_transform_children, unit_scale_y):
+                             find_transform_children, unit_scale_y,
+                             group_positions=None, backdrops=None):
     """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
     graph_el = xml.Element("lullaby_graph", {"version": "1.0"})
     graph_node_ids = set()
@@ -1006,6 +1053,31 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
     if output_id:
         graph_el.set("output", output_id)
 
+    # 4. Preserve Harmony collapsed <group pos="x,y"> positions and <backdrop> panels.
+    if group_positions:
+        for gpath, (gx, gy) in group_positions.items():
+            xml.SubElement(graph_el, "group_pos", {
+                "path": gpath,
+                "x": f"{gx:g}",
+                "y": f"{gy:g}",
+            })
+    if backdrops:
+        for bd in backdrops:
+            attrs = {
+                "color": bd.get("color", "#3C4654FF"),
+                "x": f"{bd['x']:g}",
+                "y": f"{bd['y']:g}",
+                "w": f"{bd['w']:g}",
+                "h": f"{bd['h']:g}",
+            }
+            if bd.get("group"):
+                attrs["group"] = bd["group"]
+            if bd.get("title"):
+                attrs["title"] = bd["title"]
+            if bd.get("description"):
+                attrs["description"] = bd["description"]
+            xml.SubElement(graph_el, "backdrop", attrs)
+
     raw_bytes = xml.serialize(graph_el)
     text = raw_bytes.decode("utf-8")
     if text.startswith("<?xml"):
@@ -1111,9 +1183,12 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         else:
             report.untranslated_nodes.append(("Audio", "SOUND_COLUMN", sound_info["name"]))
 
-    # 3. Collect Node View network (<nodeslist> + <linkedlist>, resolving <group> multi-ports).
+    # 3. Collect Node View network (<nodeslist> + <linkedlist>, resolving <group> multi-ports, positions & backdrops).
     rootgroup = scene_el.find("rootgroup")
-    modules, links = _collect_network(rootgroup) if rootgroup is not None else ({}, [])
+    if rootgroup is not None:
+        modules, links, group_positions, backdrops = _collect_network(rootgroup)
+    else:
+        modules, links, group_positions, backdrops = {}, [], {}, []
 
     for mod in modules.values():
         mtype = mod["type"]
@@ -1231,6 +1306,8 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
         graph_xml = _build_lullaby_graph_xml(
             modules, links, in_edges, out_edges, layer_desc_by_id,
             _find_transform_children, unit_scale_y,
+            group_positions=group_positions,
+            backdrops=backdrops,
         )
         root_target_canvas = scene.add_node_graph("Node Graph", graph_xml).canvas
     else:

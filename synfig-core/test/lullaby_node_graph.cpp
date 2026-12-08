@@ -108,6 +108,19 @@ int test_graph_xml_roundtrip_and_cycle_detection()
 	g.links.emplace_back("Eye", 0, "CutEye", 1, "image"); // Multi-output!
 	g.links.emplace_back("CutEye", 0, "Comp", 1, "image");
 	g.links.emplace_back("Comp", 0, "Display", 0, "image");
+	g.set_group_pos("Hero-G", 88.0, -149.0);
+	{
+		LullabyGraphBackdrop bd;
+		bd.group = "Hero-G";
+		bd.title = "OLHOS";
+		bd.description = "PALPEBRAS SEPARADAS";
+		bd.color = "#DCAA32FF";
+		bd.x = -2696.0;
+		bd.y = -4907.0;
+		bd.w = 1917.0;
+		bd.h = 1297.0;
+		g.backdrops.push_back(bd);
+	}
 
 	CHECK(!g.has_cycle());
 
@@ -118,6 +131,15 @@ int test_graph_xml_roundtrip_and_cycle_detection()
 	CHECK(parsed.output_node_id == "Display");
 	CHECK(parsed.nodes.size() == 5);
 	CHECK(parsed.links.size() == 5);
+	CHECK(parsed.find_group_pos("Hero-G") != nullptr);
+	CHECK(std::fabs(parsed.find_group_pos("Hero-G")->x - 88.0) < 1e-4);
+	CHECK(std::fabs(parsed.find_group_pos("Hero-G")->y - (-149.0)) < 1e-4);
+	CHECK(parsed.backdrops.size() == 1);
+	CHECK(parsed.backdrops[0].group == "Hero-G");
+	CHECK(parsed.backdrops[0].title == "OLHOS");
+	CHECK(parsed.backdrops[0].description == "PALPEBRAS SEPARADAS");
+	CHECK(parsed.backdrops[0].color == "#DCAA32FF");
+	CHECK(std::fabs(parsed.backdrops[0].w - 1917.0) < 1e-4);
 	CHECK(parsed.find_node("Eye")->read_line_art == false);
 	CHECK(parsed.find_node("Eye")->read_overlay == true);
 	CHECK(parsed.find_node("CutEye")->inverted == true);

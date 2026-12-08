@@ -48,10 +48,39 @@ struct NodeViewItem
 	int member_count;            //!< For group boxes
 
 	NodeViewItem():
-		x(0.0), y(0.0), width(156.0), height(48.0),
+		x(0.0), y(0.0), width(112.0), height(22.0),
 		enabled(true), is_group_box(false), is_port_bar(false), is_output(false),
 		has_transform_in(false), has_transform_out(false),
 		image_in_count(0), has_image_out(false), member_count(0)
+	{ }
+};
+
+struct NodeViewBackdrop
+{
+	synfig::String title;
+	synfig::String description;
+	synfig::String color;
+	synfig::Real x;
+	synfig::Real y;
+	synfig::Real width;
+	synfig::Real height;
+
+	NodeViewBackdrop():
+		color("#3C4654FF"), x(0.0), y(0.0), width(0.0), height(0.0)
+	{ }
+};
+
+struct NodeSearchHit
+{
+	synfig::String id;
+	synfig::String label;
+	synfig::String type;
+	synfig::String group;
+	synfig::Real x;
+	synfig::Real y;
+
+	NodeSearchHit():
+		x(0.0), y(0.0)
 	{ }
 };
 
@@ -73,6 +102,7 @@ struct NodeViewWire
 struct NodeViewScene
 {
 	synfig::String current_group;
+	std::vector<NodeViewBackdrop> backdrops;
 	std::vector<NodeViewItem> items;
 	std::vector<NodeViewWire> wires;
 
@@ -186,9 +216,10 @@ public:
 	bool ungroup(const synfig::String& group_path);
 	bool auto_layout_current_group();
 
-	// Studio selection sync helpers
+	// Studio selection sync & search helpers
 	synfig::Layer::Handle find_layer_for_node(const synfig::String& node_id) const;
 	std::vector<synfig::String> available_child_layers() const;
+	std::vector<NodeSearchHit> search_nodes(const synfig::String& query) const;
 };
 
 } // namespace synfigapp
