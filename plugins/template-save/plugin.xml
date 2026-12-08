@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>Save as Template…</name>
+  <name lang="pt_BR">Salvar como template…</name>
+  <exec selected_layers="optional">template_save.py</exec>
+</plugin>

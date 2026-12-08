@@ -2,7 +2,6 @@
 """Insert a template scene (.sif/.sifz/.sfg) with renamed exports and fresh bone GUIDs."""
 import copy
 from dataclasses import dataclass
-import os
 from pathlib import Path
 import sys
 import uuid
@@ -13,14 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from lullaby_sif import PluginError, Ref, Scene, run_plugin, tr  # noqa: E402
 from lullaby_sif import xml  # noqa: E402
 from lullaby_sif.dialogs import Choice, File, Text, ask  # noqa: E402
+from lullaby_sif.templates import default_templates_dir, rebase_filenames, reference_id  # noqa: E402
 
 _SCENE_EXTS = (".sif", ".sifz", ".sfg")
-_SKIP_ATTRS = frozenset({
-    "id", "guid", "type", "name", "desc", "version", "active", "time", "before", "after",
-    "value", "loop", "exclude_from_rendering", "static", "width", "height", "xres", "yres",
-    "view-box", "antialias", "fps", "begin-time", "end-time", "bgcolor", "tension", "bias",
-    "continuity", "temporal-tension", "pos",
-})
 
 
 @dataclass(frozen=True)
@@ -39,26 +33,6 @@ def list_templates(folder):
         return []
     found = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in _SCENE_EXTS]
     return sorted(found, key=lambda p: p.as_posix().lower())
-
-
-def default_templates_dir(scene_path=None, env=None):
-    """Find the studio templates folder from env, scene neighborhood, or user config."""
-    env = os.environ if env is None else env
-    configured = env.get("LULLABY_TEMPLATES_DIR", "").strip()
-    if configured:
-        return Path(configured)
-    if scene_path:
-        base = Path(scene_path).resolve().parent
-        for candidate in (base / "templates", base.parent / "templates", base.parent / "assets/characters"):
-            if candidate.is_dir():
-                return candidate
-    home = Path(env.get("HOME") or Path.home())
-    if sys.platform == "win32" and env.get("APPDATA"):
-        return Path(env["APPDATA"]) / "Lullaby/templates"
-    if sys.platform == "darwin":
-        return home / "Library/Application Support/Lullaby/templates"
-    xdg = Path(env.get("XDG_CONFIG_HOME") or home / ".config")
-    return xdg / "lullaby/templates"
 
 
 def _unique_layer_name(scene, base):
@@ -103,15 +77,12 @@ def _ensure_defs_section(scene):
     return defs
 
 
-def _rewrite_ref_value(value, id_map):
-    if not value or "#" in value:
+def _rewrite_ref_value(attr, value, id_map):
+    head = reference_id(attr, value)
+    if head not in id_map:
         return value
-    stripped = value[1:] if value.startswith(":") else value
-    head, sep, tail = stripped.partition(":")
-    if head in id_map:
-        new_id = id_map[head]
-        return f":{new_id}:{tail}" if sep else f":{new_id}"
-    return value
+    _, sep, tail = value.lstrip(":").partition(":")
+    return f":{id_map[head]}{sep}{tail}"
 
 
 def _rewrite_element_tree(element, id_map, guid_map, template_dir, scene_dir):
@@ -129,26 +100,12 @@ def _rewrite_element_tree(element, id_map, guid_map, template_dir, scene_dir):
 
         # Rewrite exported Library references in `use` and converter link attributes.
         for attr, val in list(node.attrib.items()):
-            if attr in _SKIP_ATTRS:
-                continue
-            updated = _rewrite_ref_value(val, id_map)
+            updated = _rewrite_ref_value(attr, val, id_map)
             if updated != val:
                 node.set(attr, updated)
 
-        # Rebase relative filenames (import images, sound layers) from template_dir to scene_dir.
-        if node.tag == "param" and node.get("name") == "filename":
-            str_el = node.find("string")
-            if str_el is not None and str_el.text and template_dir is not None:
-                raw_path = str_el.text.strip()
-                if raw_path and not raw_path.startswith("#") and not Path(raw_path).is_absolute():
-                    resolved = (template_dir / raw_path).resolve()
-                    if scene_dir is not None:
-                        try:
-                            str_el.text = Path(os.path.relpath(resolved, scene_dir)).as_posix()
-                        except ValueError:
-                            str_el.text = resolved.as_posix()
-                    else:
-                        str_el.text = resolved.as_posix()
+    if template_dir is not None:
+        rebase_filenames(element, template_dir, scene_dir)
 
 
 def insert_template(scene, template_path, instance_name=None):
@@ -246,7 +203,7 @@ def insert_template(scene, template_path, instance_name=None):
         _rewrite_element_tree(el, id_map, guid_map, template_dir, scene_dir)
         el.tail = "\n"
 
-    if len(cloned_layers) == 1 and cloned_layers[0].get("type") == "group":
+    if len(cloned_layers) == 1 and cloned_layers[0].get("type") in ("group", "lullaby_node_graph"):
         cloned_layers[0].set("desc", group_name)
         scene.element.append(cloned_layers[0])
     else:
