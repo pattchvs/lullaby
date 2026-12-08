@@ -246,6 +246,8 @@ public:
 	//! The Node Graph layer that holds `layer`, or null.
 	static synfig::Layer::Handle find_graph_layer_of(const synfig::Layer::Handle& layer);
 	//! The drawing of a Node Graph that is, or holds, `layer`, or null.
+	//! From the space around a layer to the stage, at the current time.
+	static synfig::Matrix get_parent_matrix(const synfig::Layer::Handle& layer);
 	static synfig::Layer::Handle find_drawing_of(const synfig::Layer::Handle& layer);
 
 	//! Points of the rest curve in scene space. Empty when `deformer` is not a curve deformer of a Node Graph.

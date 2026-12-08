@@ -129,6 +129,7 @@ src/gui/states/state_brush.h
 src/gui/states/state_circle.cpp
 src/gui/states/state_circle.h
 src/gui/states/state_cut.cpp
+src/gui/states/state_pivot.cpp
 src/gui/states/state_deformer.cpp
 src/gui/states/state_deformer.h
 src/gui/states/state_draw.cpp

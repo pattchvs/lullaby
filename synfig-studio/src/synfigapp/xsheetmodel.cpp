@@ -51,6 +51,7 @@
 #include "artlayers.h"
 #include "canvasinterface.h"
 #include "instance.h"
+#include "pivots.h"
 #include "localization.h"
 
 #endif
@@ -719,6 +720,11 @@ XsheetModel::duplicate_drawing(int col_index, int frame)
 	copy->set_description(name);
 	copy->set_canvas(canvas);
 	if (canvas_interface_->layer_add_action(copy)) {
+		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
+		if (pivots.count(source)) {
+			pivots[name] = pivots[source];
+			Pivots::set_drawing_pivots(*canvas_interface_, column_layer, pivots, Pivots::get_use(column_layer));
+		}
 		refresh();
 		for (int i = 0; i < column_count(); ++i)
 			if (columns_[i].layer == column_layer && set_cell(i, frame, name))
@@ -780,6 +786,12 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 		action->set_param("param", column.exposure_param);
 		action->set_param("new_value", ValueBase(new_name));
 		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+	}
+	Pivots::Map pivots = Pivots::get_drawing_pivots(column.layer);
+	if (ok && pivots.count(name)) {
+		pivots[new_name] = pivots[name];
+		pivots.erase(name);
+		ok = Pivots::set_drawing_pivots(*canvas_interface_, column.layer, pivots, Pivots::get_use(column.layer));
 	}
 	if (!ok) {
 		group.cancel();

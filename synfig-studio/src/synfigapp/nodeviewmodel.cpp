@@ -1727,6 +1727,12 @@ NodeViewModel::find_deformers(const Layer::Handle& graph_layer, const String& ty
 	return result;
 }
 
+Matrix
+NodeViewModel::get_parent_matrix(const Layer::Handle& layer)
+{
+	return scene_matrix(layer);
+}
+
 Layer::Handle
 NodeViewModel::find_drawing_of(const Layer::Handle& layer)
 {

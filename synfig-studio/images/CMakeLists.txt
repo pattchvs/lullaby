@@ -228,6 +228,7 @@ set(ICONS
 	tool_draw_icon
 	tool_eraser_icon
 	tool_eyedrop_icon
+	tool_pivot_icon
 	tool_fill_icon
 	tool_gradient_icon
 	tool_mirror_icon
