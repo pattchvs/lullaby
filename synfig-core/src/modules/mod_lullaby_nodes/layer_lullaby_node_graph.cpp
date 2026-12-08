@@ -1120,8 +1120,12 @@ struct GraphEvalContext
 			// Harmony Auto-Patch: every drawing gives its Color Art without its own Line Art.
 			// Placed over the drawings, each patch hides the lines of the others at the joints.
 			// Patches keep the depth of their drawing, so a limb never jumps over its neighbours.
+			// A patch is color: asking for the Overlay, the Line Art or the Underlay does not bring it.
+			const bool is_color = filter != ART_OVERLAY && filter != ART_LINE_ART && filter != ART_UNDERLAY;
 			const auto in_links = graph.incoming_links(node_id, "image");
 			for (const auto& l : in_links) {
+				if (!is_color)
+					break;
 				auto sub = eval_image(l.from, ART_PATCH);
 				result.insert(result.end(), sub.begin(), sub.end());
 			}

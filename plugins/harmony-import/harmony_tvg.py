@@ -180,6 +180,57 @@ def _add_advanced_outline(canvas, name, color_value, points, base_width, loop=Fa
 # Native pure-Python OTVGfull (.tvg) binary decoder
 # ---------------------------------------------------------------------------
 
+def _chunk_body(data, tag_pos):
+    """Where the contents of the chunk with its 4-byte tag at `tag_pos` start and end.
+
+    The size is a 32-bit number. Since Harmony 25, a byte (1 or 3) comes first and says that the
+    size has 8 or 16 bits. In the older format that byte and the next three are the size itself,
+    so `_Compact` payloads are marked when the file is opened.
+    """
+    pos = tag_pos + 4
+    if not isinstance(data, _Compact):
+        start, size = pos + 4, struct.unpack_from("<I", data, pos)[0]
+    elif data[pos] == 1:
+        start, size = pos + 2, data[pos + 1]
+    elif data[pos] == 3:
+        start, size = pos + 3, struct.unpack_from("<H", data, pos + 1)[0]
+    else:
+        # Not seen yet: the next size would be 32 bits.
+        start, size = pos + 5, struct.unpack_from("<I", data, pos + 1)[0]
+    if start + size > len(data):
+        raise ValueError("broken chunk")
+    return start, start + size
+
+
+class _Compact(bytes):
+    """Bytes of a drawing saved by Harmony 25 or newer. Slices keep the mark."""
+
+    def __getitem__(self, key):
+        value = super().__getitem__(key)
+        return _Compact(value) if isinstance(key, slice) else value
+
+
+def _parse_indexed_sections(data, pos):
+    """Sections of a drawing saved by Harmony 25 or newer: an index, then 64-bit sizes."""
+    count = struct.unpack_from("<I", data, pos + 8)[0]
+    pos += 12 + 12 * count  # the index is not needed, the sections follow one another
+    if data[pos:pos + 4] != b"UNCO":
+        return None
+    end = pos + 12 + struct.unpack_from("<Q", data, pos + 4)[0]
+    if end > len(data):
+        return None
+    pos += 12
+    sections = {}
+    while pos + 16 <= end:
+        tag, mode, size = struct.unpack_from("<4s4sQ", data, pos)
+        payload = data[pos + 16:pos + 16 + size]
+        if mode == b"ZLIB":
+            payload = zlib.decompress(payload[8:])
+        sections[tag] = _Compact(payload)
+        pos += 16 + size
+    return sections
+
+
 def _parse_otvg_sections(data):
     """Parse an OTVGfull binary buffer into {4-byte section tag: raw bytes}."""
     if not data.startswith(b"OTVGfull"):
@@ -191,6 +242,8 @@ def _parse_otvg_sections(data):
     if data[pos:pos + 4] != b"UNCO":
         return None
     body_len = struct.unpack_from("<I", data, pos + 4)[0]
+    if body_len == 0 and data[pos + 8:pos + 12] == b"TTOC":
+        return _parse_indexed_sections(data, pos + 8)
     body = data[pos + 8:pos + 8 + body_len]
     sections = {}
     p = 0
@@ -221,12 +274,14 @@ def _parse_otvg_tpal(payload):
         idx = payload.find(b"TCSC", q)
         if idx < 0 or idx + 12 > len(payload):
             break
-        r, g, b, a = payload[idx + 8:idx + 12]
-        cid_idx = payload.find(b"TCID", idx + 12)
+        start, _end = _chunk_body(payload, idx)
+        r, g, b, a = payload[start:start + 4]
+        cid_idx = payload.find(b"TCID", start + 4)
         if cid_idx < 0 or cid_idx + 12 > len(payload):
             break
-        nchars = struct.unpack_from("<I", payload, cid_idx + 8)[0]
-        name_start = cid_idx + 12
+        start, _end = _chunk_body(payload, cid_idx)
+        nchars = struct.unpack_from("<I", payload, start)[0]
+        name_start = start + 4
         name_end = name_start + 2 * nchars
         if name_end + 8 > len(payload):
             break
@@ -475,8 +530,8 @@ def _parse_thickness(data, profiles):
     """
     if data[:4] != b"tGTB" or len(data) < 8:
         return None
-    size = struct.unpack_from("<I", data, 4)[0]
-    body = data[8:8 + size]
+    start, end = _chunk_body(data, 0)
+    body = data[start:end]
     if len(body) < 29:
         return None
     profile_id = struct.unpack_from("<i", body, 1)[0]
@@ -529,10 +584,10 @@ def _parse_otvg_art_layer(payload):
     """
     tgrv = None
     tgrv_idx = payload.find(b"TGRV")
-    if tgrv_idx >= 0 and tgrv_idx + 16 <= len(payload):
-        tgrv_sz = struct.unpack_from("<I", payload, tgrv_idx + 4)[0]
-        if tgrv_sz >= 8:
-            val = struct.unpack_from("<d", payload, tgrv_idx + 8)[0]
+    if tgrv_idx >= 0:
+        start, end = _chunk_body(payload, tgrv_idx)
+        if end - start >= 8:
+            val = struct.unpack_from("<d", payload, start)[0]
             if 1e-6 < val < 100.0:
                 tgrv = val
 
@@ -544,9 +599,8 @@ def _parse_otvg_art_layer(payload):
         idx = payload.find(b"TGLY", q)
         if idx < 0 or idx + 8 > len(payload):
             break
-        sz = struct.unpack_from("<I", payload, idx + 4)[0]
-        gdata = payload[idx + 8:idx + 8 + sz]
-        q = idx + 8 + sz
+        start, q = _chunk_body(payload, idx)
+        gdata = payload[start:q]
         if len(gdata) < 6:
             continue
         _gtype, gcount = struct.unpack_from("<HI", gdata, 0)
@@ -555,13 +609,12 @@ def _parse_otvg_art_layer(payload):
         for _ in range(gcount):
             if r + 8 > len(gdata) or gdata[r:r + 4] != b"TGVS":
                 break
-            vsz = struct.unpack_from("<I", gdata, r + 4)[0]
-            vdata = gdata[r + 8:r + 8 + vsz]
-            r += 8 + vsz
+            start, r = _chunk_body(gdata, r)
+            vdata = gdata[start:r]
             if len(vdata) < 8 or vdata[:4] != b"TGSD":
                 continue
-            sdsz = struct.unpack_from("<I", vdata, 4)[0]
-            sd = vdata[8:8 + sdsz]
+            start, sd_end = _chunk_body(vdata, 0)
+            sd = vdata[start:sd_end]
             if not sd:
                 continue
             flags = sd[0]
@@ -588,9 +641,8 @@ def _parse_otvg_art_layer(payload):
                 elif kind == 1:
                     if off + 11 > len(sd) or sd[off + 3:off + 7] != b"TGCO":
                         break
-                    cosz = struct.unpack_from("<I", sd, off + 7)[0]
-                    co = sd[off + 11:off + 11 + cosz]
-                    off += 11 + cosz
+                    start, off = _chunk_body(sd, off + 3)
+                    co = sd[start:off]
                     if len(co) >= 57:
                         cid_int = struct.unpack_from("<Q", co, 49)[0]
                         cid = f"{cid_int:016x}"
@@ -601,14 +653,14 @@ def _parse_otvg_art_layer(payload):
                 else:
                     break
 
-            rest = vdata[8 + sdsz:]
+            rest = vdata[sd_end:]
             segments = []
             after_path = b""
             if rest:
                 if rest[0] == 1 and len(rest) >= 9 and rest[1:5] == b"TGBP":
-                    bpsz = struct.unpack_from("<I", rest, 5)[0]
-                    segments = _parse_tgbp_segments(rest[9:9 + bpsz])
-                    after_path = rest[9 + bpsz:]
+                    start, end = _chunk_body(rest, 1)
+                    segments = _parse_tgbp_segments(rest[start:end])
+                    after_path = rest[end:]
                     objs.append(("TGBP", segments))
                 elif rest[0] == 0 and len(rest) >= 5:
                     ref_idx = struct.unpack_from("<I", rest, 1)[0]
@@ -708,7 +760,7 @@ def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height
     """
     data = Path(tvg_path).read_bytes()
     sections = _parse_otvg_sections(data)
-    if sections is None:
+    if not sections:
         return 0, "not a supported OTVGfull .tvg file"
 
     embedded_tpal = _parse_otvg_tpal(sections.get(b"TPAL", b""))
