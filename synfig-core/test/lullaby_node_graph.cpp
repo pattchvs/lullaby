@@ -715,6 +715,23 @@ int test_auto_patch_keeps_each_drawing_depth()
 	g.links = { {"Arm", 0, "Patch", 0, "image"}, {"Patch", 0, "Overlay", 0, "image"}, {"Overlay", 0, "Display", 0, "image"} };
 	ng->set_param("graph_xml", ValueBase(g.to_xml()));
 	CHECK(render_canvas_to_surface(root, 160, 90)[45][100].get_a() < 0.1f);
+
+	// After a bitmap Composite there is one patch: a hand painted in the Line Art stays over the arm.
+	add_drawing("Skin", 0.0, 0.01, Color(0.0f, 0.0f, 1.0f, 1.0f), 0.8);
+	LullabyGraphNode joined; joined.id = joined.name = "Joined"; joined.type = "composite"; joined.mode = "bitmap";
+	g.nodes.push_back(joined);
+	g.links = {
+		{"Arm", 0, "Joined", 0, "image"},
+		{"Skin", 0, "Joined", 1, "image"},
+		{"Joined", 0, "Comp", 0, "image"},
+		{"Joined", 0, "Patch", 0, "image"},
+		{"Patch", 0, "Comp", 1, "image"},
+		{"Comp", 0, "Display", 0, "image"},
+	};
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	const Surface hand = render_canvas_to_surface(root, 160, 90);
+	CHECK(hand[45][92].get_b() > 0.9f && hand[45][92].get_g() < 0.1f);
+	CHECK(hand[45][100].get_g() > 0.9f);
 	return 0;
 }
 

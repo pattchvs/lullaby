@@ -1250,6 +1250,16 @@ struct GraphEvalContext
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "composite" && node->mode == "bitmap" && filter == ART_PATCH) {
+			// A bitmap Composite makes one picture that still has its art layers, so it has a single patch:
+			// all the Color Art without all the Line Art. A hand painted in the Line Art is not
+			// covered by the patch of the arm behind it.
+			std::vector<CompositeItem> color = eval_image(node_id, ART_COLOR_ART);
+			if (!color.empty()) {
+				result.push_back(color.front());
+				if (rendering::Task::Handle line = flatten_items(eval_image(node_id, ART_LINE_ART)))
+					result.front().task = blend_pair(result.front().task, line, Color::BLEND_ALPHA_OVER, 1.0);
+			}
 		} else if (node->type == "composite") {
 			const auto in_links = graph.incoming_links(node_id, "image");
 			std::vector<CompositeItem> collected;
