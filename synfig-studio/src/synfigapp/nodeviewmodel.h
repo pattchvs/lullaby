@@ -122,6 +122,12 @@ public:
 	//! Create a new `lullaby_node_graph` layer with a starter Composite -> Display network.
 	synfig::Layer::Handle create_node_graph_layer(const synfig::String& description = "Node Graph");
 
+	//! Convert the current canvas's classic layer stack into a Node View graph preserving visual output (T4.5).
+	synfig::Layer::Handle convert_stack_to_node_graph(const synfig::String& description = "Node Graph");
+
+	//! Flatten the active `lullaby_node_graph` layer back into classic stack layers on its parent canvas (T4.5).
+	bool flatten_node_graph_to_stack();
+
 	//! Reload `graph_` from the active layer's `graph_xml` parameter.
 	bool reload();
 
