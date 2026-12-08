@@ -38,6 +38,7 @@ set(MODS_ENABLED
     mod_lullaby_nodes
     mod_lullaby_particles
     mod_lullaby_raster
+    mod_lullaby_textured_outline
     mod_noise
     mod_openexr
     mod_particle

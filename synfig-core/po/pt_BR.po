@@ -5560,3 +5560,99 @@ msgstr "Raio Padrão"
 
 msgid "Fallback particle disc radius when no child artwork layers are present"
 msgstr "Raio padrão do disco da partícula quando não há camadas de arte filhas"
+
+msgid "Textured Outline (Lullaby)"
+msgstr "Contorno Texturizado (Lullaby)"
+
+msgid "Stroke color"
+msgstr "Cor do traço"
+
+msgid "Origin offset of the spline"
+msgstr "Deslocamento de origem da spline"
+
+msgid "Spline path of the textured outline"
+msgstr "Caminho spline do contorno texturizado"
+
+msgid "Base stroke width in canvas units"
+msgstr "Largura base do traço em unidades do canvas"
+
+msgid "Brush Preset"
+msgstr "Predefinição de Pincel"
+
+msgid "Built-in textured brush tip style or custom tip image"
+msgstr "Estilo de ponta de pincel texturizado integrado ou imagem de ponta personalizada"
+
+msgid "Pencil"
+msgstr "Lápis"
+
+msgid "Chalk"
+msgstr "Giz"
+
+msgid "Dry Brush"
+msgstr "Pincel Seco"
+
+msgid "Charcoal"
+msgstr "Carvão"
+
+msgid "Soft Round"
+msgstr "Redondo Suave"
+
+msgid "Custom Tip Image"
+msgstr "Imagem de Ponta Personalizada"
+
+msgid "Optional PNG/grayscale brush tip image used when Brush Preset is Custom Tip Image"
+msgstr "Imagem PNG/tons de cinza opcional da ponta do pincel usada quando a Predefinição de Pincel for Imagem de Ponta Personalizada"
+
+msgid "Stamp Spacing"
+msgstr "Espaçamento dos Carimbos"
+
+msgid "Distance between consecutive brush stamps as a fraction of local width"
+msgstr "Distância entre carimbos consecutivos do pincel como fração da largura local"
+
+msgid "Scatter"
+msgstr "Dispersão"
+
+msgid "Random perpendicular offset of each stamp as a fraction of width"
+msgstr "Deslocamento perpendicular aleatório de cada carimbo como fração da largura"
+
+msgid "Size Jitter"
+msgstr "Variação de Tamanho"
+
+msgid "Random per-stamp size variation (0..0.8)"
+msgstr "Variação aleatória de tamanho por carimbo (0..0,8)"
+
+msgid "Angle Jitter"
+msgstr "Variação de Ângulo"
+
+msgid "Random per-stamp angular variation"
+msgstr "Variação angular aleatória por carimbo"
+
+msgid "Opacity Jitter"
+msgstr "Variação de Opacidade"
+
+msgid "Random per-stamp opacity variation (0..0.9)"
+msgstr "Variação aleatória de opacidade por carimbo (0..0,9)"
+
+msgid "Texture Grain"
+msgstr "Granulação da Textura"
+
+msgid "Strength of paper/bristle texture grain (0..1)"
+msgstr "Intensidade da textura de papel/cerdas (0..1)"
+
+msgid "Tip Hardness"
+msgstr "Dureza da Ponta"
+
+msgid "Edge hardness of the procedural brush tip (0.05..1)"
+msgstr "Dureza da borda da ponta procedural do pincel (0,05..1)"
+
+msgid "Follow Tangent"
+msgstr "Seguir Tangente"
+
+msgid "Align brush tip rotation along the curve direction"
+msgstr "Alinha a rotação da ponta do pincel à direção da curva"
+
+msgid "Texture Seed"
+msgstr "Semente da Textura"
+
+msgid "Fixed deterministic seed so stroke texture never flickers across frames"
+msgstr "Semente determinística fixa para que a textura do traço nunca tremule entre quadros"
