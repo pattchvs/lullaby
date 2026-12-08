@@ -47,7 +47,7 @@ O plano completo com as 37 tarefas e critérios de aceite está em [docs/PLAN.md
 | Fase | Escopo | Status |
 | --- | --- | --- |
 | **Fase 0 · Base** | Build/CI nos 3 sistemas, rebrand, benchmark, `lullaby_sif`, Git LFS e render farm | ✅ Concluída |
-| **Fase 1 · Plugins** | Paletas, lip sync, câmera multiplano, Xsheet CSV, controles, breakdown, constraint, importação `.xstage`, templates e sprite sheet | 🔄 Em andamento |
+| **Fase 1 · Plugins** | Paletas, lip sync, câmera multiplano, Xsheet CSV, controles, breakdown, constraint, importação `.xstage`, templates (salvar e inserir) e sprite sheet | 🔄 Em andamento |
 | **Fase 2 · Core e UI** | Desempenho da área de trabalho, IK, painel Xsheet, Python embutido ao vivo, onion skin avançado/Shift & Trace e grafo de valores | ⬜ Planejada |
 | **Fase 3 · Motor avançado** | Animação raster, câmera nativa, Curve Deformer, partículas determinísticas, linha texturizada e estudo de GPU | ⬜ Planejada |
 | **Fase 4 · Node View** | Node View completa no estilo Harmony Premium (grafo de compositing no Cobra, Pegs, Composites, Cutters, efeitos e importação `.xstage`) | ⬜ Planejada |
