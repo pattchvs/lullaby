@@ -47,6 +47,7 @@
 
 #include <synfigapp/main.h>
 #include <synfigapp/actions/layerpaint.h>
+#include <synfigapp/xsheetmodel.h>
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
@@ -1387,6 +1388,12 @@ StateBrush_Context::event_mouse_down_handler(const Smach::event& x)
 	layer = find_or_create_layer();
 	if (!layer)
 		return Smach::RESULT_OK;
+	if (layer->is_animated_raster()) {
+		synfigapp::XsheetModel::prepare_raster_frame_for_paint(
+			get_canvas_interface(),
+			layer,
+			get_canvas_view()->get_time() );
+	}
 	tl = layer->get_param("tl").get(Point());
 	br = layer->get_param("br").get(Point());
 	layer->set_active(false);
@@ -1396,7 +1403,10 @@ StateBrush_Context::event_mouse_down_handler(const Smach::event& x)
 	action->set_param("layer", Layer::Handle(layer));
 
 	int undo_mode = synfigapp::Main::settings().get_value("pref.brush_undo_mode", 1);
-	action->stroke.set_undo_mode(static_cast<synfigapp::Action::LayerPaint::PaintStroke::UndoMode>(undo_mode));
+	if (layer->is_animated_raster())
+		action->stroke.set_undo_mode(synfigapp::Action::LayerPaint::PaintStroke::SURFACE_SAVING);
+	else
+		action->stroke.set_undo_mode(static_cast<synfigapp::Action::LayerPaint::PaintStroke::UndoMode>(undo_mode));
 
 	transform_stack.clear();
 	if (!build_transform_stack(canvas_view->get_canvas(), layer, canvas_view, transform_stack)) {

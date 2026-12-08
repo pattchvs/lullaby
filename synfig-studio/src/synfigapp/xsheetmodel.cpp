@@ -39,6 +39,7 @@
 #include <sstream>
 #include <unordered_map>
 
+#include <synfig/layers/layer_bitmap.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/renddesc.h>
 #include <synfig/valuenodes/valuenode_animated.h>
@@ -66,17 +67,19 @@ String trim_ws(const String& s)
 	return s.substr(start, end - start + 1);
 }
 
-struct CollectedSwitch
+struct CollectedColumn
 {
 	std::vector<String> path;
-	etl::handle<Layer_Switch> layer;
+	Layer::Handle layer;
+	String exposure_param;
+	bool is_raster_anim;
 };
 
-void collect_switches(
+void collect_columns(
 	const Canvas::ConstHandle& canvas,
 	const std::vector<String>& prefix,
 	std::set<const Canvas*>& visited,
-	std::vector<CollectedSwitch>& out)
+	std::vector<CollectedColumn>& out)
 {
 	if (!canvas || !visited.insert(canvas.get()).second)
 		return;
@@ -90,13 +93,17 @@ void collect_switches(
 		path.push_back(layer->get_description());
 
 		if (auto sw = etl::handle<Layer_Switch>::cast_dynamic(layer)) {
-			out.push_back({path, sw});
+			out.push_back({path, Layer::Handle(sw), "layer_name", false});
+		} else if (auto bmp = Layer_Bitmap::Handle::cast_dynamic(layer)) {
+			if (bmp->is_animated_raster()) {
+				out.push_back({path, Layer::Handle(bmp), "drawing", true});
+			}
 		}
 
 		if (auto pc = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
 			Canvas::ConstHandle sub = pc->get_sub_canvas();
 			if (sub)
-				collect_switches(sub, path, visited, out);
+				collect_columns(sub, path, visited, out);
 		}
 	}
 }
@@ -112,9 +119,17 @@ String join_path(const std::vector<String>& parts)
 	return res;
 }
 
-std::vector<String> collect_child_drawings(const etl::handle<Layer_Switch>& sw)
+std::vector<String> collect_column_drawings(const Layer::Handle& layer, bool is_raster_anim)
 {
 	std::vector<String> names;
+	if (!layer)
+		return names;
+	if (is_raster_anim) {
+		if (auto bmp = Layer_Bitmap::Handle::cast_dynamic(layer))
+			return bmp->list_cel_names();
+		return names;
+	}
+	auto sw = etl::handle<Layer_Switch>::cast_dynamic(layer);
 	if (!sw)
 		return names;
 	Canvas::ConstHandle sub = sw->get_sub_canvas();
@@ -131,29 +146,29 @@ std::vector<String> collect_child_drawings(const etl::handle<Layer_Switch>& sw)
 	return names;
 }
 
-ValueNode_Animated::Handle get_animated_layer_name(const etl::handle<Layer_Switch>& sw)
+ValueNode_Animated::Handle get_animated_param(const Layer::Handle& layer, const String& param_name)
 {
-	if (!sw)
+	if (!layer)
 		return ValueNode_Animated::Handle();
-	const auto& dyn = sw->dynamic_param_list();
-	auto it = dyn.find("layer_name");
+	const auto& dyn = layer->dynamic_param_list();
+	auto it = dyn.find(param_name);
 	if (it == dyn.end() || !it->second)
 		return ValueNode_Animated::Handle();
 	return ValueNode_Animated::Handle::cast_dynamic(it->second);
 }
 
-String eval_layer_name_at(const etl::handle<Layer_Switch>& sw, const Time& t)
+String eval_param_at(const Layer::Handle& layer, const String& param_name, const Time& t)
 {
-	if (!sw)
+	if (!layer)
 		return String();
-	const auto& dyn = sw->dynamic_param_list();
-	auto it = dyn.find("layer_name");
+	const auto& dyn = layer->dynamic_param_list();
+	auto it = dyn.find(param_name);
 	if (it != dyn.end() && it->second) {
 		ValueBase v = (*it->second)(t);
 		if (v.get_type() == type_string)
 			return v.get(String());
 	}
-	ValueBase v = sw->get_param("layer_name");
+	ValueBase v = layer->get_param(param_name);
 	if (v.get_type() == type_string)
 		return v.get(String());
 	return String();
@@ -274,11 +289,11 @@ XsheetModel::refresh()
 	first_frame_ = frame_of_time(rd.get_time_start());
 	last_frame_ = std::max(first_frame_, frame_of_time(rd.get_time_end()));
 
-	std::vector<CollectedSwitch> entries;
+	std::vector<CollectedColumn> entries;
 	std::set<const Canvas*> visited;
-	collect_switches(canvas, {}, visited, entries);
+	collect_columns(canvas, {}, visited, entries);
 
-	// Match T1.4 switch_columns() naming: unique short name, else full path, else Switch_N,
+	// Match T1.4 switch_columns() naming: unique short name, else full path, else Switch_N/Raster_N,
 	// with #2/#3 suffix if still colliding.
 	std::unordered_map<String, int> short_counts;
 	for (const auto& e : entries)
@@ -293,7 +308,7 @@ XsheetModel::refresh()
 			? short_name
 			: full_path;
 		if (base.empty())
-			base = "Switch_" + std::to_string(columns_.size() + 1);
+			base = (e.is_raster_anim ? "Raster_" : "Switch_") + std::to_string(columns_.size() + 1);
 		const int count = ++seen_names[base];
 		const String final_name = (count == 1) ? base : (base + "#" + std::to_string(count));
 
@@ -301,11 +316,13 @@ XsheetModel::refresh()
 		col.name = final_name;
 		col.path = full_path;
 		col.layer = e.layer;
-		col.available_drawings = collect_child_drawings(e.layer);
+		col.exposure_param = e.exposure_param;
+		col.is_raster_anim = e.is_raster_anim;
+		col.available_drawings = collect_column_drawings(e.layer, e.is_raster_anim);
 		columns_.push_back(std::move(col));
 
 		// Expand last_frame_ if existing waypoints go beyond scene end.
-		if (auto anim = get_animated_layer_name(e.layer)) {
+		if (auto anim = get_animated_param(e.layer, e.exposure_param)) {
 			for (const auto& wp : anim->waypoint_list()) {
 				last_frame_ = std::max(last_frame_, frame_of_time(wp.get_time()));
 			}
@@ -320,14 +337,14 @@ XsheetModel::cell_at(int col_index, int frame) const
 	if (col_index < 0 || col_index >= static_cast<int>(columns_.size()))
 		return cell;
 
-	const etl::handle<Layer_Switch>& sw = columns_[col_index].layer;
-	if (!sw)
+	const XsheetColumn& col = columns_[col_index];
+	if (!col.layer)
 		return cell;
 
-	if (auto anim = get_animated_layer_name(sw)) {
+	if (auto anim = get_animated_param(col.layer, col.exposure_param)) {
 		const auto& wps = anim->waypoint_list();
 		if (wps.empty()) {
-			cell.drawing = eval_layer_name_at(sw, time_of_frame(frame));
+			cell.drawing = eval_param_at(col.layer, col.exposure_param, time_of_frame(frame));
 			cell.is_key = (frame == first_frame_);
 			return cell;
 		}
@@ -361,7 +378,7 @@ XsheetModel::cell_at(int col_index, int frame) const
 		return cell;
 	}
 
-	cell.drawing = eval_layer_name_at(sw, time_of_frame(frame));
+	cell.drawing = eval_param_at(col.layer, col.exposure_param, time_of_frame(frame));
 	cell.is_key = (frame == first_frame_);
 	return cell;
 }
@@ -381,12 +398,12 @@ XsheetModel::normalize_drawing_input(int col_index, const String& raw) const
 }
 
 ValueNode_Animated::Handle
-XsheetModel::ensure_animated_layer_name(const etl::handle<Layer_Switch>& sw, int seed_frame)
+XsheetModel::ensure_animated_param(const Layer::Handle& layer, const String& param_name, int seed_frame)
 {
-	if (!sw || !canvas_interface_)
+	if (!layer || !canvas_interface_)
 		return ValueNode_Animated::Handle();
 
-	if (auto existing = get_animated_layer_name(sw))
+	if (auto existing = get_animated_param(layer, param_name))
 		return existing;
 
 	auto instance = canvas_interface_->get_instance();
@@ -394,7 +411,7 @@ XsheetModel::ensure_animated_layer_name(const etl::handle<Layer_Switch>& sw, int
 	if (!instance || !canvas)
 		return ValueNode_Animated::Handle();
 
-	const String initial_val = eval_layer_name_at(sw, time_of_frame(seed_frame));
+	const String initial_val = eval_param_at(layer, param_name, time_of_frame(seed_frame));
 	ValueNode_Animated::Handle anim = ValueNode_Animated::create(type_string);
 	if (!anim)
 		return ValueNode_Animated::Handle();
@@ -410,8 +427,8 @@ XsheetModel::ensure_animated_layer_name(const etl::handle<Layer_Switch>& sw, int
 
 	action->set_param("canvas", canvas);
 	action->set_param("canvas_interface", canvas_interface_);
-	action->set_param("layer", Layer::Handle(sw));
-	action->set_param("param", String("layer_name"));
+	action->set_param("layer", layer);
+	action->set_param("param", param_name);
 	action->set_param("value_node", ValueNode::Handle(anim));
 	if (!action->is_ready() || !instance->perform_action(action))
 		return ValueNode_Animated::Handle();
@@ -502,15 +519,15 @@ XsheetModel::remove_waypoint_at_frame(
 }
 
 void
-XsheetModel::notify_switch_changed(const etl::handle<Layer_Switch>& sw)
+XsheetModel::notify_column_changed(const Layer::Handle& layer, const String& param_name)
 {
-	if (!canvas_interface_ || !sw)
+	if (!canvas_interface_ || !layer)
 		return;
 	// Re-apply current scene time so the canvas immediately renders the updated drawing.
 	Canvas::Handle canvas = canvas_interface_->get_canvas();
 	if (canvas)
 		canvas->set_time(canvas_interface_->get_time());
-	canvas_interface_->signal_layer_param_changed()(Layer::Handle(sw), "layer_name");
+	canvas_interface_->signal_layer_param_changed()(layer, param_name);
 	canvas_interface_->signal_dirty_preview()();
 }
 
@@ -523,14 +540,14 @@ XsheetModel::set_cell(int col_index, int frame, const String& raw_drawing)
 	if (!instance)
 		return false;
 
-	const etl::handle<Layer_Switch> sw = columns_[col_index].layer;
-	if (!sw)
+	const XsheetColumn& col = columns_[col_index];
+	if (!col.layer)
 		return false;
 
 	const String drawing = normalize_drawing_input(col_index, raw_drawing);
 	Action::PassiveGrouper group(instance.get(), _("Set Xsheet Exposure"));
 
-	ValueNode_Animated::Handle anim = ensure_animated_layer_name(sw, first_frame_);
+	ValueNode_Animated::Handle anim = ensure_animated_param(col.layer, col.exposure_param, first_frame_);
 	if (!anim) {
 		group.cancel();
 		return false;
@@ -542,7 +559,7 @@ XsheetModel::set_cell(int col_index, int frame, const String& raw_drawing)
 
 	if (frame > last_frame_)
 		last_frame_ = frame;
-	notify_switch_changed(sw);
+	notify_column_changed(col.layer, col.exposure_param);
 	return true;
 }
 
@@ -572,16 +589,16 @@ XsheetModel::clear_block(int col0, int col1, int frame0, int frame1)
 	bool any_changed = false;
 
 	for (int c = col0; c <= col1; ++c) {
-		const etl::handle<Layer_Switch> sw = columns_[c].layer;
-		if (!sw)
+		const XsheetColumn& col = columns_[c];
+		if (!col.layer)
 			continue;
-		auto anim = get_animated_layer_name(sw);
+		auto anim = get_animated_param(col.layer, col.exposure_param);
 		if (!anim) {
-			// Static switch: if the user clears the first frame, convert to animated blank.
+			// Static layer: if the user clears the first frame, convert to animated blank.
 			if (frame0 <= first_frame_ && frame1 >= first_frame_) {
-				anim = ensure_animated_layer_name(sw, first_frame_);
+				anim = ensure_animated_param(col.layer, col.exposure_param, first_frame_);
 				if (anim && set_waypoint_at_frame(anim, first_frame_, String())) {
-					notify_switch_changed(sw);
+					notify_column_changed(col.layer, col.exposure_param);
 					any_changed = true;
 				}
 			}
@@ -607,7 +624,7 @@ XsheetModel::clear_block(int col0, int col1, int frame0, int frame1)
 				return false;
 			}
 		}
-		notify_switch_changed(sw);
+		notify_column_changed(col.layer, col.exposure_param);
 		any_changed = true;
 	}
 
@@ -627,8 +644,8 @@ XsheetModel::extend_hold(int col_index, int from_frame, int to_frame)
 	if (!instance)
 		return false;
 
-	const etl::handle<Layer_Switch> sw = columns_[col_index].layer;
-	if (!sw)
+	const XsheetColumn& col = columns_[col_index];
+	if (!col.layer)
 		return false;
 
 	const XsheetCell start_cell = cell_at(col_index, from_frame);
@@ -637,7 +654,7 @@ XsheetModel::extend_hold(int col_index, int from_frame, int to_frame)
 
 	Action::PassiveGrouper group(instance.get(), _("Extend Xsheet Hold"));
 
-	ValueNode_Animated::Handle anim = ensure_animated_layer_name(sw, first_frame_);
+	ValueNode_Animated::Handle anim = ensure_animated_param(col.layer, col.exposure_param, first_frame_);
 	if (!anim) {
 		group.cancel();
 		return false;
@@ -677,7 +694,7 @@ XsheetModel::extend_hold(int col_index, int from_frame, int to_frame)
 
 	if (to_frame > last_frame_)
 		last_frame_ = to_frame;
-	notify_switch_changed(sw);
+	notify_column_changed(col.layer, col.exposure_param);
 	return true;
 }
 
@@ -700,15 +717,15 @@ XsheetModel::fill_block(int col0, int col1, int frame0, int frame1, const String
 	Action::PassiveGrouper group(instance.get(), _("Fill Xsheet Exposure"));
 
 	for (int c = col0; c <= col1; ++c) {
-		const etl::handle<Layer_Switch> sw = columns_[c].layer;
-		if (!sw)
+		const XsheetColumn& col = columns_[c];
+		if (!col.layer)
 			continue;
 
 		const String drawing = normalize_drawing_input(c, raw_drawing);
 		const bool has_after = (frame1 < last_frame_);
 		const XsheetCell after_cell = has_after ? cell_at(c, frame1 + 1) : XsheetCell();
 
-		ValueNode_Animated::Handle anim = ensure_animated_layer_name(sw, first_frame_);
+		ValueNode_Animated::Handle anim = ensure_animated_param(col.layer, col.exposure_param, first_frame_);
 		if (!anim) {
 			group.cancel();
 			return false;
@@ -740,7 +757,7 @@ XsheetModel::fill_block(int col0, int col1, int frame0, int frame1, const String
 				return false;
 			}
 		}
-		notify_switch_changed(sw);
+		notify_column_changed(col.layer, col.exposure_param);
 	}
 
 	if (frame1 > last_frame_)
@@ -804,14 +821,14 @@ XsheetModel::paste_block(int dest_col, int dest_frame, const XsheetClipboard& cl
 
 	for (int c = 0; c < max_cols; ++c) {
 		const int col_idx = dest_col + c;
-		const etl::handle<Layer_Switch> sw = columns_[col_idx].layer;
-		if (!sw)
+		const XsheetColumn& col = columns_[col_idx];
+		if (!col.layer)
 			continue;
 
 		const bool has_after = (end_frame < last_frame_);
 		const XsheetCell after_cell = has_after ? cell_at(col_idx, end_frame + 1) : XsheetCell();
 
-		ValueNode_Animated::Handle anim = ensure_animated_layer_name(sw, first_frame_);
+		ValueNode_Animated::Handle anim = ensure_animated_param(col.layer, col.exposure_param, first_frame_);
 		if (!anim) {
 			group.cancel();
 			return false;
@@ -853,10 +870,70 @@ XsheetModel::paste_block(int dest_col, int dest_frame, const XsheetClipboard& cl
 			}
 		}
 
-		notify_switch_changed(sw);
+		notify_column_changed(col.layer, col.exposure_param);
 	}
 
 	if (end_frame > last_frame_)
 		last_frame_ = end_frame;
 	return true;
+}
+
+String
+XsheetModel::prepare_raster_frame_for_paint(
+	const etl::loose_handle<CanvasInterface>& canvas_interface,
+	const Layer_Bitmap::Handle& layer,
+	const Time& time)
+{
+	if (!canvas_interface || !layer || !layer->is_animated_raster())
+		return String();
+
+	Canvas::Handle canvas = canvas_interface->get_canvas();
+	if (!canvas)
+		return String();
+
+	XsheetModel model(canvas_interface);
+	model.refresh();
+
+	int col_index = -1;
+	for (int i = 0; i < model.column_count(); ++i) {
+		if (model.columns()[i].layer == Layer::Handle(layer)) {
+			col_index = i;
+			break;
+		}
+	}
+
+	const int frame = model.frame_of_time(time);
+	const int w = std::max(1, canvas->rend_desc().get_w());
+	const int h = std::max(1, canvas->rend_desc().get_h());
+
+	// Check if there is already an explicit key with a non-empty cel at this frame
+	if (col_index >= 0) {
+		const XsheetCell cell = model.cell_at(col_index, frame);
+		if (cell.is_key && !cell.drawing.empty()) {
+			layer->ensure_cel_surface(cell.drawing, w, h);
+			return cell.drawing;
+		}
+	}
+
+	// Blank frame or holding an earlier cel -> allocate a fresh blank cel at this frame!
+	const String new_cel = layer->allocate_next_cel_name();
+	if (!layer->ensure_cel_surface(new_cel, w, h))
+		return String();
+
+	if (col_index >= 0) {
+		// If painting on a frame > first_frame with no waypoints yet, seed first_frame as blank
+		// so earlier frames remain empty instead of showing the new drawing retroactively.
+		const bool had_anim = bool(get_animated_param(Layer::Handle(layer), "drawing"));
+		if (!had_anim && frame > model.first_frame()) {
+			// Reset static param to blank before connecting animated ValueNode
+			layer->set_param("drawing", ValueBase(String()));
+			model.set_cell(col_index, model.first_frame(), String());
+		}
+		model.set_cell(col_index, frame, new_cel);
+	}
+
+	// Ensure canvas time matches the painted frame and active surface points to new_cel
+	canvas->set_time(time);
+	layer->ensure_cel_surface(new_cel, w, h);
+	return new_cel;
 }

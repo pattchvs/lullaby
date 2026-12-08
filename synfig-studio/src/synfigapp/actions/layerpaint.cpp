@@ -518,6 +518,9 @@ Action::LayerPaint::perform()
 		throw Error(Error::TYPE_UNABLE, "");
 	}
 
+	if (stroke.get_layer() && stroke.get_layer()->is_animated_raster()) {
+		stroke.get_layer()->commit_active_surface_to_cel();
+	}
 	if (get_canvas_interface()) {
 		get_canvas_interface()->signal_layer_param_changed()(stroke.get_layer(), "rendering_surface");
 	}
@@ -531,6 +534,9 @@ Action::LayerPaint::undo()
 {
 	if (applied) {
 		stroke.undo();
+		if (stroke.get_layer() && stroke.get_layer()->is_animated_raster()) {
+			stroke.get_layer()->commit_active_surface_to_cel();
+		}
 		if (get_canvas_interface()) {
 			get_canvas_interface()->signal_layer_param_changed()(stroke.get_layer(), "rendering_surface");
 		}
