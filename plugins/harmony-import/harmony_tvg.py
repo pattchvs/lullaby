@@ -466,12 +466,66 @@ def _segments_to_bline_points(segments, scale, closed=False):
     return pts
 
 
+def _parse_thickness(data, profiles):
+    """Read the tGTB chunk after a stroke path: `[(position_0_1, radius), ...]`, or None.
+
+    A profile gives the left and right radius along a whole pencil line. The pieces of that line
+    share it: each one has the id of the profile and the part (start, end) that it covers.
+    `profiles` keeps the ones already read in this art layer.
+    """
+    if data[:4] != b"tGTB" or len(data) < 8:
+        return None
+    size = struct.unpack_from("<I", data, 4)[0]
+    body = data[8:8 + size]
+    if len(body) < 29:
+        return None
+    profile_id = struct.unpack_from("<i", body, 1)[0]
+    if body[0] == 1:
+        count = struct.unpack_from("<I", body, 7)[0]
+        if count < 2 or 11 + 44 * count > len(body):
+            return None
+        # Each key: position, then radius, handle before and handle after for left and for right.
+        profiles[profile_id] = [struct.unpack_from("<11f", body, 11 + 44 * k) for k in range(count)]
+    keys = profiles.get(profile_id)
+    if not keys:
+        return None
+    start, end = struct.unpack_from("<f", body, len(body) - 24)[0], struct.unpack_from("<f", body, len(body) - 12)[0]
+    if not (math.isfinite(start) and math.isfinite(end)) or abs(end - start) < 1e-6:
+        return None
+
+    def radius(position):
+        if position < 0.0 or position > 1.0:
+            position %= 1.0  # a closed line may start before its first point
+        for left, right in zip(keys, keys[1:]):
+            if position <= right[0]:
+                break
+        span = right[0] - left[0]
+        t = min(1.0, max(0.0, (position - left[0]) / span)) if span > 1e-9 else 1.0
+        total = 0.0
+        for side in (1, 6):
+            # A handle without length leaves the curve at the key itself.
+            v0, v3 = left[side], right[side]
+            v1 = left[side + 4] if left[side + 3] > 1e-6 else v0
+            v2 = right[side + 2] if right[side + 1] > 1e-6 else v3
+            total += v0 * (1 - t) ** 3 + 3 * v1 * t * (1 - t) ** 2 + 3 * v2 * t * t * (1 - t) + v3 * t ** 3
+        return max(0.0, total / 2.0)
+
+    steps = 8
+    samples = [(k / steps, radius(start + (end - start) * k / steps)) for k in range(steps + 1)]
+    values = [value for _, value in samples]
+    if not all(math.isfinite(value) and value < 1e4 for value in values):
+        return None
+    if max(values) - min(values) < 1e-3 * max(values):
+        return [samples[0], samples[-1]]
+    return samples
+
+
 def _parse_otvg_art_layer(payload):
     """Parse one Harmony art layer (tUAA/tCAA/tLAA/tOAA) into (groups, tgrv_or_None).
 
     Each group is a list of stroke records:
       {"flags": int, "pencil": (thickness, cid) | None, "left_cid": str | None,
-       "right_cid": str | None, "segments": list}
+       "right_cid": str | None, "segments": list, "radii": [(position, radius), ...] | None}
     """
     tgrv = None
     tgrv_idx = payload.find(b"TGRV")
@@ -484,6 +538,7 @@ def _parse_otvg_art_layer(payload):
 
     objs = [None]  # Unified 1-based serial table shared by TGCO and TGBP across the art layer.
     groups = []
+    profiles = {}
     q = 0
     while True:
         idx = payload.find(b"TGLY", q)
@@ -548,16 +603,20 @@ def _parse_otvg_art_layer(payload):
 
             rest = vdata[8 + sdsz:]
             segments = []
+            after_path = b""
             if rest:
                 if rest[0] == 1 and len(rest) >= 9 and rest[1:5] == b"TGBP":
                     bpsz = struct.unpack_from("<I", rest, 5)[0]
                     segments = _parse_tgbp_segments(rest[9:9 + bpsz])
+                    after_path = rest[9 + bpsz:]
                     objs.append(("TGBP", segments))
                 elif rest[0] == 0 and len(rest) >= 5:
                     ref_idx = struct.unpack_from("<I", rest, 1)[0]
+                    after_path = rest[5:]
                     if 0 < ref_idx < len(objs) and objs[ref_idx][0] == "TGBP":
                         segments = objs[ref_idx][1]
 
+            radii = _parse_thickness(after_path, profiles) if pencil else None
             if segments:
                 strokes.append({
                     "flags": flags,
@@ -565,6 +624,7 @@ def _parse_otvg_art_layer(payload):
                     "left_cid": side_cids[0],
                     "right_cid": side_cids[1],
                     "segments": segments,
+                    "radii": radii,
                 })
         if strokes:
             groups.append(strokes)
@@ -706,17 +766,21 @@ def decode_otvg_native(tvg_path, canvas, palette_result, view_box, canvas_height
                 if st["pencil"] is None:
                     continue
                 p_idx += 1
-                thick_px, scid = st["pencil"]
+                radius, scid = st["pencil"]
                 segs = st["segments"]
                 is_closed = len(segs) >= 2 and _dist2(segs[0][0], segs[-1][3]) <= 0.25
                 pts = _segments_to_bline_points(segs, tvg_scale, closed=is_closed)
                 if len(pts) < 2:
                     continue
                 color_val = _resolve_tvg_color(scid, palette_result, embedded_tpal)
-                width = max(1e-4, float(thick_px) * px_scale)
+                # Harmony keeps the radius of the line, in the units of the drawing.
+                radii = st["radii"] or [(0.0, radius), (1.0, radius)]
+                widest = max(value for _, value in radii)
+                width = max(1e-4, 2.0 * widest * tvg_scale)
+                profile = [(pos, value / widest if widest > 0.0 else 1.0) for pos, value in radii]
                 if _add_advanced_outline(
                     target_canvas, f"{art_label}_{g_idx}_Pencil_{p_idx}", color_val, pts, width,
-                    loop=is_closed, width_points=[(0.0, 1.0), (1.0, 1.0)]
+                    loop=is_closed, width_points=profile
                 ):
                     art_created += 1
 

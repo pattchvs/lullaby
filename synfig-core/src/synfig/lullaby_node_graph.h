@@ -38,7 +38,7 @@ namespace synfig {
 struct LullabyGraphNode
 {
 	String id;             //!< Unique node identifier (e.g. "Combinho-G/Composite_37")
-	String type;           //!< "peg", "drawing", "composite", "cutter", "art_layer", "auto_patch", "display", "effect", "group"
+	String type;           //!< "peg", "deformer", "drawing", "composite", "cutter", "art_layer", "auto_patch", "display", "effect", "group"
 	String name;           //!< Display label in Node View
 	String layer;          //!< Referenced layer description inside Layer_LullabyNodeGraph::sub_canvas (for peg/drawing)
 	String group;          //!< Parent group path in Node View (empty for root)
