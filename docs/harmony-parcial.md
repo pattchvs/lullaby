@@ -1,0 +1,874 @@
+# O que o Lullaby tem em parte
+
+Checklist da fase 8 do [plano](PLAN.md): as 779 funções do Harmony que o Lullaby tem só em parte, em 30 tarefas e na ordem de execução. O texto de cada linha diz como a função estava em 2026-12-08.
+
+Marque uma linha só depois de testar a função no programa. Muitas notas vieram da leitura do código e da documentação: comece cada tarefa conferindo as linhas dela.
+
+## 1. T7.1 · Borracha e cortador vetoriais (3)
+
+- [ ] **Eraser tool:** Brush Tool com Eraser marcado apaga só em camada bitmap; em vetor não corta formas
+- [ ] **Trim Extra Lines / Align Handles After Trim:** Auto Loop e Auto Extend da Draw tool fecham e estendem traços; sem aparar sobras
+- [ ] **Remove Art Inside Selection:** Selecionar e apagar camadas ou pontos; sem corte em todos os desenhos
+
+## 2. T7.2 · Painel de troca de desenhos (8)
+
+- [ ] **Animate lip-sync in Timeline, Library or Drawing Substitutions:** Pelo Xsheet e pelo plugin; sem as telas de Library e Drawing Substitutions
+- [ ] **Animate Lip-Sync manually (Timeline, Library, Drawing Substitutions):** Xsheet e Switch Group (T2.3); sem Substitutions view
+- [ ] **Drawing Substitutions view:** Editar a célula na Xsheet ou o menu da Switch Group; sem painel de miniaturas
+- [ ] **Layer Selection mode:** Menu do parâmetro da Switch Group; sem painel próprio
+- [ ] **Seleção do desenho exposto no quadro atual:** Switch Group com Active Layer Name editável no Params e células do Xsheet (T2.3); sem painel de miniaturas
+- [ ] **Parameters column drag to swap:** Parâmetro Layer Name no painel Params; sem arrastar para ciclar
+- [ ] **Previous / Next Drawing (substituição):** Editar a célula na Xsheet (T2.3); sem atalho de próximo e anterior
+- [ ] **Drawing Substitution: Create Key Exposure:** Troca de desenho por waypoint de Active Layer Name na Xsheet (T1.4, T2.3); sem a regra
+
+## 3. T7.3 · Pivô por desenho (4)
+
+- [ ] **Pivot tool:** Origem da camada e do grupo editável por alça; sem ferramenta própria de pivô
+- [ ] **Drawing Pivot properties (Set Pivot for Symbol on All Frames, Reset Pivot, Copy Pivot to Parent):** Origem da camada editável; sem pivô por desenho da exposição
+- [ ] **Set multiple permanent pivots:** Dá para selecionar várias alças no Synfig; sem comando dedicado
+- [ ] **Permanent pivot reposition (Advanced Animation tools):** Offset do grupo e origem no Params; sem recálculo da animação existente
+
+## 4. T8.1 · Xsheet e exposições (56)
+
+- [ ] **Optimize Drawings (Unused Drawings tab):** Plugin Limpar cena (T1.9) remove imagens importadas e valores sem uso, depois de mostrar a lista
+- [ ] **Create Drawing:** Nó Drawing nasce com uma exposição (T5.1); sem criar desenho numa célula da Xsheet
+- [ ] **Create Empty Drawing:** Pintar em quadro vazio da camada raster cria o desenho (T3.1)
+- [ ] **New empty drawing (Alt+Shift+R):** Drawing nasce com uma exposição (T5.1); atalho para novo desenho vazio não confirmado
+- [ ] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
+- [ ] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
+- [ ] **Column Properties dialog:** Renomear nó ou camada vale; não há pastas de elementos
+- [ ] **Select Colour dialog (cor de camada e de coluna):** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
+- [ ] **Sequence Fill dialog:** Xsheet preenche bloco com um desenho e estende hold (T2.3); sem sequência numerada por incremento
+- [ ] **Fill Selection dialog:** Xsheet preenche bloco com um desenho (T2.3); sem diálogo nem chave extra depois
+- [ ] **Fill Empty Cells:** Xsheet faz hold e fill de bloco (T2.3); sem comando que preenche só as vazias
+- [ ] **Hold Exposure (3, 4, 5 células):** Xsheet estende hold por arraste ou atalho (T2.3)
+- [ ] **Increase / Decrease Exposure:** Painel Xsheet estende o hold (T2.3), pelo teclado com + ou arrastando
+- [ ] **Clear Exposure / Clear Exposure and Pull:** Xsheet apaga célula com Delete (T2.3); sem a variante que puxa as seguintes
+- [ ] **Fill Selection, Sequence Fill, Fill Cells Randomly:** Só preenchimento de bloco com um desenho (T2.3), ver os diálogos
+- [ ] **Cut / Copy cells from Xsheet:** Copiar e colar blocos no painel Xsheet (T2.3)
+- [ ] **Change Track Colour / Default Track Colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
+- [ ] **Collapse / Expand / Collapse All / Expand All:** Árvore de camadas e grupos do Synfig expande e recolhe; sem comandos em massa
+- [ ] **Gestural Drag Mode:** Painel Xsheet arrasta para estender hold (T2.3); sem mover célula entre colunas
+- [ ] **Delete Columns:** Apagar o Switch Group; sem apagar pastas de elementos
+- [ ] **Fill range with same drawing, sequence, cycle or random:** Estender hold e colar blocos na Xsheet; sem sequência nem aleatório
+- [ ] **Increase and Decrease Exposure:** Estender hold na Xsheet preservando o que vem depois; sem puxar ao diminuir
+- [ ] **Delete Selected Drawings:** Apagar a camada filha da Switch Group; desfaz com Ctrl+Z
+- [ ] **Move cells by dragging (copy, insert):** Copiar e colar blocos na Xsheet; sem arrastar para mover nem inserir
+- [ ] **Rippling and overwriting exposure in Timeline:** Hold arrastável preserva o que vem depois; sem escolher sobrescrever
+- [ ] **Clone layers and columns (drawings only):** Duplicar camada; desenhos ligados entre cópias não confirmado
+- [ ] **Duplicate Drawings:** Duplicar a camada filha da Switch Group; sem keyframe junto
+- [ ] **Extend Exposure of Previous Drawing preference:** Na camada raster o quadro anterior fica em hold (T3.1); sem opção geral
+- [ ] **Insert Blank Cell:** Exposição em branco na Xsheet; sem inserir empurrando as seguintes
+- [ ] **Print Xsheet:** Exportar CSV da Xsheet (T1.4) e imprimir em outro programa
+- [ ] **Show/Hide Thumbnails (e opacidade da camada na Timeline):** Miniaturas no painel Camadas e parâmetro de opacidade; sem miniaturas por exposição na timeline
+- [ ] **Drawing Exposure (blocos de exposição por desenho):** Painel Xsheet mostra exposições em células (T2.3); sem blocos na timeline gráfica
+- [ ] **Column Header (menu de botão direito, caminho da pasta de desenhos):** Cabeçalho com nome do Switch Group; sem menu de coluna completo
+- [ ] **Increase/Decrease Exposure e Overwrite/Insert Modes:** Estender hold por teclado (T2.3); sem modo Insert
+- [ ] **Key Exposures: Add Key Exposure:** Cada waypoint constante do Switch já delimita a troca; sem comando para marcar o mesmo desenho (não confirmado)
+- [ ] **Remove Key Exposure:** Apagar o waypoint do Switch no Xsheet ou na linha do tempo
+- [ ] **Extend Exposure:** Xsheet estende pela alça no canto da célula; sem janela com número de quadros
+- [ ] **Swap multiple drawings at once:** Xsheet edita blocos de células; sem as duas regras de substituição do Harmony
+- [ ] **Rename Drawing / Rename Drawing with Prefix:** Renomear camadas filhas do Switch; sem prefixo em lote
+- [ ] **Keyframe with drawing duplication:** Duplicar o desenho no Switch e criar waypoint de exposição na Xsheet; sem comando único
+- [ ] **Extend Exposure for Scene Duration:** Drawing nasce com uma exposição; não preenche a duração toda automaticamente
+- [ ] **Add Synced Drawing Layer / Convert to Synced Drawing Layer:** Clone de nó (T6.1) divide desenhos e exposições; sem camada sincronizada com pai escolhido
+- [ ] **Add Columns from the Xsheet:** Menu "New Drawing" da Xsheet cria um Drawing (T5.2); sem diálogo de tipos de coluna
+- [ ] **Sync layers (Add Synced Drawing Layer):** Dá para ligar o parâmetro Active Layer Name de dois Switch Groups; não há comando nem ícone de ligação
+- [ ] **Sync two or multiple layers:** Só com ligação manual dos parâmetros
+- [ ] **Unsync layer:** Desligar o link do parâmetro (Disconnect)
+- [ ] **Navigate drawings, layers and frames (F, G, H, J, comma, period):** Quadro anterior e próximo funcionam, e setas navegam na Xsheet; falta desenho anterior e próximo
+- [ ] **Advanced column types (Timing, 3D Path, 3D Rotation, Bezier, Ease, Expression, Annotation):** Valores exportados e conversores do Synfig fazem papel parecido; sem colunas na Xsheet
+- [ ] **Xsheet column display options (empty cells, row units, held exposure style):** Xsheet do Lullaby mostra linha de hold como no Harmony (T2.3); sem opções de exibição
+- [ ] **Column Editor (Advanced Element Mode):** Params mostra os parâmetros do Switch Group; sem editor de coluna
+- [ ] **Advanced Add Column dialog (Create New / Reuse Existing Folder / Use Existing Element):** Clone do Node View reusa desenhos (T6.1); sem diálogo e sem pastas de elemento
+- [ ] **Xsheet column filtering (drawing, sound, annotation, 3D path, function):** Painel Xsheet (T2.3) lista Switch Groups; sem filtros por tipo
+- [ ] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado
+- [ ] **Extend Exposure of Previous Drawing:** Camada raster (T3.1) mantém o quadro anterior em hold até o próximo
+- [ ] **Xsheet zoom levels:** Painel Xsheet (T2.3); não confirmado
+- [ ] **Gestural Drag default:** Xsheet arrasta para estender o hold (T2.3)
+
+## 5. T8.2 · Timeline, keyframes e curvas (62)
+
+- [ ] **Set Ease Type (Slow, Medium, Fast ease-in, ease-out e ease-in/out):** Waypoints têm interpolação ease e clamped; sem presets lento, médio e rápido em um clique
+- [ ] **Retime / Retime Transformation node:** Camada Time Offset do Synfig faz o deslocamento; sem nó Retime na Node View
+- [ ] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
+- [ ] **Timeline Scene Marker dialog:** Keyframes do Synfig têm nome e descrição; sem duração nem cor
+- [ ] **Send to Function View:** Painéis de curvas e de valores (T2.6) mostram o parâmetro selecionado
+- [ ] **Insert or remove frames at any point:** Keyframes com deslocamento de tempo; sem inserir quadros em branco em todas as camadas
+- [ ] **Scene Markers (name, colour, length, note):** Keyframes com nome e descrição; sem cor nem duração
+- [ ] **Mark Current Frame:** Adicionar keyframe no quadro atual
+- [ ] **Delete Scene Markers:** Remover keyframe
+- [ ] **Add Frames (start, end, before, after selection):** Keyframes com deslocamento de tempo; sem diálogo que insere quadros em todas as camadas
+- [ ] **Remove Selected Frames:** Remover keyframe e deslocar tempo; sem remover quadros de todas as camadas
+- [ ] **Edit Scene Marker:** Keyframe tem tempo e descrição; sem cor nem duração
+- [ ] **Move Scene Markers by dragging:** Arrastar keyframes na régua de tempo
+- [ ] **Scene Marker view and Marker List:** Painel Keyframes lista os keyframes; sem busca nem cor
+- [ ] **Set Ease Type presets (slow, medium, fast ease-in/out):** Existe interpolação Ease In/Out, sem os níveis de porcentagem prontos
+- [ ] **Set Ease for Multiple Parameters:** Waypoints selecionados trocam de interpolação juntos; sem diálogo Bezier com filtros
+- [ ] **Ease handles on function curves:** Painel de curvas com tangentes dos waypoints; sem alças de ease em vários parâmetros juntos
+- [ ] **Animate Mode (Off, Current Frame, Onion Skin Range):** Há modo de animação liga/desliga que grava waypoints; sem modo de faixa do onion skin
+- [ ] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
+- [ ] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
+- [ ] **Separate Position (X, Y, Z independentes):** Em Synfig a posição é um vetor; dá para separar X e Y com o conversor Compose
+- [ ] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
+- [ ] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
+- [ ] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
+- [ ] **Create Function Step On dialog:** Waypoints em interpolação Constant dão o passo; sem comando que aplica em várias funções
+- [ ] **Set Ease on Keyframes dialog:** Waypoints têm TCB e ease; sem diálogo que ajusta a proporção em lote
+- [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
+- [ ] **Centre on Selection (O):** Tecla F enquadra a seleção no Node View (T4.3); na Timeline não
+- [ ] **Animate Off mode (offset the whole animation):** Animation Mode desligado edita o valor estático; não desloca todos os waypoints
+- [ ] **Select Next / Previous Keyframe, Select Left / Right Handle:** Painel de grafo de valores e curvas (T2.6 e dock_curves); atalhos de seleção não confirmados
+- [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
+- [ ] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** Curvas por parâmetro no painel de curvas; sem filtro por tipo de movimento
+- [ ] **Hold Value Editor (stepped velocity):** Conversor Step do Synfig e Bake de valor; sem editor de início, fim e passo
+- [ ] **Set Ease for Multiple Parameters:** Selecionar waypoints e trocar o tipo na Timetrack; sem valor numérico comum
+- [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
+- [ ] **Coordinates and Control Points view:** Diálogo de waypoint do Synfig edita tensão, continuidade, viés e tensão temporal; sem painel fixo
+- [ ] **Default Continuity, Bias and Tension preferences:** Interpolação padrão de waypoint nas preferências; sem os três valores padrão
+- [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
+- [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro
+- [ ] **Create 3D Path / Create Bezier / Create Ease function:** Animar o parâmetro cria waypoints com interpolação à escolha (TCB, Linear, Ease, Constant, Clamped)
+- [ ] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** Painel Library lista valores exportados; sem filtro por tipo de função
+- [ ] **Ease function:** Waypoint Ease In/Out do Synfig; sem roda de ease
+- [ ] **Bezier function:** Painel Graphs mostra as curvas dos parâmetros animados
+- [ ] **Interpolation display (black = motion, red = stop-motion):** Timetrack mostra o tipo do waypoint por forma e cor
+- [ ] **Constant Z:** Waypoint Constant no Z Depth ordena as peças; sem opção automática
+- [ ] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** Alças de tangente do waypoint no painel Graphs; sem os três modos de continuidade das alças
+- [ ] **Adjust Ease curve velocity (ease-in and ease-out frames):** Ease In/Out do waypoint e tangentes no Graphs; sem medir em quadros
+- [ ] **Animate mode: Animate Off:** Animation Mode desligado muda o valor estático; não desloca todos os waypoints juntos
+- [ ] **Function editor and Function view:** Painel Graphs mostra e edita as curvas; Value Graph (T2.6) mostra o grafo de conversores, não a curva
+- [ ] **Create Steps On (stepped values for multiple parameters):** Conversor Step e waypoints Constant; sem comando para vários parâmetros
+- [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
+- [ ] **Display velocity curve (Position:Velocity):** Painel Graphs mostra curva do valor; sem curva de velocidade
+- [ ] **Enable Constant Z in Function view:** Waypoint Constant no Z Depth
+- [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
+- [ ] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** Painel Curves do Synfig e painel de grafo de valores (T2.6); filtros por tipo de função e curva de velocidade não confirmados
+- [ ] **Linear Motion (ponto da trajetória):** Interpolação do waypoint (linear, TCB, clamped); sem edição da curva da trajetória como no Harmony
+- [ ] **Stop-Motion Keyframe:** Waypoints em interpolação Constant; sem comando que converte keyframes selecionados de uma vez
+- [ ] **Motion Keyframe:** Waypoints com interpolação linear, TCB ou clamped do Synfig; sem tipo de keyframe separado
+- [ ] **Set Keyframe at Frame One on First Transform:** Keyframe lock do Synfig trava o quadro anterior e o seguinte
+- [ ] **Function Editor: show grid and constant Z:** Painel Value Graph (T2.6); sem Z constante
+- [ ] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Painel de camadas mostra tudo; onda do som tem painel próprio; sem filtros
+- [ ] **Show End of Scene Marker:** Fim do tempo nas Propriedades do canvas; sem marcador na timeline. Não confirmado
+
+## 6. T8.3 · Transformar, selecionar e fazer breakdown (41)
+
+- [ ] **Select: rotate, scale (Shift keeps proportion), skew:** Alças de grupo giram, escalam e deformam; Scale Tool e Rotate Tool agem nos pontos selecionados; sem alça de inclinação nos pontos
+- [ ] **Select: lasso and marquee modes:** Seleção por retângulo; sem laço
+- [ ] **Select artwork in several layers (selected, all visible, synced):** Ctrl e Shift selecionam várias camadas e seus pontos; sem modo de camadas visíveis ou sincronizadas
+- [ ] **Reposition All Drawings tool:** Mover ou transformar o Drawing ou o Peg desloca todas as exposições; não altera os pontos dos desenhos
+- [ ] **Reposition All Drawings on synced layers:** Os Pegs do nó Drawing levam vários desenhos juntos; sem sincronia de camadas
+- [ ] **Breakdown Assistant view and toolbar:** Breakdown como plugin (T1.6) e versão ao vivo com controle deslizante (T2.4); sem painel ou barra fixos
+- [ ] **Percentage buttons (-125 to 125):** O diálogo aceita qualquer porcentagem; sem botões prontos
+- [ ] **Selection modes (Timeline, Node, Auto):** Usa as camadas selecionadas; sem modos Node e Auto (não confirmado)
+- [ ] **Transform tool:** Transform, Rotate e Scale do Synfig mexem nas peças e ossos; falta seleção múltipla com pivô temporário
+- [ ] **Skew tool:** O grupo tem parâmetro de inclinação, mas não há ferramenta própria
+- [ ] **Peg Selection Mode:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
+- [ ] **Flip Horizontal / Flip Vertical:** Espelhar um membro com Ctrl+M no Node View (T6.1) ou escala negativa no Peg; sem botão de flip
+- [ ] **Nudge on Z-axis (Alt + setas):** Parâmetro Z Depth da camada é animável; não há atalho de empurrão
+- [ ] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
+- [ ] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Plugin Breakdown (T1.6) aceita qualquer porcentagem num diálogo; sem botões prontos nem nudge
+- [ ] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Plugin Breakdown (T1.6) age nas camadas selecionadas ou no grupo indicado e aceita valores fora de 0 a 100%; sem slider ao vivo (T2.4 ainda não o portou)
+- [ ] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
+- [ ] **Lock All / Unlock All / Lock All Others:** Cadeado por camada; sem comando em massa
+- [ ] **Peg selection mode of Transform tool:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
+- [ ] **Nudge layer on Z axis (Alt+Up/Down):** Parâmetro z_depth e ordem de camadas; atalho não confirmado
+- [ ] **Lasso / Marquee / Easy Drag / Snap and Align:** Transform tem seleção por retângulo e snap; Easy Drag não confirmado
+- [ ] **Break down extra views into existing layers:** Camada Switch guarda várias vistas; o corte vem à mão, sem o comando de cortar para camada
+- [ ] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Plugin Breakdown (T1.6) em diálogo; painel ao vivo depende da API da T2.4
+- [ ] **Translate tool (Advanced Animation):** Transform tool move em X e Y; sem Z
+- [ ] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Ferramentas Rotate e Scale separadas do Synfig; Transform tool completa
+- [ ] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
+- [ ] **Mixed Manipulation Mode:** Vários Pegs e desenhos se movem juntos (T6.3). Faltam os controles de deformação na mesma seleção
+- [ ] **Control Selection Mode (lasso on deformation controls):** Ferramenta Lasso e seleção por caixa na tela; laço para controles de deformador não confirmado
+- [ ] **BBox Selection Style:** Caixa de seleção (bounding box) do Synfig mostrada nos ducks; sem alternar o destaque
+- [ ] **Set Layer Opacity in Timeline (T):** Amount no painel Params; sem campo na Timeline
+- [ ] **Peg Selection Mode button (Tool Properties):** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
+- [ ] **Lock layer:** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
+- [ ] **Enable / Disable All layers:** Caixa de visibilidade por camada; sem botão para todas
+- [ ] **Nudge:** Não confirmado
+- [ ] **Flip Horizontal / Vertical:** Escala negativa e espelhar membro na Node View (Ctrl+M, T6.1)
+- [ ] **Paste Drawing Object in Place:** Camadas coladas ficam no mesmo lugar; sem comando separado
+- [ ] **Select All / Select None / Invert Selection:** Selecionar tudo e nenhum; inverter não confirmado
+- [ ] **Bounding Box Selection Style:** Caixa de seleção do Synfig; sem opção. Não confirmado
+- [ ] **Nudging Factor:** Não confirmado
+- [ ] **Rotation Lever with Transformation Tools:** Alças de rotação do Synfig; sem alternar o modo
+- [ ] **Paste Behaviour (normal, to centre if outside, always to centre):** Colar do Synfig mantém posição; Paste Options (dialog_pasteoptions). Não confirmado
+
+## 7. T7.6 · Colar especial e ciclos (8)
+
+- [ ] **Paste Special without drawing files:** Copiar e colar blocos de tempo na Xsheet (T2.3), sem opção de ignorar desenhos
+- [ ] **Loop / Loop Transformation node:** Camada Time Loop do Synfig repete a animação; sem nó Loop na Node View nem ping-pong na transformação
+- [ ] **Create Cycle:** Camada Time Loop repete a animação; não repete exposição ligada na Xsheet
+- [ ] **Create Cycles (Paste Cycle):** Camada Time Loop repete o trecho; sem reverso nem ida-e-volta
+- [ ] **Copy cells / Paste cells with presets (All Drawings Attribute, Keyframes Only, Exposures Only):** Painel Xsheet copia e cola blocos de células (T2.3); sem presets de colagem
+- [ ] **Paste Special (move only selected keyframes):** Arrastar waypoints na Timetrack; sem colar especial
+- [ ] **Paste Cycle (number of cycles; Normal, Reverse, Forward > Reverse, Reverse > Forward):** Conversor Time Loop e Ping-Pong por Switch; sem comando de colar em ciclo na Xsheet ou Timetrack
+- [ ] **Paste Special in Node View (Create New Columns):** Ctrl+D duplica independente e Ctrl+C/V clona (T6.1); sem colar especial com opções
+
+## 8. T8.4 · Node View e camadas (54)
+
+- [ ] **Add parent pegs to many layers (Ctrl+Shift+P):** Peg nasce acima do nó selecionado (T5.1); criação em lote não confirmada
+- [ ] **Connect nodes to a parent peg (Ctrl+P, Ctrl+Shift+P):** Peg novo vai acima do nó selecionado (T5.1) e dá para ligar vários nós por fios (T6.1); sem atalho para um Peg por nó
+- [ ] **Enable (A) / Disable (D):** Ativar e desativar camada no Synfig; atalhos A e D da Node View não confirmados
+- [ ] **Add Drawing Layer dialog:** Drawing no Node View já nasce com as quatro camadas de arte (T5.1); sem escolha de bitmap nem de estender exposição
+- [ ] **Change layer and column colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
+- [ ] **Default Track Colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
+- [ ] **Clone layers (Drawings Only / Drawings and Timing):** Ctrl+C e Ctrl+V no Node View colam clone que divide a camada, e portanto o timing (T6.1); falta clonar só os desenhos com timing próprio
+- [ ] **Set Properties for Many Layers dialog:** Params mostra parâmetros comuns de várias camadas; sem diálogo que cubra Drawing e Composite do Node View
+- [ ] **Layer type: Effect layer:** Nós de efeito no Node View com parâmetros animáveis no painel Params (T4.4, T6.2); parâmetros não aparecem na Xsheet
+- [ ] **Add / rename / remove Node Library category:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
+- [ ] **Add / remove nodes in custom category:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
+- [ ] **Position Keyframe:** Waypoint por parâmetro, pela animação do origin; sem comando que escolhe só posição
+- [ ] **Zoom In / Zoom Out / Centre on Selection / Show All Nodes:** Zoom e pan suaves na Node View (T4.3); centrar e mostrar todos não confirmados
+- [ ] **Show Selected Thumbnails / Hide All Thumbnails:** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
+- [ ] **Enable / Disable / Enable All / Disable All Others (nós):** Ativar e desativar camada no Synfig; na Node View não confirmado
+- [ ] **Copy and paste backdrops:** Backdrops dentro de um grupo copiado vão junto. Falta copiar um backdrop sozinho
+- [ ] **Groups in Node View (simple group and group with composite):** Ctrl+G agrupa em sub-rede com portas de entrada e saída (T4.3); Ctrl+H junta em Composite (T6.1)
+- [ ] **Port names shown on click:** Tooltip da porta no Node View; nome mostrado ao clicar não confirmado
+- [ ] **Node types (Image/Generator, Transformation, Effect, Composite, Camera, Write, Display):** Drawing, Peg, Deformer, Effect, Cutter, Composite e Display existem; faltam Camera (T3.2), Write (T6.10) e geradores como Colour-Card e Gradient
+- [ ] **Waypoints on cables:** Pontos de dobra nos fios (T6.4). Falta dividir um fio em vários pelo ponto
+- [ ] **Connect selected nodes to a Composite with Alt+click:** Arrastar um fio de um nó entre vários selecionados liga todos (T6.1); Alt+clique não confirmado
+- [ ] **Add nodes from the Node Library (search and categories):** Menu Quick Insert com busca por nome; sem painel de biblioteca com categorias
+- [ ] **Quick Insert history (last five nodes):** Nós favoritos no topo da lista (T6.4). Falta o histórico dos últimos nós
+- [ ] **Insert sub-menu by category:** Menu de contexto do Node View com inserção; sem submenus por categoria
+- [ ] **Add and connect Peg nodes manually (Ctrl+P):** Peg nasce acima do nó selecionado (T5.1); arrastar fio liga; sem Ctrl+P nem Ctrl+clique nas portas
+- [ ] **Adjust node thumbnails (size, resolution, background):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
+- [ ] **Set composite mode of one or several nodes:** Botão alterna o modo do Composite selecionado (T4.3); sem diálogo para vários
+- [ ] **Connect nodes (drag, Ctrl+click ports):** Arrastar fio entre portas (T4.3); Ctrl+clique entre portas não confirmado
+- [ ] **Connect selected nodes to the same child or parent (Alt+click, Alt+Shift+click):** Fio arrastado de um dos nós selecionados liga todos (T6.1); atalho com clique não confirmado
+- [ ] **Copy and paste backdrops with contents:** Backdrops dentro de um grupo copiado vão junto. Falta copiar um backdrop sozinho
+- [ ] **Cable Cutter keyboard shortcut and override:** Ctrl e arrastar já faz o corte (T6.1); sem atalho configurável
+- [ ] **Display node thumbnail (arrow on node):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
+- [ ] **Show / Hide Selected Thumbnails (T):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
+- [ ] **Port tooltips (port name on click, connection info on hover):** Tooltip sobre a porta no Node View (T4.3); nome ao clicar não confirmado
+- [ ] **Enable nodes (A):** A tecla D alterna o estado; sem tecla A separada
+- [ ] **Group Selection and Group Selection With Composite (Ctrl+G, Ctrl+Shift+G):** Ctrl+G agrupa e Ctrl+Shift+G desagrupa; juntar num Composite é Ctrl+H (T6.1)
+- [ ] **Hide / Show Node View Navigator:** Minimapa aparece em redes grandes (T4.3); sem comando para esconder
+- [ ] **Move backdrop with or without its nodes (Alt):** O backdrop leva os nós ao ser arrastado (T6.4). Falta mover só ele
+- [ ] **Move Nodes Between Groups (cut and paste):** Copiar e colar clona nós (T6.1); não há recortar; colar em outro grupo não confirmado
+- [ ] **Move nodes with mouse (snap to align):** Arrastar nós e marquee (T4.3); alinhar em linha ou coluna por comando (T6.1); sem encaixe automático ao arrastar
+- [ ] **Move waypoints and nudge them:** Pontos de dobra movem com o mouse (T6.4). Falta mover pelo teclado e vários de uma vez
+- [ ] **Reset Pan / Reset Zoom / Reset View:** Tecla 1 volta o zoom a 100% e F enquadra; sem reset de pan separado
+- [ ] **Remove backdrop (with or without its nodes):** Apaga só o backdrop (T6.4). Falta apagar junto os nós
+- [ ] **Search filter in Node Library (partial words, descriptions):** Quick Insert filtra por nome (T4.3); busca na descrição não confirmada
+- [ ] **Order Node View Up / Down (arc layout):** Auto Layout em camadas de cima para baixo (T4.3); sem arco nem janela de ajustes
+- [ ] **Align Nodes Horizontally:** Alinhar em linha ou coluna (T6.1)
+- [ ] **Note:** Existem backdrops (caixas de fundo) na Node View; nota de texto livre não confirmado
+- [ ] **Node Library view (categorias 3D, Combine, Deformation, Favorites, Filter, Generator, Group, Misc, Move, Output, Particle, Shading):** Menu rápido de inserção por busca na Node View (T4.3) com os nós de T4.4; sem painel de categorias
+- [ ] **Add Effects (Node Library / Insert menu):** Menu de inserção rápida por busca na Node View; não há painel Node Library para arrastar
+- [ ] **Node View command set:** Faltam a tecla de miniaturas e o nó Read
+- [ ] **Move to Parent Group:** Navegação em grupos na Node View (T4.3); não confirmado se há o comando
+- [ ] **Node View Navigator (show, corner):** Navegação da Node View; miniatura do mapa não confirmada
+- [ ] **Auto-rename Elements:** Renomear nó renomeia a camada (T6.1); não confirmado para elementos
+- [ ] **Default Pass Through Composite:** Composite Pass-Through existe (T4.2); padrão do novo nó não confirmado
+
+## 9. T6.5 · Mesclagem, máscaras e visibilidade (17)
+
+- [ ] **Transparency effect node:** Importado do Harmony com animação (T6.2); criar Transparency no catálogo é a T6.5
+- [ ] **Composite output behaviour (As Bitmap, As Seamless Bitmap, Pass-Through):** Node View tem Pass-Through e Bitmap (T4.2); falta o modo sem emendas
+- [ ] **Composite modes (Pass-Through, As Bitmap, As Seamless Bitmap):** Pass-Through e Bitmap existem (T4.2); falta modo sem emendas
+- [ ] **Composite output Z port:** Composite ordena por profundidade e porta (T4.2); sem porta Z separada
+- [ ] **Visibility:** Hoje o nó é importado do Harmony e não faz nada; funcionar é a T6.5
+- [ ] **Matte port on effects:** Só Cutter, Tone, Highlight e Drop Shadow têm matte; outros efeitos não (T6.5)
+- [ ] **Invert Matte (matte icon double-click):** Só no Cutter ("Toggle Inverted Matte"); nos demais efeitos não confirmado
+- [ ] **Add Matte Drawing to Effect (Timeline Matte param):** Liga-se o matte por fio na Node View; sem soltar camada no parâmetro
+- [ ] **Matte port of a Drawing node:** Mesmo resultado com um nó Cutter após o Drawing; o Drawing não tem porta de matte
+- [ ] **Radial zoom blur around isolated area (matte):** Possível na pilha com máscara; matte em efeito genérico em T6.5
+- [ ] **Blending:** Camadas do Synfig têm método de mesclagem; o nó Blending na Node View é a T6.5
+- [ ] **Blending › Modos Multiply, Screen, Overlay, Hard Light, Soft Light, Difference, Add, Subtract, Divide:** Existem nas camadas do Synfig (método de mesclagem); falta como nó na Node View (T6.5)
+- [ ] **Blending › Modos Colour, Hue, Saturation, Luminosity:** Synfig tem Color, Hue, Saturation e Luminance nas camadas; falta o nó (T6.5)
+- [ ] **Blending › Modos Erase, Invert, Replace:** Synfig tem Alpha Over, Straight e Behind nas camadas; sem nó (T6.5)
+- [ ] **Shadow › Multiplicative / Use Source Colour:** Cor e opacidade da sombra existem; multiplicativo não (mesclagem Multiply é a T6.5)
+- [ ] **Drawing › Depth:** Ordem das portas do Composite e z_depth da camada
+- [ ] **Toggle Inverted by double-click on Matte icon:** Menu "Toggle Inverted Matte" do Cutter; sem duplo clique
+
+## 10. T6.6 · Biblioteca de efeitos (47)
+
+- [ ] **Turbulence:** A camada Noise Distort do Synfig faz distorção por ruído; não é um nó da Node View
+- [ ] **Turbulence › Noise Type (Perlin, Simplex, Sinusoidal, Sub Scaling, Rocky, Small Bumps):** Noise Distort do Synfig tem alguns tipos de ruído (Random, Smooth, Cosine, Spline, Cubic); nem todos
+- [ ] **Turbulence › Amount, Frequency, Offset, Seed, Evolution, Complexity, Gain, Sub Scaling:** Noise Distort tem deslocamento, tamanho, semente, detalhe e animação (speed)
+- [ ] **Effects (categorias):** Blur, Glow, Drop Shadow, Tone, Highlight e Colour-Override (T4.4); biblioteca completa é T6.6
+- [ ] **Matte Animation (animate points and contours):** Animar vértices de região ou contorno com a ferramenta Transform do Synfig; sem nó gerador
+- [ ] **Define Matte Point mode:** Alças de spline do Synfig
+- [ ] **Add Matte Point:** Inserir vértice na spline do Synfig; não vira keyframe em todos os pontos automaticamente
+- [ ] **Remove matte points:** Apagar vértice na spline do Synfig
+- [ ] **Feathered output (inner/outer gradient):** Feather uniforme nas regiões do Synfig; sem gradiente entre dois contornos
+- [ ] **Colour-Override node:** Existe (T4.4) com troca por hex e por paleta exportada; falta editor e modos (T6.6)
+- [ ] **New RGB Only / New Alpha Only / New RGBA modes:** Troca de cor por hex; alfa separado não (T6.6)
+- [ ] **Apply texture to drawing (Colour Curves, Cutter, Blending Multiply):** Possível na pilha do Synfig com blend Multiply; nó Blending em T6.5
+- [ ] **Blur direction presets / focus control:** Origem do Radial Blur tem alça; direcional em T6.6
+- [ ] **Random Fill for texture shake:** Conversor Random do Synfig pode animar um parâmetro; sem textura para animar
+- [ ] **Highlight › Blur Type Radial:** O efeito tem raio de desfoque; o tipo Radial como escolha não existe
+- [ ] **Highlight › Invert Matte / Use Matte Colour:** Inverted existe; usar a cor da máscara não confirmado
+- [ ] **Tone › Blur Type e Directional Falloff:** Só raio de desfoque; direcional é a T6.6
+- [ ] **Tone › Multiplicative / Colour / Use Matte Colour:** Cor e intensidade existem; multiplicativo não
+- [ ] **Colour Fade:** Colour-Override (T4.4) troca cores e paleta, mas sem a transição animada por Fade (T6.6)
+- [ ] **Blur-Box:** A camada Blur do Synfig tem tipo Box; o nó Blur da Node View tem só raio
+- [ ] **Blur-Radial-Zoom:** A camada Radial Blur do Synfig faz isso; nó na Node View é a T6.6
+- [ ] **Bloom:** O nó Glow faz halo luminoso; limiar de luminância, gama e saída em tons de cinza não existem (T6.6)
+- [ ] **Blur-Gaussian › Horizontal e Vertical Blurriness:** A camada Blur do Synfig tem tamanho em X e Y; o nó da Node View tem um raio só
+- [ ] **Blur-Radial-Zoom › Focus (ponto de foco animável):** A camada Radial Blur do Synfig tem origem animável
+- [ ] **Colour Fade › Whole Palette Overrides e Individual Colour Overrides:** Colour-Override troca por hex e por paleta (T1.1); modos de alfa e de invisível não
+- [ ] **Colour-Scale:** A camada Color Correct do Synfig tem matiz, brilho e gama; multiplicador por canal não
+- [ ] **Contrast:** Camada Color Correct do Synfig (contraste); sem nó na Node View (T6.6)
+- [ ] **Gamma:** Camada Color Correct do Synfig tem gama; sem nó na Node View (T6.6)
+- [ ] **Gamma › RGB, Red, Green, Blue e Alpha Gamma:** Color Correct do Synfig tem um gama único; separado por canal não
+- [ ] **Grain:** Dá para fazer com a camada Noise Gradient do Synfig e mesclagem; sem nó (T6.6, grão)
+- [ ] **Grain › Noise, Smooth, Random at Each Frame, Seed Value:** Noise Gradient do Synfig tem semente e velocidade; sem nó (T6.6)
+- [ ] **Greyscale:** Mesclagem Saturation do Synfig dá efeito parecido; sem nó na Node View (não confirmado)
+- [ ] **Hue-Saturation:** Camada Color Correct do Synfig tem ajuste de matiz e brilho; sem nó na Node View (T6.6)
+- [ ] **Motion-Blur-Legacy:** A camada Motion Blur do Synfig faz desfoque por tempo; sem nó na Node View
+- [ ] **Motion-Blur-Legacy › Number of Frames in Trail, Samples, Fall-off Rate, Use Mirror on Edges:** Motion Blur do Synfig tem alcance de tempo e amostras
+- [ ] **Motion Blur:** A camada Motion Blur do Synfig; sem nó na Node View e sem porta de movimento
+- [ ] **Motion Blur › Duration, Samples per Frame, Fall-off Rate, Preroll Motion:** Motion Blur do Synfig tem duração e amostras
+- [ ] **Colour-Card:** A camada Solid Color do Synfig faz o preenchimento; não existe como nó na Node View
+- [ ] **Drawing › Turn Before Alignment / Flip Horizontal / Flip Vertical:** Espelhar existe nas transformações do Synfig e na cópia espelhada (T6.1); girar 90 graus antes de alinhar não
+- [ ] **Drawing › Antialiasing Quality e Exponent:** Camadas vetoriais do Synfig têm antialias ligado ou desligado; sem níveis
+- [ ] **Drawing › Texture Filter (Bilinear, Nearest, Nearest Filtered):** A camada de imagem do Synfig tem interpolação (vizinho, linear, cosseno, cúbica)
+- [ ] **Gradient:** As camadas Linear Gradient e Radial Gradient do Synfig fazem isso; não existe como nó na Node View
+- [ ] **Grid:** O Synfig tem grade e guias na tela; não como nó renderizável
+- [ ] **Turbulent Noise:** A camada Noise Gradient do Synfig gera ruído; sem tipos, evolução e complexidade como a do Harmony (T6.6)
+- [ ] **Turbulent Noise › Noise Type, Frequency, Evolution, Complexity, Gain, Sub Scaling:** Noise Gradient do Synfig tem tamanho, detalhe, semente e velocidade; sem tipos (T6.6)
+- [ ] **Brightness-Contrast:** Camada Color Correct do Synfig tem brilho e contraste; sem nó na Node View (T6.6)
+- [ ] **Cross dissolve and fade:** Camada Opacity animada; sem transição pronta
+
+## 11. T6.7 · Nós de transformação (17)
+
+- [ ] **Offset:** O Peg posiciona a raiz do deformador; um nó Offset próprio não existe
+- [ ] **Camera Quake node (camera shake):** Conversor Random do Synfig na posição e no ângulo dá tremor com semente; sem nó pronto
+- [ ] **Quake amplitude function:** Dá para animar o parâmetro do conversor Random com waypoints
+- [ ] **Colour-Card › Offset Z / ordem à frente ou atrás:** Ordem de camadas do Synfig; sem Z real
+- [ ] **Apply Image Transformation:** Apply-Peg-Transformation (T4.4) aplica a transformação do Peg na imagem; a versão de imagem sem recorte não existe
+- [ ] **Quadmap:** A camada Warp (perspectiva por quatro pontos) do Synfig faz isso; como nó e transformação do rig é a T6.7
+- [ ] **Quadmap › Pontos animáveis (separados ou em caminho 2D):** A camada Warp do Synfig tem pontos animáveis
+- [ ] **Quake:** O Synfig anima com o valor Random (ruído) aplicado à translação; não há nó pronto
+- [ ] **Quake › Hold Time, Interpolate, Move Amplitude, Apply on X/Y/Z, Rotation Amplitude, Random Seed:** O valor Random do Synfig tem semente, velocidade e suavização
+- [ ] **Shake:** O valor Random do Synfig dá tremor animado; sem nó e sem oitavas
+- [ ] **Shake › Frequency, Octaves, Multiplier, Random Seed:** Random do Synfig tem semente e velocidade; oitavas não
+- [ ] **Shake › Amplitude por eixo (posição X, Y, Z e rotação X, Y, Z) e Pivot:** Amplitude de posição e ângulo em 2D pelo valor Random; X e Y de rotação e Z não
+- [ ] **Shake › Steps:** Interpolação constante e velocidade do Random do Synfig
+- [ ] **Transform-Loop:** A camada e o valor Time Loop do Synfig repetem animação; sem Ping-Pong e Repeat and Offset prontos
+- [ ] **Transform-Loop › Automatic Range Detection e Range (Start e End):** Time Loop do Synfig tem início, fim e duração
+- [ ] **Transform-Loop › Loop Type (Repeat, Ping-Pong, Repeat and Offset):** Time Loop do Synfig repete e tem opção de ping-pong; somar o deslocamento não
+- [ ] **Camera shake:** Conversor Random aplicado à câmera do plugin camera-rig; sem efeito pronto
+
+## 12. T6.8 · Deformadores completos (24)
+
+- [ ] **Envelope tool (grade de pontos):** Camada Curve Deformer (T3.3) e deformador na tela (T5.3); sem grade de pontos
+- [ ] **Modos Automatic, Bone, Curve, Envelope, Game Bone, Free Form e Shape Aware:** Ferramenta Deformer cria curva (T5.3) e Skeleton cria osso; envelope, Free Form e Shape Aware são T6.8
+- [ ] **Show All Manipulators / Show All Regions of Influence:** Modo de ajustar o repouso do deformador (T5.3); sem zona de influência
+- [ ] **Create Group when Creating a New Deformation Rig:** Deformador criado na Node View com nó deformer próprio (T5.3)
+- [ ] **Curve handle modifiers (independent handle, offset following points):** Tangentes do Synfig podem ser divididas ou unidas; sem os modificadores do Harmony
+- [ ] **Select multiple deformation points and lasso:** Seleção múltipla de alças do Synfig; sem laço próprio para pontos do deformador
+- [ ] **Show Selected Deformation Chain and Hide All Others:** As alças aparecem com o nó selecionado; sem os botões de mostrar e ocultar cadeias
+- [ ] **Rigging tool (Deformation toolbar):** Ferramenta Deformer só faz curva (T5.3); os outros tipos são T6.8
+- [ ] **Create Bone / Game Bone chain with radius per joint:** Ferramenta Skeleton do Synfig cria ossos; sem raio por junta. T6.8
+- [ ] **Create Curve chain (click and drag Bezier handles):** A ferramenta cria por cliques e a tangente é editada depois (T5.3)
+- [ ] **Add deformation nodes from the Node Library:** Deformador criado pela ferramenta Deformer ou pelo importador do Harmony; não vem do catálogo do Node View
+- [ ] **Kinematic Output in Timeline (Insert menu):** Comando no menu de contexto do deformador no Node View; não está na Timeline
+- [ ] **Two deformers in sequence (deformation over deformation):** Alças aproximadas com dois deformadores em cadeia (T5.6); exatas na T6.8
+- [ ] **Region of influence (radius, transversal, longitudinal):** A camada de curva tem largura de influência perpendicular (width). T6.8
+- [ ] **Add articulation to Bone chain (Alt-click):** Osso filho criado pelo Synfig (Criar Osso Filho); sem inserir no meio
+- [ ] **Bone deformer:** Camada Skeleton Deformation do Synfig; sem raio de junta nem região de influência. T6.8
+- [ ] **Kinematic Output:** Attach Drawing to the Tip (T5.6) segue a ponta da curva; qualquer ponto da curva é a T6.8
+- [ ] **Point Kinematic Output:** T5.6 segue só a ponta da curva; ponto livre, giro por ângulo e escala são T6.8
+- [ ] **Bone:** Synfig tem camadas de esqueleto e deformação por esqueleto; osso como nó da Node View é a T6.8
+- [ ] **Bone › Rest e Deform parameters (offset, raio, ângulo, bias, comprimento):** Esqueleto do Synfig tem origem, ângulo e comprimento; raio e bias não
+- [ ] **Bone › Region of Influence:** Esqueleto do Synfig usa pesos por ponto; elipse não existe (T6.8)
+- [ ] **Curve › Region of Influence (elipse e Influence Fade Radius):** A camada tem largura de influência (width); elipse com raios separados e fade não existem
+- [ ] **Deformation Root › Quality (Low a Extreme):** Parâmetros subdivisions e cross_subdivisions da camada de curva
+- [ ] **Glue:** Auto-Patch (T5.4) cobre o caso comum da junta; tensão e tipo de junta (curva, linha, canto) não existem
+
+## 13. T8.15 · IK e esqueleto (8)
+
+- [ ] **Inverse Kinematics tool (IK Manipulation):** Valuenode lullaby_ik2 e ação Criar IK para dois ossos (T2.2 parte 1); cadeia longa com FABRIK não está pronta
+- [ ] **IK Nail (lock position):** O alvo do IK prende a ponta do braço; não existe prego em qualquer peça
+- [ ] **IK Manipulation / Apply IK Constraints / Edit Min/Max Angle / Bone Editing:** Posar movendo o alvo do IK de dois ossos (T2.2); sem limites de ângulo nem edição de osso por modo
+- [ ] **Skeleton Bone properties (ângulo, comprimento, Local Skew, escala, Rest-Pose, Chain to Parent):** Camada Skeleton do Synfig tem ângulo, comprimento, escala e pai de cada osso; sem Local Skew nem Chain to Parent
+- [ ] **Skeleton Controller (bind bones to rig):** Bone Link e Skeleton Link do Synfig ligam parâmetros a ossos; sem nó de controle com lista de vínculos
+- [ ] **Bind / Update / Delete bone binding:** Ações de vínculo e desvínculo do Synfig, feitas parâmetro a parâmetro
+- [ ] **Edit Skeleton Rest-Pose:** Ossos têm pose de repouso e Redefinir Pose no Synfig; sem modo de setup dedicado
+- [ ] **IK Min/Max Angle Constraint Weight:** Limites de ângulo são da segunda entrega do IK (T2.2); não confirmado
+
+## 14. T6.9 · Controles dentro do rig (20)
+
+- [ ] **Function Wizard (Master Controller: checkbox, slider, point2d):** Plugin Controles (T1.5) cria slider e joystick; checkbox e assistente de alvos faltam; dentro do rig é T6.9
+- [ ] **Interpolator Controllers dialog (Setup Mode, poses, Train Nearest):** Plugin Controles (T1.5) cria as poses; sem modo de montagem na tela nem treinar a pose mais próxima; dentro do rig é T6.9
+- [ ] **Slider Wizard:** Plugin Criar controle, modo slider (T1.5); sem banco de poses nem Invert e Horizontal
+- [ ] **Grid Wizard:** Plugin com grade N×M (T1.5); sem centro e tamanho de célula próprios, sem presets
+- [ ] **Filter Attributes:** O plugin só liga parâmetros animados (não confirmado se filtra os que não mudam)
+- [ ] **Function Wizard: Set Value (slider or 2D point):** Plugin de controles liga alça a vários parâmetros e ossos (T1.5); sem lista de nós alvo e atributo à escolha
+- [ ] **Grid 2D Interpolator:** Plugin Criar controle, modo grade N×M com mistura bilinear (T1.5); T6.9 traz isso para dentro do rig sem apagar animação
+- [ ] **Multi-Point Blend Interpolator:** Plugin com joystick de 5 poses (T1.5); sem posições livres. T6.9
+- [ ] **Slider Interpolator:** Plugin Criar controle, modo slider (T1.5); sem somar ajuste à animação. T6.9
+- [ ] **Slider Timeline Interpolator:** Modo Time Loop do plugin de controles, com duração 0 (T1.5)
+- [ ] **Apply to Controller (Auto-Create Position, Train Nearest):** O plugin amostra poses dos waypoints existentes; sem Train Nearest. T6.9
+- [ ] **Slider widget:** Alça dentro de uma caixa fixa no canto do quadro, do plugin de controles (T1.5)
+- [ ] **2D Point widget:** Alça de joystick ou grade do plugin de controles (T1.5), em canto fixo
+- [ ] **Scripting API for widgets (signals, onFrameChanged, node paths):** Python embutido com API ao vivo (T2.4) mexe na cena, mas não cria widgets no palco
+- [ ] **Script Editor, Message Log and Script Debugger:** Console Python (Janela, T2.4) com histórico e execução de arquivos; sem depurador
+- [ ] **Rig structure paths (controller inside character group):** Os controles ficam em um grupo Controllers dentro da cena; copiar o personagem copia o controle com ele (não confirmado)
+- [ ] **Master Controller:** Plugin Controles (T1.5: joystick, slider, grade de poses) existe; nó dentro do rig e leitura de Master Controller são a T6.9
+- [ ] **Master Controller › Slider, 2D Point, 2D Line Display:** Slider e joystick pelo plugin Controles (T1.5)
+- [ ] **Master Controller › Grid Wizard (Interpolate Grid, Show Grid Lines, limites, rótulo):** Grade de poses do plugin Controles (T1.5); dentro do rig é a T6.9
+- [ ] **Master Controller › Slider Wizard (Invert, Horizontal, interpolação):** Slider do plugin Controles (T1.5); dentro do rig é a T6.9
+
+## 15. T6.10 · Saídas, cache e desempenho (14)
+
+- [ ] **Display node and Global Display toolbar:** Nó de saída do grafo; sem barra Global Display
+- [ ] **Composite / Display / Drawing / Group / Peg / Parent Peg:** Composite, Drawing, Group e Peg com Peg acima do selecionado (T4.4, T5.1); Display é T6.10
+- [ ] **Add Display node:** Existe o nó Display (T4.1); vários Displays são a T6.10
+- [ ] **Preview Resolution (1:1 até 1:32):** Low-Res com tamanho de pixel ajustável; sem as frações exatas do Harmony
+- [ ] **Progressive Render Preview:** Render em ladrilhos do Synfig; opção explícita não confirmada
+- [ ] **Write:** O Synfig renderiza sequência e vídeo pelo painel Render e pela linha de comando; nós Write que separam passes são a T6.10
+- [ ] **Multi-Layer Write:** O Synfig exporta EXR de uma imagem; camadas separadas por passe são a T6.10 (nós Write)
+- [ ] **Scale-Output:** O render do Synfig e o render em lote (T0.5) escolhem resolução por comando; nó na rede não existe
+- [ ] **Scale-Output › Resolution Name / Custom Resolution:** Opções de largura e altura no render do Synfig
+- [ ] **Render Write Nodes dialog (local, farm, chunks):** Render em blocos (tools/render_split.py) e job do Flamenco (T0.5); sem diálogo na interface nem nós Write (T6.10)
+- [ ] **Preview Manager / Preview Resolution:** Baixa resolução da área de trabalho e diálogo Preview; sem gerenciador de cache de preview
+- [ ] **Camera View Performance Report:** bench/run.py mede fora do programa (T0.3); sem relatório na área de trabalho. T6.10 traz tempo por nó
+- [ ] **Playback caching (Enable, size):** Preview renderiza e toca; cache de reprodução por tamanho não confirmado
+- [ ] **Render View image cache (RAM percentage and disk path):** Tile cache do Synfig em memória; sem disco
+
+## 16. T8.6 · Pincel e lápis (46)
+
+- [ ] **Pen Stabilizer Mode (Off, Average...) e Pen Stabilizer Distance:** Smoothness da Draw tool e rastreio lento do pincel MyPaint; sem estabilizador com distância e modos
+- [ ] **Edit Pencil Lines dialog:** Textura de ponta virá na linha texturizada (T3.5, feita); espessura pela ferramenta Width; sem diálogo em lote
+- [ ] **Pen Pressure Feel dialog:** Pincel e Draw do Synfig usam a pressão; curva de pressão ajustável não confirmada
+- [ ] **Eraser size, roundness, angle, tilt and pen rotation:** Os ajustes do MyPaint valem para a borracha bitmap; sem rotação da caneta
+- [ ] **Distortion of textured strokes by Contour Editor, Envelope or Perspective:** Na camada texturizada a ponta é recalculada ao editar a spline; o bitmap do MyPaint não deforma
+- [ ] **Stabilizer distance (0 to 100):** slow_tracking nos ajustes do pincel bitmap atrasa o traço; o Draw Tool só suaviza depois de soltar a caneta
+- [ ] **Pencil Centerline and Contour Smoothing:** Smoothness e Width Max Error do Draw Tool; sem os dois controles separados
+- [ ] **Pencil Retouch tool:** Width Tool altera a largura num raio com crescimento relativo; sem pressão nem suavização por passada
+- [ ] **Pencil Retouch modes (Increase, Decrease, Replace, Smooth):** Width Tool aumenta e diminui; sem Replace nem Smooth
+- [ ] **Pencil Retouch: Retouch Radius and Control Points Smoothing:** Radius do Width Tool; sem suavização de pontos
+- [ ] **Pencil line textures:** lullaby_textured_outline (T3.5) carimba a ponta ao longo da curva com rotação pela tangente; a textura não fica numa paleta ligada à linha
+- [ ] **Add Pencil Line Texture (import PNG, TGA, TIF, PSD, SGI):** A camada texturizada aceita imagem própria como ponta (Custom Tip Image); sem paleta nem importar para uma lista
+- [ ] **Draw with Pencil Textures (select texture, then draw):** Textured Outline no Draw Tool usa ponta e cor atual; sem seletor de textura por paleta
+- [ ] **Textured vector brush:** Draw Tool cria lullaby_textured_outline (T3.5) com cinco pontas e ponta própria em imagem; sem textura de papel nem ponta dupla
+- [ ] **Roundness:** Só no pincel bitmap (elliptical_dab_ratio do MyPaint); não existe no traço vetorial
+- [ ] **Angle:** Só no pincel bitmap (elliptical_dab_angle); a camada texturizada gira a ponta pela tangente
+- [ ] **Pen Tilt Sensitivity:** Entradas de inclinação do MyPaint na Brush Tool; não chega ao traço vetorial
+- [ ] **Angle Function (Constant, Heading, Azimuth, Twist):** Entrada direction do MyPaint no bitmap e follow_tangent na camada texturizada; sem azimute nem rotação da caneta
+- [ ] **Centerline Smoothing:** Smoothness (limiar local ou global) do Draw Tool; sem controle separado para a linha central
+- [ ] **Contour Smoothing:** Width Max Error e Smoothness do Draw Tool reduzem pontos; sem controle de contorno separado
+- [ ] **Paper Texture (scale, Additive, Aligned):** Só o parâmetro grain procedural da camada texturizada; sem imagem de papel, escala nem alinhamento
+- [ ] **Antialiasing toggle:** anti_aliasing do MyPaint na Brush Tool; sem equivalente na camada texturizada
+- [ ] **Brush presets:** Aba Brushes da Brush Tool lista os pincéis .myb; cada pincel guarda os ajustes que você muda
+- [ ] **Create Brush Preset:** Colocar um .myb na pasta de pincéis; sem botão de salvar dentro do programa
+- [ ] **Update Brush Preset:** Ajustes alterados de cada pincel ficam salvos por pincel, mas o .myb original não é regravado
+- [ ] **Brush preset display (small thumbnail, large thumbnail, stroke view):** Aba Brushes mostra miniaturas; sem os modos grande e de traço
+- [ ] **Eraser presets (select, create, update, rename, delete, display):** A borracha é o pincel MyPaint com Eraser marcado e usa a mesma lista de pincéis; sem lista própria
+- [ ] **Brush tips library (add, rename, delete, display, export, import):** Cinco pontas prontas na camada texturizada e ponta própria por imagem; sem biblioteca com renomear, apagar, exportar e importar
+- [ ] **Brush and Pencil presets / properties:** Opções da ferramenta no Tool Options; sem presets de textura
+- [ ] **Textured Bitmap Brush:** Camada de animação raster (T3.1), pincel Brush
+- [ ] **Brush Properties (Maximum Size, Flow, Opacity):** Brush e Draw: tamanho, pressão, opacidade e largura mínima; fluxo só no pincel raster
+- [ ] **Drawing Options (Draw Behind, Auto Fill, Stencil Brush, Overlay e Repaint Brush mode):** Draw tem Fill Last Stroke e modo de mistura; sem desenhar atrás nem stencil
+- [ ] **Brush Properties dialog › Tip (tipo sólido ou texturizado, biblioteca de pontas, tamanho mínimo e máximo, forma, dureza, espaçamento):** Pincel MyPaint raster e linha texturizada (T3.5) com espaçamento e pontas; sem afilamento por distância nem biblioteca de pontas própria
+- [ ] **Brush Properties dialog › Randomness (tamanho, ângulo, espaçamento, quantidade, deslocamento):** Linha texturizada tem variação aleatória com semente fixa (T3.5); pincel MyPaint tem aleatoriedade própria
+- [ ] **Brush Properties dialog › Transparency (antialiasing, fluxo, opacidade mínima e máxima):** Opacidade e blend na Draw; fluxo e dinâmica por pressão só no pincel raster
+- [ ] **Pencil Properties dialog › Size and Smoothness, Opacidade e Pressure:** Draw tool: Brush Size, Pressure Sensitive, Min Width, Smoothness; opacidade por pressão não confirmada
+- [ ] **Pencil Properties dialog › Texture (paleta de textura de lápis):** Linha texturizada com pontas de lápis, giz e pincel seco (T3.5); sem paleta de texturas editável
+- [ ] **Pencil Editor properties (Maximum, Minimum, presets, texturas de lápis):** Ferramenta Width ajusta a espessura por ponto; sem presets e texturas de lápis
+- [ ] **Pump / Deflate Pencil Pressure:** Ferramenta Width muda a largura de pontos; sem comando de inflar e esvaziar uma região
+- [ ] **Pencil Selection (espessura máxima e mínima, Pencil Line Shape, Pencil Stencils, textura):** Parâmetros de largura da Advanced Outline e pontas de textura (T3.5); sem stencils prontos
+- [ ] **Animate Pencil Line Texture:** A camada lullaby_textured_outline (T3.5) tem textura sem tremor; dá para animar a semente, mas não há nó automático
+- [ ] **Animate Pencil Line Texture › Random Seed e Offset Types:** A camada de textura tem seed; não há variação por desenho
+- [ ] **Default Texture Pixel Density for Vector Drawings:** Pontas da linha texturizada (T3.5) são imagens; sem densidade por cena
+- [ ] **Auto Save Pencil Styles:** Presets de pincel; não confirmado
+- [ ] **Pencil Lines Opacity default:** Opacidade e cor do contorno por camada
+- [ ] **Default Canvas for Bitmap Layers:** Camada raster (T3.1) tem o canvas dela; sem padrão em porcentagem. Não confirmado
+
+## 17. T8.7 · Ferramentas de linha e forma (25)
+
+- [ ] **Alt to connect stroke ends to nearby artwork:** Auto Link e Auto Extend do Draw Tool ligam e estendem splines próximas
+- [ ] **Tool colour swatches (Brush, Paint, Pencil):** Duas cores globais, contorno e preenchimento, na barra de ferramentas; sem amostra separada por ferramenta
+- [ ] **Link and unlink tool colour swatches:** As cores de contorno e preenchimento já valem para todas as ferramentas; não dá para separar por ferramenta
+- [ ] **Contour Editor: multi-point selection (lasso, Shift):** Seleção por retângulo e Shift; sem laço
+- [ ] **Contour Editor: Show Contour Editor Control (scale and rotate selected points):** Scale Tool e Rotate Tool agem nos pontos selecionados; sem caixa de controle na tela
+- [ ] **Centerline Editor tool:** Os traços do Draw Tool já são splines centrais editáveis na Transform Tool; não existe conversão de traço de pincel de contorno
+- [ ] **Pencil Editor: add width points with Ctrl and move both sides with Shift:** Pontos de largura têm largura única centrada; sem controle independente de cada lado
+- [ ] **Perspective tool:** Camada Perspective do Synfig distorce o conteúdo de baixo; não altera os pontos dos traços
+- [ ] **Gradient tool and Edit Gradient/Texture:** Gradient Tool cria camada de degradê com alças; sem editar o degradê de dentro de cada forma
+- [ ] **Bring to Front, Bring Forward, Send Backward, Send to Back:** Raise Layer e Lower Layer reordenam traços; ir ao topo ou ao fundo é arrastando no painel de camadas
+- [ ] **Line tool: Alt snaps end to nearest shape:** Snap to guide e snap to grid do Synfig; sem prender a outras formas
+- [ ] **Line tool: Curved Line Mode:** Spline Tool cria curvas ao arrastar o ponto; sem modo de um clique para a curva
+- [ ] **Line tool: S Curve Line Mode:** Spline Tool permite posicionar as duas tangentes arrastando cada ponto
+- [ ] **Ellipse tool:** Circle Tool cria círculo; elipse só escalando a forma depois
+- [ ] **Polyline: Alt moves only the outer handle, Shift locks handle to 15 degrees:** Spline Tool permite arrastar e quebrar tangentes depois; sem esses modificadores na criação
+- [ ] **Smooth Selected Strokes:** Synfig tem simplificar e suavizar vértices da spline; sem comando único sobre vários traços
+- [ ] **Flip Horizontal/Vertical e Rotate 90 CW, 90 CCW, 180:** Gira e espelha por parâmetros ou Transform; sem comandos de passo fixo
+- [ ] **Contour Editor properties (Snap to Contour, Snap and Align, Snap to Grid, Tip Style):** Snap em grade e guias do Synfig; sem encaixe em contorno de outro desenho
+- [ ] **Pencil Properties (Start, End e Join style, Draw Circle):** Circle e Draw têm Round Ends; sem estilo de junção
+- [ ] **Line tool properties (largura, presets, Snap to Contour, Auto-Close Gap, Auto-Flatten):** Ferramentas Polygon e Spline desenham segmentos com snap em grade e guias; sem presets de lápis
+- [ ] **Line Building Mode:** Auto Link e Auto Extend da Draw tool juntam traços
+- [ ] **Straight Line, Curve Line e S Curve Line modes:** Spline tool desenha Bezier ponto a ponto; sem os três modos prontos de dois e três cliques
+- [ ] **Polyline properties (Snap to Contour, Trim Extra Lines, presets de lápis):** Spline e Polygon tools do Synfig; sem presets de lápis nem snap em contorno de outro desenho
+- [ ] **Text Selection (Font, Bold, Italic, alinhamento, Kerning, Indent, Line Spacing):** Camada Text do Synfig tem família, estilo, alinhamento e espaçamento; sem kerning e recuo
+- [ ] **Text tool properties (Font, Bold, Italic, alinhamento, Kerning, Auto Kern, Indent, Line Spacing):** Camada Text com fonte, estilo, alinhamento e espaçamento; sem kerning automático e recuo
+
+## 18. T8.5 · Cor e paletas (43)
+
+- [ ] **Palette Operations dialog (Clone, Rename, Delete):** Plugins de paleta (T1.1) e Library gerenciam as cores; não há arquivos de paleta por nível
+- [ ] **Create Palette from Selection:** Plugin Vincular paleta (T1.1) exporta cores da cena; sem gerar novos IDs nem opção por seleção
+- [ ] **Colour Picker with wheel and HSV/RGB fields:** Diálogo de cor com sliders RGB, YUV, matiz, saturação, hex e alfa; sem roda
+- [ ] **Colour Storage Library:** Palette Editor guarda cores avulsas
+- [ ] **Delete colour swatch:** Palette Editor > Delete; sem aviso de zonas órfãs
+- [ ] **Gradient colour swatch (linear, radial):** Gradientes existem como camadas e parâmetros com editor de gradiente; não são amostras de paleta
+- [ ] **Colour display mode (list / swatch, show RGB values):** Palette Editor mostra só quadradinhos, com hex no menu
+- [ ] **Copy and Paste colours (as new, as clone, values):** Palette Editor copia código hex; sem colar como clone nem colar valores
+- [ ] **Colour space management:** Só a correção gama da cena; sem espaço de cor por etapa
+- [ ] **Working colour space for the scene:** Gama global da cena nas propriedades; sem seleção de espaço
+- [ ] **Palette location (Element, Scene, Job, Environment):** Paleta .spal/.gpl em qualquer pasta e vínculo por plugin (Vincular paleta); sem níveis de job/ambiente
+- [ ] **Colour IDs link drawings to swatches:** Vincular paleta (T1.1) liga regiões a valores exportados na Library; não há ID por amostra nem recuperação
+- [ ] **Master palette per character:** Vincular paleta cria um valor exportado por cor; sem trava contra cor fora da paleta
+- [ ] **Back up palettes:** Arquivos .gpl/.spal podem ser copiados à mão; sem clonagem com IDs
+- [ ] **Create palette (colour / pencil texture):** Painel Palette Editor cria e salva paleta de cores; sem paleta de textura de lápis
+- [ ] **Link palette:** Plugin Vincular paleta lê .gpl e liga valores exportados; o arquivo não fica vinculado à cena
+- [ ] **Link to External palette:** Plugin Vincular paleta aceita qualquer caminho, mas importa os valores em vez de manter o vínculo
+- [ ] **Duplicate palette:** Salvar a paleta com outro nome no Palette Editor
+- [ ] **Rename palette:** Renomear o arquivo de paleta; o painel mostra uma paleta por vez
+- [ ] **Optimize Palettes (remove, delete, merge):** Limpar cena (T1.9) remove valores exportados sem uso; sem fundir paletas
+- [ ] **Optimize Colours (unused, duplicate):** Limpar cena (T1.9) remove valores sem uso; não detecta duplicadas
+- [ ] **Link palette / Link to External / Import palette:** Plugin Vincular paleta (T1.1) lê paleta .gpl ou do Synfig e liga as cores da cena; não liga arquivos de paleta externos
+- [ ] **Remove / Remove and Delete on Disk / Rename palette:** Plugins de paleta (T1.1) e Library; sem arquivos .plt para apagar
+- [ ] **Duplicate palette / Clone palette:** Trocar paleta (T1.1) reescreve valores exportados com outra paleta, sem clones por ID
+- [ ] **Display Colour Values / Swatch Mode:** Painel Library lista valores exportados com nome e cor; sem modo de amostra
+- [ ] **Cut / Copy / Paste Colour Values / Paste As New / Paste As Clones / Copy Colour ID:** Valores exportados na Library podem ser duplicados; sem clones nem ID de cor
+- [ ] **Edit Gradient/Texture tool:** Camada de gradiente tem alças de posição, ângulo e escala; não fica presa à zona pintada
+- [ ] **Edit texture or gradient on pencil line:** Linha texturizada (T3.5) com espaçamento e tamanho; sem gradiente na linha
+- [ ] **Colour palette (new, edit swatch):** Painel Palette do Synfig; cores exportadas ligadas (T1.1)
+- [ ] **Colour Editor panel (H, S, V, R, G, B, alfa, Tint Mode Offset e Blend):** Diálogo de cor com RGB, HSV e alfa; sem modo tint
+- [ ] **Add Palette, Remove Palette, Order Palette List, Show Colour/Pencil Texture/All Palettes:** Plugins de paleta (T1.1) e Library; sem lista de paletas com ordem e prioridade
+- [ ] **Set Current Brush / Pencil / Paint Colour e Link/Unlink Three Colours:** Toolbox tem cor de contorno e de preenchimento; sem uma terceira cor nem ligar e desligar
+- [ ] **Colour Swatch List (nome, adicionar, remover, Add Texture):** Valores exportados com nome na Library e Editor de paleta; sem texturas
+- [ ] **Override colour (Override colour mode):** Troca por ID de valor exportado (T1.1); sem seleção por clone de paleta
+- [ ] **Whole Palette Overrides (clone palettes):** palette_overrides por IDs de valores exportados; plugin Trocar paleta (T1.1)
+- [ ] **Add database / file system palette to override:** Plugin Vincular paleta lê .gpl do disco; sem banco de dados
+- [ ] **Fade to alternate palette:** Trocar paleta (T1.1) com cores exportadas animadas
+- [ ] **Fade individual colours to custom colours:** Animar cada valor de cor exportado
+- [ ] **Animate Colour Fade (Fade parameter):** Keyframes nos valores de cor; sem parâmetro único
+- [ ] **Clone palette:** Plugin palette-link e palette-swap guardam paletas como valores exportados; sem comando de clonar
+- [ ] **Colour Management command set:** Troca de paleta por plugin (T1.1); sem atalhos de paleta nem proteger cor
+- [ ] **Scene Settings › Colour Space Management (espaço de trabalho, 16 ou 32 bits):** Synfig tem gama configurável na cena; sem espaços de cor ACES ou Rec.709 nem escolha de bits
+- [ ] **Advanced Palette Lists:** Paletas viram valores exportados da Library (T1.1); sem listas por elemento
+
+## 19. T7.8 · Pintura avançada (10)
+
+- [ ] **Close Gaps dialog:** Balde de tinta tolera frestas até um tamanho ajustável (T5.7); não altera o desenho
+- [ ] **Unpaint:** Desfazer ou apagar a forma de cor; sem comando que remova a tinta e guarde a área
+- [ ] **Paint tool:** Balde da Fill Tool (T5.7) pinta área fechada num clique; não pinta linhas de lápis
+- [ ] **Close Gap tool:** Balde tolera frestas até um tamanho ajustável (T5.7); sem traço invisível
+- [ ] **Repaint mode and Repaint tool:** Clicar de novo em área pintada troca a cor (T5.7); sem modo restrito
+- [ ] **Unpaint mode:** Desfazer ou apagar a forma pintada; sem modo próprio
+- [ ] **Recolour Drawings:** Vincular paleta troca cores iguais por links; sem troca por desenho ou camada escolhida
+- [ ] **Paint Mode (Paint, Paint Unpainted, Repaint, Unpaint):** Balde pinta áreas fechadas (T5.7); sem os modos Repaint e Unpaint
+- [ ] **Bitmap Options (Source, Alpha Threshold, Colour Tolerance, Maximum Overlap, Smooth):** Balde de tinta tem tolerância de fresta e sobreposição por baixo da linha (T5.7); sem limiar de alfa nem tolerância de cor
+- [ ] **Create Colour Art from Line Art:** Balde (T5.7) cria forma de tinta na Color Art direto das linhas; sem traços invisíveis
+
+## 20. T7.4 · Mesa de luz e camadas de arte (6)
+
+- [ ] **Art Layer Manager:** As quatro camadas existem no Drawing (T5.1/T5.2), mas sem gerenciador para fundir, clonar ou esvaziar
+- [ ] **Onion Skin and Light Table Transparency dialog:** Onion skin avançado com cores, opacidade e curva de queda (T2.5); sem mesa de luz
+- [ ] **Switch to Colour Art and Preview All Art Layers:** Seletor de camada de arte (T5.2) escolhe onde desenhar; sem vista que isola a cor
+- [ ] **Break down character by tracing (Light Table):** Possível com onion e referência; sem Light Table
+- [ ] **Switch to Colour Art / Preview Line Art and Colour Art:** Seletor da camada de arte (T5.2) escolhe onde desenhar; sem alternar a visualização só da cor ou da linha
+- [ ] **Light table:** Onion skin e opacidade das camadas; sem mesa de luz por camada. Não confirmado
+
+## 21. T8.8 · Vista, onion skin e Shift & Trace (38)
+
+- [ ] **Rotate View:** Synfig gira a vista da área de trabalho arrastando (DRAG_ROTATE_WINDOW); sem comandos de giro fixo e reset
+- [ ] **Previous / Next Drawing e Previous / Next Layer:** Setas do teclado na Xsheet (T2.3)
+- [ ] **Drawing view (área de desenho, coordenadas do cursor, Colour Picker):** Área de trabalho única do Synfig com painel Info para coordenadas e cor; sem vista de desenho separada
+- [ ] **Preview Selected Drawings from Xsheet:** Janela de Preview do Synfig toca a cena; não toca só a seleção da Xsheet
+- [ ] **Onion Skin button in Tools toolbar:** Onion skin avançado (T2.5) liga para a cena toda, não só para a seleção
+- [ ] **Advanced Onion Skin:** Onion skin avançado (T2.5) com cores, curva de opacidade e só contorno; sem escolher desenhos um a um
+- [ ] **Onion Skin view:** Popover de onion skin ao lado da barra do canvas (T2.5)
+- [ ] **Onion Skin handles in Timeline:** Quantidade de quadros de onion skin nas opções do canvas; sem alças na linha do tempo
+- [ ] **Disable and Enable Shift and Trace:** Esc sai do Shift & Trace; não confirmado se o ajuste é guardado ao reativar
+- [ ] **Shift and Trace keyboard shortcuts:** Atalhos [ ] R Esc fixos; sem personalização confirmada
+- [ ] **Select reference drawing with Ctrl click:** Ciclo de quadros de referência com [ e ]; sem clique no desenho
+- [ ] **Shift previous or next drawing by clicking its onion skin:** Ciclo de referência com [ e ]; sem clicar no contorno
+- [ ] **Mini Playback:** Limites de reprodução (play bounds) no canvas; sem diálogo de quadros antes e depois
+- [ ] **Preview Selected Drawings (Play window):** Janela de Preview do Synfig; sem tocar apenas a seleção
+- [ ] **Onion Skin quick count commands (0, 1, 2, 3):** Quantidade de quadros ajustável no popover de onion skin
+- [ ] **Import References / Use Current Drawing as Reference / Load Default References / Unload / Delete:** Imagem importada em camada excluída do render serve de referência; sem vista própria
+- [ ] **Shift and Trace tool properties (Enable, Cross Hair, manipuladores, contorno, Show/Hide Pegs, Peg Position):** Shift & Trace com alças de mover e girar, reset e HUD (T2.5); sem cruzes, escala nem furos de pino
+- [ ] **Render and Play:** Diálogo Preview do Synfig renderiza e toca; sem botão direto na barra
+- [ ] **Field Chart (grid with field units):** Grade do Synfig; sem Field Chart de 12 campos
+- [ ] **Camera frame field chart units (fields):** Unidades de cena configuráveis (pixels, pontos, unidades); sem grade de campos
+- [ ] **OpenGL View (modo rápido):** Baixa resolução e render por blocos da área de trabalho; não há modo OpenGL separado
+- [ ] **Matte View:** Fundo xadrez e alfa do Synfig; vista só de matte não confirmada
+- [ ] **Render Current Frame / Auto Render:** Área de trabalho re-renderiza sozinha; sem botão separado de renderizar quadro atual
+- [ ] **Quick Close-up:** Zoom do Synfig; sem alternância rápida. Não confirmado
+- [ ] **Preview Cancel, Jog and Shuttle:** Controles de reprodução do Synfig; jog e shuttle não confirmados
+- [ ] **Safe area:** Não confirmado; o Synfig tem guias e grade, sem área segura pronta
+- [ ] **Flipping (flip through drawings):** Scrub na timeline; sem comando de folhear
+- [ ] **Rotoscoping:** Vídeo importado como camada de fundo; sem ferramenta própria
+- [ ] **Toggle Full Screen:** Tela cheia do sistema; modos de painéis ocultos do Harmony não confirmados
+- [ ] **Rotate View CW / CCW / Reset Rotation:** Vista gira por arrasto na área de trabalho; sem passos fixos nem reset
+- [ ] **Show Strokes / Show Strokes with Colour Wash:** Modo wireframe de pontos e linhas do Synfig; sem destaque das linhas invisíveis
+- [ ] **Show Grid, Grid Outline Only, Underlay, Overlay:** Grade e snap do Synfig; sem modo só contorno nem escolha entre por cima ou por baixo
+- [ ] **Square Grid / 12 Field Grid / 16 Field Grid:** Tamanho da grade ajustável; sem grades de fields
+- [ ] **Default zoom settings (Camera, Top, Side):** Zoom do Synfig; sem valor padrão por vista
+- [ ] **Proportion Grid divisions:** Grade e guias do Synfig; sem grade de proporção
+- [ ] **Quick Close Up Zoom Factor and Maximum Zoom:** Zoom do Synfig; sem atalho de aproximação rápida
+- [ ] **Shortcut Zooms on Mouse:** Zoom com roda centrado no cursor; atalho não confirmado
+- [ ] **Touch Interface gestures (pan, zoom, rotate):** Scroll e pinça no canvas; girar não confirmado
+
+## 22. T7.5 · Guias de desenho (13)
+
+- [ ] **Ruler guide:** Guias do Synfig (reta posicionável e rotacionável, com snap de pontos); o traço livre não trava no ângulo da guia
+- [ ] **Square Grid guide:** Grade do Synfig com snap, sem girar
+- [ ] **Enable and disable guides (Shift+G):** Show Guides liga e desliga as guias do Synfig; elas não mudam o comportamento da ferramenta
+- [ ] **Rename, reorder and delete guides:** Diálogo de guia do Synfig apaga e ajusta cada guia; sem lista ordenável
+- [ ] **Guides saved in the scene and undoable:** As guias do Synfig ficam nos metadados da cena; não confirmado se o Undo cobre
+- [ ] **Symmetry mirroring while editing points:** Mirror Tool espelha a edição de pontos de uma spline; não desenha traços espelhados ao vivo
+- [ ] **Drawing Guides list (Guides view):** Guias de linha do Synfig; sem painel de lista com tipos
+- [ ] **Symmetry Guides (Vertical, Horizontal, Dual Axis):** Ferramenta Mirror do Synfig
+- [ ] **Align with Guide, Lock Guides, Enable Guide:** Trava e visibilidade de guias; travar o traço no eixo não confirmado
+- [ ] **Guides view (Enable Guide, Align with Guide, Lock Guide, Show Reference Lines, Full Cursor Display):** Guias de alinhamento e snap do Synfig; sem guias que prendem o traço aos eixos
+- [ ] **New Symmetry Guide (Vertical, Horizontal, Dual Axis):** Ferramenta Mirror do Synfig espelha pontos do desenho; sem guia de simetria nos traços de pincel
+- [ ] **Alignment Guides toolbar (New Horizontal, New Vertical):** Guias do Synfig se criam arrastando das réguas
+- [ ] **Clear Alignment Guides:** Guias removidas uma a uma ou pelas preferências de guias
+
+## 23. T7.7 · Morphing entre desenhos (7)
+
+- [ ] **Morphing tool:** Os pontos das splines interpolam entre keyframes; sem correspondência automática entre formas
+- [ ] **Create Morphing:** Animar a mesma spline em dois keyframes; só serve com o mesmo número de pontos
+- [ ] **Morphing layers:** Grupos com splines animadas separadas; sem camadas de morphing dentro do desenho
+- [ ] **Morphing velocity function curve:** Painel de grafo de valores; sem parâmetro de progresso que controle todas as sequências
+- [ ] **Insert Morphing Key Drawing:** Editar a spline em um quadro intermediário cria waypoint; sem novos formatos
+- [ ] **Delete Morphing:** Apagar os waypoints da spline
+- [ ] **Morphing transparency (invisible colour holes, Flatten):** Furos por modos de mistura e alfa; sem pintura de furo que acompanhe o morphing
+
+## 24. T3.2 · Câmera no core (19)
+
+- [ ] **Camera layer / Add Camera:** Plugin de camera rig (T1.3) cria o retângulo de câmera; câmera nativa no core é a T3.2
+- [ ] **Camera as a peg child (animate the camera through a peg):** Camera rig da T1.3 anima posição, zoom e rotação direto; câmera nativa na T3.2
+- [ ] **Position camera frame with tools:** Dá para mover e girar o retângulo do camera rig com as ferramentas de transformação (T1.3)
+- [ ] **Camera properties (numeric position, angle, zoom):** Parâmetros do grupo da câmera no painel Params (T1.3)
+- [ ] **Camera truck in / truck out (Z move):** Zoom da câmera com fator de paralaxe pelo plugin (T1.3); câmera com Z no core é a T3.2
+- [ ] **Camera type (Perspective, Orthographic):** A cena do Synfig é sempre ortográfica (sem perspectiva); câmera com perspectiva falta
+- [ ] **Render View for camera line thickness preview:** Preview de render no canvas existe; sem opção de espessura por câmera
+- [ ] **Set up a multiplane in Top and Side views:** Plugin T1.3 cria o multiplano por nomes e profundidade; vista de cima é a T3.2
+- [ ] **Add Camera:** Plugin Camera rig (T1.3); câmera no core é T3.2
+- [ ] **Parent Peg of camera:** Retângulo de câmera do plugin T1.3
+- [ ] **Position camera with Transform / Rotate / Scale:** Alças do retângulo de câmera do plugin T1.3
+- [ ] **Animate camera:** Waypoints do rig de câmera (T1.3); nativo em T3.2
+- [ ] **Maintain Size tool:** Plugin Camera rig com paralaxe por profundidade (T1.3)
+- [ ] **Layer type: Camera layer:** Camera rig do plugin T1.3; camada de câmera nativa é a T3.2
+- [ ] **Camera:** Plugin Camera rig com multiplano (T1.3); câmera no core é a T3.2, ainda pendente
+- [ ] **Camera:** O plugin Camera rig (T1.3) monta uma câmera com multiplano; câmera real no motor é a T3.2 e não foi feita
+- [ ] **Camera › Override Scene FOV / FOV animável:** O plugin Camera rig tem zoom animável; sem FOV real
+- [ ] **Render from a chosen camera:** Plugin camera-rig (T1.3); câmera nativa foi adiada (T3.2)
+- [ ] **Orthographic camera:** Cena 2D plana; câmera nativa adiada (T3.2)
+
+## 25. T8.11 · Partículas em nós (28)
+
+- [ ] **Particle system structure (Region, Action, Baker, Visualizer):** Camada lullaby_particles única (T3.4); sem nós de região, ação, baker e visualizer
+- [ ] **Region / Region Composite nodes:** Parâmetros emitter_origin e emitter_size da camada; sem nós
+- [ ] **Action nodes (Sprite Emitter, Velocity, Move-Particles):** Taxa, velocidade, gravidade, vento e vida como parâmetros da camada
+- [ ] **Particle-Baker:** max_particles e prewarm; render determinístico sem baker
+- [ ] **Particle-Visualizer:** A camada já renderiza; deslocamento por Peg via grupo
+- [ ] **Size:** Parâmetros scale e scale_variation da camada lullaby_particles; sem curva por idade
+- [ ] **Baker:** A camada lullaby_particles (T3.4) é calculada de forma determinística por fórmula, sem simulação por passos
+- [ ] **Baker › Age Particles / Move Position / Move Angle:** A camada move e gira partículas pela fórmula; sem interruptores separados
+- [ ] **Gravity:** Parâmetro gravity da camada lullaby_particles
+- [ ] **Kill:** Parâmetros lifetime e lifetime_variation da camada lullaby_particles; Kill Younger e Older não
+- [ ] **Move Particles:** A camada move as partículas; seguir umas às outras não
+- [ ] **Planar Region:** A camada lullaby_particles tem emitter_origin e emitter_size (retângulo); outras formas não
+- [ ] **Random:** Variações de velocity_spread, scale_variation e rotation_variation na camada lullaby_particles
+- [ ] **Rotation Velocity:** Parâmetros rotation_speed e rotation_variation da camada lullaby_particles (só em 2D)
+- [ ] **Sprite Emitter:** A camada lullaby_particles (T3.4) usa qualquer desenho dentro dela como sprite; é camada, não nó
+- [ ] **Sprite Emitter › Number of Particles e Probability of Generating Any Particles:** Parâmetro rate da camada lullaby_particles
+- [ ] **Sprite Emitter › Age at Birth, Maximum Lifespan e Sigma:** lifetime e lifetime_variation da camada lullaby_particles
+- [ ] **Sprite Emitter › Minimum e Maximum Initial Rotation:** rotation_variation da camada
+- [ ] **Sprite Emitter › Particles Mass / Align Initial Velocity:** orient_to_velocity alinha o desenho ao movimento; massa não
+- [ ] **Sprite Emitter › Directional Scale, Align with Direction, Flip X/Y, Keep Volume:** orient_to_velocity gira o desenho para a direção; escala direcional e volume não
+- [ ] **Sprite Emitter › Colouring Strategy (cor do desenho, por idade, por quadro):** fade_in, fade_out e default_color na camada; mapa de cor por idade não
+- [ ] **Sprite Emitter › Blend Mode e Blend Intensity:** A camada lullaby_particles tem método de mesclagem e amount como toda camada do Synfig
+- [ ] **System Composite:** Na camada lullaby_particles as ações são parâmetros da própria camada
+- [ ] **Velocity:** Parâmetros velocity e velocity_spread da camada lullaby_particles; cone, fatia e bilateral não
+- [ ] **Visualizer:** A camada lullaby_particles já desenha as partículas; ordem por idade ou tipo não
+- [ ] **Visualizer › Fix Output Alpha / Scale Using Parent Peg / Global Scaling Factor:** A camada respeita a transformação do grupo; correção de alfa não
+- [ ] **Wind-Friction:** Parâmetro wind da camada lullaby_particles; atrito e faixa de velocidade não
+- [ ] **Particle command set:** Camada lullaby_particles (T3.4); sem modo de pontos. Não confirmado
+
+## 26. T8.10 · Som e lip-sync (13)
+
+- [ ] **Enable Sound / Enable Sound Scrubbing:** Som na reprodução e painel de onda; scrubbing sonoro não confirmado
+- [ ] **Sound Display (Sound Name, Mouth Shapes, Waveform):** Painel de onda sonora separado e bocas na Xsheet pelo Switch Group; sem exibição dentro da coluna de som
+- [ ] **Sound Edit:** Camada de som com início, fim e atraso no Synfig
+- [ ] **Sound Layer:** O Synfig tem a camada Sound; o plugin Lip sync (T1.2) e o painel Xsheet (T2.3) usam áudio; opções de camada como no Harmony não confirmado
+- [ ] **Sound Element editor:** Parâmetros da camada Sound (arquivo, atraso, volume); sem editor de trechos
+- [ ] **Crop Sound (start and end frame):** Atraso de início pelo parâmetro; sem corte do fim
+- [ ] **Show Sound Waveforms in Timeline:** Painel Sound mostra a forma de onda; sem onda dentro da Timetrack
+- [ ] **Lip-sync preview and manual phoneme change:** Editar a célula na Xsheet (T2.3); sem painel de prévia das bocas
+- [ ] **Synchronize to audio track:** Painel Sound e reprodução com áudio; não confirmado o ajuste de sincronia
+- [ ] **Import sound formats (.wav, .aiff, .mp3):** Importa wav e outros formatos suportados pelo Synfig; lista exata não confirmada
+- [ ] **Fade in and fade out envelope:** Animar o parâmetro Volume com waypoints; sem editor de envelope na forma de onda
+- [ ] **Enable Sound in playback:** Som toca na reprodução; botão de ligar e desligar não confirmado
+- [ ] **Audio bin detailed view:** Library e painel de som do Synfig; sem colunas detalhadas
+
+## 27. T8.9 · Biblioteca, símbolos e skins (26)
+
+- [ ] **Skinning view:** Switch Group troca o desenho exposto; sem skins globais nem por grupo
+- [ ] **Library view with templates:** Plugin Inserir template lista .sif de uma pasta; sem painel com miniaturas
+- [ ] **Symbol:** Group layer e canvas exportado; sem navegação de entrar e sair
+- [ ] **Linked symbol instances:** Canvas exportado reusado em várias camadas; não confirmado o fluxo na interface
+- [ ] **Create library folder:** Pasta de templates configurada no sistema de arquivos; sem criação no programa
+- [ ] **Convert symbol to template:** Salvar template grava camadas em .sif independente
+- [ ] **Create Empty Symbol:** Adicionar um Group vazio na cena
+- [ ] **Create Symbol from Timeline or Node view:** Group layer ou template; sem biblioteca de símbolos
+- [ ] **Duplicate Selected Symbol:** Duplicar camada de grupo; canvas exportado fica compartilhado
+- [ ] **Edit Symbol (enter and leave):** Expandir o grupo no painel de camadas; sem entrar e sair com trilha de navegação
+- [ ] **Expand Symbol (and in a Group):** Ungroup na Node View; para grupos de camadas não confirmado
+- [ ] **Import files through Library (sound, images):** File > Import traz imagem e som; sem arrastar da biblioteca
+- [ ] **Open Library:** Pasta de templates configurada no plugin; sem vista de várias bibliotecas
+- [ ] **Refresh library:** O plugin lê a pasta cada vez que abre
+- [ ] **Create Symbol / Duplicate Selected Symbol / Expand Symbol:** Grupos, canvas exportado e Library do Synfig; templates (T1.9, T5.5) reusam rigs entre cenas
+- [ ] **List / Thumbnails / Details, Generate / Delete Thumbnails:** Painel Library do Synfig lista valores e canvas exportados; sem pastas nem miniaturas
+- [ ] **New Symbol / Edit Symbol:** Grupo e canvas exportado do Synfig, entrando com Open Canvas; templates (T1.9, T5.5) guardam rigs
+- [ ] **Import Files, Open Library, Close Library, New Folder, Remove Unused Files, Rename Template:** Inserir template e Limpar cena (T1.9); sem pastas de biblioteca na interface
+- [ ] **New / Rename / Remove Category, Remove Node:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
+- [ ] **Library view (Preview Playback, Show drawing layers in separate view, pastas e busca):** Painel Library do Synfig e Inserir template (T1.9) por pasta configurada; sem prévia animada nem busca
+- [ ] **Editing Stack:** Navegação dentro e fora de grupos na Node View (T4.3) e Open Canvas do Synfig
+- [ ] **Symbols for reused set pieces:** Camadas importadas (Import Layer) e clone no Node View (T6.1) servem; sem biblioteca de símbolos
+- [ ] **Create Empty Symbol in Library:** Canvas exportado e Library do Synfig
+- [ ] **Library command set:** Painel Library existe; atalhos não confirmados
+- [ ] **Template preferences (always create new drawings, palette behaviour):** template-insert renomeia valores exportados para não colidir (T1.9); sem escolher ligar ou copiar a paleta
+- [ ] **Library view:** Plugins de template; sem painel de biblioteca de arquivos
+
+## 28. T8.12 · Importar e vetorizar (30)
+
+- [ ] **Vectorize Line Art in Selected Drawing:** Vetorizador do Synfig (vectorizersettings) faz a conversão; sem presets Preto e Branco / Cinza nem envio direto para a camada de baixo
+- [ ] **Bitmap Resolution (pixel density) in Scene Settings:** Create image layer pede largura e altura em pixels; sem densidade em porcentagem nem canvas padrão da cena
+- [ ] **Transform bitmap artwork (resampled on next stroke):** Camada de imagem se transforma inteira (alças tl e br); sem reamostragem adiada nem seleção de parte do bitmap
+- [ ] **Layer type: Bitmap layer:** Camada Import Image do Synfig; Lullaby tem a lullaby_raster_anim (T3.1); sem vetorizar na importação
+- [ ] **Vectorization presets (Black and White, Grey, New/Edit Preset):** Vetorizador do Synfig tem ajustes de centerline e contorno; sem presets nomeados nem modo cinza
+- [ ] **Distribute to Layers:** Desagrupar e Group Layer do Synfig; sem comando que distribui para camadas
+- [ ] **Import as Toon Boom Bitmap Drawing:** Camada de animação raster (T3.1) pinta quadros; imagem importada comum não é editável com pincel
+- [ ] **Bitmap formats (JPEG, BMP, PNG 16-bit, TGA, PSD, TIFF, SGI, TVG, OMF, PAL, SCAN):** png, jpg, bmp, gif, svg e outros pelo Import; TIFF e PSD pelo ImageMagick se instalado; sem SGI e TGA nativos. Não confirmado
+- [ ] **Import as Toon Boom Vector Drawing (vectorize):** Vetorizador de linha central do Synfig (Vectorizer Settings) sobre camada de imagem; sem vetorização na importação
+- [ ] **Custom Vectorization Parameters:** Vectorizer Settings do Synfig; sem salvar ajustes nem lote
+- [ ] **Import settings remembered:** Não confirmado
+- [ ] **Import multi-layer PSD (single layer):** ImageMagick abre o .psd achatado, se instalado. Não confirmado
+- [ ] **Import QuickTime and video files:** Import de vídeo pelo FFmpeg do Synfig; não confirmado
+- [ ] **Vectorization style: Black and White:** Vetorizador de linha central do Synfig cria traços vetoriais; sem predefinição de estilo
+- [ ] **Vectorization Parameters dialog (preview, save .vof, load, defaults):** Diálogo Vectorizer Settings tem ajustes e prévia; sem salvar e carregar estilos
+- [ ] **Vectorize imported items:** Vetorizador do Synfig roda depois, por comando na camada de imagem; não na importação
+- [ ] **Import images: alignment (Vertical Fit, Horizontal Fit, Actual Size, Fit, Pan, Project Resolution):** Import Image do Synfig encaixa a imagem; sem as seis opções. Não confirmado
+- [ ] **Create Symbol for imported items:** Importar em Group Layer; sem opção no diálogo. Não confirmado
+- [ ] **Import QuickTime movie (File > Import > Movie):** Import de vídeo do Synfig; não confirmado
+- [ ] **Import vector files dialog (AI, PDF, SVG):** SVG importa como camada; AI e PDF não
+- [ ] **Timing columns linked to external files:** Xsheet (T2.3) lê Switch Groups; coluna de arquivos externos não confirmada
+- [ ] **Movie (vídeo para sequência de imagens e áudio):** Synfig importa vídeo como camada; separar em sequência e áudio não confirmado
+- [ ] **Create layer options (single, per filename, existing):** Importação cria camada por arquivo; sequências por nome não confirmado
+- [ ] **Alignment (Fit, Pan, Project Resolution, Vertical/Horizontal Fit, Actual Size):** Opção de redimensionar ao importar; modos exatos não confirmados
+- [ ] **Pix2vec (vetorização em linha de comando):** Vectorizer do Synfig (diálogo e CLI do synfig); sem utilitário dedicado nem opções de TVG
+- [ ] **Pix2vec: threshold, gaps, remoção de sujeira, buracos e pelos:** Vectorizer do Synfig tem limiar, suavização e remoção de ruído parcial; não confirmado em detalhe
+- [ ] **utransform: converter bitmap e vetor (TGA, PSD, PNG, PDF etc.):** synfig renderiza para PNG, TGA e outros; sem PSD, SCAN, PDF e sem TVG
+- [ ] **utransform: antialiasing, mostrar traços, alinhamento e crop:** Qualidade e antialiasing no render do Synfig; sem alinhamento por regra
+- [ ] **Import preferences from file:** Na primeira execução importa preferências e plugins do Synfig (T0.2); sem importar arquivo avulso
+- [ ] **Alignment Rule for new element nodes:** Import do Synfig encaixa a imagem; sem regra configurável
+
+## 29. T8.13 · Exportar, render e jogos (31)
+
+- [ ] **Read and write EXR format:** Synfig importa e renderiza OpenEXR por plugin do alvo; sem canais múltiplos de Cryptomatte
+- [ ] **Write › Image Format TGA, TIF, PSD, SGI, DPX:** Alguns saem pelo alvo ImageMagick do Synfig, quando presente; não confirmado
+- [ ] **Write › Movie Options, Video Options e Sound Option:** Diálogo Render do Synfig tem codec e qualidade; ajustes de áudio limitados
+- [ ] **Bitmap File Quality:** Low-Res e qualidade de render do Synfig
+- [ ] **Sprite sheet options (POT, Reuse Frames, Export Sprites Individually, clips por marcadores):** Plugin exporta PNG empacotado e JSON para Godot e Unity; não confirmado se há POT, reuso por limiar ou clips por marcador
+- [ ] **Batch rendering (send to render farm):** Flamenco e tools/render_split.py (T0.5), mas por linha de comando e não por botão no programa
+- [ ] **Render debug log:** Não confirmado; lullaby-render tem opções de log, sem caixa no diálogo
+- [ ] **QuickTime movie export (.mov):** Exporta .mov pelo FFmpeg (mod_ffmpeg); sem os ajustes de codec por sistema
+- [ ] **Movie codec settings (H.264, H.265, MPEG-4, Animation):** FFmpeg com codec e taxa de bits no diálogo Render; ajustes finos só por parâmetros extras
+- [ ] **Apple ProRes 422 / HQ / LT / Proxy export:** Depende do FFmpeg instalado e de parâmetros manuais; sem predefinição. Não confirmado
+- [ ] **Apple ProRes 4444 / 4444 XQ with alpha:** Possível pelo FFmpeg com parâmetros manuais; sem predefinição. Não confirmado
+- [ ] **Movie with transparency (Animation codec):** Sequência PNG com alfa funciona; vídeo com alfa só por parâmetros do FFmpeg
+- [ ] **Movie audio options (sample rate, mono or stereo):** O render leva o som das camadas de som; sem escolha de taxa e canais no diálogo. Não confirmado
+- [ ] **Data rate limit:** Alvo FFmpeg tem taxa de bits; não confirmado se aparece no diálogo
+- [ ] **GIF dithering (none, diffusion, pattern):** Só liga e desliga o dithering; sem escolher o tipo
+- [ ] **GIF loop option:** Alvo gif tem contagem de repetições; sem caixa na interface. Não confirmado
+- [ ] **Image sequence export from the Write node:** Alvo png e outros no diálogo Render; sem início e zeros à esquerda configuráveis
+- [ ] **Image formats (PNG, TIFF, JPEG, TGA, SGI, OpenEXR...):** png, jpg, bmp, ppm, exr e mais; sem TIFF, TGA e SGI. Não confirmado
+- [ ] **16-bit and alpha image output (PNGDP4):** PNG com alfa sim; 16 bits só em OpenEXR
+- [ ] **Export OpenGL frames:** Preview do Synfig faz algo parecido, sem exportar para pasta
+- [ ] **Record and Play:** Janela de Preview renderiza e toca; sem botão que grava em arquivo
+- [ ] **Open in Player after export:** Preview toca na própria janela; sem abrir player externo. Não confirmado
+- [ ] **Render preview of Write node output in Play:** Preview do Synfig toca na própria janela; sem abrir sequência renderizada
+- [ ] **Export to Easel JS:** O JSON do plugin sprite-sheet serve a outros motores; sem formato EaselJS
+- [ ] **Metadata Editor (scene and node metadata):** Painel Metadata do Synfig guarda dados da cena; sem metadados por camada nem exportação para jogo
+- [ ] **Sprite resolutions (multiple target sizes):** Plugin sprite-sheet exporta uma resolução por vez
+- [ ] **Palette variations export:** Trocar paleta (plugin palette-swap) e exportar, uma paleta por vez
+- [ ] **Scene markers to export clips:** Sprite-sheet aceita faixa de quadros; sem marcadores de cena nem vários clipes numa passada
+- [ ] **Play application:** Tem a janela de Preview e o render para vídeo; não há player separado para sequências renderizadas
+- [ ] **Sprite Sheet (XML) palette variations from the Palettes tab:** Plugin sprite-sheet exporta uma paleta por vez
+- [ ] **Sprite Sheet (XML) Default export path:** Plugin sprite-sheet escolhe a saída no diálogo de exportação
+
+## 30. T8.14 · Interface, preferências, atalhos e scripts (61)
+
+- [ ] **Scripts Manager dialog (botões de script na barra):** Console Python embutido e plugins no menu (T2.4); sem botões de script na barra
+- [ ] **New / Import / Delete Script, Refresh Script File List:** Console Python embutido (T2.4); plugins são arquivos editados fora do programa
+- [ ] **Set External Editor, Set Target, Run, Debug, Stop:** Console Python roda código (T2.4); sem depurador nem alvo de função
+- [ ] **Extended Scripting Interface (drawings, tools, toolbars, Python):** Módulo lullaby e lullaby.ui criam diálogos e painéis; sem API para criar ferramentas e barras nem editar traços
+- [ ] **Script Editor view:** Painel Python Console roda arquivos e comandos; sem editor com lista de scripts
+- [ ] **Create, delete and import scripts (user, scene, global locations):** Plugins são pastas com plugin.xml na pasta de plugins configurada; sem escopo por cena
+- [ ] **Scripting toolbar and Scripts Manager (buttons, icon, tooltip):** Plugins aparecem no menu Plugins; sem botões de barra
+- [ ] **Stop a running script (Esc):** Não confirmado
+- [ ] **Run and Set Target:** Console roda arquivo inteiro; sem escolher função
+- [ ] **Running a command line utility:** synfig CLI renderiza e converte; sem conjunto de utilitários próprio
+- [ ] **Keyboard Shortcuts dialog (view, search, edit):** Preferências > Atalhos edita atalhos, avisa de conflito; sem busca. Não confirmado
+- [ ] **Camera command set:** Onion skin, travar camada, espelhar, keyframes, guias e ferramentas de transformação existem; faltam símbolos, instantâneo e modos de animar
+- [ ] **Deformation command set:** Ossos e deformador de curva (T5.3); o resto em T6.8
+- [ ] **Drawing Mode command set:** Ferramentas de desenho do Synfig têm atalhos; faltam modos de aplicar a vários quadros e lupa
+- [ ] **Exposure Sheet command set:** Painel Xsheet (T2.3) edita células e holds; faltam preenchimento em série, marcas key e breakdown e miniaturas
+- [ ] **Function Editor command set:** Painel Value Graph (T2.6) e Curves do Synfig; atalhos não confirmados
+- [ ] **General command set:** Novo, abrir, copiar, colar, desfazer e navegar por quadros existem; faltam colar em ciclo e reverso, salvamento avançado e navegar por desenhos
+- [ ] **Shift and Trace command set:** Shift & Trace (T2.5); atalhos próprios não confirmados
+- [ ] **Timeline command set:** Timeline, keyframes, bloqueio e grupos existem; faltam marcas coloridas de quadro, modos de colar e filtros de vista
+- [ ] **Read Changed Drawings:** Synfig recarrega imagens importadas ao reabrir; botão não confirmado
+- [ ] **Preferences dialog (Preference Set: Basic, Compositing, Cutout, Paperless, Rigging):** Diálogo Preferências (Setup) do Synfig; sem conjuntos prontos por fluxo e sem salvar e carregar em XML
+- [ ] **Install on GNU/Linux (install script):** Lullaby entrega AppImage no Linux (T0.1)
+- [ ] **Silent or non-interactive install (-quiet, -assumeyes, log output):** NSIS aceita instalação silenciosa; não confirmado
+- [ ] **Installation components (application, desktop shortcuts, PATH, URL scheme):** Instalador do Lullaby instala o app e os atalhos; sem escolha de componentes. Não confirmado
+- [ ] **Add binaries to PATH:** lullaby-render fica junto do pacote; sem opção de PATH. Não confirmado
+- [ ] **Language choice in installer:** Instalador NSIS em inglês e português. Não confirmado
+- [ ] **Batch processing (vectorize and render queues):** Render distribuído por Flamenco e render_split.py (T0.5); sem fila de vetorização
+- [ ] **Wacom tablet support:** Entrada de caneta com pressão pelo GTK; sem ajustes de driver. Não confirmado
+- [ ] **Back Up Scene:** Autosave e recuperação do Synfig, mais o Git; sem comando de cópia para um local
+- [ ] **Remove Unused Files:** Plugin Limpar cena (T1.9)
+- [ ] **Online Help, Getting Started, Toon Boom on the Web:** Ajuda do Synfig e docs do repositório; sem guia próprio dentro do programa
+- [ ] **Scripting, Extended Scripting, Script Node e Python Interface Documentation:** Python embutido com API ao vivo (T2.4) e plugins/README.md; sem links no menu
+- [ ] **Toolbars (mostrar e esconder barras):** Painéis e barras do Synfig são ligados e desligados; sem barras por tema como no Harmony
+- [ ] **Painéis (Camera, Colour, Coord. and Control Points, Drawing, Function, Layer Properties, Library, Message Log, Reference View, Node Library, Node View, Timeline, Tool Properties, Xsheet, Metadata, Script Editor):** Existem Canvas, Params, Library, Node View, Timeline, Xsheet, Tool Options, Metadata, Console Python; faltam Coord., Function, Message Log e Reference View
+- [ ] **Report an Issue in the system browser:** Menu Help com link para o repositório. Não confirmado
+- [ ] **Full Scene Antialiasing (samples, Quality or Performance mode):** Renderizadores Cobra Preview e GPU com MSAA 4x (backend WebGPU); sem escolha de amostras
+- [ ] **Tablet support (Wintab):** Painel Input Devices do Synfig e pressão de caneta; sem Wintab. Não confirmado
+- [ ] **Customize keyboard shortcut (Clear, Default, Replace, Duplicate):** Preferências > Atalhos: troca com aviso de conflito (substitui); sem duplicar nem limpar
+- [ ] **Preferences file location:** Pasta própria no Linux, Windows e macOS (T0.2); variável de caminho não confirmada
+- [ ] **Automatically Pack New Scene Files (compact structure):** Formatos .sifz e .sfg (compactados); novo documento sai em .sif por padrão
+- [ ] **Auto-Save (interval, inactivity, ask before):** Autosave com intervalo nas Preferências; sem espera por inatividade nem pergunta
+- [ ] **Interface colour editing (Edit Colours):** Temas claro e escuro da paleta da marca (T0.2); sem editar cada cor
+- [ ] **Editors Always on Top, Close Previous Editors:** Painéis acoplados; sem as duas opções
+- [ ] **Flat Tool Toolbar:** Caixa de ferramentas do Synfig tem um botão por ferramenta; sem alternar
+- [ ] **Levels of Undo:** Desfazer do Synfig com histórico; limite configurável não confirmado
+- [ ] **Touch gestures (zoom, invert scroll, sensitivity):** Pinça e rolagem do trackpad no macOS com ajuste de velocidade; sem opções na janela
+- [ ] **Antialiasing Quality and Exponent:** Antialias e qualidade no diálogo Render; sem expoente
+- [ ] **OpenGL: Smooth Textures and Mipmapping:** Interpolação de imagem do Synfig por camada; sem opção global
+- [ ] **OpenGL Preview Settings presets (Quality, Performance, Default, custom):** Qualidade da área de trabalho e renderizador Preview ou Draft; sem presets salvos
+- [ ] **Enable Textures in Pencil Lines and Variable Line Thickness in preview:** Prévia desenha a largura variável; textura da linha em T3.5; sem opções
+- [ ] **Effects in preview (Tone, Highlight, Cutter, Blend, Colour Override, Glue):** Prévia renderiza pelo mesmo motor do final; sem chaves por efeito
+- [ ] **Blur Quality in preview (Best to Best Performance):** Qualidade da área de trabalho; sem escala própria para blur
+- [ ] **Render View: Blur, Line Texture and Focus previews:** Preview mostra blur e linha texturizada (T3.5); sem foco
+- [ ] **Scene Settings dialog (resolution, alignment, frame rate, drawing resolution, advanced):** Diálogo Canvas Properties: imagem, tempo, outros; sem alinhamento nem resolução de desenho
+- [ ] **Welcome screen (create, recent scenes, tutorials, support):** Menu File > Open Recent; tela de abertura da marca; sem tela de boas-vindas
+- [ ] **Resolution presets and custom resolutions (name, size, field of view, frame rate):** Predefinições de tamanho e fps no Synfig e nas Preferências; sem salvar predefinições novas nem ângulo de visão. Não confirmado
+- [ ] **Compact File Structure (vdb):** .sfg é um container zip da cena e das imagens (T0.5); sem comando de compactar e descompactar
+- [ ] **Scene folder structure (annotation, audio, elements, frames, palette-library, stage, timings):** templates/production define pastas, LFS e .gitattributes (T0.5); cena é um arquivo
+- [ ] **Autosave in Stand Alone:** Autosave e recuperação de documento do Synfig
+- [ ] **Check Files (verify drawings and palettes):** Diálogo Canvas Dependencies lista arquivos externos; plugin scene-cleanup limpa itens sem uso (T1.9)
+- [ ] **Naming conventions and file storage structure:** Modelo de repositório templates/production (T0.5)
