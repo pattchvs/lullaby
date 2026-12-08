@@ -34,8 +34,11 @@
 
 #include <gui/states/state_fill.h>
 
+#include <cmath>
+
 #include <gui/app.h>
 #include <gui/canvasview.h>
+#include <gui/docks/dialog_tooloptions.h>
 #include <gui/docks/dock_toolbox.h>
 #include <gui/event_layerclick.h>
 #include <gui/localization.h>
@@ -45,6 +48,8 @@
 #include <synfig/general.h>
 
 #include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/paintbucket.h>
 
 #endif
 
@@ -63,6 +68,14 @@ class studio::StateFill_Context
 
 	WorkArea::PushState push_state;
 
+	synfigapp::Settings& settings;
+	Gtk::Grid options_grid;
+	Gtk::Label title_label;
+	Gtk::Label gap_label;
+	Gtk::SpinButton gap_spin;
+
+	void refresh_tool_options();
+
 public:
 	StateFill_Context(CanvasView *canvas_view);
 	~StateFill_Context();
@@ -73,6 +86,7 @@ public:
 
 	Smach::event_result event_workarea_layer_clicked_handler(const Smach::event& x);
 
+	Smach::event_result event_refresh_tool_options(const Smach::event& x);
 
 	CanvasView::Handle get_canvas_view()const{return canvas_view;}
 	etl::handle<synfigapp::CanvasInterface> get_canvas_interface()const{return canvas_view->canvas_interface();}
@@ -97,6 +111,7 @@ StateFill::StateFill():
 	insert(event_def(EVENT_STOP,&StateFill_Context::event_stop_handler));
 	insert(event_def(EVENT_REFRESH,&StateFill_Context::event_refresh_handler));
 	insert(event_def(EVENT_WORKAREA_LAYER_CLICKED,&StateFill_Context::event_workarea_layer_clicked_handler));
+	insert(event_def(EVENT_REFRESH_TOOL_OPTIONS,&StateFill_Context::event_refresh_tool_options));
 }
 
 StateFill::~StateFill()
@@ -111,7 +126,9 @@ void* StateFill::enter_state(studio::CanvasView* machine_context) const
 StateFill_Context::StateFill_Context(CanvasView *canvasView):
 	canvas_view(canvasView),
 	is_working(*canvasView),
-	push_state(*get_work_area())
+	push_state(*get_work_area()),
+	settings(synfigapp::Main::get_selected_input_device()->settings()),
+	gap_spin(Gtk::Adjustment::create(8.0, 0.0, 200.0, 1.0, 10.0))
 {
 	synfig::info("Entered Fill State");
 
@@ -125,14 +142,58 @@ StateFill_Context::StateFill_Context(CanvasView *canvasView):
 
 	canvas_view->get_work_area()->set_cursor(Gdk::CROSSHAIR);
 
+	title_label.set_label(_("Fill Tool"));
+	Pango::AttrList list;
+	Pango::AttrInt attr = Pango::Attribute::create_attr_weight(Pango::WEIGHT_BOLD);
+	list.insert(attr);
+	title_label.set_attributes(list);
+	title_label.set_halign(Gtk::ALIGN_START);
+	gap_label.set_label(_("Close Gaps (px):"));
+	gap_label.set_halign(Gtk::ALIGN_START);
+	gap_spin.set_tooltip_text(_("Widest opening between lines that still counts as closed, in Node View drawings"));
+	gap_spin.set_hexpand();
+	try {
+		gap_spin.set_value(settings.get_value("fill.close_gaps", 8.0));
+	} catch (...) {
+		synfig::warning("State Fill: Caught exception when attempting to load settings.");
+	}
+	options_grid.attach(title_label, 0, 0, 2, 1);
+	options_grid.attach(gap_label, 0, 1, 1, 1);
+	options_grid.attach(gap_spin, 1, 1, 1, 1);
+	options_grid.set_vexpand(false);
+	options_grid.set_border_width(6);
+	options_grid.set_row_spacing(6);
+	options_grid.set_column_spacing(6);
+	options_grid.show_all();
+	refresh_tool_options();
+	App::dialog_tool_options->present();
+
 	App::dock_toolbox->refresh();
 }
 
 StateFill_Context::~StateFill_Context()
 {
 	synfig::info("Left Fill State");
+	settings.set_value("fill.close_gaps", double(gap_spin.get_value()));
+	App::dialog_tool_options->clear();
 	canvas_view->get_work_area()->reset_cursor();
 	App::dock_toolbox->refresh();
+}
+
+void
+StateFill_Context::refresh_tool_options()
+{
+	App::dialog_tool_options->clear();
+	App::dialog_tool_options->set_widget(options_grid);
+	App::dialog_tool_options->set_local_name(_("Fill Tool"));
+	App::dialog_tool_options->set_icon("tool_fill_icon");
+}
+
+Smach::event_result
+StateFill_Context::event_refresh_tool_options(const Smach::event& /*x*/)
+{
+	refresh_tool_options();
+	return Smach::RESULT_ACCEPT;
 }
 
 Smach::event_result
@@ -159,6 +220,28 @@ StateFill_Context::event_workarea_layer_clicked_handler(const Smach::event& x)
 {
 	synfig::info("STATE FILL: Received layer clicked Event");
 	const EventLayerClick& event(*reinterpret_cast<const EventLayerClick*>(&x));
+
+	// In a Node View drawing, paint the area closed by its lines.
+	synfig::Layer::Handle drawing = synfigapp::NodeViewModel::find_drawing_of(
+		get_canvas_view()->get_selection_manager()->get_selected_layer());
+	if (drawing && event.button == BUTTON_LEFT)
+	{
+		const synfig::RendDesc& desc = get_canvas()->rend_desc();
+		const synfig::Real gap = gap_spin.get_value()*std::fabs(desc.get_br()[0] - desc.get_tl()[0])/desc.get_w();
+		const synfig::Point point = get_work_area()->get_curr_transform_stack().unperform(event.pos);
+		switch (synfigapp::PaintBucket::fill(*get_canvas_interface(), drawing, point, gap, synfigapp::Main::get_fill_color()))
+		{
+		case synfigapp::PaintBucket::OPEN:
+			get_canvas_view()->get_ui_interface()->warning(_("This area is not closed. Raise Close Gaps or finish the line."));
+			break;
+		case synfigapp::PaintBucket::FAILED:
+			get_canvas_view()->get_ui_interface()->warning(_("Unable to paint here"));
+			break;
+		default:
+			break;
+		}
+		return Smach::RESULT_ACCEPT;
+	}
 
 	if(!event.layer)
 	{

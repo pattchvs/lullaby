@@ -79,6 +79,17 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T5.6 | Peças que seguem a ponta do deformador | C++ | T5.3 | 1 |
 | T5.7 | Balde de tinta que preenche áreas fechadas por linhas | C++ (GTK) | T5.2 | 10 |
 | **Portão 5** | Um personagem com braço, mão, rabo, boca e piscada montado do zero só pela interface |  |  |  |
+| T6.1 | Edição rápida de nós | C++ (GTK) | T5.7 | 13 |
+| T6.2 | Propriedades dos nós, com animação | Arquitetura e C++ | T6.1 | 13 |
+| T6.3 | Seleção ligada ao palco | C++ (GTK) | T6.1 | 13 |
+| T6.4 | Grupos e organização da rede | C++ (GTK) | T6.1 | 13 |
+| T6.5 | Mesclagem, máscaras e visibilidade | C++ | T6.2 | 13, 16 |
+| T6.6 | Biblioteca de efeitos | C++ | T6.5 | 16 |
+| T6.7 | Nós de transformação | C++ | T6.2 | 4 |
+| T6.8 | Deformadores completos | C++ | T5.6, T6.2 | 1 |
+| T6.9 | Controles dentro do rig | C++ e Python | T6.2, T6.3, T1.5 | 2 |
+| T6.10 | Saídas, cache e desempenho | C++ | T6.4 | 13 |
+| **Portão 6** | Um braço completo refeito, espelhado e animado em tempo igual ou menor que no Harmony |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
 
@@ -470,6 +481,102 @@ A importação do Harmony mostra que o motor aguenta um rig completo. Esta fase 
 
 **Portão 5:** um personagem com braço que dobra e leva a mão, rabo, troca de boca e piscada, montado do zero só pela interface.
 
+## Fase 6: Node View a par com o Harmony
+
+A Node View já abre e anima rigs do Harmony. Esta fase fecha o que falta para montar rigs e compor nela todos os dias. A lista veio do código atual, dos tipos de nó em 42 arquivos `.xstage` e da documentação do Harmony 20 a 27.
+
+T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 3D ficam fora (guias 17 e 18).
+
+### T6.1 · Edição rápida de nós (guia 13)
+
+**Objetivo:** montar e alterar a rede sem desligar e religar fios à mão.
+
+**Faz:** copiar e colar como clone (mesmos desenhos, como no Harmony) e duplicar como cópia independente, com Pegs, deformadores e animação; espelhar um membro; Alt e arrastar para encaixar um nó no fio ou tirá-lo dele; apagar no meio mantém a corrente; cortador de fios; ligar vários nós ao mesmo Composite; alinhar nós.
+
+**Aceite:** duplicar e espelhar um braço com mão e deformador, e encaixar um Blur no fio, em menos de dez segundos cada, com um Ctrl+Z por ação.
+
+### T6.2 · Propriedades dos nós, com animação (guia 13)
+
+**Objetivo:** ajustar e animar qualquer parâmetro de um nó.
+
+**Faz:** clicar no nó mostra seus parâmetros no painel Params, com keyframes na timeline e curvas; duplo clique abre as propriedades; os efeitos importados do Harmony trazem a animação.
+
+**Antes de começar:** os parâmetros passam a ficar em uma camada `lullaby_` nova dentro do grafo. Versões antigas do Lullaby não leem os efeitos animados. Pedir aprovação do estúdio.
+
+**Aceite:** um Blur e uma Transparency animados batem com os keyframes; as cenas atuais renderizam igual.
+
+### T6.3 · Seleção ligada ao palco (guia 13)
+
+**Objetivo:** achar e mover as peças do rig sem procurar na rede.
+
+**Faz:** clicar no desenho no palco seleciona e mostra o nó; mover e girar vários Pegs juntos; atalhos para pai, filho e irmãos, com opção de pular efeitos; nó Selection Lock, para peças que não podem ser clicadas no palco.
+
+**Aceite:** animar um braço inteiro clicando só no palco e usando os atalhos de pai e filho, em um rig importado com mais de 100 nós.
+
+### T6.4 · Grupos e organização da rede (guia 13)
+
+**Objetivo:** manter legível um rig com centenas de nós.
+
+**Faz:** ligar fios nas portas do grupo fechado; dar nome e filtro às portas; criar, editar e mover backdrops com o conteúdo; cor por nó; miniatura do desenho; pontos de dobra nos fios; nós favoritos na inserção rápida.
+
+**Antes de começar:** conferir se cor, nome de porta e ponto de dobra cabem em atributos opcionais do `graph_xml`.
+
+**Aceite:** organizar o rig do Portão 5 em grupos com portas nomeadas e backdrops, sem entrar nos grupos para ligar fios.
+
+### T6.5 · Mesclagem, máscaras e visibilidade (guias 13 e 16)
+
+**Objetivo:** compor luz, sombra e recortes dentro da rede.
+
+**Faz:** nó Blending (Multiply, Screen, Add, Overlay e os outros modos do motor); Visibility funcionando (hoje importa e não faz nada); Matte Blur e Matte Resize; seletor de camada de arte que separa linha e cor em qualquer ponto.
+
+**Aceite:** uma sombra em Multiply com máscara suave sobre o personagem, igual no preview e no render final.
+
+### T6.6 · Biblioteca de efeitos (guia 16)
+
+**Objetivo:** cobrir os efeitos 2D usados no dia a dia.
+
+**Faz:** blur direcional, radial e de zoom; matiz e saturação, brilho e contraste, curvas e níveis; gradiente, grão, ruído e turbulência; Colour-Override com editor de paleta; luz sobre desenho 2D (volume e Light Shading).
+
+**Aceite:** cada efeito tem teste de render determinístico e todos os parâmetros animáveis.
+
+### T6.7 · Nós de transformação (guia 4)
+
+**Objetivo:** dar ao rigger as restrições e automações do Harmony.
+
+**Faz:** Constraint de um, dois e vários pontos; Static Transformation; Transformation Limit; Transformation Switch e Gate; Quadmap; Dynamic Spring, para cabelo e orelha com inércia.
+
+**Aceite:** uma mecha segue a cabeça com mola e renderiza igual em qualquer ordem de quadros; a mão segura um objeto e o solta no meio da cena.
+
+### T6.8 · Deformadores completos (guia 1)
+
+**Objetivo:** ter os deformadores que os rigs do Harmony usam.
+
+**Faz:** osso, envelope, Free Form e Weighted Deform; troca de cadeia por pose (Deformation Switch); saída cinemática em qualquer ponto da curva; bitmap também dobra; alças exatas com dois deformadores em sequência.
+
+**Antes de começar:** avaliar um deformador único no estilo Shape-Aware (pontos, ossos e gaiola) em vez de um nó por tipo.
+
+**Aceite:** os rigs importados com Weighted Deform abrem sem aviso; um rosto vira de três quartos com envelope, com linhas nítidas.
+
+### T6.9 · Controles dentro do rig (guia 2)
+
+**Objetivo:** controlar várias peças com um slider ou joystick na tela.
+
+**Faz:** nó de controle com slider, grade ou joystick; aprende as poses a partir dos keyframes da timeline; soma ajustes sem apagar a animação, como o Attribute Controller do Harmony 27; importa o que for possível do Master Controller.
+
+**Antes de começar:** definir como os controles ficam guardados na cena. Pedir aprovação do estúdio.
+
+**Aceite:** virar a cabeça com um joystick, ajustar a boca por cima e manter as duas coisas.
+
+### T6.10 · Saídas, cache e desempenho (guia 13)
+
+**Objetivo:** trabalhar fluido em cenas com vários personagens.
+
+**Faz:** vários Displays, com troca na área de trabalho; nós Write que renderizam passes separados; cache por Composite no preview, sem mudar o render final; modo que mostra o tempo de cada nó.
+
+**Aceite:** dois personagens importados tocam a 24 fps no preview, e um comando renderiza personagem e sombra em sequências separadas.
+
+**Portão 6:** refazer do zero um braço completo do Combinho, espelhar para o outro lado, controlar com um joystick e aplicar um blur animado, em tempo igual ou menor que no Harmony.
+
 ## Modelos e limites do plano Pro
 
 O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara de errar: arquitetura do core, desempenho e revisão nos portões. Isso deixa o plano Pro durar a semana inteira.
@@ -513,6 +620,16 @@ O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara
 | T3.4 Partículas | P | 3 | Render determinístico |
 | T3.5 Linha texturizada | P | 3 | Render por carimbo |
 | T3.6 Estudo de GPU | O, depois P | 1 + 2 | Estudo e protótipo |
+| T6.1 Edição rápida de nós | P | 3 | Muitas ações pequenas, todas com desfazer |
+| T6.2 Propriedades dos nós, com animação | O, depois P | 1 + 3 | Muda o que a cena guarda |
+| T6.3 Seleção ligada ao palco | P | 2 | Seleção entre painéis e área de trabalho |
+| T6.4 Grupos e organização da rede | P | 3 | Interface extensa, formato já existente em parte |
+| T6.5 Mesclagem, máscaras e visibilidade | P | 2 | Motor Cobra |
+| T6.6 Biblioteca de efeitos | S | 4 | Muitos efeitos pequenos e parecidos |
+| T6.7 Nós de transformação | P | 3 | Matemática de transformação e ordem de avaliação |
+| T6.8 Deformadores completos | O, depois P | 1 + 5 | Geometria difícil, várias sessões |
+| T6.9 Controles dentro do rig | O, depois P | 1 + 3 | A forma do controle vai durar anos |
+| T6.10 Saídas, cache e desempenho | P | 3 | Cache no preview e render em lote |
 | Revisão de cada portão | O | 1 por portão | Ler os PRs da fase com olhos novos |
 
 O Haiku pode cuidar de tarefas mecânicas dentro das sessões S (trocar strings no rebrand, traduzir textos de interface), pelo `/model haiku`. O Fable não entra no plano: no Pro ele é pago com créditos de uso à parte.

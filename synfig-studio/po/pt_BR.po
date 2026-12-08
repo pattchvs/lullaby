@@ -8618,3 +8618,18 @@ msgstr "Prender desenho na ponta"
 
 msgid "Attach Drawing"
 msgstr "Prender desenho"
+
+msgid "Close Gaps (px):"
+msgstr "Fechar frestas (px):"
+
+msgid "Widest opening between lines that still counts as closed, in Node View drawings"
+msgstr "Maior abertura entre linhas que ainda conta como fechada, em desenhos da Node View"
+
+msgid "This area is not closed. Raise Close Gaps or finish the line."
+msgstr "Esta área não está fechada. Aumente Fechar frestas ou complete a linha."
+
+msgid "Unable to paint here"
+msgstr "Não foi possível pintar aqui"
+
+msgid "Paint Area"
+msgstr "Pintar área"

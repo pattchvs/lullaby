@@ -35,6 +35,7 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/paintbucket.h>
 #include <synfigapp/value_desc.h>
 #include <synfigapp/xsheetmodel.h>
 
@@ -367,6 +368,74 @@ static void test_attached_drawing_follows_the_tip()
 	CHECK(red_at(Point(-1.0, 1.9)), "an unbent deformer changes nothing");
 }
 
+//! T5.7: one click paints an area closed by lines, with gaps, up to the middle of the lines.
+static void test_paint_bucket()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-3.0, 3.0));
+	canvas->rend_desc().set_br(Point(3.0, -3.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer("Rig");
+	Layer::Handle face = model.find_layer_for_node(model.add_node("drawing", "Face", 0.0, 0.0));
+	ArtLayers::set_current(ArtLayers::AUTO);
+
+	// A round stroke, from one angle to another, made of short straight pieces.
+	auto add_arc = [&](const Point& center, Real radius, Real from, Real to) {
+		std::vector<BLinePoint> points;
+		for (int i = 0; i <= 48; ++i) {
+			const Angle a = Angle::deg(from + (to - from)*i/48);
+			BLinePoint p;
+			p.set_vertex(center + Vector(Angle::cos(a).get(), Angle::sin(a).get())*radius);
+			p.set_width(1.0);
+			p.set_tangent(Vector(0.0, 0.0));
+			points.push_back(p);
+		}
+		Layer::Handle line = ci->add_drawn_layer("outline", face->get_canvas(), face->get_depth());
+		line->disconnect_dynamic_param("bline"); // new outlines come with a default curve
+		line->disconnect_dynamic_param("width");
+		line->set_param("bline", ValueBase(points));
+		line->set_param("width", ValueBase(Real(0.1)));
+		line->set_param("color", ValueBase(Color(0, 0, 0, 1)));
+	};
+	add_arc(Point(0.0, 0.0), 2.0, 5.0, 178.0); // two strokes with gaps of up to 0.2
+	add_arc(Point(0.0, 0.0), 2.0, 182.0, 360.0);
+	add_arc(Point(0.5, 0.5), 0.5, 0.0, 360.0); // an eye
+	canvas->set_time(Time(1.0));
+
+	const Color red(1, 0, 0, 1), green(0, 1, 0, 1);
+	const int W = 240, H = 240;
+	auto at = [&](const Point& p) { return sample_world(render_canvas(canvas, W, H), W, H, canvas->rend_desc(), p); };
+	auto count = [&](const Color& color) {
+		int n = 0;
+		for (const Color& c : render_canvas(canvas, W, H))
+			n += c.get_a() > 0.9f && std::fabs(c.get_r() - color.get_r()) < 0.1f && std::fabs(c.get_g() - color.get_g()) < 0.1f;
+		return n;
+	};
+
+	CHECK(PaintBucket::fill(*ci, face, Point(-1.0, 0.0), 0.02, red) == PaintBucket::OPEN, "a wide gap leaves the area open");
+	CHECK(PaintBucket::fill(*ci, face, Point(2.5, 2.5), 0.3, red) == PaintBucket::OPEN, "outside is open");
+	CHECK(PaintBucket::fill(*ci, face, Point(-1.0, 0.0), 0.3, red) == PaintBucket::PAINTED, "painted the face");
+	CHECK(at(Point(-1.0, 0.0)).get_r() > 0.9f && at(Point(0.0, -1.9)).get_r() > 0.9f, "the face is red up to the line");
+	CHECK(at(Point(0.5, 0.5)).get_a() < 0.1f && at(Point(2.3, 0.1)).get_a() < 0.1f, "the eye and the outside stay empty");
+	for (int i = 0; i < 72; ++i) {
+		const Angle a = Angle::deg(i*5.0);
+		const Vector d(Angle::cos(a).get(), Angle::sin(a).get());
+		CHECK(at(d*1.93).get_a() > 0.95f && at(Point(0.5, 0.5) + d*0.57).get_a() > 0.95f, "no light border beside the lines");
+	}
+	// Ring of radius 1.95 without the eye of radius 0.55, in pixels of 0.025.
+	const Real expected = 3.14159265*(1.95*1.95 - 0.55*0.55)/(0.025*0.025);
+	CHECK(std::fabs(count(red) - expected) < expected*0.03, "painted area has the right size");
+
+	CHECK(PaintBucket::fill(*ci, face, Point(0.5, 0.5), 0.3, green) == PaintBucket::PAINTED && at(Point(0.5, 0.5)).get_g() > 0.9f, "painted the eye");
+	CHECK(PaintBucket::fill(*ci, face, Point(-1.0, 0.0), 0.3, green) == PaintBucket::RECOLORED, "painting again changes the color");
+	canvas->set_time(Time(2.0));
+	CHECK(count(red) == 0, "the face is green");
+	CHECK(instance->undo() && instance->undo() && instance->undo(), "undo");
+	CHECK(count(red) == 0 && count(green) == 0, "undo removes the paint");
+}
+
 //! T5.4: the lines of two pieces disappear where they meet, in any pose.
 static void test_quick_joint()
 {
@@ -435,6 +504,7 @@ int main(int /*argc*/, const char* argv[])
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
 	test_quick_joint();
+	test_paint_bucket();
 	test_attached_drawing_follows_the_tip();
 
 	const int W = 96, H = 96;
