@@ -66,6 +66,7 @@
 #include <gui/workarearenderer/renderer_guides.h>
 #include <gui/workarearenderer/renderer_shifttrace.h>
 #include <gui/workarearenderer/renderer_timecode.h>
+#include <gui/workarearenderer/renderer_toolshape.h>
 
 #include <synfig/blinepoint.h>
 #include <synfig/valuenodes/valuenode_bone.h>
@@ -180,6 +181,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 
 	renderer_canvas = new Renderer_Canvas();
 	renderer_brush_overlay = new Renderer_BrushOverlay();
+	renderer_tool_shape = new Renderer_ToolShape();
 	insert_renderer(new Renderer_Background,   0);
 	insert_renderer(renderer_canvas,          10);
 	insert_renderer(new Renderer_Grid,       100);
@@ -189,6 +191,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	insert_renderer(new Renderer_Ducks,      300);
 	insert_renderer(new Renderer_BBox,       399);
 	insert_renderer(new Renderer_Dragbox,    400);
+	insert_renderer(renderer_tool_shape,     420);
 	insert_renderer(new Renderer_ShiftTrace, 450);
 	insert_renderer(new Renderer_Timecode,   500);
 	insert_renderer(new Renderer_BoneSetup,  501);

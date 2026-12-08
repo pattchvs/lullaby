@@ -8832,3 +8832,96 @@ msgstr "Nada neste grupo pode receber este fio."
 
 msgid "This name is in use, or has a slash."
 msgstr "Este nome já está em uso ou tem uma barra."
+
+msgid "All Art Layers"
+msgstr "Todas as camadas de arte"
+
+msgid "Off: only the art layer chosen in the toolbox (Line Art when it is automatic)"
+msgstr "Desligado: só a camada de arte escolhida na caixa de ferramentas (Line Art quando está no automático)"
+
+msgid "All Drawings"
+msgstr "Todos os desenhos"
+
+msgid "Change every drawing of the layer, not only the one in this frame"
+msgstr "Mudar todos os desenhos da camada, não só o deste quadro"
+
+msgid "Shapes with animated points were left as they are."
+msgstr "Formas com pontos animados ficaram como estavam."
+
+msgid "Select a drawing or vector layers first"
+msgstr "Selecione antes um desenho ou camadas vetoriais"
+
+msgid "Eraser Tool"
+msgstr "Ferramenta Borracha"
+
+msgid "_Eraser Tool"
+msgstr "_Borracha"
+
+msgid "Cutter Tool"
+msgstr "Ferramenta Cortador"
+
+msgid "C_utter Tool"
+msgstr "C_ortador"
+
+msgid "Press [ or ] over the drawing to change it"
+msgstr "Use [ ou ] sobre o desenho para mudar"
+
+msgid "Size (px):"
+msgstr "Tamanho (px):"
+
+msgid "Minimum Size (%):"
+msgstr "Tamanho mínimo (%):"
+
+msgid "Duplicate Artwork"
+msgstr "Duplicar arte"
+
+msgid "Drag to move the copy"
+msgstr "Arraste para mover a cópia"
+
+msgid "No line to trim here. Cross the part that passes over another line."
+msgstr "Nenhuma linha para aparar aqui. Cruze a parte que passa por cima de outra linha."
+
+msgid "Delete Inside"
+msgstr "Apagar dentro"
+
+msgid "Delete Outside"
+msgstr "Apagar fora"
+
+msgid "Lasso"
+msgstr "Laço"
+
+msgid "Rectangle"
+msgstr "Retângulo"
+
+msgid "Trim Lines"
+msgstr "Aparar linhas"
+
+msgid "Draw a short line across the end that passes over another line."
+msgstr "Faça um risco curto sobre a ponta que passa por cima de outra linha."
+
+msgid "Draw around a part of the drawing. Then drag it to move, Ctrl+drag to rotate, Alt+drag to scale, or press Delete."
+msgstr "Contorne uma parte do desenho. Depois arraste para mover, Ctrl+arraste para girar, Alt+arraste para escalar, ou aperte Delete."
+
+msgid "Mode:"
+msgstr "Modo:"
+
+msgid "Move Artwork"
+msgstr "Mover arte"
+
+msgid "Cut Artwork"
+msgstr "Cortar arte"
+
+msgid "Erase Artwork"
+msgstr "Apagar arte"
+
+msgid "Trim Extra Lines"
+msgstr "Aparar sobras de linha"
+
+msgid "Align Handles After Trim"
+msgstr "Alinhar alças após aparar"
+
+msgid "Remove the ends of a line that crosses itself, and close it"
+msgstr "Remover as pontas de uma linha que cruza a si mesma e fechá-la"
+
+msgid "Close the line with a smooth curve instead of a corner"
+msgstr "Fechar a linha com uma curva suave em vez de um canto"

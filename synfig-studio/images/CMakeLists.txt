@@ -224,7 +224,9 @@ set(ICONS
 	tool_brush_icon
 	tool_circle_icon
 	tool_cutout_icon
+	tool_cutter_icon
 	tool_draw_icon
+	tool_eraser_icon
 	tool_eyedrop_icon
 	tool_fill_icon
 	tool_gradient_icon

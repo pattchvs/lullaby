@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<canvas version="0.7" width="128" height="128" xres="2834.645752" yres="2834.645752" view-box="-1.000000 1.000000 1.000000 -1.000000" antialias="1" fps="24.000" begin-time="0f" end-time="0f" bgcolor="0.500000 0.500000 0.500000 1.000000">
+  <name>Lullaby: Tool: Eraser Icon</name>
+  <layer type="polygon" active="true" version="0.1" desc="line">
+    <param name="color"><color><r>0.014</r><g>0.042</g><b>0.054</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>-0.85</x><y>-0.85</y></vector></entry><entry><vector><x>0.85</x><y>-0.85</y></vector></entry><entry><vector><x>0.85</x><y>-0.73</y></vector></entry><entry><vector><x>-0.85</x><y>-0.73</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="border">
+    <param name="color"><color><r>0.014</r><g>0.042</g><b>0.054</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>-0.2046</x><y>-0.7985</y></vector></entry><entry><vector><x>0.8985</x><y>0.3046</y></vector></entry><entry><vector><x>0.3046</x><y>0.8985</y></vector></entry><entry><vector><x>-0.7985</x><y>-0.2046</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="sleeve">
+    <param name="color"><color><r>1</r><g>0.93</g><b>0.855</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>0.1349</x><y>-0.3177</y></vector></entry><entry><vector><x>0.7571</x><y>0.3046</y></vector></entry><entry><vector><x>0.3046</x><y>0.7571</y></vector></entry><entry><vector><x>-0.3177</x><y>0.1349</y></vector></entry></dynamic_list></param>
+  </layer>
+  <layer type="polygon" active="true" version="0.1" desc="rubber">
+    <param name="color"><color><r>0.787</r><g>0.305</g><b>0.552</b><a>1</a></color></param>
+    <param name="vector_list"><dynamic_list type="vector"><entry><vector><x>-0.2046</x><y>-0.6571</y></vector></entry><entry><vector><x>0.0783</x><y>-0.3743</y></vector></entry><entry><vector><x>-0.3743</x><y>0.0783</y></vector></entry><entry><vector><x>-0.6571</x><y>-0.2046</y></vector></entry></dynamic_list></param>
+  </layer>
+</canvas>

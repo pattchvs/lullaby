@@ -25,6 +25,16 @@ class CanvasInterface;
 
 namespace PaintBucket {
 
+typedef std::vector<synfig::Vector> Points;
+
+//! Closed outlines of the pixels that are not zero. Holes turn the other way. In pixels, without their steps.
+std::vector<Points> trace_mask(const std::vector<unsigned char>& mask, int w, int h);
+//! Curves along closed or open points that are about one pixel apart. Off by less than a pixel.
+std::vector<synfig::BLinePoint> fit_closed(const Points& points);
+std::vector<synfig::BLinePoint> fit_open(const Points& points);
+//! Join other loops to the first one with double edges, which add no area.
+void join_loops(std::vector<synfig::BLinePoint>& outline, std::vector<std::vector<synfig::BLinePoint> > loops);
+
 enum Result {
 	FAILED,
 	OPEN,      //!< no closed area around the point
