@@ -42,7 +42,7 @@ O **Lullaby** é um fork de estúdio do [Synfig Studio](https://github.com/synfi
 
 ## Roadmap
 
-O plano completo com as 58 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
+O plano completo com as 73 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
 
 | Fase | Escopo | Status |
 | --- | --- | --- |
@@ -54,6 +54,7 @@ O plano completo com as 58 tarefas e critérios de aceite está em [docs/PLAN.md
 | **Fase 5 · Criar rigs do zero** | Nós com camadas prontas, seletor de camada de arte, deformadores criados na tela, juntas rápidas, peças presas na ponta do deformador, rigs reutilizáveis e balde de tinta | ✅ Tarefas prontas |
 | **Fase 6 · Node View a par com o Harmony** | Edição rápida, propriedades animáveis, seleção ligada ao palco, grupos, mesclagem, efeitos, restrições, deformadores, controles e cache | 🔄 Em andamento |
 | **Fase 7 · Desenho e animação do dia a dia** | Borracha e cortador vetoriais, troca de desenhos, pivô por desenho, mesa de luz, guias, ciclos, morphing e pintura avançada | ⬜ Planejada |
+| **Fase 8 · Completar o que está em parte** | As 779 funções do Harmony que o Lullaby tem só em parte, em 30 tarefas (15 novas e 15 das fases 3, 6 e 7) | ⬜ Próxima |
 
 ---
 
@@ -81,7 +82,7 @@ Resumo rápido no Linux (Ubuntu 24.04):
 | [docs/render-farm.md](docs/render-farm.md) | Render em lote, Git LFS e configuração da render farm no Flamenco |
 | [bench/README.md](bench/README.md) | Como rodar o benchmark de desempenho e gargalos conhecidos |
 | [brand/BRAND.md](brand/BRAND.md) | Regras da marca, paleta de cores, tipografia e assets |
-| [docs/PLAN.md](docs/PLAN.md) | Plano de desenvolvimento completo (37 tarefas em 6 fases) |
+| [docs/PLAN.md](docs/PLAN.md) | Plano de desenvolvimento completo (73 tarefas em 9 fases) |
 
 ---
 

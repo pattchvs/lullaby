@@ -4,7 +4,7 @@ Versão de 6 de dezembro de 2026
 
 ## Objetivo e contexto
 
-O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 37 tarefas em 6 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
+O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 73 tarefas em 9 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
 
 - **Ponto de partida:** o repositório oficial github.com/synfig/synfig (C++ com gtkmm no synfig-studio, motor de render no synfig-core, plugins em Python 3). Versões de referência: 1.4.5 estável e 1.5.5 de desenvolvimento. O Synfig roda em Windows, Linux e macOS, e o Lullaby continua nos três.
 - **Licença:** GPL-3.0. Todo código do Lullaby que mexe no programa fica GPL-3.0. Os avisos de copyright do Synfig ficam intactos, e a tela Sobre diz que o Lullaby deriva do Synfig Studio.
@@ -674,6 +674,143 @@ Estas tarefas vieram da comparação do Lullaby com o manual do Harmony Premium 
 
 **Portão 7:** o estúdio faz uma cena de cut-out e uma de quadro a quadro, do desenho ao render, só no Lullaby.
 
+## Fase 8: Completar o que está em parte
+
+Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar completas as 779 que o Lullaby tem só em parte. São 30 tarefas: 15 novas e 15 que já estavam nas fases 3, 6 e 7. **Esta é a ordem de execução a partir da T6.4.** A lista de itens de cada tarefa está em [harmony-parcial.md](harmony-parcial.md).
+
+**Regras da fase:**
+
+- Cada tarefa começa conferindo os itens no programa e termina com todos marcados no checklist. O que for grande demais para um PR vira mais de um.
+- As 15 tarefas antigas mantêm o próprio objetivo e aceite, e somam os itens do checklist.
+- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 sempre esperam aprovação; enquanto ela não vem, seguir para a próxima.
+- Se um item não fizer sentido no Lullaby, perguntar ao estúdio antes de tirar da lista.
+- A T7.8 parte da T5.7. A T6.11 não tem itens em parte e fica para depois desta fase.
+
+| Ordem | Tarefa | Nome | Itens |
+| --- | --- | --- | --- |
+| 1 | T7.1 | Borracha e cortador vetoriais | 3 |
+| 2 | T7.2 | Painel de troca de desenhos | 8 |
+| 3 | T7.3 | Pivô por desenho | 4 |
+| 4 | T8.1 | Xsheet e exposições | 56 |
+| 5 | T8.2 | Timeline, keyframes e curvas | 62 |
+| 6 | T8.3 | Transformar, selecionar e fazer breakdown | 41 |
+| 7 | T7.6 | Colar especial e ciclos | 8 |
+| 8 | T8.4 | Node View e camadas | 54 |
+| 9 | T6.5 | Mesclagem, máscaras e visibilidade | 17 |
+| 10 | T6.6 | Biblioteca de efeitos | 47 |
+| 11 | T6.7 | Nós de transformação | 17 |
+| 12 | T6.8 | Deformadores completos | 24 |
+| 13 | T8.15 | IK e esqueleto | 8 |
+| 14 | T6.9 | Controles dentro do rig | 20 |
+| 15 | T6.10 | Saídas, cache e desempenho | 14 |
+| 16 | T8.6 | Pincel e lápis | 46 |
+| 17 | T8.7 | Ferramentas de linha e forma | 25 |
+| 18 | T8.5 | Cor e paletas | 43 |
+| 19 | T7.8 | Pintura avançada | 10 |
+| 20 | T7.4 | Mesa de luz e camadas de arte | 6 |
+| 21 | T8.8 | Vista, onion skin e Shift & Trace | 38 |
+| 22 | T7.5 | Guias de desenho | 13 |
+| 23 | T7.7 | Morphing entre desenhos | 7 |
+| 24 | T3.2 | Câmera no core | 19 |
+| 25 | T8.11 | Partículas em nós | 28 |
+| 26 | T8.10 | Som e lip-sync | 13 |
+| 27 | T8.9 | Biblioteca, símbolos e skins | 26 |
+| 28 | T8.12 | Importar e vetorizar | 30 |
+| 29 | T8.13 | Exportar, render e jogos | 31 |
+| 30 | T8.14 | Interface, preferências, atalhos e scripts | 61 |
+
+### T8.1 · Xsheet e exposições
+
+**Faz:** inserir, puxar e sobrescrever células; preencher em sequência, ciclo ou aleatório; colunas sincronizadas; tipos, cores e filtros de coluna; exposições-chave.
+
+**Aceite:** refazer a Xsheet de uma cena de 100 quadros só pelo painel, com um Ctrl+Z por ação.
+
+### T8.2 · Timeline, keyframes e curvas
+
+**Faz:** inserir e tirar quadros em todas as camadas; marcadores com cor e duração; presets de ease em lote; keyframe em todos os parâmetros; curvas com filtro, velocidade e passo; deslocar uma animação inteira.
+
+**Aceite:** trocar o ritmo de uma animação de 5 segundos sem abrir waypoint por waypoint.
+
+### T8.3 · Transformar, selecionar e fazer breakdown
+
+**Faz:** clique que pega só Pegs; laço; inclinar, espelhar e empurrar por tecla; travar e destravar em massa; mover Pegs e controles de deformação juntos; painel de breakdown com botões.
+
+**Aceite:** posar e fazer os breakdowns de um rig importado só com o palco, a timeline e o painel de breakdown.
+
+### T8.4 · Node View e camadas
+
+**Faz:** pontos de dobra que dividem fios; miniaturas por nó; categorias e histórico de nós; copiar e apagar backdrops; mover nós entre grupos; atalhos de ligação; notas.
+
+**Aceite:** montar um rig de 30 nós pelo teclado e pelo mouse, com os atalhos do Harmony.
+
+### T8.5 · Cor e paletas
+
+**Faz:** paletas com nome, ordem, clone e vínculo a arquivo; amostras com gradiente; roda de cor; achar cores repetidas ou sem uso; espaço de cor da cena.
+
+**Aceite:** trocar um personagem de dia para noite por paleta clonada, sem repintar.
+
+### T8.6 · Pincel e lápis
+
+**Faz:** estabilizador; curva de pressão; presets e pontas salvos no programa; forma, ângulo, inclinação e papel na linha texturizada; retoque de espessura.
+
+**Aceite:** criar, salvar e reusar um lápis e um pincel próprios, com caneta, em vetor e em bitmap.
+
+### T8.7 · Ferramentas de linha e forma
+
+**Faz:** linha reta, curva e em S; elipse; encaixe no contorno; caixa de controle nos pontos; perspectiva que altera o traço; ordem dos traços; texto completo.
+
+**Aceite:** desenhar e corrigir um objeto só com as ferramentas de linha e forma.
+
+### T8.8 · Vista, onion skin e Shift & Trace
+
+**Faz:** escolher desenhos do onion skin na timeline e no palco; Shift & Trace com escala e clique; girar a vista por tecla; área segura, grades de campos, folhear desenhos e tela cheia.
+
+**Aceite:** fazer os intermediários de uma virada de cabeça só com onion skin e Shift & Trace.
+
+### T8.9 · Biblioteca, símbolos e skins
+
+**Faz:** painel de biblioteca com pastas, miniaturas e prévia; símbolos que abrem e fecham; skins por grupo.
+
+**Aceite:** arrastar um personagem da biblioteca para uma cena nova e trocar a roupa pela skin.
+
+### T8.10 · Som e lip-sync
+
+**Faz:** cortar, mover e dar fade no som; forma de onda na timeline e na Xsheet; som ao arrastar o quadro; prévia das bocas.
+
+**Aceite:** sincronizar uma fala de 10 segundos, com dois trechos de som, sem sair do Lullaby.
+
+### T8.11 · Partículas em nós
+
+**Faz:** emissor, regiões, forças e visualização como nós, sobre a camada `lullaby_particles`; tamanho e cor por idade. O mesmo quadro sai igual em qualquer ordem.
+
+**Aceite:** montar chuva e fumaça na Node View, com render idêntico quadro a quadro ou em blocos.
+
+### T8.12 · Importar e vetorizar
+
+**Faz:** alinhamento ao importar; sequências; PSD em camadas; vídeo com áudio; bitmap editável; presets e fila do vetorizador.
+
+**Aceite:** importar um PSD, um vídeo e uma sequência de rascunhos e vetorizar a sequência de uma vez.
+
+### T8.13 · Exportar, render e jogos
+
+**Faz:** presets de vídeo, ProRes, vídeo com alfa e GIF; mais formatos e 16 bits; envio à farm pelo programa; player; sprite sheet com várias resoluções, paletas e clipes.
+
+**Aceite:** exportar a mesma cena em H.264, ProRes 4444 e sprite sheet sem parâmetros manuais.
+
+### T8.14 · Interface, preferências, atalhos e scripts
+
+**Faz:** busca e conjuntos de atalhos, com um conjunto Harmony; preferências, qualidade da prévia e autosave completos; editor e botões de script; boas-vindas; opções do instalador.
+
+**Aceite:** quem vem do Harmony trabalha um dia com o conjunto de atalhos Harmony.
+
+### T8.15 · IK e esqueleto
+
+**Faz:** IK em cadeia longa; limites de ângulo; prender qualquer peça; ligar ossos ao rig em lote; modo de montagem do esqueleto.
+
+**Aceite:** andar um personagem com os pés presos, sem o joelho dobrar ao contrário.
+
+**Portão 8:** o estúdio confere no Mac uma amostra de cada tarefa.
+
 ## Modelos e limites do plano Pro
 
 O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara de errar: arquitetura do core, desempenho e revisão nos portões. Isso deixa o plano Pro durar a semana inteira.
@@ -735,7 +872,22 @@ O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara
 | T7.5 Guias de desenho | P | 3 | Encaixe do traço e alças na tela |
 | T7.6 Colar especial e ciclos | P | 2 | Muitas ações, todas com desfazer |
 | T7.7 Morphing entre desenhos | O, depois P | 1 + 3 | Correspondência entre formas |
-| T7.8 Pintura avançada | P | 2 | Construída sobre a T5.7 e a T6.11 |
+| T7.8 Pintura avançada | P | 2 | Construída sobre a T5.7 |
+| T8.1 Xsheet e exposições | P | 3 | Muitos itens pequenos na mesma área |
+| T8.2 Timeline, keyframes e curvas | P | 4 | Muitos itens pequenos na mesma área |
+| T8.3 Transformar, selecionar e fazer breakdown | P | 3 | Muitos itens pequenos na mesma área |
+| T8.4 Node View e camadas | P | 3 | Muitos itens pequenos na mesma área |
+| T8.5 Cor e paletas | O, depois P | 1 + 3 | Pode mudar o que a cena guarda |
+| T8.6 Pincel e lápis | P | 4 | Muitos itens pequenos na mesma área |
+| T8.7 Ferramentas de linha e forma | P | 3 | Muitos itens pequenos na mesma área |
+| T8.8 Vista, onion skin e Shift & Trace | P | 3 | Muitos itens pequenos na mesma área |
+| T8.9 Biblioteca, símbolos e skins | P | 3 | Muitos itens pequenos na mesma área |
+| T8.10 Som e lip-sync | P | 3 | Muitos itens pequenos na mesma área |
+| T8.11 Partículas em nós | P | 3 | Muitos itens pequenos na mesma área |
+| T8.12 Importar e vetorizar | P | 3 | Muitos itens pequenos na mesma área |
+| T8.13 Exportar, render e jogos | S | 3 | Muitos itens pequenos na mesma área |
+| T8.14 Interface, preferências, atalhos e scripts | S | 4 | Muitos itens pequenos na mesma área |
+| T8.15 IK e esqueleto | O, depois P | 1 + 3 | Matemática e ordem de avaliação |
 | Revisão de cada portão | O | 1 por portão | Ler os PRs da fase com olhos novos |
 
 O Haiku pode cuidar de tarefas mecânicas dentro das sessões S (trocar strings no rebrand, traduzir textos de interface), pelo `/model haiku`. O Fable não entra no plano: no Pro ele é pago com créditos de uso à parte.
