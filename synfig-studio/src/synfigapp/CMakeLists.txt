@@ -21,6 +21,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/value_desc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/artlayers.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/paintbucket.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/pivots.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/vectorcut.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/nodeviewmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuegraphmodel.cpp"

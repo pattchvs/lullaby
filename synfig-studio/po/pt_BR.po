@@ -8976,3 +8976,75 @@ msgstr "Criar exposição-chave"
 
 msgid "On: always start a new exposure in this frame.\nOff: a drawing equal to the one in the previous frame joins its exposure."
 msgstr "Ligado: sempre começa uma exposição nova neste quadro.\nDesligado: um desenho igual ao do quadro anterior se junta à exposição dele."
+
+msgid "Pivot Tool"
+msgstr "Ferramenta Pivô"
+
+msgid "Pi_vot Tool"
+msgstr "Ferramenta Pi_vô"
+
+msgid "Apply on:"
+msgstr "Aplicar em:"
+
+msgid "Change the position in each key, so that the animation still looks the same"
+msgstr "Muda a posição em cada chave, para a animação continuar igual"
+
+msgid "Click or drag on the stage to put the pivot."
+msgstr "Clique ou arraste no palco para colocar o pivô."
+
+msgid "Copy Pivot"
+msgstr "Copiar pivô"
+
+msgid "Paste Pivot"
+msgstr "Colar pivô"
+
+msgid "Reset Pivot"
+msgstr "Zerar pivô"
+
+msgid "Copy to Parent Peg"
+msgstr "Copiar para o Peg pai"
+
+msgid "Current Drawing"
+msgstr "Desenho atual"
+
+msgid "Drawing Layer"
+msgstr "Camada do desenho"
+
+msgid "Parent Peg"
+msgstr "Peg pai"
+
+msgid "Give the same pivot to every drawing of the layer"
+msgstr "Dá o mesmo pivô a todos os desenhos da camada"
+
+msgid "Keep Poses"
+msgstr "Manter poses"
+
+msgid "Move Pivot"
+msgstr "Mover pivô"
+
+msgid "Pivot of:"
+msgstr "Pivô de:"
+
+msgid "Put the permanent pivot of the Peg in the same place"
+msgstr "Coloca o pivô permanente do Peg no mesmo lugar"
+
+msgid "Select a drawing first"
+msgstr "Selecione um desenho primeiro"
+
+msgid "Select groups, Pegs or drawings first"
+msgstr "Selecione grupos, Pegs ou desenhos primeiro"
+
+msgid "Set Drawing Pivot"
+msgstr "Definir pivô do desenho"
+
+msgid "Set the pivots of the drawings before you animate: a drawing that is already turned changes place, as in Harmony."
+msgstr "Defina os pivôs dos desenhos antes de animar: um desenho que já está girado muda de lugar, como no Harmony."
+
+msgid "The Peg already follows the pivots of the drawings."
+msgstr "O Peg já segue os pivôs dos desenhos."
+
+msgid "The pivot cannot change: the transformation is linked to something else."
+msgstr "O pivô não pode mudar: a transformação está ligada a outra coisa."
+
+msgid "What turns around the pivots of the drawings"
+msgstr "O que gira em volta dos pivôs dos desenhos"

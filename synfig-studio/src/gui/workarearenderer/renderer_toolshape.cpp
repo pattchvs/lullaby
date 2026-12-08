@@ -83,6 +83,15 @@ Renderer_ToolShape::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, cons
 			cr->line_to(points[i][0], points[i][1]);
 		if (item.closed)
 			cr->close_path();
+		if (item.marker) {
+			cr->set_line_width(4.5);
+			cr->set_source_rgb(0.12, 0.23, 0.26);
+			cr->stroke_preserve();
+			cr->set_line_width(2.0);
+			cr->set_source_rgb(1.0, 0.65, 0.85);
+			cr->stroke();
+			continue;
+		}
 		cr->set_line_width(1.5);
 		cr->set_source_rgb(1.0, 1.0, 1.0);
 		cr->stroke_preserve();

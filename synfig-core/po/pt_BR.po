@@ -5656,3 +5656,18 @@ msgstr "Semente da Textura"
 
 msgid "Fixed deterministic seed so stroke texture never flickers across frames"
 msgstr "Semente determinística fixa para que a textura do traço nunca tremule entre quadros"
+
+msgid "Drawing Pivot"
+msgstr "Pivô do desenho"
+
+msgid "Pivots"
+msgstr "Pivôs"
+
+msgid "Value without the pivot of the drawing"
+msgstr "Valor sem o pivô do desenho"
+
+msgid "Name of the exposed drawing"
+msgstr "Nome do desenho exposto"
+
+msgid "X, Y and name of each drawing. Use the Pivot Tool to change them"
+msgstr "X, Y e nome de cada desenho. Use a ferramenta Pivô para mudar"

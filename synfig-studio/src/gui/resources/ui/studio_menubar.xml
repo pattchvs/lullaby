@@ -480,6 +480,12 @@
                     <attribute name="accel">W</attribute>
                 </item>
                 <item>
+                    <attribute name="label" translatable="yes">Pi_vot Tool</attribute>
+                    <attribute name="action">app.state-pivot</attribute>
+                    <attribute name="icon">tool_pivot_icon</attribute>
+                    <attribute name="accel">&lt;Shift&gt;P</attribute>
+                </item>
+                <item>
                     <attribute name="label" translatable="yes">_Eraser Tool</attribute>
                     <attribute name="action">app.state-eraser</attribute>
                     <attribute name="icon">tool_eraser_icon</attribute>

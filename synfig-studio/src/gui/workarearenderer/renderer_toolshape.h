@@ -27,7 +27,8 @@ public:
 		std::vector<synfig::Point> points; //!< in canvas units
 		std::vector<synfig::Real> radii;   //!< for a brush, one for each point
 		bool closed;
-		Item(): closed(false) { }
+		bool marker; //!< solid and pink, to stand out
+		Item(): closed(false), marker(false) { }
 	};
 	typedef std::vector<Item> ItemList;
 

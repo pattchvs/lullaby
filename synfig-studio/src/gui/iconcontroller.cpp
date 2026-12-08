@@ -96,6 +96,7 @@ static const std::map<std::string, std::pair<const char*, const char*>> known_ic
 	{"bline", {"tool_spline_icon", N_("Spline Tool")}},
 	{"bone", {"tool_skeleton_icon", N_("Skeleton Tool")}},
 	{"eyedrop", {"tool_eyedrop_icon", N_("Eyedropper Tool")}},
+	{"pivot", {"tool_pivot_icon", N_("Pivot Tool")}},
 	{"eraser", {"tool_eraser_icon", N_("Eraser Tool")}},
 	{"cutter", {"tool_cutter_icon", N_("Cutter Tool")}},
 	{"fill", {"tool_fill_icon", N_("Fill Tool")}},

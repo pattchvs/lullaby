@@ -23,10 +23,10 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 3. T7.3 · Pivô por desenho (4)
 
-- [ ] **Pivot tool:** Origem da camada e do grupo editável por alça; sem ferramenta própria de pivô
-- [ ] **Drawing Pivot properties (Set Pivot for Symbol on All Frames, Reset Pivot, Copy Pivot to Parent):** Origem da camada editável; sem pivô por desenho da exposição
-- [ ] **Set multiple permanent pivots:** Dá para selecionar várias alças no Synfig; sem comando dedicado
-- [ ] **Permanent pivot reposition (Advanced Animation tools):** Offset do grupo e origem no Params; sem recálculo da animação existente
+- [x] **Pivot tool:** ferramenta Pivô (Shift+P): clique ou arraste no palco
+- [x] **Drawing Pivot properties (Set Pivot for Symbol on All Frames, Reset Pivot, Copy Pivot to Parent):** opções Todos os desenhos, Zerar pivô, Copiar para o Peg pai, copiar e colar
+- [x] **Set multiple permanent pivots:** ferramenta Pivô em Camadas selecionadas
+- [x] **Permanent pivot reposition (Advanced Animation tools):** opção Manter poses, que recalcula a posição em cada chave
 
 ## 4. T8.1 · Xsheet e exposições (56)
 

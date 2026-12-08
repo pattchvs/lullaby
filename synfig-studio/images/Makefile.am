@@ -171,6 +171,7 @@ EXTRA_DIST = \
 	tool_draw_icon.sif \
 	tool_eraser_icon.sif \
 	tool_eyedrop_icon.sif \
+	tool_pivot_icon.sif \
 	tool_fill_icon.sif \
 	tool_gradient_icon.sif \
 	tool_mirror_icon.sif \
@@ -394,6 +395,7 @@ ICONS = \
 	tool_draw_icon.$(EXT) \
 	tool_eraser_icon.$(EXT) \
 	tool_eyedrop_icon.$(EXT) \
+	tool_pivot_icon.$(EXT) \
 	tool_fill_icon.$(EXT) \
 	tool_gradient_icon.$(EXT) \
 	tool_mirror_icon.$(EXT) \
