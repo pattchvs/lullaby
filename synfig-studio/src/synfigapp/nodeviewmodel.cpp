@@ -26,9 +26,11 @@
 #include <set>
 #include <sstream>
 
+#include <synfig/blinepoint.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/localization.h>
+#include <synfig/valuenodes/valuenode_bline.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/value_desc.h>
@@ -1371,6 +1373,265 @@ NodeViewModel::add_node(
 	return node.id;
 }
 
+namespace {
+
+//! Smooth curve through the points. The ends have no tangent, so that dragging
+//! one of them bends the limb instead of twisting it into an S.
+std::vector<BLinePoint> make_deformer_curve(const std::vector<Point>& points)
+{
+	std::vector<BLinePoint> curve(points.size());
+	for (size_t i = 0; i < points.size(); ++i) {
+		curve[i].set_vertex(points[i]);
+		curve[i].set_width(1.0);
+		curve[i].set_split_tangent_radius(true);
+		curve[i].set_split_tangent_angle(false);
+		Vector t1, t2;
+		if (i > 0 && i + 1 < points.size()) {
+			const Vector along = points[i + 1] - points[i - 1];
+			if (along.mag() > 1e-8) {
+				t1 = along/along.mag()*((points[i] - points[i - 1]).mag()*0.6);
+				t2 = along/along.mag()*((points[i + 1] - points[i]).mag()*0.6);
+			}
+		}
+		curve[i].set_tangents(t1, t2);
+	}
+	return curve;
+}
+
+ValueNode::Handle make_curve_node(const std::vector<BLinePoint>& curve, const Canvas::Handle& canvas)
+{
+	ValueBase value;
+	value.set_list_of(curve);
+	return ValueNode::Handle(ValueNode_BLine::create(value, canvas));
+}
+
+bool same_curve(const std::vector<BLinePoint>& a, const std::vector<BLinePoint>& b)
+{
+	if (a.size() != b.size())
+		return false;
+	for (size_t i = 0; i < a.size(); ++i)
+		if ((a[i].get_vertex() - b[i].get_vertex()).mag() > 1e-6
+		 || (a[i].get_tangent1() - b[i].get_tangent1()).mag() > 1e-6
+		 || (a[i].get_tangent2() - b[i].get_tangent2()).mag() > 1e-6)
+			return false;
+	return true;
+}
+
+//! From the canvas of `layer` to the scene.
+Matrix scene_matrix(const Layer::Handle& layer)
+{
+	Matrix matrix;
+	for (Layer::Handle parent(layer->get_parent_paste_canvas_layer()); parent;
+	     parent = Layer::Handle(parent->get_parent_paste_canvas_layer()))
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(parent))
+			matrix = pc->get_summary_transformation().get_matrix()*matrix;
+	return matrix;
+}
+
+//! Read from the value node: the layer itself only learns new values when the time is set.
+std::vector<BLinePoint> read_curve(const Layer::Handle& layer, const String& param)
+{
+	Layer::DynamicParamList::const_iterator it = layer->dynamic_param_list().find(param);
+	const ValueBase value = it != layer->dynamic_param_list().end()
+	                      ? (*it->second)(layer->get_canvas()->get_root()->get_time())
+	                      : layer->get_param(param);
+	return value.get_list_of(BLinePoint());
+}
+
+bool is_animated(const Layer::Handle& layer, const String& param)
+{
+	Layer::DynamicParamList::const_iterator it = layer->dynamic_param_list().find(param);
+	return it != layer->dynamic_param_list().end() && !it->second->get_times().empty();
+}
+
+} // namespace
+
+Layer::Handle
+NodeViewModel::find_graph_layer_of(const Layer::Handle& layer)
+{
+	for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+		if (l->get_name() == "lullaby_node_graph")
+			return l;
+	return Layer::Handle();
+}
+
+NodeViewModel::DeformerMap
+NodeViewModel::find_deformers(const Layer::Handle& graph_layer)
+{
+	DeformerMap result;
+	LullabyNodeGraph graph;
+	if (!graph_layer || !LullabyNodeGraph::parse_xml(graph_layer->get_param("graph_xml").get(String()), graph))
+		return result;
+	const LayerIndex index = index_layers_of(graph_layer);
+	for (const LullabyGraphNode& n : graph.nodes) {
+		Layer::Handle drawing = n.type == "drawing" ? find_node_layer(index, n) : Layer::Handle();
+		if (!drawing)
+			continue;
+		std::vector<Layer::Handle>& deformers = result[drawing];
+		std::set<String> visited;
+		for (const LullabyGraphNode* up = graph.find_node(transform_parent(graph, n.id));
+		     up && up->type == "deformer" && visited.insert(up->id).second;
+		     up = graph.find_node(transform_parent(graph, up->id)))
+			if (Layer::Handle layer = up->enabled ? find_node_layer(index, *up) : Layer::Handle())
+				deformers.push_back(layer);
+	}
+	return result;
+}
+
+Layer::Handle
+NodeViewModel::find_drawing_of(const Layer::Handle& layer)
+{
+	const DeformerMap drawings = find_deformers(find_graph_layer_of(layer));
+	for (Layer::Handle l = layer; l && !drawings.empty(); l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+		if (drawings.count(l))
+			return l;
+	return Layer::Handle();
+}
+
+String
+NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>& points)
+{
+	Layer::Handle drawing = find_drawing_of(layer);
+	if (!canvas_interface_ || !drawing || points.size() < 2)
+		return String();
+	const Matrix matrix = scene_matrix(drawing);
+	if (!matrix.is_invertible())
+		return String();
+	set_active_layer(find_graph_layer_of(drawing));
+
+	const LayerIndex index = index_layers_of(active_layer_);
+	LullabyNodeGraph updated = graph_;
+	const LullabyGraphNode* target = nullptr;
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (n.type == "drawing" && find_node_layer(index, n) == drawing) {
+			target = &n;
+			break;
+		}
+	if (!target)
+		return String();
+
+	LullabyGraphNode node;
+	node.type = "deformer";
+	node.group = target->group;
+	const String base_name = target->name + "-Deformer";
+	node.id = updated.make_unique_id(base_name);
+	for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
+		node.id = base_name + "_" + std::to_string(i);
+	node.name = node.layer = node.id;
+
+	// The points were clicked over what older deformers already bent, so the new one comes after them.
+	std::set<String> visited;
+	for (const LullabyGraphNode* up = graph_.find_node(transform_parent(graph_, target->id));
+	     up && up->type == "deformer" && visited.insert(up->id).second;
+	     up = graph_.find_node(transform_parent(graph_, up->id)))
+		target = up;
+	const String parent = transform_parent(graph_, target->id);
+	node.x = target->x;
+	node.y = target->y - 50.0;
+
+	// Make room for the new node.
+	visited.clear();
+	Real top = node.y;
+	for (String id = parent; !id.empty() && visited.insert(id).second; id = transform_parent(graph_, id)) {
+		LullabyGraphNode* up = updated.find_node(id);
+		if (!up || up->group != node.group || up->y <= top - 50.0)
+			break;
+		top = up->y = top - 50.0;
+	}
+
+	if (!updated.add_node(node))
+		return String();
+	updated.add_link({ node.id, 0, target->id, 0, "transform" });
+	if (!parent.empty())
+		updated.add_link({ parent, 0, node.id, 0, "transform" });
+
+	const Matrix inverse = matrix.get_inverted();
+	std::vector<Point> local;
+	Real length = 0.0;
+	for (const Point& p : points) {
+		local.push_back(inverse.get_transformed(p));
+		if (local.size() > 1)
+			length += (local.back() - local[local.size() - 2]).mag();
+	}
+	if (length < 1e-6)
+		return String();
+
+	Canvas::Handle canvas = drawing->get_canvas();
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Curve Deformer"));
+	Layer::Handle deformer = canvas_interface_->layer_create("lullaby_curve_deform", canvas);
+	if (!deformer)
+		return String();
+	deformer->set_description(node.id);
+	const std::vector<BLinePoint> curve = make_deformer_curve(local);
+	deformer->connect_dynamic_param("rest_bline", ValueNode::LooseHandle(make_curve_node(curve, canvas)));
+	deformer->connect_dynamic_param("deform_bline", ValueNode::LooseHandle(make_curve_node(curve, canvas)));
+	deformer->set_param("width", ValueBase(Real(length*0.5)));
+	const int depth = drawing->get_depth();
+	if (!canvas_interface_->layer_add_action(deformer)
+	 || (depth > 0 && !canvas_interface_->layer_move_action(deformer, depth))
+	 || !commit_graph(updated, _("Add Curve Deformer"))) {
+		group.cancel();
+		return String();
+	}
+	return node.id;
+}
+
+std::vector<Point>
+NodeViewModel::get_rest_points(const Layer::Handle& deformer)
+{
+	std::vector<Point> points;
+	if (!deformer || deformer->get_name() != "lullaby_curve_deform" || !find_graph_layer_of(deformer))
+		return points;
+	const Matrix matrix = scene_matrix(deformer);
+	for (const BLinePoint& p : read_curve(deformer, "rest_bline"))
+		points.push_back(matrix.get_transformed(p.get_vertex()));
+	return points;
+}
+
+bool
+NodeViewModel::move_rest_point(const Layer::Handle& deformer, int index, const Point& point)
+{
+	std::vector<Point> points = get_rest_points(deformer);
+	if (!canvas_interface_ || index < 0 || index >= (int)points.size() || is_animated(deformer, "rest_bline"))
+		return false;
+	const Matrix matrix = scene_matrix(deformer);
+	if (!matrix.is_invertible())
+		return false;
+
+	const std::vector<BLinePoint> rest = read_curve(deformer, "rest_bline");
+	const std::vector<BLinePoint> pose = read_curve(deformer, "deform_bline");
+	std::vector<Point> vertices;
+	for (const BLinePoint& p : rest)
+		vertices.push_back(p.get_vertex());
+	const bool automatic = same_curve(rest, make_deformer_curve(vertices));
+	vertices[index] = matrix.get_inverted().get_transformed(point);
+	std::vector<BLinePoint> moved = rest;
+	moved[index].set_vertex(vertices[index]);
+	if (automatic) // keep tangents edited by hand or imported
+		moved = make_deformer_curve(vertices);
+
+	std::vector<String> params(1, "rest_bline");
+	if (same_curve(rest, pose) && !is_animated(deformer, "deform_bline"))
+		params.push_back("deform_bline");
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Move Rest Point"));
+	for (const String& param : params) {
+		Action::Handle action = Action::create("LayerParamConnect");
+		if (!action)
+			return false;
+		action->set_param("canvas", deformer->get_canvas());
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", deformer);
+		action->set_param("param", param);
+		action->set_param("value_node", make_curve_node(moved, deformer->get_canvas()));
+		if (!action->is_ready() || !canvas_interface_->get_instance()->perform_action(action)) {
+			group.cancel();
+			return false;
+		}
+	}
+	return true;
+}
+
 bool
 NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
 {
@@ -1388,11 +1649,18 @@ NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
 			continue;
 		if (Layer::Handle layer = find_node_layer(index, *n))
 			unused.insert(layer);
+		// Without its deformer a drawing goes back to the Peg above it.
+		const String parent = n->type == "deformer" ? transform_parent(updated, node_ids[i]) : String();
+		std::vector<String> children;
 		for (const LullabyGraphLink& l : updated.links)
 			if (l.kind == "transform" && l.from == node_ids[i])
-				orphans.push_back(l.to);
+				children.push_back(l.to);
+		orphans.insert(orphans.end(), children.begin(), children.end());
 		if (updated.remove_node(node_ids[i]))
 			removed_any = true;
+		if (!parent.empty())
+			for (const String& child : children)
+				updated.add_link({ parent, 0, child, 0, "transform" });
 	}
 	if (!removed_any)
 		return false;

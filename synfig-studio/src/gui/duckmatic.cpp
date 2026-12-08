@@ -39,6 +39,7 @@
 #include <gui/duckmatic.h>
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 
 #include <gui/app.h>
@@ -55,6 +56,7 @@
 #include <synfig/curve_helper.h>
 #include <synfig/layers/layer_filtergroup.h>
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/layers/layer_switch.h>
 #include <synfig/pair.h>
 #include <synfig/paramdesc.h>
 #include <synfig/segment.h>
@@ -75,6 +77,7 @@
 
 #include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/value_desc.h>
 
 #endif
@@ -1570,6 +1573,52 @@ Duckmatic::load_sketch(const synfig::filesystem::Path& filename)
 }
 
 
+namespace {
+
+//! The bend of a curve deformer. Points out of its reach stay where they are.
+class Transform_Deformer : public Transform
+{
+	Transform::Handle transform;
+	static Vector safe(const Vector& result, const Vector& x)
+		{ return std::isfinite(result[0]) && std::isfinite(result[1]) ? result : x; }
+public:
+	Transform_Deformer(const GUID& guid, const Transform::Handle& transform): Transform(guid), transform(transform) { }
+	Vector perform(const Vector& x) const override { return safe(transform->perform(x), x); }
+	Vector unperform(const Vector& x) const override { return safe(transform->unperform(x), x); }
+	String get_string() const override { return "deformer"; }
+};
+
+} // namespace
+
+int
+Duckmatic::push_drawing_deformers(const Layer::Handle& layer, const std::set<Layer::Handle>& selected_layer_set, TransformStack& transform_stack)
+{
+	if (!etl::handle<Layer_Switch>::cast_dynamic(layer))
+		return 0;
+	// Reading the graph takes time, so do it only for drawings that will show handles.
+	bool needed = false;
+	for (const Layer::Handle& selected : selected_layer_set)
+		for (Layer::Handle l = selected; l && !needed; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+			needed = l == layer;
+	Layer::Handle graph_layer = needed ? synfigapp::NodeViewModel::find_graph_layer_of(layer) : Layer::Handle();
+	if (!graph_layer)
+		return 0;
+	if (!node_graph_deformers.count(graph_layer))
+		node_graph_deformers[graph_layer] = synfigapp::NodeViewModel::find_deformers(graph_layer);
+
+	int count = 0;
+	const std::vector<Layer::Handle>& deformers = node_graph_deformers[graph_layer][layer];
+	for (std::vector<Layer::Handle>::const_reverse_iterator it = deformers.rbegin(); it != deformers.rend(); ++it) {
+		if (!(*it)->active() || (*it)->get_param("rest_bline") == (*it)->get_param("deform_bline"))
+			continue;
+		if (Transform::Handle transform = (*it)->get_transform()) {
+			transform_stack.push_back(new Transform_Deformer((*it)->get_guid(), transform));
+			++count;
+		}
+	}
+	return count;
+}
+
 void
 Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Layer::Handle>& selected_layer_set, CanvasView::Handle canvas_view, synfig::TransformStack& transform_stack, int *out_transform_count)
 {
@@ -1585,6 +1634,8 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 	for(Canvas::iterator iter(canvas->begin());iter!=canvas->end();++iter)
 	{
 		Layer::Handle layer(*iter);
+		const bool graph_deformer = layer->get_name() == "lullaby_curve_deform"
+			&& synfigapp::NodeViewModel::find_graph_layer_of(layer);
 
 		if(selected_layer_set.count(layer))
 		{
@@ -1592,7 +1643,8 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			{
 				curr_transform_stack_set=true;
 				curr_transform_stack=transform_stack;
-				// Tools draw inside a selected drawing, so its own transform counts too.
+				// Tools draw inside a selected drawing, so its deformers and its own transform count too.
+				push_drawing_deformers(layer, selected_layer_set, curr_transform_stack);
 				for (const Layer::Handle& inner : synfigapp::ArtLayers::path_to_exposure(layer))
 					curr_transform_stack.push_back(new Transform_Matrix(
 						inner->get_guid(),
@@ -1620,6 +1672,14 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			for (iter = vocab.begin(); iter != vocab.end(); ++iter) {
 				if(!iter->get_hidden() && !iter->get_invisible_duck())
 				{
+					if (graph_deformer) {
+						// Only the pose is edited here: the Deformer tool edits the rest curve,
+						// and Node Graphs do not use the other parameters.
+						if (iter->get_name() != "deform_bline")
+							continue;
+						iter->set_origin("");
+						iter->set_hint("");
+					}
 					synfigapp::ValueDesc value_desc(layer,iter->get_name());
 					add_to_ducks(value_desc,canvas_view,transform_stack,&*iter);
 					if(value_desc.is_value_node())
@@ -1628,7 +1688,8 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			}
 		}
 
-		if(layer->active())
+		// In a Node Graph a deformer bends its own drawing, not what is below it.
+		if(layer->active() && !graph_deformer)
 		{
 			Transform::Handle trans(layer->get_transform());
 			if(trans)
@@ -1642,6 +1703,7 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 		// descend into it
 		if(Layer_PasteCanvas::Handle layer_pastecanvas = Layer_PasteCanvas::Handle::cast_dynamic(layer))
 		{
+			int deformers = push_drawing_deformers(layer, selected_layer_set, transform_stack);
 			transform_stack.push_back(
 				new Transform_Matrix(
 					layer->get_guid(),
@@ -1662,6 +1724,8 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			{
 				add_ducks_layers(child_canvas,selected_layer_set,canvas_view,transform_stack);
 				transform_stack.pop();
+				while (deformers-- > 0)
+					transform_stack.pop();
 			}
 		}
 	}

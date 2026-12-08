@@ -8582,3 +8582,24 @@ msgstr "Arte: Overlay"
 
 msgid "Art layer for what you draw in a Node View drawing.\nAuto puts lines in Line Art and fills in Color Art."
 msgstr "Camada de arte do que você desenha em um desenho da Node View.\nAutomática põe linhas na Line Art e preenchimentos na Color Art."
+
+msgid "Deformer Tool"
+msgstr "Ferramenta deformador"
+
+msgid "Add Curve Deformer"
+msgstr "Adicionar deformador de curva"
+
+msgid "Move Rest Point"
+msgstr "Mover ponto de repouso"
+
+msgid "Drag the points to adjust the rest curve. The pose follows until you bend it."
+msgstr "Arraste os pontos para ajustar a curva de repouso. A pose acompanha até você dobrar."
+
+msgid "Click the joints over the drawing, such as shoulder, elbow and wrist. Press Enter or double-click to finish, Esc to start over."
+msgstr "Clique nas juntas sobre o desenho, como ombro, cotovelo e pulso. Enter ou duplo clique termina, Esc recomeça."
+
+msgid "Select a Drawing in the Node View to create a deformer, or a deformer to adjust its rest curve."
+msgstr "Selecione um Drawing na Node View para criar um deformador, ou um deformador para ajustar a curva de repouso."
+
+msgid "Unable to create the deformer. Select a Drawing in the Node View first."
+msgstr "Não foi possível criar o deformador. Selecione antes um Drawing na Node View."

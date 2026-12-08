@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 
+#include <synfig/blinepoint.h>
 #include <synfig/canvas.h>
 #include <synfig/context.h>
 #include <synfig/filesystem_path.h>
@@ -258,6 +259,58 @@ static void test_drawing_tools_use_art_layers()
 	CHECK(art->get_description() == "LineArt" && parent_name(art) == "2", "tools draw in the exposed drawing");
 }
 
+//! T5.3: a deformer created over a drawing, under a moved Peg.
+static void test_create_deformer()
+{
+	Canvas::Handle canvas = Canvas::create();
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	Layer::Handle graph_layer = model.create_node_graph_layer("Rig");
+	const String arm_id = model.add_node("drawing", "Arm", 0.0, 0.0);
+	const String peg_id = model.add_node("peg", "Peg", 0.0, 0.0, "", "", arm_id);
+	Layer::Handle arm = model.find_layer_for_node(arm_id);
+	Layer::Handle peg = model.find_layer_for_node(peg_id);
+	Transformation moved;
+	moved.offset = Vector(1.0, 0.0);
+	CHECK(ci->change_value(ValueDesc(peg, "transformation"), ValueBase(moved)), "moved the Peg");
+	canvas->set_time(Time(1.0)); // layers read animated values when the time is set
+	auto parent_of = [&](const String& id) {
+		const std::vector<LullabyGraphLink> links = model.graph().incoming_links(id, "transform");
+		return links.empty() ? String() : links.front().from;
+	};
+	auto curve_of = [](const Layer::Handle& layer, const String& param) {
+		return (*layer->dynamic_param_list().find(param)->second)(Time(1.0)).get_list_of(BLinePoint());
+	};
+
+	std::vector<Point> points = { Point(1.0, 0.0), Point(2.0, 0.0), Point(3.0, 0.0) };
+	CHECK(model.add_deformer(graph_layer, points).empty(), "no deformer without a drawing");
+	const String id = model.add_deformer(arm, points);
+	Layer::Handle deformer = model.find_layer_for_node(id);
+	CHECK(deformer && deformer->get_canvas() == arm->get_canvas(), "deformer is beside the drawing");
+	CHECK(parent_of(arm_id) == id && parent_of(id) == peg_id, "deformer is between the drawing and the Peg");
+	std::vector<BLinePoint> rest = curve_of(deformer, "rest_bline"), pose = curve_of(deformer, "deform_bline");
+	CHECK(rest.size() == 3 && pose.size() == 3 && (rest[1].get_vertex() - Point(1.0, 0.0)).mag() < 1e-6,
+	      "points are stored in the space of the Peg");
+	CHECK((NodeViewModel::get_rest_points(deformer)[1] - points[1]).mag() < 1e-6, "rest points read back in scene space");
+
+	CHECK(model.move_rest_point(deformer, 1, Point(2.0, 0.5)), "moved the elbow at rest");
+	CHECK((curve_of(deformer, "deform_bline")[1].get_vertex() - Point(1.0, 0.5)).mag() < 1e-6, "pose follows the rest while equal");
+	CHECK(instance->undo() && (curve_of(deformer, "rest_bline")[1].get_vertex() - Point(1.0, 0.0)).mag() < 1e-6
+	      && (curve_of(deformer, "deform_bline")[1].get_vertex() - Point(1.0, 0.0)).mag() < 1e-6, "one undo restores both");
+
+	const String second = model.add_deformer(arm, points);
+	CHECK(parent_of(arm_id) == id && parent_of(id) == second && parent_of(second) == peg_id, "a second deformer goes under the Peg");
+	const std::vector<Layer::Handle> chain = NodeViewModel::find_deformers(graph_layer)[arm];
+	CHECK(chain.size() == 2 && chain[0] == deformer, "closest deformer first");
+	CHECK(model.remove_nodes(std::vector<String>(1, id)) && parent_of(arm_id) == second, "removing a deformer keeps the chain");
+	CHECK(model.remove_nodes(std::vector<String>(1, second)) && parent_of(arm_id) == peg_id && arm->get_canvas() != graph_layer->get_canvas(),
+	      "the drawing goes back to its Peg");
+	CHECK(instance->undo() && instance->undo() && instance->undo() && instance->undo(), "undo back to before the first deformer");
+	model.reload();
+	CHECK(parent_of(arm_id) == peg_id && !model.graph().find_node(id) && arm->get_canvas()->size() == 1, "undo removes node and layer");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -269,6 +322,7 @@ int main(int /*argc*/, const char* argv[])
 
 	test_nodes_create_and_keep_their_layers();
 	test_drawing_tools_use_art_layers();
+	test_create_deformer();
 
 	const int W = 96, H = 96;
 	Canvas::Handle canvas = Canvas::create();

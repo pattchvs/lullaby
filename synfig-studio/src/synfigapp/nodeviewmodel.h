@@ -199,6 +199,25 @@ public:
 		const synfig::String& layer_desc = synfig::String(),
 		const synfig::String& selected_id = synfig::String() );
 
+	//! Create a curve deformer for the drawing that is, or holds, `layer`. `points` are in scene space, as clicked
+	//! over the drawing. The rest and the pose start equal. It goes between the Peg and older deformers.
+	//! Returns the node ID, or an empty string when there is no drawing. Makes the Node Graph of `layer` active.
+	synfig::String add_deformer(const synfig::Layer::Handle& layer, const std::vector<synfig::Point>& points);
+
+	//! Deformers of each drawing of a Node Graph layer, the closest to the drawing first.
+	typedef std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > DeformerMap;
+	static DeformerMap find_deformers(const synfig::Layer::Handle& graph_layer);
+
+	//! The Node Graph layer that holds `layer`, or null.
+	static synfig::Layer::Handle find_graph_layer_of(const synfig::Layer::Handle& layer);
+	//! The drawing of a Node Graph that is, or holds, `layer`, or null.
+	static synfig::Layer::Handle find_drawing_of(const synfig::Layer::Handle& layer);
+
+	//! Points of the rest curve in scene space. Empty when `deformer` is not a curve deformer of a Node Graph.
+	static std::vector<synfig::Point> get_rest_points(const synfig::Layer::Handle& deformer);
+	//! Move one point of the rest curve. The pose follows while it is still equal to the rest.
+	bool move_rest_point(const synfig::Layer::Handle& deformer, int index, const synfig::Point& point);
+
 	//! Also removes the layers that only these nodes use. Layers inside a removed Peg are kept.
 	bool remove_nodes(const std::vector<synfig::String>& node_ids);
 	bool move_nodes(const std::map<synfig::String, synfig::Point>& new_positions);

@@ -124,6 +124,7 @@
 #include <gui/states/state_bone.h>
 #include <gui/states/state_brush.h>
 #include <gui/states/state_circle.h>
+#include <gui/states/state_deformer.h>
 #include <gui/states/state_draw.h>
 #include <gui/states/state_eyedrop.h>
 #include <gui/states/state_fill.h>
@@ -1870,6 +1871,7 @@ void App::init(const synfig::String& rootpath)
 
 		/* skeleton tool*/
 		state_manager->add_state(&state_bone);
+		state_manager->add_state(&state_deformer);
 
 		/* other */
 		state_manager->add_state(&state_text);
