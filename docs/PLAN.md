@@ -4,7 +4,7 @@ Versão de 6 de dezembro de 2026
 
 ## Objetivo e contexto
 
-O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 32 tarefas em 5 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
+O Lullaby é uma versão do Synfig Studio mantida pelo estúdio, com nome e marca próprios, para chegar ao nível do Toon Boom Harmony no trabalho diário sem perder a leveza. Este documento é a fila de trabalho do Claude Code: 37 tarefas em 6 fases, cada uma com o que fazer, onde mexer e como saber que terminou.
 
 - **Ponto de partida:** o repositório oficial github.com/synfig/synfig (C++ com gtkmm no synfig-studio, motor de render no synfig-core, plugins em Python 3). Versões de referência: 1.4.5 estável e 1.5.5 de desenvolvimento. O Synfig roda em Windows, Linux e macOS, e o Lullaby continua nos três.
 - **Licença:** GPL-3.0. Todo código do Lullaby que mexe no programa fica GPL-3.0. Os avisos de copyright do Synfig ficam intactos, e a tela Sobre diz que o Lullaby deriva do Synfig Studio.
@@ -71,6 +71,12 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T4.4 | Biblioteca de nós de compositing e efeitos | C++ | T4.2 | 13, 16 |
 | T4.5 | Conversor pilha ↔ Node View e importação de nós (.xstage) | C++ e Python | T1.8, T4.3, T4.4 | 13, 24 |
 | **Portão 4** | Rigs e compositing completos na Node View, no fluxo do Harmony Premium |  |  |  |
+| T5.1 | Nós Peg e Drawing com camadas prontas | C++ | T4.3 | 13 |
+| T5.2 | Seletor de camada de arte | C++ (GTK) | T5.1 | 13 |
+| T5.3 | Criar deformador de curva na tela | C++ (GTK) | T3.3, T5.1 | 1 |
+| T5.4 | Juntas rápidas com Auto-Patch | C++ (GTK) | T5.1, T5.2 | 13 |
+| T5.5 | Salvar e reusar rigs de nós | Plugin | T1.9, T5.3 | 23 |
+| **Portão 5** | Um personagem com braço, rabo, boca e piscada montado do zero só pela interface |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
 
@@ -401,6 +407,50 @@ A fase 4 constrói uma Node View completa de rigging e compositing, funcionando 
 **Aceite:** converter uma cena de referência (como a Sita) para Node View produz render idêntico quadro a quadro; uma cena `.xstage` com Pegs, Cutter e Composite abre com a rede de nós montada.
 
 **Portão 4:** o estúdio produz rigs e compositing completos na Node View do Lullaby no mesmo fluxo do Harmony Premium.
+
+## Fase 5: Criar rigs do zero
+
+A importação do Harmony mostra que o motor aguenta um rig completo. Esta fase entrega as ferramentas para montar um rig desses sem sair do Lullaby.
+
+### T5.1 · Nós Peg e Drawing com camadas prontas (guia 13)
+
+**Objetivo:** adicionar um nó e já poder desenhar e animar.
+
+**Faz:** Drawing nasce com uma exposição e as quatro camadas de arte, ligado ao Composite; Peg nasce acima do nó selecionado; ligar e desligar fios move as camadas junto, para as alças na tela seguirem o Peg; renomear e apagar valem para o nó e a camada.
+
+**Aceite:** criar Drawing e Peg, desenhar e mover pelo Peg, sem ligar camada à mão, com Ctrl+Z completo.
+
+### T5.2 · Seletor de camada de arte (guia 13)
+
+**Objetivo:** escolher Underlay, Color, Line ou Overlay e as ferramentas de desenho criarem tudo no lugar certo.
+
+**Faz:** seletor sempre visível, com o Drawing e a exposição atuais; lápis, formas, curvas e balde desenham na camada escolhida.
+
+**Aceite:** traço em Line Art e preenchimento em Color Art no mesmo desenho, sem mexer no painel de camadas.
+
+### T5.3 · Criar deformador de curva na tela (guia 1)
+
+**Objetivo:** criar um deformador clicando os pontos sobre o desenho.
+
+**Faz:** ferramenta que, com um Drawing selecionado, cria o nó `deformer` e a camada `lullaby_curve_deform` com repouso e pose iguais; modo para ajustar o repouso.
+
+**Aceite:** um braço criado no Lullaby dobra no cotovelo com três cliques, com linhas nítidas e Ctrl+Z completo.
+
+### T5.4 · Juntas rápidas com Auto-Patch (guia 13)
+
+**Objetivo:** esconder a linha da junta entre duas peças em um comando.
+
+**Faz:** com dois ou mais Drawings selecionados, cria e liga o Auto-Patch acima deles.
+
+**Aceite:** braço e antebraço com contorno ficam sem linha na junta, em qualquer pose.
+
+### T5.5 · Salvar e reusar rigs de nós (guia 23)
+
+**Objetivo:** guardar um personagem de nós como template e inserir em outra cena.
+
+**Aceite:** o rig inserido renderiza igual ao original, com Pegs, deformadores e paleta.
+
+**Portão 5:** um personagem com braço que dobra, rabo, troca de boca e piscada, montado do zero só pela interface.
 
 ## Modelos e limites do plano Pro
 

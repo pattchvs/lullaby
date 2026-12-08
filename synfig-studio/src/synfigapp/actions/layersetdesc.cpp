@@ -37,6 +37,7 @@
 
 #include "layersetdesc.h"
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/nodeviewmodel.h>
 
 #include <synfigapp/localization.h>
 
@@ -144,10 +145,29 @@ Action::LayerSetDesc::is_ready()const
 }
 
 void
+Action::LayerSetDesc::set_graph_xml(const String& graph_xml)
+{
+	if (!graph_layer)
+		return;
+	graph_layer->set_param("graph_xml", ValueBase(graph_xml));
+	graph_layer->changed();
+	if (get_canvas_interface())
+		get_canvas_interface()->signal_layer_param_changed()(graph_layer, "graph_xml");
+}
+
+void
 Action::LayerSetDesc::perform()
 {
 	old_description=layer->get_description();
+	try {
+		graph_layer = NodeViewModel::relink_renamed_layer(layer, new_description, new_graph_xml);
+	} catch (const String& message) {
+		throw Error("%s", message.c_str());
+	}
+	if (graph_layer)
+		old_graph_xml = graph_layer->get_param("graph_xml").get(String());
 	layer->set_description(new_description);
+	set_graph_xml(new_graph_xml);
 	set_dirty(false);
 	if(get_canvas_interface())
 	{
@@ -160,6 +180,7 @@ void
 Action::LayerSetDesc::undo()
 {
 	layer->set_description(old_description);
+	set_graph_xml(old_graph_xml);
 	set_dirty(false);
 	if(get_canvas_interface())
 	{

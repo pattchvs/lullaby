@@ -13,6 +13,7 @@
 */
 /* ========================================================================= */
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <map>
@@ -27,10 +28,12 @@
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/surface.h>
 
+#include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/value_desc.h>
 
 using namespace synfig;
 using namespace synfigapp;
@@ -94,6 +97,111 @@ static Color sample_world(const std::vector<Color>& img, int w, int h, const Ren
 	return img[static_cast<size_t>(iy) * w + ix];
 }
 
+//! T5.1: nodes added in the Node View come with their layers, ready to draw and to animate.
+static void test_nodes_create_and_keep_their_layers()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-2.0, 2.0));
+	canvas->rend_desc().set_br(Point(2.0, -2.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	Layer::Handle glayer = model.create_node_graph_layer("Rig");
+	Canvas::Handle sub = Layer_PasteCanvas::Handle::cast_dynamic(glayer)->get_sub_canvas();
+	auto inside = [](const Layer::Handle& layer) {
+		return Layer_PasteCanvas::Handle::cast_dynamic(layer)->get_sub_canvas();
+	};
+	auto has_link = [&](const String& from, const String& to, const String& kind) {
+		for (const LullabyGraphLink& l : model.graph().links)
+			if (l.from == from && l.to == to && l.kind == kind)
+				return true;
+		return false;
+	};
+
+	// A Drawing has one exposure with the four art layers and already shows in the composite.
+	const String arm = model.add_node("drawing", "Arm", 0.0, 0.0);
+	Layer::Handle arm_layer = model.find_layer_for_node(arm);
+	CHECK(arm_layer && arm_layer->get_name() == "switch", "Drawing created its Switch layer");
+	if (!arm_layer)
+		return;
+	Layer::Handle exposure = *inside(arm_layer)->begin();
+	CHECK(exposure->get_description() == "1" && inside(exposure)->size() == 4, "exposure 1 has four art layers");
+	CHECK(has_link(arm, "Composite", "image"), "Drawing wired to the main Composite");
+
+	// A Peg added with the Drawing selected takes it in, layers included.
+	const String peg = model.add_node("peg", "Peg", 0.0, 0.0, "", "", arm);
+	Layer::Handle peg_layer = model.find_layer_for_node(peg);
+	CHECK(peg == "Arm-P" && has_link(peg, arm, "transform"), "Peg added above the selected Drawing");
+	CHECK(peg_layer && arm_layer->get_canvas() == inside(peg_layer), "Drawing layer moved into the Peg layer");
+
+	// Draw in the Color Art and move the Peg.
+	Layer::Handle paint = Layer::create("rectangle");
+	paint->set_param("point1", Point(-0.3, -0.3));
+	paint->set_param("point2", Point(0.3, 0.3));
+	paint->set_param("color", Color(1.0f, 0.0f, 0.0f, 1.0f));
+	for (const Layer::Handle& art : *inside(exposure))
+		if (art->get_description() == "ColorArt")
+			inside(art)->push_back(paint);
+	Transformation transformation;
+	transformation.offset = Vector(1.0, 0.0);
+	ci->change_value(ValueDesc(peg_layer, "transformation"), ValueBase(transformation));
+	std::vector<Color> img = render_canvas(canvas, 96, 96);
+	CHECK(sample_world(img, 96, 96, canvas->rend_desc(), Point(1.0, 0.0)).get_r() > 0.9f, "Peg moves the new Drawing");
+	CHECK(sample_world(img, 96, 96, canvas->rend_desc(), Point(0.0, 0.0)).get_a() < 0.1f, "Drawing is moved only once");
+
+	// A second Drawing under the same Peg, then Pegs of Pegs wired by hand, both ways around.
+	const String hand = model.add_node("drawing", "Arm", 0.0, 0.0, "", "", peg);
+	Layer::Handle hand_layer = model.find_layer_for_node(hand);
+	CHECK(hand != arm && hand_layer && hand_layer != arm_layer, "equal names get their own layer");
+	CHECK(hand_layer->get_canvas() == inside(peg_layer), "Drawing added under the selected Peg");
+	const String body = model.add_node("peg", "Body-P", 0.0, 0.0);
+	Layer::Handle body_layer = model.find_layer_for_node(body);
+	CHECK(model.connect_ports(body, 0, peg, 0, "transform"), "connected Peg to Peg");
+	CHECK(peg_layer->get_canvas() == inside(body_layer), "child Peg layer nested");
+	CHECK(model.disconnect_link({ body, 0, peg, 0, "transform" }), "disconnected Peg");
+	CHECK(peg_layer->get_canvas() == sub, "layer left the Peg with its wire");
+	CHECK(model.connect_ports(peg, 0, body, 0, "transform"), "connected the other way around");
+	CHECK(body_layer->get_canvas() == inside(peg_layer) && peg_layer->get_canvas() == sub, "nesting inverted");
+	CHECK(instance->undo() && body_layer->get_canvas() == sub, "one undo reverts wire and nesting");
+	model.reload();
+	CHECK(!has_link(peg, body, "transform"), "undo removed the wire");
+
+	// Renaming works from both sides and never breaks the binding.
+	CHECK(model.rename_node(arm, "Forearm") && arm_layer->get_description() == "Forearm", "node rename renames the layer");
+	CHECK(model.find_layer_for_node(arm) == arm_layer, "renamed node keeps its layer");
+	auto rename_layer = [&](const Layer::Handle& layer, const String& desc) {
+		Action::Handle action = Action::create("LayerSetDesc");
+		action->set_param("canvas", layer->get_canvas());
+		action->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(ci));
+		action->set_param("layer", layer);
+		action->set_param("new_description", desc);
+		const bool ok = instance->perform_action(action);
+		model.reload();
+		return ok;
+	};
+	CHECK(rename_layer(arm_layer, "Sleeve"), "layer renamed in the Layers panel");
+	CHECK(model.find_layer_for_node(arm) == arm_layer && model.graph().find_node(arm)->name == "Sleeve",
+	      "node follows the layer name");
+	CHECK(!rename_layer(arm_layer, hand_layer->get_description()), "a name in use is refused");
+	CHECK(arm_layer->get_description() == "Sleeve" && model.find_layer_for_node(arm) == arm_layer, "refused rename changes nothing");
+	CHECK(instance->undo(), "undo layer rename");
+	model.reload();
+	CHECK(arm_layer->get_description() == "Forearm" && model.find_layer_for_node(arm) == arm_layer, "undo restores both names");
+
+	// Removing the Peg keeps its drawings. Undo brings everything back.
+	CHECK(model.remove_nodes({ peg }), "removed Peg");
+	CHECK(arm_layer->get_canvas() == sub && hand_layer->get_canvas() == sub, "drawings left the removed Peg");
+	CHECK(std::find(sub->begin(), sub->end(), peg_layer) == sub->end(), "layer of the Peg removed");
+	CHECK(instance->undo(), "undo removal");
+	model.reload();
+	CHECK(model.find_layer_for_node(peg) == peg_layer && arm_layer->get_canvas() == inside(peg_layer), "undo restores Peg and nesting");
+	CHECK(model.remove_nodes({ peg, arm, hand }), "removed Peg and drawings together");
+	CHECK(sub->size() == 1, "no layers left behind");
+	CHECK(instance->undo(), "undo removal of three nodes");
+	model.reload();
+	CHECK(model.find_layer_for_node(hand) == hand_layer, "undo restores the drawings");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -102,6 +210,8 @@ int main(int /*argc*/, const char* argv[])
 	const std::string root_path = filesystem::Path::absolute_path(std::string(argv[0]) + "/../../../");
 #endif
 	synfigapp::Main main_app(root_path);
+
+	test_nodes_create_and_keep_their_layers();
 
 	const int W = 96, H = 96;
 	Canvas::Handle canvas = Canvas::create();
