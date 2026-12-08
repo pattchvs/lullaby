@@ -54,6 +54,7 @@ struct LullabyGraphNode
 	Real x;                //!< Node View horizontal coordinate
 	Real y;                //!< Node View vertical coordinate
 	Real opacity;          //!< Effect opacity (0..1)
+	String color;          //!< Node View color ("#RRGGBB"), empty for the color of the type
 	std::map<String, String> params; //!< Extra key/value parameters (blur radius, shadow offset, color overrides, etc.)
 
 	LullabyGraphNode():
@@ -78,6 +79,7 @@ struct LullabyGraphLink
 	String to;        //!< Target node ID
 	int to_port;      //!< Target input port index (Composite: 0 = backmost, higher = frontmost; Cutter: 0 = image, 1 = matte)
 	String kind;      //!< "transform" (top green port) or "image" (bottom blue port)
+	std::map<String, String> bends; //!< Group path where the wire is seen -> bend points ("x,y x,y"), from the output to the input
 
 	LullabyGraphLink():
 		from_port(0),
@@ -96,6 +98,7 @@ struct LullabyGraphGroupPos
 	String path;      //!< Full group path (e.g. "Combinho-G" or "Char/Arm")
 	Real x;           //!< Collapsed box horizontal coordinate
 	Real y;           //!< Collapsed box vertical coordinate
+	String color;     //!< Node View color ("#RRGGBB"), empty for the usual one
 
 	LullabyGraphGroupPos():
 		x(0.0),
@@ -105,6 +108,34 @@ struct LullabyGraphGroupPos
 	LullabyGraphGroupPos(const String& p, Real px, Real py):
 		path(p), x(px), y(py)
 	{}
+};
+
+//! Port of a group box. Links always join real nodes: a port is the name and the place of the ones that cross the
+//! border of the group. Only ports that were named, created or disconnected are stored, the others come from the links.
+struct LullabyGraphPort
+{
+	struct Anchor
+	{
+		String node; //!< Node inside the group
+		int port;    //!< Its input port. In a Composite it is only the place to go back to.
+	};
+
+	String group;     //!< Full group path
+	bool is_output;
+	String kind;      //!< "transform" or "image"
+	String name;      //!< Label, may be empty
+	String from;      //!< Inputs only: the node linked to the port, to tell apart ports that go to the same Composite
+	std::vector<Anchor> anchors; //!< An output has one, an input can feed many
+
+	// Filled by LullabyNodeGraph::ports_of_group(), not saved.
+	std::vector<size_t> links; //!< Indices in LullabyNodeGraph::links
+	bool is_stored;
+
+	LullabyGraphPort():
+		is_output(false), is_stored(false)
+	{}
+
+	bool has_anchor(const String& node) const;
 };
 
 //! Visual backdrop panel organizing nodes inside a group (Harmony <backdrop>).
@@ -138,6 +169,7 @@ public:
 	std::vector<LullabyGraphLink> links;
 	std::vector<LullabyGraphGroupPos> group_positions;
 	std::vector<LullabyGraphBackdrop> backdrops;
+	std::vector<LullabyGraphPort> ports;
 
 	LullabyNodeGraph():
 		version(1)
@@ -187,6 +219,24 @@ public:
 
 	//! Ungroup all nodes inside `group_path` up one level to its parent group.
 	bool ungroup_nodes(const String& group_path);
+
+	//! Move a group with its boxes, ports, backdrops and bend points to another path, such as "Arm" to "Body/Arm".
+	//! Fails when the new path is in use.
+	bool move_group(const String& old_path, const String& new_path);
+
+	//! True when `group` is `path` or is inside it. Everything is inside the root.
+	static bool is_inside(const String& group, const String& path);
+
+	//! Ports of a group box, transforms first. Stored ones keep their order.
+	std::vector<LullabyGraphPort> ports_of_group(const String& path) const;
+	//! Store all the ports of a group, in the order they have now.
+	std::vector<LullabyGraphPort*> store_ports(const String& path);
+	//! Add a port for nodes inside a group, and to the groups between them. Returns its index in ports_of_group().
+	int add_port(const String& path, bool is_output, const String& kind, const std::vector<LullabyGraphPort::Anchor>& anchors);
+	//! Store the ports that a wire goes through, so they stay when it is removed.
+	void store_crossed_ports(const LullabyGraphLink& link);
+	//! Call after changing the links of `old`: stored outputs follow a node put in their wire, and ports of removed nodes go away.
+	void update_ports(const LullabyNodeGraph& old);
 
 	//! Assign clean top-to-bottom layered coordinates to nodes in `scope_group` (or all nodes if `all_groups` is true).
 	void auto_layout(const String& scope_group = String(), bool all_groups = false);

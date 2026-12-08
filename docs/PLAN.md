@@ -528,7 +528,7 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Objetivo:** manter legível um rig com centenas de nós.
 
-**Faz:** ligar fios nas portas do grupo fechado; dar nome e filtro às portas; criar, editar e mover backdrops com o conteúdo; cor por nó; miniatura do desenho; pontos de dobra nos fios; nós favoritos na inserção rápida.
+**Faz:** ligar fios nas portas do grupo fechado; dar nome às portas; criar, editar e mover backdrops com o conteúdo; cor por nó; miniatura do desenho; pontos de dobra nos fios; nós favoritos na inserção rápida.
 
 **Antes de começar:** conferir se cor, nome de porta e ponto de dobra cabem em atributos opcionais do `graph_xml`.
 
@@ -538,7 +538,7 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Objetivo:** compor luz, sombra e recortes dentro da rede.
 
-**Faz:** nó Blending (Multiply, Screen, Add, Overlay e os outros modos do motor); Visibility funcionando (hoje importa e não faz nada); Matte Blur e Matte Resize; seletor de camada de arte que separa linha e cor em qualquer ponto.
+**Faz:** nó Blending (Multiply, Screen, Add, Overlay e os outros modos do motor); Visibility funcionando (hoje importa e não faz nada); Matte Blur e Matte Resize; seletor de camada de arte que separa linha e cor em qualquer ponto; filtro de porta, que deixa passar ou tira partes da imagem pelo nome.
 
 **Aceite:** uma sombra em Multiply com máscara suave sobre o personagem, igual no preview e no render final.
 
