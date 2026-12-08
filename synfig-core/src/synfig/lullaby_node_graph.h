@@ -90,6 +90,44 @@ struct LullabyGraphLink
 	{}
 };
 
+//! Explicit Node View position for a collapsed group box (e.g. Harmony <group pos="x,y,z">).
+struct LullabyGraphGroupPos
+{
+	String path;      //!< Full group path (e.g. "Combinho-G" or "Char/Arm")
+	Real x;           //!< Collapsed box horizontal coordinate
+	Real y;           //!< Collapsed box vertical coordinate
+
+	LullabyGraphGroupPos():
+		x(0.0),
+		y(0.0)
+	{}
+
+	LullabyGraphGroupPos(const String& p, Real px, Real py):
+		path(p), x(px), y(py)
+	{}
+};
+
+//! Visual backdrop panel organizing nodes inside a group (Harmony <backdrop>).
+struct LullabyGraphBackdrop
+{
+	String group;       //!< Owning group path (empty for root)
+	String title;       //!< Header label (e.g. "BRACOS", "OLHOS")
+	String description; //!< Optional subtitle/note inside the backdrop
+	String color;       //!< Hex color ("#RRGGBB" or "#RRGGBBAA")
+	Real x;             //!< Top-left X in Node View coordinates
+	Real y;             //!< Top-left Y in Node View coordinates
+	Real w;             //!< Width in Node View coordinates
+	Real h;             //!< Height in Node View coordinates
+
+	LullabyGraphBackdrop():
+		color("#3C4654FF"),
+		x(0.0),
+		y(0.0),
+		w(0.0),
+		h(0.0)
+	{}
+};
+
 //! Serializable Harmony-style compositing & transform DAG.
 class LullabyNodeGraph
 {
@@ -98,6 +136,8 @@ public:
 	String output_node_id;
 	std::vector<LullabyGraphNode> nodes;
 	std::vector<LullabyGraphLink> links;
+	std::vector<LullabyGraphGroupPos> group_positions;
+	std::vector<LullabyGraphBackdrop> backdrops;
 
 	LullabyNodeGraph():
 		version(1)
@@ -108,6 +148,9 @@ public:
 
 	const LullabyGraphNode* find_node(const String& id) const;
 	LullabyGraphNode* find_node(const String& id);
+
+	const LullabyGraphGroupPos* find_group_pos(const String& path) const;
+	void set_group_pos(const String& path, Real x, Real y);
 
 	//! Return incoming links to `node_id` matching `kind` (or all if `kind` is empty), sorted by `to_port` ascending.
 	std::vector<LullabyGraphLink> incoming_links(const String& node_id, const String& kind = String()) const;

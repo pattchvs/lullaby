@@ -38,6 +38,7 @@
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/separatormenuitem.h>
+#include <gtkmm/tooltip.h>
 #include <gdk/gdkkeysyms.h>
 
 #include <gui/canvasview.h>
@@ -52,8 +53,12 @@ using namespace studio;
 
 namespace {
 
-static const double kPortRadius = 6.0;
-static const double kPortHitRadius = 11.0;
+static const double kPortRadius = 3.2;
+static const double kPortHitRadius = 8.5;
+static const double kGroupEnterBtnWidth = 20.0;
+static const double kMinimapW = 172.0;
+static const double kMinimapH = 112.0;
+static const double kMinimapMargin = 12.0;
 
 struct PortHit {
 	String item_id;
@@ -66,20 +71,117 @@ struct PortHit {
 	PortHit(): port_index(0), is_output(false), wx(0.0), wy(0.0) {}
 };
 
+static double wire_bezier_dy(double y0, double y3)
+{
+	const double diff = y3 - y0;
+	if (diff >= 0.0)
+		return std::max(6.0, std::min(55.0, diff * 0.42));
+	return std::max(18.0, std::min(70.0, (-diff) * 0.32));
+}
+
+static void parse_hex_rgb(const String& hex, double& r, double& g, double& b)
+{
+	r = 0.24; g = 0.28; b = 0.34;
+	String s = hex;
+	if (!s.empty() && s[0] == '#')
+		s = s.substr(1);
+	if (s.size() < 6)
+		return;
+	auto hex_byte = [](const String& str, size_t off) -> int {
+		unsigned int val = 0;
+		for (size_t i = 0; i < 2; ++i) {
+			char c = str[off + i];
+			val <<= 4;
+			if (c >= '0' && c <= '9')      val |= static_cast<unsigned int>(c - '0');
+			else if (c >= 'a' && c <= 'f') val |= static_cast<unsigned int>(10 + (c - 'a'));
+			else if (c >= 'A' && c <= 'F') val |= static_cast<unsigned int>(10 + (c - 'A'));
+			else return -1;
+		}
+		return static_cast<int>(val);
+	};
+	const int ri = hex_byte(s, 0);
+	const int gi = hex_byte(s, 2);
+	const int bi = hex_byte(s, 4);
+	if (ri >= 0 && gi >= 0 && bi >= 0) {
+		r = ri / 255.0;
+		g = gi / 255.0;
+		b = bi / 255.0;
+	}
+}
+
+static String fit_text_ellipsis(const Cairo::RefPtr<Cairo::Context>& cr, const String& text, double max_width)
+{
+	if (text.empty() || max_width <= 6.0)
+		return String();
+	Cairo::TextExtents ext;
+	cr->get_text_extents(text, ext);
+	if (ext.x_advance <= max_width)
+		return text;
+
+	static const String kEllipsis = "…";
+	Cairo::TextExtents ell_ext;
+	cr->get_text_extents(kEllipsis, ell_ext);
+	const double avail = max_width - ell_ext.x_advance;
+	if (avail <= 2.0)
+		return String();
+
+	// Collect UTF-8 character boundaries for clean truncation
+	std::vector<size_t> cuts;
+	for (size_t i = 0; i < text.size(); ) {
+		cuts.push_back(i);
+		unsigned char ch = static_cast<unsigned char>(text[i]);
+		size_t step = 1;
+		if ((ch & 0xE0) == 0xC0)      step = 2;
+		else if ((ch & 0xF0) == 0xE0) step = 3;
+		else if ((ch & 0xF8) == 0xF0) step = 4;
+		i = std::min(text.size(), i + step);
+	}
+	size_t lo = 0;
+	size_t hi = cuts.size();
+	while (lo + 1 < hi) {
+		const size_t mid = (lo + hi) / 2;
+		const String sub = text.substr(0, cuts[mid]);
+		cr->get_text_extents(sub, ext);
+		if (ext.x_advance <= avail)
+			lo = mid;
+		else
+			hi = mid;
+	}
+	if (lo == 0)
+		return String();
+	return text.substr(0, cuts[lo]) + kEllipsis;
+}
+
+static const char* item_badge_glyph(const String& type)
+{
+	if (type == "peg")            return "P";
+	if (type == "apply_peg")      return "A";
+	if (type == "drawing")        return "D";
+	if (type == "composite")      return "C";
+	if (type == "cutter")         return "M";
+	if (type == "effect")         return "E";
+	if (type == "art_layer")      return "L";
+	if (type == "auto_patch")     return "A";
+	if (type == "group")          return "G";
+	if (type == "display")        return "O";
+	return "N";
+}
+
 static void rounded_rect(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double w, double h, double r)
 {
 	const double pi = 3.14159265358979323846;
+	const double rad = std::min(r, std::min(w * 0.5, h * 0.5));
 	cr->begin_new_sub_path();
-	cr->arc(x + w - r, y + r,     r, -0.5 * pi, 0.0);
-	cr->arc(x + w - r, y + h - r, r,  0.0,      0.5 * pi);
-	cr->arc(x + r,     y + h - r, r,  0.5 * pi, pi);
-	cr->arc(x + r,     y + r,     r,  pi,       1.5 * pi);
+	cr->arc(x + w - rad, y + rad,     rad, -0.5 * pi, 0.0);
+	cr->arc(x + w - rad, y + h - rad, rad,  0.0,      0.5 * pi);
+	cr->arc(x + rad,     y + h - rad, rad,  0.5 * pi, pi);
+	cr->arc(x + rad,     y + rad,     rad,  pi,       1.5 * pi);
 	cr->close_path();
 }
 
 static void composite_trapezoid(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double w, double h)
 {
-	const double inset = 12.0;
+	const double inset = std::min(7.5, w * 0.14);
 	cr->begin_new_sub_path();
 	cr->move_to(x, y);
 	cr->line_to(x + w, y);
@@ -90,17 +192,17 @@ static void composite_trapezoid(const Cairo::RefPtr<Cairo::Context>& cr, double 
 
 static void item_accent_color(const String& type, double& r, double& g, double& b)
 {
-	if (type == "peg")            { r = 0.32; g = 0.72; b = 0.53; } // Harmony green
-	else if (type == "apply_peg") { r = 0.25; g = 0.68; b = 0.62; } // Peg-apply teal
-	else if (type == "drawing")   { r = 0.45; g = 0.65; b = 0.70; } // Lullaby blue #73A7B3
-	else if (type == "composite") { r = 0.29; g = 0.52; b = 0.68; } // Deep blue
-	else if (type == "cutter")    { r = 0.90; g = 0.59; b = 0.77; } // Lullaby pink #E596C4
-	else if (type == "effect")    { r = 0.85; g = 0.61; b = 0.32; } // Amber
-	else if (type == "art_layer") { r = 0.55; g = 0.76; b = 0.68; } // Mint
-	else if (type == "auto_patch"){ r = 0.68; g = 0.58; b = 0.82; } // Lavender
-	else if (type == "group")     { r = 0.56; g = 0.49; b = 0.76; } // Violet
-	else if (type == "display")   { r = 0.82; g = 0.36; b = 0.38; } // Display crimson
-	else if (type == "multi_in" || type == "multi_out") { r = 0.48; g = 0.54; b = 0.62; }
+	if (type == "peg")            { r = 0.28; g = 0.72; b = 0.48; } // Harmony Peg green
+	else if (type == "apply_peg") { r = 0.24; g = 0.68; b = 0.62; } // Peg-apply teal
+	else if (type == "drawing")   { r = 0.36; g = 0.62; b = 0.78; } // Harmony Drawing blue
+	else if (type == "composite") { r = 0.26; g = 0.54; b = 0.74; } // Composite cyan-blue
+	else if (type == "cutter")    { r = 0.88; g = 0.48; b = 0.70; } // Cutter magenta-pink
+	else if (type == "effect")    { r = 0.86; g = 0.60; b = 0.28; } // Effect amber
+	else if (type == "art_layer") { r = 0.46; g = 0.76; b = 0.64; } // Art-layer mint
+	else if (type == "auto_patch"){ r = 0.66; g = 0.54; b = 0.84; } // Auto-patch lavender
+	else if (type == "group")     { r = 0.54; g = 0.46; b = 0.78; } // Group violet
+	else if (type == "display")   { r = 0.84; g = 0.34; b = 0.36; } // Display crimson
+	else if (type == "multi_in" || type == "multi_out") { r = 0.46; g = 0.54; b = 0.64; }
 	else                          { r = 0.55; g = 0.60; b = 0.68; }
 }
 
@@ -118,14 +220,14 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 		p.port_index = 0;
 		p.kind = "transform";
 		p.is_output = false;
-		p.wx = (item.image_in_count > 0) ? (left + 20.0) : item.x;
+		p.wx = (item.image_in_count > 0) ? (left + 16.0) : item.x;
 		p.wy = top;
 		out.push_back(p);
 	}
 
 	if (item.image_in_count > 0) {
-		const double x_start = item.has_transform_in ? (left + 48.0) : (left + 20.0);
-		const double x_end = left + item.width - 20.0;
+		const double x_start = item.has_transform_in ? (left + 34.0) : (left + 11.0);
+		const double x_end = left + item.width - 11.0;
 		if (item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) {
 			// Harmony Matte convention: Matte (port 1) on left, Image (port 0) on right
 			PortHit p_matte;
@@ -133,7 +235,7 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 			p_matte.port_index = 1;
 			p_matte.kind = "image";
 			p_matte.is_output = false;
-			p_matte.wx = left + item.width * 0.32;
+			p_matte.wx = left + item.width * 0.30;
 			p_matte.wy = top;
 			out.push_back(p_matte);
 
@@ -142,7 +244,7 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 			p_img.port_index = 0;
 			p_img.kind = "image";
 			p_img.is_output = false;
-			p_img.wx = left + item.width * 0.68;
+			p_img.wx = left + item.width * 0.70;
 			p_img.wy = top;
 			out.push_back(p_img);
 		} else if (item.image_in_count == 1) {
@@ -176,7 +278,7 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 		pt.port_index = 0;
 		pt.kind = "transform";
 		pt.is_output = true;
-		pt.wx = left + item.width * 0.32;
+		pt.wx = left + item.width * 0.30;
 		pt.wy = bot;
 		out.push_back(pt);
 
@@ -185,7 +287,7 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 		pi.port_index = 0;
 		pi.kind = "image";
 		pi.is_output = true;
-		pi.wx = left + item.width * 0.68;
+		pi.wx = left + item.width * 0.70;
 		pi.wy = bot;
 		out.push_back(pi);
 	} else if (item.has_transform_out) {
@@ -293,11 +395,15 @@ private:
 	Gtk::Button btn_group_;
 	Gtk::Button btn_ungroup_;
 	Gtk::Button btn_auto_layout_;
+	Gtk::Button btn_zoom_100_;
 	Gtk::Button btn_fit_;
 
 	Gtk::Box crumb_bar_;
 	Gtk::Button btn_up_;
 	Gtk::Box crumb_buttons_box_;
+	Gtk::Entry search_entry_;
+	std::vector<NodeSearchHit> search_hits_;
+	int search_hit_idx_;
 	Gtk::Label status_label_;
 
 	// Quick-Insert Popover
@@ -326,7 +432,8 @@ private:
 		DRAG_PAN,
 		DRAG_NODES,
 		DRAG_WIRE,
-		DRAG_MARQUEE
+		DRAG_MARQUEE,
+		DRAG_MINIMAP
 	};
 	DragMode drag_mode_;
 	double drag_start_sx_;
@@ -391,9 +498,85 @@ private:
 		return nullptr;
 	}
 
+	bool hit_group_enter_button(const NodeViewItem& it, double wx, double wy) const
+	{
+		if (!it.is_group_box)
+			return false;
+		const double right = it.x + it.width * 0.5;
+		const double top = it.y - it.height * 0.5;
+		const double bot = it.y + it.height * 0.5;
+		return wx >= (right - kGroupEnterBtnWidth) && wx <= right && wy >= top && wy <= bot;
+	}
+
+	bool scene_world_bounds(double& minx, double& miny, double& maxx, double& maxy) const
+	{
+		if (scene_.items.empty() && scene_.backdrops.empty())
+			return false;
+		minx =  1e9; miny =  1e9;
+		maxx = -1e9; maxy = -1e9;
+		for (size_t i = 0; i < scene_.items.size(); ++i) {
+			const NodeViewItem& it = scene_.items[i];
+			minx = std::min(minx, it.x - it.width * 0.5);
+			maxx = std::max(maxx, it.x + it.width * 0.5);
+			miny = std::min(miny, it.y - it.height * 0.5);
+			maxy = std::max(maxy, it.y + it.height * 0.5);
+		}
+		for (size_t i = 0; i < scene_.backdrops.size(); ++i) {
+			const NodeViewBackdrop& bd = scene_.backdrops[i];
+			minx = std::min(minx, bd.x);
+			maxx = std::max(maxx, bd.x + bd.width);
+			miny = std::min(miny, bd.y);
+			maxy = std::max(maxy, bd.y + bd.height);
+		}
+		return (minx < maxx && miny < maxy);
+	}
+
+	bool minimap_visible() const
+	{
+		if (!model_.get_active_layer())
+			return false;
+		if (area_.get_allocated_width() < 260 || area_.get_allocated_height() < 180)
+			return false;
+		return scene_.items.size() > 8 || !scene_.backdrops.empty();
+	}
+
+	bool minimap_rect(double& mx, double& my, double& mw, double& mh) const
+	{
+		if (!minimap_visible())
+			return false;
+		mw = kMinimapW;
+		mh = kMinimapH;
+		mx = area_.get_allocated_width() - mw - kMinimapMargin;
+		my = area_.get_allocated_height() - mh - kMinimapMargin;
+		return true;
+	}
+
+	bool pan_from_minimap(double sx, double sy)
+	{
+		double mx, my, mw, mh;
+		if (!minimap_rect(mx, my, mw, mh))
+			return false;
+		double minx, miny, maxx, maxy;
+		if (!scene_world_bounds(minx, miny, maxx, maxy))
+			return false;
+		const double pad = 80.0;
+		minx -= pad; miny -= pad; maxx += pad; maxy += pad;
+		const double bw = std::max(100.0, maxx - minx);
+		const double bh = std::max(100.0, maxy - miny);
+		const double scale = std::min((mw - 12.0) / bw, (mh - 12.0) / bh);
+		const double ox = mx + (mw - bw * scale) * 0.5;
+		const double oy = my + (mh - bh * scale) * 0.5;
+		const double wx = minx + (sx - ox) / scale;
+		const double wy = miny + (sy - oy) / scale;
+		pan_x_ = -wx;
+		pan_y_ = -wy;
+		area_.queue_draw();
+		return true;
+	}
+
 	int hit_wire(double wx, double wy) const
 	{
-		const double tol = 8.0 / std::max(0.35, zoom_);
+		const double tol = 8.0 / std::max(0.25, zoom_);
 		double best_d = tol;
 		int best_idx = -1;
 		for (size_t i = 0; i < scene_.wires.size(); ++i) {
@@ -405,7 +588,7 @@ private:
 			double x0, y0, x3, y3;
 			find_port_pos(*src, true, w.kind, w.src_port, x0, y0);
 			find_port_pos(*dst, false, w.kind, w.dst_port, x3, y3);
-			const double dy = std::max(35.0, std::fabs(y3 - y0) * 0.5);
+			const double dy = wire_bezier_dy(y0, y3);
 			const double d = dist_to_cubic_bezier(wx, wy, x0, y0, x0, y0 + dy, x3, y3 - dy, x3, y3);
 			if (d < best_d) {
 				best_d = d;
@@ -498,16 +681,19 @@ private:
 		btn_add_node_.set_sensitive(has_layer);
 		btn_to_stack_.set_sensitive(has_layer);
 		btn_auto_layout_.set_sensitive(has_layer && !scene_.items.empty());
+		btn_zoom_100_.set_sensitive(has_layer && !scene_.items.empty());
 		btn_fit_.set_sensitive(has_layer && !scene_.items.empty());
+		search_entry_.set_sensitive(has_layer);
 		update_selection_buttons();
 
 		if (!has_layer) {
 			status_label_.set_text(_("No Node Graph layer — click '+ New Graph' to start"));
 		} else {
 			status_label_.set_text(
-				strprintf(_("%d nodes  •  %d wires"),
+				strprintf(_("%d/%d nodes  •  %d%%"),
+					static_cast<int>(scene_.items.size()),
 					static_cast<int>(model_.graph().nodes.size()),
-					static_cast<int>(model_.graph().links.size())) );
+					static_cast<int>(std::round(zoom_ * 100.0))) );
 		}
 
 		if (!first_fit_done_ && !scene_.items.empty() && area_.get_allocated_width() > 20) {
@@ -534,32 +720,134 @@ private:
 		btn_ungroup_.set_sensitive(has_group_box || !model_.current_group().empty());
 	}
 
-	void fit_view()
+	void update_status_zoom()
 	{
-		if (scene_.items.empty()) {
+		if (!model_.get_active_layer())
+			return;
+		status_label_.set_text(
+			strprintf(_("%d/%d nodes  •  %d%%"),
+				static_cast<int>(scene_.items.size()),
+				static_cast<int>(model_.graph().nodes.size()),
+				static_cast<int>(std::round(zoom_ * 100.0))) );
+	}
+
+	void compute_fit_transform(double vw, double vh)
+	{
+		double minx, miny, maxx, maxy;
+		if (!scene_world_bounds(minx, miny, maxx, maxy)) {
 			pan_x_ = 0.0;
 			pan_y_ = 0.0;
 			zoom_ = 1.0;
-			area_.queue_draw();
+			return;
+		}
+		const double w = std::max(120.0, maxx - minx + 80.0);
+		const double h = std::max(100.0, maxy - miny + 80.0);
+		zoom_ = std::max(0.04, std::min(1.5, std::min(vw / w, vh / h)));
+		pan_x_ = -0.5 * (minx + maxx);
+		pan_y_ = -0.5 * (miny + maxy);
+	}
+
+	void fit_view()
+	{
+		const double vw = std::max(200.0, static_cast<double>(area_.get_allocated_width()));
+		const double vh = std::max(150.0, static_cast<double>(area_.get_allocated_height()));
+		compute_fit_transform(vw, vh);
+		update_status_zoom();
+		area_.queue_draw();
+	}
+
+	void fit_selection_or_all()
+	{
+		if (selected_items_.empty()) {
+			fit_view();
 			return;
 		}
 		double minx =  1e9, miny =  1e9;
 		double maxx = -1e9, maxy = -1e9;
-		for (size_t i = 0; i < scene_.items.size(); ++i) {
-			const NodeViewItem& it = scene_.items[i];
-			minx = std::min(minx, it.x - it.width * 0.5);
-			maxx = std::max(maxx, it.x + it.width * 0.5);
-			miny = std::min(miny, it.y - it.height * 0.5);
-			maxy = std::max(maxy, it.y + it.height * 0.5);
+		int count = 0;
+		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+			const NodeViewItem* item = scene_.find_item(*it);
+			if (!item)
+				continue;
+			minx = std::min(minx, item->x - item->width * 0.5);
+			maxx = std::max(maxx, item->x + item->width * 0.5);
+			miny = std::min(miny, item->y - item->height * 0.5);
+			maxy = std::max(maxy, item->y + item->height * 0.5);
+			++count;
 		}
-		const double w = std::max(100.0, maxx - minx + 90.0);
-		const double h = std::max(100.0, maxy - miny + 90.0);
+		if (count == 0) {
+			fit_view();
+			return;
+		}
+		const double w = std::max(240.0, maxx - minx + 120.0);
+		const double h = std::max(160.0, maxy - miny + 120.0);
 		const double vw = std::max(200.0, static_cast<double>(area_.get_allocated_width()));
 		const double vh = std::max(150.0, static_cast<double>(area_.get_allocated_height()));
-		zoom_ = std::max(0.25, std::min(1.5, std::min(vw / w, vh / h)));
+		zoom_ = std::max(0.08, std::min(1.5, std::min(vw / w, vh / h)));
 		pan_x_ = -0.5 * (minx + maxx);
 		pan_y_ = -0.5 * (miny + maxy);
+		update_status_zoom();
 		area_.queue_draw();
+	}
+
+	void reset_zoom_100()
+	{
+		zoom_ = 1.0;
+		if (!selected_items_.empty()) {
+			if (const NodeViewItem* item = scene_.find_item(*selected_items_.begin())) {
+				pan_x_ = -item->x;
+				pan_y_ = -item->y;
+			}
+		}
+		update_status_zoom();
+		area_.queue_draw();
+	}
+
+	void jump_to_next_search_hit()
+	{
+		const String q = search_entry_.get_text();
+		if (q.empty())
+			return;
+		search_hits_ = model_.search_nodes(q);
+		if (search_hits_.empty())
+			return;
+		search_hit_idx_ = (search_hit_idx_ + 1) % static_cast<int>(search_hits_.size());
+		const NodeSearchHit& hit = search_hits_[search_hit_idx_];
+		if (model_.current_group() != hit.group) {
+			model_.set_current_group(hit.group);
+			refresh_scene();
+		}
+		selected_items_.clear();
+		selected_items_.insert(hit.id);
+		selected_wire_idx_ = -1;
+		zoom_ = std::max(zoom_, 0.95);
+		pan_x_ = -hit.x;
+		pan_y_ = -hit.y;
+		sync_studio_layer_selection(hit.id);
+		update_selection_buttons();
+		update_status_zoom();
+		area_.queue_draw();
+	}
+
+	bool on_query_tooltip(int sx, int sy, bool, const Glib::RefPtr<Gtk::Tooltip>& tooltip)
+	{
+		double wx, wy;
+		screen_to_world(sx, sy, wx, wy);
+		if (const NodeViewItem* it = hit_item(wx, wy)) {
+			String tip = it->label;
+			if (it->is_group_box) {
+				tip += strprintf(_(" (Group • %d nodes)\nClick ▶ or double-click to enter"), it->member_count);
+			} else if (!it->sublabel.empty() && it->sublabel != it->label) {
+				tip += "  [" + it->type + " • " + it->sublabel + "]";
+			} else {
+				tip += "  [" + it->type + "]";
+			}
+			if (!it->enabled)
+				tip += _("  (Disabled)");
+			tooltip->set_text(tip);
+			return true;
+		}
+		return false;
 	}
 
 	void populate_insert_list(const String& query)
@@ -908,44 +1196,130 @@ private:
 			return true;
 		}
 
+		if (!first_fit_done_ && (!scene_.items.empty() || !scene_.backdrops.empty()) && w > 40 && h > 40) {
+			compute_fit_transform(static_cast<double>(w), static_cast<double>(h));
+			first_fit_done_ = true;
+			update_status_zoom();
+		}
+
 		cr->save();
 		cr->translate(w * 0.5, h * 0.5);
 		cr->scale(zoom_, zoom_);
 		cr->translate(pan_x_, pan_y_);
 
-		// 1. Draw wires
-		for (size_t i = 0; i < scene_.wires.size(); ++i) {
-			const NodeViewWire& wire = scene_.wires[i];
-			const NodeViewItem* src = scene_.find_item(wire.src_item_id);
-			const NodeViewItem* dst = scene_.find_item(wire.dst_item_id);
-			if (!src || !dst)
-				continue;
+		const double inv_zoom = 1.0 / std::max(0.05, zoom_);
+		const bool draw_text = (zoom_ >= 0.28);
+		const bool draw_badges = (zoom_ >= 0.36);
+		const bool draw_ports = (zoom_ >= 0.24);
+		const bool draw_shadows = (zoom_ >= 0.45);
 
-			double x0, y0, x3, y3;
-			find_port_pos(*src, true, wire.kind, wire.src_port, x0, y0);
-			find_port_pos(*dst, false, wire.kind, wire.dst_port, x3, y3);
-			const double dy = std::max(38.0, std::fabs(y3 - y0) * 0.48);
+		// 0. Draw Harmony Backdrops (largest-area-first so outer containers sit behind inner ones)
+		for (size_t i = 0; i < scene_.backdrops.size(); ++i) {
+			const NodeViewBackdrop& bd = scene_.backdrops[i];
+			double br, bg, bb;
+			parse_hex_rgb(bd.color, br, bg, bb);
 
-			const bool is_sel = (static_cast<int>(i) == selected_wire_idx_);
-			if (is_sel)
-				cr->set_source_rgb(0.98, 0.78, 0.30);
-			else if (wire.kind == "transform")
-				cr->set_source_rgba(0.36, 0.80, 0.58, 0.92);
-			else
-				cr->set_source_rgba(0.45, 0.72, 0.92, 0.92);
+			// Adaptive header height so backdrop titles stay readable even when zoomed out on 200+ node rigs
+			const double header_h = std::min(bd.height * 0.35, std::max(24.0, std::min(72.0, 22.0 / std::max(0.08, zoom_))));
+			const double corner_r = std::min(10.0, std::max(5.0, 5.0 / std::max(0.15, zoom_)));
 
-			cr->set_line_width(is_sel ? 3.2 : 2.2);
-			if (wire.crosses_group_boundary) {
-				std::vector<double> dash;
-				dash.push_back(7.0);
-				dash.push_back(4.0);
-				cr->set_dash(dash, 0.0);
-			} else {
-				cr->unset_dash();
+			// Translucent body fill
+			cr->set_source_rgba(br, bg, bb, 0.20);
+			rounded_rect(cr, bd.x, bd.y, bd.width, bd.height, corner_r);
+			cr->fill();
+
+			// Crisp tinted header strip clipped to backdrop rounded rect
+			cr->save();
+			rounded_rect(cr, bd.x, bd.y, bd.width, bd.height, corner_r);
+			cr->clip();
+			cr->set_source_rgba(br, bg, bb, 0.52);
+			cr->rectangle(bd.x, bd.y, bd.width, header_h);
+			cr->fill();
+
+			// Title text inside header strip
+			if (!bd.title.empty()) {
+				const double font_sz = std::max(12.0, std::min(header_h * 0.60, 40.0));
+				cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+				cr->set_font_size(font_sz);
+				const String title_fit = fit_text_ellipsis(cr, bd.title, bd.width - 20.0);
+				if (!title_fit.empty()) {
+					cr->set_source_rgba(0.97, 0.98, 1.0, 0.95);
+					cr->move_to(bd.x + 10.0, bd.y + header_h * 0.72);
+					cr->show_text(title_fit);
+				}
 			}
-			cr->move_to(x0, y0);
-			cr->curve_to(x0, y0 + dy, x3, y3 - dy, x3, y3);
+
+			// Optional description below header strip (e.g. rigging notes)
+			if (!bd.description.empty() && zoom_ >= 0.14) {
+				const double dsz = std::max(10.0, std::min(22.0, 11.0 / std::max(0.14, zoom_)));
+				cr->select_font_face("Sans", Cairo::FONT_SLANT_ITALIC, Cairo::FONT_WEIGHT_NORMAL);
+				cr->set_font_size(dsz);
+				const String desc_fit = fit_text_ellipsis(cr, bd.description, bd.width - 20.0);
+				if (!desc_fit.empty()) {
+					cr->set_source_rgba(0.92, 0.95, 0.98, 0.80);
+					cr->move_to(bd.x + 10.0, bd.y + header_h + dsz + 6.0);
+					cr->show_text(desc_fit);
+				}
+			}
+			cr->restore();
+
+			// Subtle crisp outline
+			cr->set_source_rgba(br, bg, bb, 0.72);
+			cr->set_line_width(std::max(1.2, std::min(4.0, 1.4 / std::max(0.15, zoom_))));
+			rounded_rect(cr, bd.x, bd.y, bd.width, bd.height, corner_r);
 			cr->stroke();
+		}
+
+		// 1. Draw wires in two passes: normal wires first, selected/attached wires highlighted on top
+		for (int pass = 0; pass < 2; ++pass) {
+			for (size_t i = 0; i < scene_.wires.size(); ++i) {
+				const NodeViewWire& wire = scene_.wires[i];
+				const bool is_sel = (static_cast<int>(i) == selected_wire_idx_);
+				const bool is_attached = !selected_items_.empty()
+					&& (selected_items_.count(wire.src_item_id) || selected_items_.count(wire.dst_item_id));
+				const bool is_hi = (is_sel || is_attached);
+				if ((pass == 0 && is_hi) || (pass == 1 && !is_hi))
+					continue;
+
+				const NodeViewItem* src = scene_.find_item(wire.src_item_id);
+				const NodeViewItem* dst = scene_.find_item(wire.dst_item_id);
+				if (!src || !dst)
+					continue;
+
+				double x0, y0, x3, y3;
+				find_port_pos(*src, true, wire.kind, wire.src_port, x0, y0);
+				find_port_pos(*dst, false, wire.kind, wire.dst_port, x3, y3);
+				const double dy = wire_bezier_dy(y0, y3);
+
+				if (is_sel) {
+					cr->set_source_rgb(0.98, 0.78, 0.30);
+					cr->set_line_width(std::max(2.6, std::min(14.0, 2.2 * inv_zoom)));
+				} else if (is_attached) {
+					if (wire.kind == "transform")
+						cr->set_source_rgba(0.42, 0.94, 0.66, 1.0);
+					else
+						cr->set_source_rgba(0.54, 0.84, 1.0, 1.0);
+					cr->set_line_width(std::max(2.1, std::min(12.0, 1.7 * inv_zoom)));
+				} else {
+					if (wire.kind == "transform")
+						cr->set_source_rgba(0.32, 0.78, 0.54, 0.74);
+					else
+						cr->set_source_rgba(0.42, 0.70, 0.90, 0.72);
+					cr->set_line_width(std::max(1.35, std::min(8.0, 0.85 * inv_zoom)));
+				}
+
+				if (wire.crosses_group_boundary) {
+					std::vector<double> dash;
+					dash.push_back(6.0);
+					dash.push_back(4.0);
+					cr->set_dash(dash, 0.0);
+				} else {
+					cr->unset_dash();
+				}
+				cr->move_to(x0, y0);
+				cr->curve_to(x0, y0 + dy, x3, y3 - dy, x3, y3);
+				cr->stroke();
+			}
 		}
 		cr->unset_dash();
 
@@ -957,19 +1331,18 @@ private:
 			const double y0 = drag_port_.is_output ? drag_port_.wy : cur_wy;
 			const double x3 = drag_port_.is_output ? cur_wx : drag_port_.wx;
 			const double y3 = drag_port_.is_output ? cur_wy : drag_port_.wy;
-			const double dy = std::max(35.0, std::fabs(y3 - y0) * 0.5);
+			const double dy = wire_bezier_dy(y0, y3);
 			if (drag_port_.kind == "transform")
-				cr->set_source_rgba(0.40, 0.90, 0.62, 0.95);
+				cr->set_source_rgba(0.40, 0.92, 0.64, 0.95);
 			else
-				cr->set_source_rgba(0.50, 0.80, 1.0, 0.95);
-			cr->set_line_width(2.6);
+				cr->set_source_rgba(0.50, 0.82, 1.0, 0.95);
+			cr->set_line_width(2.2);
 			cr->move_to(x0, y0);
 			cr->curve_to(x0, y0 + dy, x3, y3 - dy, x3, y3);
 			cr->stroke();
 		}
 
-		// 2. Draw nodes, group boxes & multi-port bars
-		cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+		// 2. Draw compact Harmony-style nodes, group boxes & multi-port bars
 		for (size_t i = 0; i < scene_.items.size(); ++i) {
 			const NodeViewItem& it = scene_.items[i];
 			const double x = it.x - it.width * 0.5;
@@ -979,91 +1352,216 @@ private:
 			double ar, ag, ab;
 			item_accent_color(it.type, ar, ag, ab);
 
-			// Drop shadow
-			cr->set_source_rgba(0.0, 0.0, 0.0, 0.35);
-			if (it.type == "composite")
-				composite_trapezoid(cr, x + 3, y + 4, it.width, it.height);
-			else
-				rounded_rect(cr, x + 3, y + 4, it.width, it.height, 7.0);
-			cr->fill();
-
-			// Body fill
-			const double alpha_body = it.enabled ? 0.96 : 0.45;
-			cr->set_source_rgba(0.16, 0.19, 0.23, alpha_body);
-			if (it.type == "composite")
-				composite_trapezoid(cr, x, y, it.width, it.height);
-			else
-				rounded_rect(cr, x, y, it.width, it.height, 7.0);
-			cr->fill_preserve();
-
-			// Border
-			if (is_sel) {
-				cr->set_source_rgb(0.95, 0.78, 0.32);
-				cr->set_line_width(2.4);
-			} else if (it.is_output) {
-				cr->set_source_rgb(0.92, 0.42, 0.44);
-				cr->set_line_width(2.0);
-			} else {
-				cr->set_source_rgba(ar, ag, ab, it.enabled ? 0.85 : 0.35);
-				cr->set_line_width(1.5);
-			}
-			cr->stroke();
-
-			// Left accent stripe (for non-composite cards)
-			if (it.type != "composite") {
-				cr->set_source_rgba(ar, ag, ab, it.enabled ? 0.95 : 0.35);
-				rounded_rect(cr, x + 2, y + 4, 6.0, it.height - 8.0, 3.0);
+			// Subtle drop shadow (LOD: skip when zoomed far out)
+			if (draw_shadows) {
+				cr->set_source_rgba(0.0, 0.0, 0.0, 0.32);
+				if (it.type == "composite")
+					composite_trapezoid(cr, x + 2.0, y + 2.5, it.width, it.height);
+				else
+					rounded_rect(cr, x + 2.0, y + 2.5, it.width, it.height, 3.8);
 				cr->fill();
 			}
 
-			// Title & sublabel
-			cr->set_source_rgba(0.95, 0.96, 0.98, it.enabled ? 1.0 : 0.5);
-			cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
-			cr->set_font_size(12.0);
-			Cairo::TextExtents te;
-			cr->get_text_extents(it.label, te);
-			const double text_x = (it.type == "composite" || it.is_port_bar)
-				? (it.x - te.width * 0.5)
-				: (x + 15.0);
-			cr->move_to(text_x, y + (it.sublabel.empty() ? (it.height * 0.5 + 4.0) : 20.0));
-			cr->show_text(it.label);
+			// Body fill
+			const double alpha_body = it.enabled ? 0.96 : 0.42;
+			if (it.type == "composite")
+				cr->set_source_rgba(ar * 0.42, ag * 0.48, ab * 0.56, alpha_body);
+			else if (is_sel)
+				cr->set_source_rgba(0.22, 0.25, 0.31, alpha_body);
+			else
+				cr->set_source_rgba(0.17, 0.19, 0.23, alpha_body);
 
-			if (!it.sublabel.empty()) {
-				cr->set_source_rgba(0.75, 0.80, 0.86, it.enabled ? 0.82 : 0.40);
-				cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_NORMAL);
-				cr->set_font_size(9.5);
-				Cairo::TextExtents se;
-				cr->get_text_extents(it.sublabel, se);
-				const double sub_x = (it.type == "composite" || it.is_port_bar)
-					? (it.x - se.width * 0.5)
-					: (x + 15.0);
-				cr->move_to(sub_x, y + it.height - 10.0);
-				cr->show_text(it.sublabel);
+			if (it.type == "composite")
+				composite_trapezoid(cr, x, y, it.width, it.height);
+			else
+				rounded_rect(cr, x, y, it.width, it.height, 3.8);
+			cr->fill_preserve();
+
+			// Crisp border (scales gracefully when zoomed out on 200+ node rigs)
+			if (is_sel) {
+				cr->set_source_rgb(0.98, 0.78, 0.30);
+				cr->set_line_width(std::max(1.9, std::min(10.0, 2.0 * inv_zoom)));
+			} else if (it.is_output) {
+				cr->set_source_rgb(0.92, 0.42, 0.44);
+				cr->set_line_width(std::max(1.6, std::min(8.0, 1.6 * inv_zoom)));
+			} else {
+				cr->set_source_rgba(ar, ag, ab, it.enabled ? 0.85 : 0.35);
+				cr->set_line_width(std::max(1.1, std::min(5.0, 0.9 * inv_zoom)));
+			}
+			cr->stroke();
+
+			// Left colored type badge pill (Harmony style)
+			const double badge_w = (!it.is_port_bar && it.type != "composite") ? 16.0 : 0.0;
+			if (badge_w > 0.0) {
+				cr->save();
+				rounded_rect(cr, x + 0.6, y + 0.6, it.width - 1.2, it.height - 1.2, 3.2);
+				cr->clip();
+				cr->set_source_rgba(ar, ag, ab, it.enabled ? 0.95 : 0.38);
+				cr->rectangle(x, y, badge_w, it.height);
+				cr->fill();
+				if (draw_badges) {
+					cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+					cr->set_font_size(9.5);
+					const char* glyph = item_badge_glyph(it.type);
+					Cairo::TextExtents ge;
+					cr->get_text_extents(glyph, ge);
+					cr->set_source_rgba(0.08, 0.10, 0.13, it.enabled ? 0.95 : 0.55);
+					cr->move_to(x + (badge_w - ge.width) * 0.5 - ge.x_bearing, y + it.height * 0.5 + ge.height * 0.42);
+					cr->show_text(glyph);
+				}
+				cr->restore();
 			}
 
-			// Ports
-			std::vector<PortHit> ports;
-			get_item_ports(it, ports);
-			for (size_t k = 0; k < ports.size(); ++k) {
-				const PortHit& p = ports[k];
-				if (p.kind == "transform")
-					cr->set_source_rgb(0.32, 0.80, 0.55);
-				else if ((it.type == "cutter" || (it.type == "effect" && it.image_in_count == 2))
-				      && !p.is_output && p.port_index == 1)
-					cr->set_source_rgb(0.90, 0.59, 0.77); // Matte port in Lullaby pink
-				else
-					cr->set_source_rgb(0.45, 0.74, 0.95);
-
-				cr->begin_new_sub_path();
-				cr->arc(p.wx, p.wy, kPortRadius, 0.0, 2.0 * 3.14159265358979323846);
-				cr->fill_preserve();
-				cr->set_source_rgb(0.08, 0.10, 0.12);
-				cr->set_line_width(1.4);
+			// Right clickable Enter-Group button (`▶`) on collapsed group cards
+			const double right_reserve = it.is_group_box ? kGroupEnterBtnWidth : 4.0;
+			if (it.is_group_box) {
+				const double bx = x + it.width - kGroupEnterBtnWidth;
+				cr->save();
+				rounded_rect(cr, x + 0.6, y + 0.6, it.width - 1.2, it.height - 1.2, 3.2);
+				cr->clip();
+				cr->set_source_rgba(ar, ag, ab, 0.32);
+				cr->rectangle(bx, y, kGroupEnterBtnWidth, it.height);
+				cr->fill();
+				cr->set_source_rgba(ar, ag, ab, 0.65);
+				cr->set_line_width(0.9);
+				cr->move_to(bx, y);
+				cr->line_to(bx, y + it.height);
 				cr->stroke();
+				// Crisp right-pointing triangle (`▶`)
+				const double tcx = bx + kGroupEnterBtnWidth * 0.52;
+				const double tcy = y + it.height * 0.5;
+				cr->set_source_rgba(0.96, 0.97, 1.0, 0.95);
+				cr->move_to(tcx - 3.2, tcy - 4.2);
+				cr->line_to(tcx + 3.8, tcy);
+				cr->line_to(tcx - 3.2, tcy + 4.2);
+				cr->close_path();
+				cr->fill();
+				cr->restore();
+			}
+
+			// Single-line Cairo-clipped + ellipsis-truncated label (LOD: skip when zoomed far out)
+			if (draw_text) {
+				const double pad_l = (it.type == "composite" || it.is_port_bar) ? 8.0 : (badge_w + 5.0);
+				const double pad_r = (it.type == "composite" || it.is_port_bar) ? 8.0 : right_reserve + 2.0;
+				const double text_max_w = std::max(10.0, it.width - pad_l - pad_r);
+
+				cr->save();
+				cr->rectangle(x + pad_l - 1.0, y + 1.0, text_max_w + 2.0, it.height - 2.0);
+				cr->clip();
+
+				cr->set_source_rgba(0.94, 0.96, 0.98, it.enabled ? 0.98 : 0.48);
+				cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+				cr->set_font_size(it.type == "composite" ? 9.0 : 10.0);
+
+				const String display_label = fit_text_ellipsis(cr, it.label, text_max_w);
+				if (!display_label.empty()) {
+					Cairo::TextExtents te;
+					cr->get_text_extents(display_label, te);
+					const double text_x = (it.type == "composite" || it.is_port_bar)
+						? (it.x - te.width * 0.5 - te.x_bearing)
+						: (x + pad_l);
+					const double text_y = y + it.height * 0.5 + (it.type == "composite" ? 3.2 : 3.6);
+					cr->move_to(text_x, text_y);
+					cr->show_text(display_label);
+				}
+				cr->restore();
+			}
+
+			// Compact Harmony port pins (LOD: skip when zoomed very far out)
+			if (draw_ports) {
+				std::vector<PortHit> ports;
+				get_item_ports(it, ports);
+				for (size_t k = 0; k < ports.size(); ++k) {
+					const PortHit& p = ports[k];
+					if (p.kind == "transform")
+						cr->set_source_rgb(0.32, 0.82, 0.54);
+					else if ((it.type == "cutter" || (it.type == "effect" && it.image_in_count == 2))
+					      && !p.is_output && p.port_index == 1)
+						cr->set_source_rgb(0.92, 0.52, 0.74); // Matte port in pink
+					else
+						cr->set_source_rgb(0.45, 0.76, 0.96);
+
+					cr->begin_new_sub_path();
+					cr->arc(p.wx, p.wy, kPortRadius, 0.0, 2.0 * 3.14159265358979323846);
+					cr->fill_preserve();
+					cr->set_source_rgb(0.08, 0.10, 0.12);
+					cr->set_line_width(0.95);
+					cr->stroke();
+				}
 			}
 		}
 
 		cr->restore();
+
+		// 3. Interactive Bottom-Right Minimap (screen coordinates)
+		double mx, my, mw, mh;
+		if (minimap_rect(mx, my, mw, mh)) {
+			double bminx, bminy, bmaxx, bmaxy;
+			if (scene_world_bounds(bminx, bminy, bmaxx, bmaxy)) {
+				const double pad = 80.0;
+				bminx -= pad; bminy -= pad; bmaxx += pad; bmaxy += pad;
+				const double bw = std::max(100.0, bmaxx - bminx);
+				const double bh = std::max(100.0, bmaxy - bminy);
+				const double mscale = std::min((mw - 12.0) / bw, (mh - 12.0) / bh);
+				const double ox = mx + (mw - bw * mscale) * 0.5;
+				const double oy = my + (mh - bh * mscale) * 0.5;
+
+				cr->save();
+				rounded_rect(cr, mx, my, mw, mh, 6.0);
+				cr->set_source_rgba(0.07, 0.09, 0.11, 0.86);
+				cr->fill_preserve();
+				cr->set_source_rgba(0.45, 0.55, 0.68, 0.45);
+				cr->set_line_width(1.0);
+				cr->stroke();
+
+				rounded_rect(cr, mx + 2.0, my + 2.0, mw - 4.0, mh - 4.0, 4.0);
+				cr->clip();
+
+				// Minimap backdrops
+				for (size_t i = 0; i < scene_.backdrops.size(); ++i) {
+					const NodeViewBackdrop& bd = scene_.backdrops[i];
+					double br, bg, bb;
+					parse_hex_rgb(bd.color, br, bg, bb);
+					cr->set_source_rgba(br, bg, bb, 0.40);
+					cr->rectangle(ox + (bd.x - bminx) * mscale, oy + (bd.y - bminy) * mscale,
+						std::max(2.0, bd.width * mscale), std::max(2.0, bd.height * mscale));
+					cr->fill();
+				}
+
+				// Minimap nodes
+				for (size_t i = 0; i < scene_.items.size(); ++i) {
+					const NodeViewItem& it = scene_.items[i];
+					double ar, ag, ab;
+					item_accent_color(it.type, ar, ag, ab);
+					const bool is_sel = (selected_items_.count(it.id) > 0);
+					if (is_sel)
+						cr->set_source_rgb(0.98, 0.80, 0.30);
+					else
+						cr->set_source_rgba(ar, ag, ab, 0.90);
+					const double nx = ox + (it.x - it.width * 0.5 - bminx) * mscale;
+					const double ny = oy + (it.y - it.height * 0.5 - bminy) * mscale;
+					cr->rectangle(nx, ny, std::max(2.4, it.width * mscale), std::max(1.8, it.height * mscale));
+					cr->fill();
+				}
+
+				// Minimap current viewport rectangle
+				double vx0, vy0, vx1, vy1;
+				screen_to_world(0, 0, vx0, vy0);
+				screen_to_world(w, h, vx1, vy1);
+				const double rx = ox + (vx0 - bminx) * mscale;
+				const double ry = oy + (vy0 - bminy) * mscale;
+				const double rw = (vx1 - vx0) * mscale;
+				const double rh = (vy1 - vy0) * mscale;
+				cr->set_source_rgba(0.75, 0.90, 1.0, 0.14);
+				cr->rectangle(rx, ry, rw, rh);
+				cr->fill_preserve();
+				cr->set_source_rgba(0.78, 0.92, 1.0, 0.85);
+				cr->set_line_width(1.2);
+				cr->stroke();
+
+				cr->restore();
+			}
+		}
 
 		// Marquee selection box (screen coordinates)
 		if (drag_mode_ == DRAG_MARQUEE) {
@@ -1105,6 +1603,18 @@ private:
 		if (ev->button != 1)
 			return false;
 
+		// 0. Click inside Minimap -> jump / drag viewport
+		{
+			double mx, my, mw, mh;
+			if (minimap_rect(mx, my, mw, mh)
+			 && ev->x >= mx && ev->x <= mx + mw
+			 && ev->y >= my && ev->y <= my + mh) {
+				drag_mode_ = DRAG_MINIMAP;
+				pan_from_minimap(ev->x, ev->y);
+				return true;
+			}
+		}
+
 		// Double-click a Group box to enter it
 		if (ev->type == GDK_2BUTTON_PRESS) {
 			if (const NodeViewItem* it = hit_item(wx, wy)) {
@@ -1132,8 +1642,18 @@ private:
 			}
 		}
 
-		// 2. Item hit -> select & begin node drag
+		// 2. Item hit -> 1-click enter on Group `▶`, else select & begin node/group drag
 		if (const NodeViewItem* it = hit_item(wx, wy)) {
+			if (hit_group_enter_button(*it, wx, wy)) {
+				if (model_.enter_group(it->group_path)) {
+					selected_items_.clear();
+					selected_wire_idx_ = -1;
+					refresh_scene();
+					fit_view();
+					return true;
+				}
+			}
+
 			const bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
 			selected_wire_idx_ = -1;
 			if (shift) {
@@ -1146,15 +1666,16 @@ private:
 				selected_items_.insert(it->id);
 			}
 
-			if (!it->is_group_box && !it->is_port_bar) {
-				sync_studio_layer_selection(it->id);
+			if (!it->is_port_bar) {
+				if (!it->is_group_box)
+					sync_studio_layer_selection(it->id);
 				drag_mode_ = DRAG_NODES;
 				drag_start_sx_ = ev->x;
 				drag_start_sy_ = ev->y;
 				drag_node_origins_.clear();
 				for (auto s = selected_items_.begin(); s != selected_items_.end(); ++s) {
 					if (const NodeViewItem* si = scene_.find_item(*s)) {
-						if (!si->is_group_box && !si->is_port_bar)
+						if (!si->is_port_bar)
 							drag_node_origins_[si->id] = Point(si->x, si->y);
 					}
 				}
@@ -1193,6 +1714,10 @@ private:
 		drag_cur_sx_ = ev->x;
 		drag_cur_sy_ = ev->y;
 
+		if (drag_mode_ == DRAG_MINIMAP) {
+			pan_from_minimap(ev->x, ev->y);
+			return true;
+		}
 		if (drag_mode_ == DRAG_PAN) {
 			pan_x_ = pan_start_x_ + (ev->x - drag_start_sx_) / zoom_;
 			pan_y_ = pan_start_y_ + (ev->y - drag_start_sy_) / zoom_;
@@ -1221,6 +1746,10 @@ private:
 
 	bool on_button_release(GdkEventButton* ev)
 	{
+		if (drag_mode_ == DRAG_MINIMAP) {
+			drag_mode_ = DRAG_NONE;
+			return true;
+		}
 		if (drag_mode_ == DRAG_NODES) {
 			std::map<String, Point> moved;
 			for (size_t i = 0; i < scene_.items.size(); ++i) {
@@ -1283,12 +1812,13 @@ private:
 		else if (ev->direction == GDK_SCROLL_SMOOTH && ev->delta_y != 0.0)
 			factor = std::pow(1.10, -ev->delta_y);
 
-		zoom_ = std::max(0.2, std::min(3.0, zoom_ * factor));
+		zoom_ = std::max(0.04, std::min(3.0, zoom_ * factor));
 
 		double wx_after, wy_after;
 		screen_to_world(ev->x, ev->y, wx_after, wy_after);
 		pan_x_ += (wx_after - wx_before);
 		pan_y_ += (wy_after - wy_before);
+		update_status_zoom();
 		area_.queue_draw();
 		return true;
 	}
@@ -1302,8 +1832,17 @@ private:
 		const bool accel = (ev->state & (GDK_CONTROL_MASK | GDK_META_MASK)) != 0;
 		const bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
 
+		if (accel && (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F)) {
+			search_entry_.grab_focus();
+			search_entry_.select_region(0, -1);
+			return true;
+		}
 		if (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F) {
-			fit_view();
+			fit_selection_or_all();
+			return true;
+		}
+		if (ev->keyval == GDK_KEY_1 || ev->keyval == GDK_KEY_KP_1) {
+			reset_zoom_100();
 			return true;
 		}
 		if (ev->keyval == GDK_KEY_Return || ev->keyval == GDK_KEY_KP_Enter) {
@@ -1368,10 +1907,12 @@ public:
 		btn_group_(_("Group")),
 		btn_ungroup_(_("Ungroup")),
 		btn_auto_layout_(_("Auto Layout")),
+		btn_zoom_100_("100%"),
 		btn_fit_(_("Fit")),
 		crumb_bar_(Gtk::ORIENTATION_HORIZONTAL, 4),
 		btn_up_("↑"),
 		crumb_buttons_box_(Gtk::ORIENTATION_HORIZONTAL, 2),
+		search_hit_idx_(-1),
 		insert_box_(Gtk::ORIENTATION_VERTICAL, 4),
 		pending_insert_wx_(0.0),
 		pending_insert_wy_(0.0),
@@ -1404,7 +1945,8 @@ public:
 		btn_group_.set_tooltip_text(_("Group selected nodes (Ctrl+G)"));
 		btn_ungroup_.set_tooltip_text(_("Ungroup selected or current group (Ctrl+Shift+G)"));
 		btn_auto_layout_.set_tooltip_text(_("Automatically arrange nodes top-to-bottom"));
-		btn_fit_.set_tooltip_text(_("Fit all nodes in view (F)"));
+		btn_zoom_100_.set_tooltip_text(_("Reset zoom to 100% (1)"));
+		btn_fit_.set_tooltip_text(_("Fit all nodes and backdrops in view (F fits selection)"));
 
 		toolbar_.pack_start(layer_combo_, false, false, 0);
 		toolbar_.pack_start(btn_new_graph_, false, false, 0);
@@ -1414,19 +1956,26 @@ public:
 		toolbar_.pack_start(btn_group_, false, false, 0);
 		toolbar_.pack_start(btn_ungroup_, false, false, 0);
 		toolbar_.pack_end(btn_fit_, false, false, 0);
+		toolbar_.pack_end(btn_zoom_100_, false, false, 0);
 		toolbar_.pack_end(btn_auto_layout_, false, false, 0);
 		pack_start(toolbar_, false, false, 0);
 
-		// Breadcrumb bar
+		// Breadcrumb & Search bar
 		crumb_bar_.set_margin_start(4);
 		crumb_bar_.set_margin_end(6);
 		crumb_bar_.set_margin_bottom(2);
 		btn_up_.set_relief(Gtk::RELIEF_NONE);
 		btn_up_.set_tooltip_text(_("Exit current group (Backspace)"));
+		search_entry_.set_placeholder_text(_("Find node (Ctrl+F)…"));
+		search_entry_.set_width_chars(18);
+		search_entry_.set_tooltip_text(_("Search nodes across all groups and press Enter to jump"));
+		search_entry_.signal_changed().connect([this]() { search_hit_idx_ = -1; });
+		search_entry_.signal_activate().connect([this]() { jump_to_next_search_hit(); });
 		status_label_.set_opacity(0.75);
 		crumb_bar_.pack_start(btn_up_, false, false, 0);
 		crumb_bar_.pack_start(crumb_buttons_box_, false, false, 0);
-		crumb_bar_.pack_end(status_label_, false, false, 0);
+		crumb_bar_.pack_end(status_label_, false, false, 4);
+		crumb_bar_.pack_end(search_entry_, false, false, 4);
 		pack_start(crumb_bar_, false, false, 0);
 
 		// Quick-Insert Popover
@@ -1458,6 +2007,7 @@ public:
 
 		// DrawingArea
 		area_.set_can_focus(true);
+		area_.set_has_tooltip(true);
 		area_.add_events(
 			Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK |
 			Gdk::POINTER_MOTION_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK |
@@ -1469,6 +2019,7 @@ public:
 		area_.signal_scroll_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_scroll));
 		area_.signal_key_press_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_key_press));
 		area_.signal_key_release_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_key_release));
+		area_.signal_query_tooltip().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_query_tooltip));
 		pack_start(area_, true, true, 0);
 
 		// Button signals
@@ -1521,6 +2072,7 @@ public:
 				fit_view();
 			}
 		});
+		btn_zoom_100_.signal_clicked().connect([this]() { reset_zoom_100(); });
 		btn_fit_.signal_clicked().connect([this]() { fit_view(); });
 		btn_up_.signal_clicked().connect([this]() {
 			if (model_.exit_group()) {

@@ -118,6 +118,8 @@ LullabyNodeGraph::clear()
 	output_node_id.clear();
 	nodes.clear();
 	links.clear();
+	group_positions.clear();
+	backdrops.clear();
 }
 
 const LullabyGraphNode*
@@ -138,6 +140,31 @@ LullabyNodeGraph::find_node(const String& id)
 			return &n;
 	}
 	return nullptr;
+}
+
+const LullabyGraphGroupPos*
+LullabyNodeGraph::find_group_pos(const String& path) const
+{
+	for (const auto& gp : group_positions) {
+		if (gp.path == path)
+			return &gp;
+	}
+	return nullptr;
+}
+
+void
+LullabyNodeGraph::set_group_pos(const String& path, Real x, Real y)
+{
+	if (path.empty())
+		return;
+	for (auto& gp : group_positions) {
+		if (gp.path == path) {
+			gp.x = x;
+			gp.y = y;
+			return;
+		}
+	}
+	group_positions.push_back(LullabyGraphGroupPos(path, x, y));
 }
 
 std::vector<LullabyGraphLink>
@@ -414,23 +441,37 @@ LullabyNodeGraph::group_nodes(const std::vector<String>& node_ids, const String&
 	if (slash != String::npos)
 		parent_prefix = group_path.substr(0, slash);
 
+	Real sum_x = 0.0, sum_y = 0.0;
+	int moved_count = 0;
+
 	for (auto& n : nodes) {
 		if (id_set.find(n.id) == id_set.end())
 			continue;
 		if (n.group == parent_prefix) {
 			n.group = group_path;
+			sum_x += n.x;
+			sum_y += n.y;
+			++moved_count;
 			changed = true;
 		} else if (!parent_prefix.empty()
 		        && n.group.size() > parent_prefix.size()
 		        && n.group.compare(0, parent_prefix.size(), parent_prefix) == 0
 		        && n.group[parent_prefix.size()] == '/') {
 			n.group = group_path + n.group.substr(parent_prefix.size());
+			sum_x += n.x;
+			sum_y += n.y;
+			++moved_count;
 			changed = true;
 		} else if (parent_prefix.empty() && !n.group.empty()) {
 			n.group = group_path + "/" + n.group;
+			sum_x += n.x;
+			sum_y += n.y;
+			++moved_count;
 			changed = true;
 		}
 	}
+	if (changed && moved_count > 0 && !find_group_pos(group_path))
+		set_group_pos(group_path, sum_x / Real(moved_count), sum_y / Real(moved_count));
 	return changed;
 }
 
@@ -457,6 +498,29 @@ LullabyNodeGraph::ungroup_nodes(const String& group_path)
 			const String suffix = n.group.substr(prefix_slash.size());
 			n.group = parent_prefix.empty() ? suffix : (parent_prefix + "/" + suffix);
 			changed = true;
+		}
+	}
+	if (changed) {
+		// Drop the ungrouped box position and remap nested group positions & backdrops up one level.
+		group_positions.erase(
+			std::remove_if(group_positions.begin(), group_positions.end(),
+				[&](const LullabyGraphGroupPos& gp) { return gp.path == group_path; }),
+			group_positions.end());
+		for (auto& gp : group_positions) {
+			if (gp.path.size() > prefix_slash.size()
+			 && gp.path.compare(0, prefix_slash.size(), prefix_slash) == 0) {
+				const String suffix = gp.path.substr(prefix_slash.size());
+				gp.path = parent_prefix.empty() ? suffix : (parent_prefix + "/" + suffix);
+			}
+		}
+		for (auto& bd : backdrops) {
+			if (bd.group == group_path) {
+				bd.group = parent_prefix;
+			} else if (bd.group.size() > prefix_slash.size()
+			        && bd.group.compare(0, prefix_slash.size(), prefix_slash) == 0) {
+				const String suffix = bd.group.substr(prefix_slash.size());
+				bd.group = parent_prefix.empty() ? suffix : (parent_prefix + "/" + suffix);
+			}
 		}
 	}
 	return changed;
@@ -557,8 +621,8 @@ LullabyNodeGraph::auto_layout(const String& scope_group, bool all_groups)
 		}
 	}
 
-	const Real kSpacingX = 210.0;
-	const Real kSpacingY = 125.0;
+	const Real kSpacingX = 148.0;
+	const Real kSpacingY = 66.0;
 	for (size_t r = 0; r < rows.size(); ++r) {
 		const size_t count = rows[r].size();
 		const Real start_x = -0.5 * static_cast<Real>(count > 0 ? count - 1 : 0) * kSpacingX;
@@ -625,6 +689,32 @@ LullabyNodeGraph::to_xml() const
 		    << " to=\"" << xml_escape(l.to) << "\""
 		    << " to_port=\"" << l.to_port << "\""
 		    << " kind=\"" << xml_escape(l.kind) << "\"/>\n";
+	}
+
+	for (const auto& gp : group_positions) {
+		if (gp.path.empty())
+			continue;
+		out << "  <group_pos path=\"" << xml_escape(gp.path) << "\""
+		    << " x=\"" << format_real(gp.x) << "\""
+		    << " y=\"" << format_real(gp.y) << "\"/>\n";
+	}
+
+	for (const auto& bd : backdrops) {
+		if (bd.w <= 0.0 || bd.h <= 0.0)
+			continue;
+		out << "  <backdrop";
+		if (!bd.group.empty())
+			out << " group=\"" << xml_escape(bd.group) << "\"";
+		if (!bd.title.empty())
+			out << " title=\"" << xml_escape(bd.title) << "\"";
+		if (!bd.description.empty())
+			out << " description=\"" << xml_escape(bd.description) << "\"";
+		if (!bd.color.empty())
+			out << " color=\"" << xml_escape(bd.color) << "\"";
+		out << " x=\"" << format_real(bd.x) << "\""
+		    << " y=\"" << format_real(bd.y) << "\""
+		    << " w=\"" << format_real(bd.w) << "\""
+		    << " h=\"" << format_real(bd.h) << "\"/>\n";
 	}
 
 	out << "</lullaby_graph>\n";
@@ -700,6 +790,26 @@ LullabyNodeGraph::parse_xml(const String& xml_text, LullabyNodeGraph& out_graph,
 				l.to_port = get_int_attr(el, "to_port", 0);
 				l.kind = get_attr(el, "kind", "image");
 				out_graph.links.push_back(l);
+			} else if (tag == "group_pos") {
+				const String path = get_attr(el, "path");
+				if (!path.empty()) {
+					out_graph.set_group_pos(
+						path,
+						get_real_attr(el, "x", 0.0),
+						get_real_attr(el, "y", 0.0) );
+				}
+			} else if (tag == "backdrop") {
+				LullabyGraphBackdrop bd;
+				bd.group = get_attr(el, "group");
+				bd.title = get_attr(el, "title");
+				bd.description = get_attr(el, "description");
+				bd.color = get_attr(el, "color", "#3C4654FF");
+				bd.x = get_real_attr(el, "x", 0.0);
+				bd.y = get_real_attr(el, "y", 0.0);
+				bd.w = get_real_attr(el, "w", 0.0);
+				bd.h = get_real_attr(el, "h", 0.0);
+				if (bd.w > 0.0 && bd.h > 0.0)
+					out_graph.backdrops.push_back(bd);
 			}
 		}
 		return true;

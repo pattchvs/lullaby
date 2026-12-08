@@ -236,8 +236,34 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(model.group_selection(to_group, "Body-G"), "grouped Peg + Body into Body-G");
 
 	const NodeViewScene root_scene = model.build_scene();
-	CHECK(root_scene.find_item("__grp__:Body-G") != nullptr, "root scene shows collapsed Body-G group box");
+	const NodeViewItem* grp_item = root_scene.find_item("__grp__:Body-G");
+	CHECK(grp_item != nullptr, "root scene shows collapsed Body-G group box");
 	CHECK(root_scene.find_item(body_id) == nullptr, "grouped Body node is hidden inside Body-G at root");
+
+	// Moving collapsed group box updates explicit group_pos without shifting internal member coords!
+	{
+		const Real member_x_before = model.graph().find_node(body_id)->x;
+		std::map<String, Point> grp_move;
+		grp_move["__grp__:Body-G"] = Point(88.0, -149.0);
+		CHECK(model.move_nodes(grp_move), "move_nodes moved collapsed group box");
+		const NodeViewScene moved_root = model.build_scene();
+		const NodeViewItem* moved_grp = moved_root.find_item("__grp__:Body-G");
+		CHECK(moved_grp && std::fabs(moved_grp->x - 88.0) < 1e-3 && std::fabs(moved_grp->y - (-149.0)) < 1e-3,
+		      "collapsed group box uses explicit group_pos (88, -149)");
+		CHECK(std::fabs(model.graph().find_node(body_id)->x - member_x_before) < 1e-3,
+		      "moving collapsed group box preserves internal node coordinates");
+	}
+
+	// Cross-group node search finds Body inside Body-G even while viewing Root!
+	{
+		const std::vector<NodeSearchHit> hits = model.search_nodes("Body");
+		bool found_body = false;
+		for (size_t i = 0; i < hits.size(); ++i) {
+			if (hits[i].id == body_id && hits[i].group == "Body-G")
+				found_body = true;
+		}
+		CHECK(found_body, "search_nodes locates Body inside Body-G from Root");
+	}
 
 	CHECK(model.enter_group("Body-G"), "entered group Body-G");
 	CHECK(model.breadcrumbs().size() == 2, "breadcrumbs show Root -> Body-G");
