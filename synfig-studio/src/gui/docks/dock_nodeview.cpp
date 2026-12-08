@@ -527,6 +527,10 @@ private:
 			std::vector<PortHit> ports;
 			get_item_ports(scene_.items[i], ports);
 			for (size_t k = 0; k < ports.size(); ++k) {
+				// The middle of a node always belongs to the node, also when zoomed out.
+				const NodeViewItem& item = scene_.items[i];
+				if (!item.is_port_bar && std::fabs(wx - item.x) < item.width*0.5 && std::fabs(wy - item.y) < item.height*0.25)
+					continue;
 				if (std::hypot(wx - ports[k].wx, wy - ports[k].wy) <= hit_r) {
 					out = ports[k];
 					return true;
@@ -995,6 +999,29 @@ private:
 			fit_view();
 	}
 
+	std::vector<String> selected_drawings() const
+	{
+		std::vector<String> ids;
+		for (const String& id : selected_items_) {
+			const LullabyGraphNode* n = model_.graph().find_node(id);
+			if (n && n->type == "drawing")
+				ids.push_back(id);
+		}
+		return ids;
+	}
+
+	//! Hide the lines where the selected drawings meet.
+	void action_quick_joint()
+	{
+		const std::vector<String> ids = selected_drawings();
+		if (ids.size() < 2 || !canvas_view_)
+			return;
+		if (model_.add_quick_joint(ids).empty())
+			canvas_view_->get_ui_interface()->error(_("Connect the drawings to the same Composite to create a joint."));
+		refresh_scene();
+		fit_view();
+	}
+
 	//! Add an empty drawing to a Drawing node, such as another mouth, and show it from the current frame on.
 	void action_new_drawing(const String& node_id)
 	{
@@ -1181,6 +1208,12 @@ private:
 				Gtk::MenuItem* mi_new = Gtk::manage(new Gtk::MenuItem(_("New Drawing at Current Frame")));
 				mi_new->signal_activate().connect([this, nid]() { action_new_drawing(nid); });
 				active_menu_->append(*mi_new);
+			}
+
+			if (selected_drawings().size() > 1) {
+				Gtk::MenuItem* mi_joint = Gtk::manage(new Gtk::MenuItem(_("Quick Joint with Auto-Patch (J)")));
+				mi_joint->signal_activate().connect([this]() { action_quick_joint(); });
+				active_menu_->append(*mi_joint);
 			}
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));
@@ -1695,6 +1728,18 @@ private:
 		return true;
 	}
 
+	void click_select(const String& id, bool toggle)
+	{
+		selected_wire_idx_ = -1;
+		if (toggle) {
+			if (!selected_items_.erase(id))
+				selected_items_.insert(id);
+		} else if (!selected_items_.count(id)) {
+			selected_items_.clear();
+			selected_items_.insert(id);
+		}
+	}
+
 	bool on_button_press(GdkEventButton* ev)
 	{
 		area_.grab_focus();
@@ -1769,6 +1814,8 @@ private:
 			if (owner && !owner->is_group_box && !owner->is_port_bar) {
 				drag_mode_ = DRAG_WIRE;
 				drag_port_ = ph;
+				drag_start_sx_ = ev->x;
+				drag_start_sy_ = ev->y;
 				drag_cur_sx_ = ev->x;
 				drag_cur_sy_ = ev->y;
 				area_.queue_draw();
@@ -1788,17 +1835,7 @@ private:
 				}
 			}
 
-			const bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
-			selected_wire_idx_ = -1;
-			if (shift) {
-				if (selected_items_.count(it->id))
-					selected_items_.erase(it->id);
-				else
-					selected_items_.insert(it->id);
-			} else if (!selected_items_.count(it->id)) {
-				selected_items_.clear();
-				selected_items_.insert(it->id);
-			}
+			click_select(it->id, (ev->state & GDK_SHIFT_MASK) != 0);
 
 			if (!it->is_port_bar) {
 				if (!it->is_group_box)
@@ -1912,7 +1949,12 @@ private:
 			double wx, wy;
 			screen_to_world(ev->x, ev->y, wx, wy);
 			PortHit target;
-			if (hit_port(wx, wy, target) && target.is_output != drag_port_.is_output && target.kind == drag_port_.kind) {
+			if (std::hypot(ev->x - drag_start_sx_, ev->y - drag_start_sy_) < 3.0) {
+				// A click without a drag selects the node.
+				click_select(drag_port_.item_id, (ev->state & GDK_SHIFT_MASK) != 0);
+				sync_studio_layer_selection(drag_port_.item_id);
+				update_selection_buttons();
+			} else if (hit_port(wx, wy, target) && target.is_output != drag_port_.is_output && target.kind == drag_port_.kind) {
 				const PortHit& src_p = drag_port_.is_output ? drag_port_ : target;
 				const PortHit& dst_p = drag_port_.is_output ? target : drag_port_;
 				if (model_.connect_ports(src_p.item_id, src_p.port_index, dst_p.item_id, dst_p.port_index, src_p.kind))
@@ -2050,7 +2092,11 @@ private:
 				action_group_selected();
 			return true;
 		}
-		if (ev->keyval == GDK_KEY_d || ev->keyval == GDK_KEY_D) {
+		if (!accel && (ev->keyval == GDK_KEY_j || ev->keyval == GDK_KEY_J)) {
+			action_quick_joint();
+			return true;
+		}
+		if (!accel && (ev->keyval == GDK_KEY_d || ev->keyval == GDK_KEY_D)) {
 			bool changed = false;
 			for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
 				if (model_.toggle_node_enabled(*it))
