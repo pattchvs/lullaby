@@ -25,15 +25,18 @@
 #include <set>
 #include <vector>
 
+#include <gdkmm/cursor.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/gesturezoom.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
@@ -43,6 +46,7 @@
 
 #include <gui/canvasview.h>
 #include <gui/localization.h>
+#include <gui/macos_pinch.h>
 #include <synfigapp/nodeviewmodel.h>
 
 #endif
@@ -388,15 +392,18 @@ private:
 	// Toolbar & Breadcrumbs
 	Gtk::Box toolbar_;
 	Gtk::ComboBoxText layer_combo_;
+	Gtk::Button btn_add_node_;
+	Gtk::Button btn_zoom_100_;
+	Gtk::Button btn_fit_;
+	Gtk::MenuButton btn_actions_;
+	Gtk::Popover actions_popover_;
+	Gtk::Box actions_box_;
 	Gtk::Button btn_new_graph_;
 	Gtk::Button btn_from_stack_;
 	Gtk::Button btn_to_stack_;
-	Gtk::Button btn_add_node_;
 	Gtk::Button btn_group_;
 	Gtk::Button btn_ungroup_;
 	Gtk::Button btn_auto_layout_;
-	Gtk::Button btn_zoom_100_;
-	Gtk::Button btn_fit_;
 
 	Gtk::Box crumb_bar_;
 	Gtk::Button btn_up_;
@@ -418,6 +425,8 @@ private:
 
 	// Interactive Cairo Canvas
 	Gtk::DrawingArea area_;
+	Glib::RefPtr<Gtk::GestureZoom> zoom_gesture_;
+	double pinch_start_zoom_;
 	double pan_x_;
 	double pan_y_;
 	double zoom_;
@@ -430,6 +439,7 @@ private:
 	enum DragMode {
 		DRAG_NONE,
 		DRAG_PAN,
+		DRAG_ZOOM,
 		DRAG_NODES,
 		DRAG_WIRE,
 		DRAG_MARQUEE,
@@ -442,6 +452,7 @@ private:
 	double drag_cur_sy_;
 	double pan_start_x_;
 	double pan_start_y_;
+	double drag_zoom_start_;
 	std::map<String, Point> drag_node_origins_;
 	PortHit drag_port_;
 	bool space_pressed_;
@@ -453,6 +464,40 @@ private:
 	sigc::connection conn_layer_desc_;
 
 	Gtk::Menu* active_menu_;
+
+	void set_canvas_cursor(const char* name)
+	{
+		Glib::RefPtr<Gdk::Window> win = area_.get_window();
+		if (!win)
+			return;
+		if (!name) {
+			win->set_cursor();
+			return;
+		}
+		Glib::RefPtr<Gdk::Display> disp = win->get_display();
+		if (disp) {
+			Glib::RefPtr<Gdk::Cursor> cur = Gdk::Cursor::create(disp, name);
+			if (cur)
+				win->set_cursor(cur);
+		}
+	}
+
+	void zoom_at_screen(double target_zoom, double sx, double sy)
+	{
+		if (!std::isfinite(target_zoom) || target_zoom <= 0.0)
+			return;
+		double wx_before, wy_before;
+		screen_to_world(sx, sy, wx_before, wy_before);
+
+		zoom_ = std::max(0.04, std::min(3.5, target_zoom));
+
+		double wx_after, wy_after;
+		screen_to_world(sx, sy, wx_after, wy_after);
+		pan_x_ += (wx_after - wx_before);
+		pan_y_ += (wy_after - wy_before);
+		update_status_zoom();
+		area_.queue_draw();
+	}
 
 	// Coordinate transforms
 	void world_to_screen(double wx, double wy, double& sx, double& sy) const
@@ -544,10 +589,12 @@ private:
 	{
 		if (!minimap_visible())
 			return false;
-		mw = kMinimapW;
-		mh = kMinimapH;
-		mx = area_.get_allocated_width() - mw - kMinimapMargin;
-		my = area_.get_allocated_height() - mh - kMinimapMargin;
+		const double aw = static_cast<double>(area_.get_allocated_width());
+		const double ah = static_cast<double>(area_.get_allocated_height());
+		mw = std::max(84.0, std::min(kMinimapW, aw * 0.36));
+		mh = std::max(58.0, std::min(kMinimapH, ah * 0.34));
+		mx = aw - mw - kMinimapMargin;
+		my = ah - mh - kMinimapMargin;
 		return true;
 	}
 
@@ -1591,12 +1638,31 @@ private:
 			return true;
 		}
 
-		if (ev->button == 2 || (ev->button == 1 && space_pressed_)) {
+		if (ev->button == 2) {
+			if ((ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) != 0) {
+				drag_mode_ = DRAG_ZOOM;
+				drag_start_sx_ = ev->x;
+				drag_start_sy_ = ev->y;
+				drag_zoom_start_ = zoom_;
+				set_canvas_cursor("ns-resize");
+				return true;
+			}
 			drag_mode_ = DRAG_PAN;
 			drag_start_sx_ = ev->x;
 			drag_start_sy_ = ev->y;
 			pan_start_x_ = pan_x_;
 			pan_start_y_ = pan_y_;
+			set_canvas_cursor("grabbing");
+			return true;
+		}
+
+		if (ev->button == 1 && space_pressed_) {
+			drag_mode_ = DRAG_PAN;
+			drag_start_sx_ = ev->x;
+			drag_start_sy_ = ev->y;
+			pan_start_x_ = pan_x_;
+			pan_start_y_ = pan_y_;
+			set_canvas_cursor("grabbing");
 			return true;
 		}
 
@@ -1724,6 +1790,12 @@ private:
 			area_.queue_draw();
 			return true;
 		}
+		if (drag_mode_ == DRAG_ZOOM) {
+			const double dy = ev->y - drag_start_sy_;
+			const double target = drag_zoom_start_ * std::pow(1.007, -dy);
+			zoom_at_screen(target, drag_start_sx_, drag_start_sy_);
+			return true;
+		}
 		if (drag_mode_ == DRAG_NODES) {
 			const double dx = (ev->x - drag_start_sx_) / zoom_;
 			const double dy = (ev->y - drag_start_sy_) / zoom_;
@@ -1746,6 +1818,11 @@ private:
 
 	bool on_button_release(GdkEventButton* ev)
 	{
+		if (drag_mode_ == DRAG_PAN || drag_mode_ == DRAG_ZOOM) {
+			drag_mode_ = DRAG_NONE;
+			set_canvas_cursor(nullptr);
+			return true;
+		}
 		if (drag_mode_ == DRAG_MINIMAP) {
 			drag_mode_ = DRAG_NONE;
 			return true;
@@ -1801,26 +1878,68 @@ private:
 
 	bool on_scroll(GdkEventScroll* ev)
 	{
-		double wx_before, wy_before;
-		screen_to_world(ev->x, ev->y, wx_before, wy_before);
+		const bool zoom_mod = (ev->state & (GDK_CONTROL_MASK | GDK_META_MASK | GDK_MOD2_MASK)) != 0;
 
-		double factor = 1.0;
-		if (ev->direction == GDK_SCROLL_UP)
-			factor = 1.12;
-		else if (ev->direction == GDK_SCROLL_DOWN)
-			factor = 1.0 / 1.12;
-		else if (ev->direction == GDK_SCROLL_SMOOTH && ev->delta_y != 0.0)
-			factor = std::pow(1.10, -ev->delta_y);
+#ifdef __APPLE__
+		// On macOS trackpads, GTK3 Quartz delivers 2-finger swipe as GDK_SCROLL_SMOOTH.
+		// Two-finger swipe pans freely in 2D; pinch (macos_pinch) or Cmd/Ctrl+scroll zooms around pointer.
+		if (ev->direction == GDK_SCROLL_SMOOTH) {
+			if (std::fabs(ev->delta_x) < 1e-6 && std::fabs(ev->delta_y) < 1e-6)
+				return true;
+			if (zoom_mod) {
+				const double dy = std::max(-4.0, std::min(4.0, ev->delta_y));
+				if (std::fabs(dy) >= 1e-6)
+					zoom_at_screen(zoom_ * std::pow(1.12, -dy), ev->x, ev->y);
+			} else {
+				const double kTrackpadPanPx = 24.0;
+				pan_x_ -= (ev->delta_x * kTrackpadPanPx) / zoom_;
+				pan_y_ -= (ev->delta_y * kTrackpadPanPx) / zoom_;
+				area_.queue_draw();
+			}
+			return true;
+		}
+#else
+		// On Windows & Linux:
+		// - Touchpad 2-finger smooth scroll pans freely in 2D (Ctrl+scroll or GestureZoom pinches to zoom).
+		// - Mouse wheel scrolls smoothly zoom in/out anchored at the mouse pointer.
+		if (ev->direction == GDK_SCROLL_SMOOTH) {
+			if (std::fabs(ev->delta_x) < 1e-6 && std::fabs(ev->delta_y) < 1e-6)
+				return true;
+			GdkDevice* src_dev = gdk_event_get_source_device(reinterpret_cast<const GdkEvent*>(ev));
+			const bool is_touchpad = src_dev && gdk_device_get_source(src_dev) == GDK_SOURCE_TOUCHPAD;
+			if (is_touchpad && !zoom_mod) {
+				const double kTrackpadPanPx = 24.0;
+				pan_x_ -= (ev->delta_x * kTrackpadPanPx) / zoom_;
+				pan_y_ -= (ev->delta_y * kTrackpadPanPx) / zoom_;
+				area_.queue_draw();
+				return true;
+			}
+			const double dy = std::max(-4.0, std::min(4.0, ev->delta_y));
+			if (std::fabs(dy) >= 1e-6)
+				zoom_at_screen(zoom_ * std::pow(1.14, -dy), ev->x, ev->y);
+			return true;
+		}
+#endif
 
-		zoom_ = std::max(0.04, std::min(3.0, zoom_ * factor));
-
-		double wx_after, wy_after;
-		screen_to_world(ev->x, ev->y, wx_after, wy_after);
-		pan_x_ += (wx_after - wx_before);
-		pan_y_ += (wy_after - wy_before);
-		update_status_zoom();
-		area_.queue_draw();
-		return true;
+		if (ev->direction == GDK_SCROLL_UP) {
+			zoom_at_screen(zoom_ * 1.15, ev->x, ev->y);
+			return true;
+		}
+		if (ev->direction == GDK_SCROLL_DOWN) {
+			zoom_at_screen(zoom_ / 1.15, ev->x, ev->y);
+			return true;
+		}
+		if (ev->direction == GDK_SCROLL_LEFT) {
+			pan_x_ += 48.0 / zoom_;
+			area_.queue_draw();
+			return true;
+		}
+		if (ev->direction == GDK_SCROLL_RIGHT) {
+			pan_x_ -= 48.0 / zoom_;
+			area_.queue_draw();
+			return true;
+		}
+		return false;
 	}
 
 	bool on_key_press(GdkEventKey* ev)
@@ -1899,16 +2018,18 @@ public:
 		canvas_view_(cv),
 		model_(cv ? etl::loose_handle<CanvasInterface>(cv->canvas_interface()) : etl::loose_handle<CanvasInterface>()),
 		updating_layer_combo_(false),
-		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 4),
+		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 3),
+		btn_add_node_("+"),
+		btn_zoom_100_("100%"),
+		btn_fit_(_("Fit")),
+		btn_actions_(),
+		actions_box_(Gtk::ORIENTATION_VERTICAL, 3),
 		btn_new_graph_(_("+ New Graph")),
 		btn_from_stack_(_("Stack → Nodes")),
 		btn_to_stack_(_("Nodes → Stack")),
-		btn_add_node_(_("+ Add Node")),
-		btn_group_(_("Group")),
+		btn_group_(_("Group Selected")),
 		btn_ungroup_(_("Ungroup")),
 		btn_auto_layout_(_("Auto Layout")),
-		btn_zoom_100_("100%"),
-		btn_fit_(_("Fit")),
 		crumb_bar_(Gtk::ORIENTATION_HORIZONTAL, 4),
 		btn_up_("↑"),
 		crumb_buttons_box_(Gtk::ORIENTATION_HORIZONTAL, 2),
@@ -1916,6 +2037,7 @@ public:
 		insert_box_(Gtk::ORIENTATION_VERTICAL, 4),
 		pending_insert_wx_(0.0),
 		pending_insert_wy_(0.0),
+		pinch_start_zoom_(1.0),
 		pan_x_(0.0),
 		pan_y_(0.0),
 		zoom_(1.0),
@@ -1928,54 +2050,69 @@ public:
 		drag_cur_sy_(0.0),
 		pan_start_x_(0.0),
 		pan_start_y_(0.0),
+		drag_zoom_start_(1.0),
 		space_pressed_(false),
 		active_menu_(nullptr)
 	{
-		// Toolbar
+		// Compact Toolbar (fits cleanly inside the bottom-right dock beside Sets)
 		toolbar_.set_margin_start(4);
 		toolbar_.set_margin_end(4);
-		toolbar_.set_margin_top(4);
+		toolbar_.set_margin_top(3);
 		toolbar_.set_margin_bottom(2);
 
 		layer_combo_.set_tooltip_text(_("Select Node Graph layer in this canvas"));
+		btn_add_node_.set_tooltip_text(_("Insert a node (Enter)"));
+		btn_zoom_100_.set_tooltip_text(_("Reset zoom to 100% (1)"));
+		btn_fit_.set_tooltip_text(_("Fit all nodes and backdrops in view (F fits selection)"));
+		btn_actions_.set_label("⋮");
+		btn_actions_.set_tooltip_text(_("Graph actions (New Graph, Stack ↔ Nodes, Group, Auto Layout)"));
+
 		btn_new_graph_.set_tooltip_text(_("Create a new Harmony-style Node Graph layer"));
 		btn_from_stack_.set_tooltip_text(_("Convert the current layer stack into a Node View graph (Ctrl+Z undoable)"));
 		btn_to_stack_.set_tooltip_text(_("Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"));
-		btn_add_node_.set_tooltip_text(_("Insert a node (Enter)"));
 		btn_group_.set_tooltip_text(_("Group selected nodes (Ctrl+G)"));
 		btn_ungroup_.set_tooltip_text(_("Ungroup selected or current group (Ctrl+Shift+G)"));
 		btn_auto_layout_.set_tooltip_text(_("Automatically arrange nodes top-to-bottom"));
-		btn_zoom_100_.set_tooltip_text(_("Reset zoom to 100% (1)"));
-		btn_fit_.set_tooltip_text(_("Fit all nodes and backdrops in view (F fits selection)"));
 
-		toolbar_.pack_start(layer_combo_, false, false, 0);
-		toolbar_.pack_start(btn_new_graph_, false, false, 0);
-		toolbar_.pack_start(btn_from_stack_, false, false, 0);
-		toolbar_.pack_start(btn_to_stack_, false, false, 0);
-		toolbar_.pack_start(btn_add_node_, false, false, 0);
-		toolbar_.pack_start(btn_group_, false, false, 0);
-		toolbar_.pack_start(btn_ungroup_, false, false, 0);
+		// Secondary graph actions popover so narrow docks never force the sidebar wide
+		actions_box_.set_margin_start(6);
+		actions_box_.set_margin_end(6);
+		actions_box_.set_margin_top(6);
+		actions_box_.set_margin_bottom(6);
+		for (Gtk::Button* b : {&btn_new_graph_, &btn_from_stack_, &btn_to_stack_, &btn_group_, &btn_ungroup_, &btn_auto_layout_}) {
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_halign(Gtk::ALIGN_FILL);
+			actions_box_.pack_start(*b, false, false, 0);
+		}
+		actions_popover_.add(actions_box_);
+		actions_box_.show_all();
+		btn_actions_.set_popover(actions_popover_);
+
+		toolbar_.pack_start(layer_combo_, true, true, 0);
+		toolbar_.pack_end(btn_actions_, false, false, 0);
 		toolbar_.pack_end(btn_fit_, false, false, 0);
 		toolbar_.pack_end(btn_zoom_100_, false, false, 0);
-		toolbar_.pack_end(btn_auto_layout_, false, false, 0);
+		toolbar_.pack_end(btn_add_node_, false, false, 0);
 		pack_start(toolbar_, false, false, 0);
 
 		// Breadcrumb & Search bar
 		crumb_bar_.set_margin_start(4);
-		crumb_bar_.set_margin_end(6);
+		crumb_bar_.set_margin_end(4);
 		crumb_bar_.set_margin_bottom(2);
 		btn_up_.set_relief(Gtk::RELIEF_NONE);
 		btn_up_.set_tooltip_text(_("Exit current group (Backspace)"));
-		search_entry_.set_placeholder_text(_("Find node (Ctrl+F)…"));
-		search_entry_.set_width_chars(18);
+		search_entry_.set_placeholder_text(_("Find (Ctrl+F)…"));
+		search_entry_.set_width_chars(8);
+		search_entry_.set_max_width_chars(16);
 		search_entry_.set_tooltip_text(_("Search nodes across all groups and press Enter to jump"));
 		search_entry_.signal_changed().connect([this]() { search_hit_idx_ = -1; });
 		search_entry_.signal_activate().connect([this]() { jump_to_next_search_hit(); });
 		status_label_.set_opacity(0.75);
+		status_label_.set_ellipsize(Pango::ELLIPSIZE_END);
 		crumb_bar_.pack_start(btn_up_, false, false, 0);
 		crumb_bar_.pack_start(crumb_buttons_box_, false, false, 0);
-		crumb_bar_.pack_end(status_label_, false, false, 4);
-		crumb_bar_.pack_end(search_entry_, false, false, 4);
+		crumb_bar_.pack_end(status_label_, false, false, 2);
+		crumb_bar_.pack_end(search_entry_, false, false, 2);
 		pack_start(crumb_bar_, false, false, 0);
 
 		// Quick-Insert Popover
@@ -2011,6 +2148,7 @@ public:
 		area_.add_events(
 			Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK |
 			Gdk::POINTER_MOTION_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK |
+			Gdk::TOUCHPAD_GESTURE_MASK | Gdk::TOUCH_MASK |
 			Gdk::KEY_PRESS_MASK | Gdk::KEY_RELEASE_MASK );
 		area_.signal_draw().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_draw_canvas));
 		area_.signal_button_press_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_button_press));
@@ -2020,6 +2158,28 @@ public:
 		area_.signal_key_press_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_key_press));
 		area_.signal_key_release_event().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_key_release));
 		area_.signal_query_tooltip().connect(sigc::mem_fun(*this, &NodeViewPanelWidget::on_query_tooltip));
+
+		// Pinch-to-zoom for Wayland/X11 touchpads & touchscreens
+		zoom_gesture_ = Gtk::GestureZoom::create(area_);
+		zoom_gesture_->set_propagation_phase(Gtk::PHASE_BUBBLE);
+		zoom_gesture_->signal_begin().connect([this](GdkEventSequence*) {
+			pinch_start_zoom_ = zoom_;
+		});
+		zoom_gesture_->signal_scale_changed().connect([this](double scale) {
+			if (scale <= 0.0 || !std::isfinite(scale))
+				return;
+			double cx = area_.get_allocated_width() * 0.5;
+			double cy = area_.get_allocated_height() * 0.5;
+			zoom_gesture_->get_bounding_box_center(cx, cy);
+			zoom_at_screen(pinch_start_zoom_ * scale, cx, cy);
+		});
+
+#ifdef __APPLE__
+		// Native macOS trackpad pinch-to-zoom via NSEventMaskMagnify (GTK3 Quartz omits GDK_TOUCHPAD_PINCH)
+		register_macos_pinch_target(&area_, [this](double factor, double sx, double sy) {
+			zoom_at_screen(zoom_ * factor, sx, sy);
+		});
+#endif
 		pack_start(area_, true, true, 0);
 
 		// Button signals
@@ -2036,6 +2196,7 @@ public:
 			}
 		});
 		btn_new_graph_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
 			Layer::Handle created = model_.create_node_graph_layer(_("Node Graph"));
 			if (created) {
 				refresh_layer_combo();
@@ -2044,6 +2205,7 @@ public:
 			}
 		});
 		btn_from_stack_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
 			Layer::Handle converted = model_.convert_stack_to_node_graph(_("Node Graph"));
 			if (converted) {
 				refresh_layer_combo();
@@ -2052,6 +2214,7 @@ public:
 			}
 		});
 		btn_to_stack_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
 			if (model_.flatten_node_graph_to_stack()) {
 				selected_items_.clear();
 				selected_wire_idx_ = -1;
@@ -2064,9 +2227,10 @@ public:
 			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
 			open_quick_insert(wx, wy, btn_add_node_);
 		});
-		btn_group_.signal_clicked().connect([this]() { action_group_selected(); });
-		btn_ungroup_.signal_clicked().connect([this]() { action_ungroup_selected(); });
+		btn_group_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_group_selected(); });
+		btn_ungroup_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_ungroup_selected(); });
 		btn_auto_layout_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
 			if (model_.auto_layout_current_group()) {
 				refresh_scene();
 				fit_view();
@@ -2114,6 +2278,9 @@ public:
 
 	~NodeViewPanelWidget() override
 	{
+#ifdef __APPLE__
+		unregister_macos_pinch_target(&area_);
+#endif
 		conn_param_changed_.disconnect();
 		conn_layer_inserted_.disconnect();
 		conn_layer_removed_.disconnect();
