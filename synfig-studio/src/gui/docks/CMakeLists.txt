@@ -18,6 +18,7 @@ target_sources(synfigstudio
         "${CMAKE_CURRENT_LIST_DIR}/dock_timetrack.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_timetrack2.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_toolbox.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/dock_nodeview.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_valuegraph.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_xsheet.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dockable.cpp"

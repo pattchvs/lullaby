@@ -8342,3 +8342,186 @@ msgstr " Contorno Texturizado"
 
 msgid "Unable to create Textured Outline layer"
 msgstr "Não foi possível criar a camada de Contorno Texturizado"
+
+msgid "Node View"
+msgstr "Visualização de Nós"
+
+msgid "Node Graph"
+msgstr "Grafo de Nós"
+
+msgid "+ New Graph"
+msgstr "+ Novo Grafo"
+
+msgid "+ Add Node"
+msgstr "+ Adicionar Nó"
+
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+msgid "Root"
+msgstr "Raiz"
+
+msgid "Create Node Graph"
+msgstr "Criar Grafo de Nós"
+
+msgid "Add Node"
+msgstr "Adicionar Nó"
+
+msgid "Delete Node(s)"
+msgstr "Excluir Nó(s)"
+
+msgid "Move Node(s)"
+msgstr "Mover Nó(s)"
+
+msgid "Connect Nodes"
+msgstr "Conectar Nós"
+
+msgid "Disconnect Wire"
+msgstr "Desconectar Cabo"
+
+msgid "Reorder Composite Ports"
+msgstr "Reordenar Portas do Composite"
+
+msgid "Toggle Node Enabled"
+msgstr "Ativar/Desativar Nó"
+
+msgid "Toggle Composite Mode"
+msgstr "Alternar Modo do Composite"
+
+msgid "Toggle Cutter Inverted"
+msgstr "Inverter Recorte (Cutter)"
+
+msgid "Set Graph Output"
+msgstr "Definir Saída do Grafo"
+
+msgid "Rename Node"
+msgstr "Renomear Nó"
+
+msgid "Bind Node Layer"
+msgstr "Vincular Camada ao Nó"
+
+msgid "Group Nodes"
+msgstr "Agrupar Nós"
+
+msgid "Ungroup Nodes"
+msgstr "Desagrupar Nós"
+
+msgid "Auto Layout Node View"
+msgstr "Organizar Visualização de Nós"
+
+msgid "Enter Group"
+msgstr "Entrar no Grupo"
+
+msgid "Disable Node (D)"
+msgstr "Desativar Nó (D)"
+
+msgid "Enable Node (D)"
+msgstr "Ativar Nó (D)"
+
+msgid "Toggle Pass-Through / Bitmap"
+msgstr "Alternar Pass-Through / Bitmap"
+
+msgid "Toggle Inverted Matte"
+msgstr "Inverter Máscara (Matte)"
+
+msgid "Bind to Child Layer"
+msgstr "Vincular à Camada Filha"
+
+msgid "Set as Display Output"
+msgstr "Definir como Saída (Display)"
+
+msgid "Group Selected (Ctrl+G)"
+msgstr "Agrupar Selecionados (Ctrl+G)"
+
+msgid "Delete Node (Del)"
+msgstr "Excluir Nó (Del)"
+
+msgid "Move Port Left (Back)"
+msgstr "Mover Porta à Esquerda (Trás)"
+
+msgid "Move Port Right (Front)"
+msgstr "Mover Porta à Direita (Frente)"
+
+msgid "Add "
+msgstr "Adicionar "
+
+msgid "Select Node Graph layer in this canvas"
+msgstr "Selecionar camada de Grafo de Nós neste canvas"
+
+msgid "Create a new Harmony-style Node Graph layer"
+msgstr "Criar uma nova camada de Grafo de Nós no estilo Harmony"
+
+msgid "Insert a node (Enter)"
+msgstr "Inserir um nó (Enter)"
+
+msgid "Group selected nodes (Ctrl+G)"
+msgstr "Agrupar nós selecionados (Ctrl+G)"
+
+msgid "Ungroup selected or current group (Ctrl+Shift+G)"
+msgstr "Desagrupar o grupo selecionado ou atual (Ctrl+Shift+G)"
+
+msgid "Automatically arrange nodes top-to-bottom"
+msgstr "Organizar nós automaticamente de cima para baixo"
+
+msgid "Fit all nodes in view (F)"
+msgstr "Enquadrar todos os nós na tela (F)"
+
+msgid "Exit current group (Backspace)"
+msgstr "Sair do grupo atual (Backspace)"
+
+msgid "Search node (Peg, Drawing, Cutter, Blur...)"
+msgstr "Buscar nó (Peg, Desenho, Cutter, Desfoque...)"
+
+msgid "No Node Graph layer — click '+ New Graph' to start"
+msgstr "Sem camada de Grafo de Nós — clique em '+ Novo Grafo' para começar"
+
+msgid "Click '+ New Graph' to create a Harmony-style Node View network"
+msgstr "Clique em '+ Novo Grafo' para criar uma rede de nós no estilo Harmony"
+
+msgid "%d nodes  •  %d wires"
+msgstr "%d nós  •  %d cabos"
+
+msgid "Peg"
+msgstr "Peg"
+
+msgid "Drawing"
+msgstr "Desenho"
+
+msgid "Composite"
+msgstr "Composite"
+
+msgid "Cutter / Mask"
+msgstr "Recorte / Máscara (Cutter)"
+
+msgid "Art Layer Selector"
+msgstr "Seletor de Camada de Arte"
+
+msgid "Auto-Patch"
+msgstr "Auto-Patch"
+
+msgid "Blur"
+msgstr "Desfoque (Blur)"
+
+msgid "Glow"
+msgstr "Brilho (Glow)"
+
+msgid "Drop Shadow"
+msgstr "Sombra Projetada"
+
+msgid "Transparency / Opacity"
+msgstr "Transparência / Opacidade"
+
+msgid "Colour-Override"
+msgstr "Substituição de Cor (Colour-Override)"
+
+msgid "Display"
+msgstr "Display"
+
+msgid "Rigging"
+msgstr "Rigging"
+
+msgid "Effects"
+msgstr "Efeitos"
+
+msgid "Output"
+msgstr "Saída"

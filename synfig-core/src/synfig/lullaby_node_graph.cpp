@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iomanip>
+#include <set>
 #include <sstream>
 #include <unordered_map>
 
@@ -204,6 +205,369 @@ LullabyNodeGraph::has_cycle() const
 		}
 	}
 	return false;
+}
+
+namespace {
+
+void compact_composite_ports(LullabyNodeGraph& g, const String& node_id)
+{
+	const LullabyGraphNode* node = g.find_node(node_id);
+	if (!node || node->type != "composite")
+		return;
+	std::vector<size_t> indices;
+	for (size_t i = 0; i < g.links.size(); ++i) {
+		if (g.links[i].to == node_id && g.links[i].kind == "image")
+			indices.push_back(i);
+	}
+	std::stable_sort(indices.begin(), indices.end(),
+		[&](size_t a, size_t b) { return g.links[a].to_port < g.links[b].to_port; });
+	for (size_t k = 0; k < indices.size(); ++k)
+		g.links[indices[k]].to_port = static_cast<int>(k);
+}
+
+} // anonymous namespace
+
+String
+LullabyNodeGraph::make_unique_id(const String& base) const
+{
+	const String root = base.empty() ? "Node" : base;
+	if (!find_node(root))
+		return root;
+	for (int i = 1; i < 100000; ++i) {
+		String candidate = root + "_" + std::to_string(i);
+		if (!find_node(candidate))
+			return candidate;
+	}
+	return root + "_new";
+}
+
+bool
+LullabyNodeGraph::add_node(const LullabyGraphNode& node)
+{
+	if (node.id.empty() || find_node(node.id) != nullptr)
+		return false;
+	nodes.push_back(node);
+	return true;
+}
+
+bool
+LullabyNodeGraph::remove_node(const String& node_id)
+{
+	auto it = std::find_if(nodes.begin(), nodes.end(),
+		[&](const LullabyGraphNode& n) { return n.id == node_id; });
+	if (it == nodes.end())
+		return false;
+	nodes.erase(it);
+
+	std::set<String> affected_composites;
+	links.erase(
+		std::remove_if(links.begin(), links.end(),
+			[&](const LullabyGraphLink& l) {
+				if (l.from == node_id || l.to == node_id) {
+					if (l.to != node_id && l.kind == "image")
+						affected_composites.insert(l.to);
+					return true;
+				}
+				return false;
+			}),
+		links.end());
+
+	for (const auto& cid : affected_composites)
+		compact_composite_ports(*this, cid);
+
+	if (output_node_id == node_id)
+		output_node_id.clear();
+	return true;
+}
+
+bool
+LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
+{
+	if (raw_link.from.empty() || raw_link.to.empty() || raw_link.from == raw_link.to)
+		return false;
+	const LullabyGraphNode* src = find_node(raw_link.from);
+	const LullabyGraphNode* dst = find_node(raw_link.to);
+	if (!src || !dst)
+		return false;
+
+	LullabyGraphLink link = raw_link;
+	if (link.kind.empty())
+		link.kind = "image";
+
+	const std::vector<LullabyGraphLink> backup = links;
+
+	if (link.kind == "transform") {
+		link.from_port = 0;
+		link.to_port = 0;
+		// Each node has a single transform parent; replace any previous parent link.
+		links.erase(
+			std::remove_if(links.begin(), links.end(),
+				[&](const LullabyGraphLink& l) {
+					return l.to == link.to && l.kind == "transform";
+				}),
+			links.end());
+	} else if (dst->type == "composite") {
+		// Prevent duplicate link from the same source into the same composite.
+		for (const auto& l : links) {
+			if (l.from == link.from && l.from_port == link.from_port && l.to == link.to && l.kind == "image")
+				return false;
+		}
+		if (link.to_port < 0) {
+			int max_port = -1;
+			for (const auto& l : links) {
+				if (l.to == link.to && l.kind == "image" && l.to_port > max_port)
+					max_port = l.to_port;
+			}
+			link.to_port = max_port + 1;
+		} else {
+			// Shift existing links at >= to_port up by 1 so inserting at a specific slot works cleanly.
+			for (auto& l : links) {
+				if (l.to == link.to && l.kind == "image" && l.to_port >= link.to_port)
+					l.to_port += 1;
+			}
+		}
+	} else {
+		// Single-input port (Cutter port 0/1, Auto-Patch, ArtLayer, Effect, Display): replace existing on that port.
+		links.erase(
+			std::remove_if(links.begin(), links.end(),
+				[&](const LullabyGraphLink& l) {
+					return l.to == link.to && l.to_port == link.to_port && l.kind == link.kind;
+				}),
+			links.end());
+	}
+
+	links.push_back(link);
+	if (has_cycle()) {
+		links = backup;
+		return false;
+	}
+	if (dst->type == "composite" && link.kind == "image")
+		compact_composite_ports(*this, dst->id);
+	return true;
+}
+
+bool
+LullabyNodeGraph::remove_link(const String& from, int from_port, const String& to, int to_port, const String& kind)
+{
+	auto it = std::find_if(links.begin(), links.end(),
+		[&](const LullabyGraphLink& l) {
+			return l.from == from && l.from_port == from_port
+				&& l.to == to && l.to_port == to_port && l.kind == kind;
+		});
+	if (it == links.end())
+		return false;
+	links.erase(it);
+	if (kind == "image")
+		compact_composite_ports(*this, to);
+	return true;
+}
+
+bool
+LullabyNodeGraph::reorder_composite_port(const String& composite_id, int from_index, int to_index)
+{
+	const LullabyGraphNode* node = find_node(composite_id);
+	if (!node || node->type != "composite")
+		return false;
+	std::vector<size_t> indices;
+	for (size_t i = 0; i < links.size(); ++i) {
+		if (links[i].to == composite_id && links[i].kind == "image")
+			indices.push_back(i);
+	}
+	std::stable_sort(indices.begin(), indices.end(),
+		[&](size_t a, size_t b) { return links[a].to_port < links[b].to_port; });
+
+	const int count = static_cast<int>(indices.size());
+	if (from_index < 0 || from_index >= count || to_index < 0 || to_index >= count || from_index == to_index)
+		return false;
+
+	const size_t moved = indices[from_index];
+	indices.erase(indices.begin() + from_index);
+	indices.insert(indices.begin() + to_index, moved);
+	for (int k = 0; k < count; ++k)
+		links[indices[k]].to_port = k;
+	return true;
+}
+
+std::vector<String>
+LullabyNodeGraph::list_groups() const
+{
+	std::set<String> uniq;
+	for (const auto& n : nodes) {
+		if (!n.group.empty())
+			uniq.insert(n.group);
+	}
+	return std::vector<String>(uniq.begin(), uniq.end());
+}
+
+bool
+LullabyNodeGraph::group_nodes(const std::vector<String>& node_ids, const String& group_path)
+{
+	if (node_ids.empty() || group_path.empty())
+		return false;
+
+	std::set<String> id_set(node_ids.begin(), node_ids.end());
+	bool changed = false;
+
+	// Determine parent prefix of group_path (e.g. "A/B" -> "A", "B" -> "")
+	String parent_prefix;
+	const size_t slash = group_path.rfind('/');
+	if (slash != String::npos)
+		parent_prefix = group_path.substr(0, slash);
+
+	for (auto& n : nodes) {
+		if (id_set.find(n.id) == id_set.end())
+			continue;
+		if (n.group == parent_prefix) {
+			n.group = group_path;
+			changed = true;
+		} else if (!parent_prefix.empty()
+		        && n.group.size() > parent_prefix.size()
+		        && n.group.compare(0, parent_prefix.size(), parent_prefix) == 0
+		        && n.group[parent_prefix.size()] == '/') {
+			n.group = group_path + n.group.substr(parent_prefix.size());
+			changed = true;
+		} else if (parent_prefix.empty() && !n.group.empty()) {
+			n.group = group_path + "/" + n.group;
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+bool
+LullabyNodeGraph::ungroup_nodes(const String& group_path)
+{
+	if (group_path.empty())
+		return false;
+
+	String parent_prefix;
+	const size_t slash = group_path.rfind('/');
+	if (slash != String::npos)
+		parent_prefix = group_path.substr(0, slash);
+
+	const String prefix_slash = group_path + "/";
+	bool changed = false;
+
+	for (auto& n : nodes) {
+		if (n.group == group_path) {
+			n.group = parent_prefix;
+			changed = true;
+		} else if (n.group.size() > prefix_slash.size()
+		        && n.group.compare(0, prefix_slash.size(), prefix_slash) == 0) {
+			const String suffix = n.group.substr(prefix_slash.size());
+			n.group = parent_prefix.empty() ? suffix : (parent_prefix + "/" + suffix);
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+void
+LullabyNodeGraph::auto_layout(const String& scope_group, bool all_groups)
+{
+	std::vector<size_t> scoped;
+	std::unordered_map<String, size_t> id_to_scoped_idx;
+	for (size_t i = 0; i < nodes.size(); ++i) {
+		if (!all_groups && nodes[i].group != scope_group)
+			continue;
+		id_to_scoped_idx[nodes[i].id] = scoped.size();
+		scoped.push_back(i);
+	}
+	if (scoped.empty())
+		return;
+
+	const size_t ncount = scoped.size();
+	std::vector< std::vector<size_t> > adj(ncount);
+	std::vector<int> indeg(ncount, 0);
+
+	for (size_t i = 0; i < links.size(); ++i) {
+		const auto it_from = id_to_scoped_idx.find(links[i].from);
+		const auto it_to = id_to_scoped_idx.find(links[i].to);
+		if (it_from == id_to_scoped_idx.end() || it_to == id_to_scoped_idx.end())
+			continue;
+		if (it_from->second == it_to->second)
+			continue;
+		adj[it_from->second].push_back(it_to->second);
+		indeg[it_to->second] += 1;
+	}
+
+	// Longest-path topological layering (top-to-bottom: Pegs -> Drawings -> Effects -> Composite -> Display)
+	std::vector<int> layer(ncount, 0);
+	std::vector<size_t> q;
+	for (size_t i = 0; i < ncount; ++i) {
+		if (indeg[i] == 0)
+			q.push_back(i);
+	}
+	size_t head = 0;
+	while (head < q.size()) {
+		const size_t u = q[head++];
+		for (size_t k = 0; k < adj[u].size(); ++k) {
+			const size_t v = adj[u][k];
+			if (layer[v] < layer[u] + 1)
+				layer[v] = layer[u] + 1;
+			if (--indeg[v] == 0)
+				q.push_back(v);
+		}
+	}
+
+	int max_layer = 0;
+	for (size_t i = 0; i < ncount; ++i) {
+		if (layer[i] > max_layer)
+			max_layer = layer[i];
+	}
+
+	std::vector< std::vector<size_t> > rows(static_cast<size_t>(max_layer + 1));
+	for (size_t i = 0; i < ncount; ++i)
+		rows[static_cast<size_t>(layer[i])].push_back(i);
+
+	// 2-pass barycenter horizontal ordering to minimize cable crossings
+	std::vector<double> order_x(ncount, 0.0);
+	for (size_t r = 0; r < rows.size(); ++r) {
+		for (size_t c = 0; c < rows[r].size(); ++c)
+			order_x[rows[r][c]] = static_cast<double>(c);
+	}
+	std::vector< std::vector<size_t> > rev_adj(ncount);
+	for (size_t u = 0; u < ncount; ++u)
+		for (size_t k = 0; k < adj[u].size(); ++k)
+			rev_adj[adj[u][k]].push_back(u);
+
+	for (int pass = 0; pass < 2; ++pass) {
+		for (size_t r = 1; r < rows.size(); ++r) {
+			std::vector< std::pair<double, size_t> > scored;
+			for (size_t c = 0; c < rows[r].size(); ++c) {
+				const size_t u = rows[r][c];
+				double sum = 0.0;
+				if (!rev_adj[u].empty()) {
+					for (size_t k = 0; k < rev_adj[u].size(); ++k)
+						sum += order_x[rev_adj[u][k]];
+					sum /= static_cast<double>(rev_adj[u].size());
+				} else {
+					sum = order_x[u];
+				}
+				scored.push_back(std::make_pair(sum, u));
+			}
+			std::stable_sort(scored.begin(), scored.end(),
+				[](const std::pair<double, size_t>& a, const std::pair<double, size_t>& b) {
+					return a.first < b.first;
+				});
+			for (size_t c = 0; c < scored.size(); ++c) {
+				rows[r][c] = scored[c].second;
+				order_x[scored[c].second] = static_cast<double>(c);
+			}
+		}
+	}
+
+	const Real kSpacingX = 210.0;
+	const Real kSpacingY = 125.0;
+	for (size_t r = 0; r < rows.size(); ++r) {
+		const size_t count = rows[r].size();
+		const Real start_x = -0.5 * static_cast<Real>(count > 0 ? count - 1 : 0) * kSpacingX;
+		for (size_t c = 0; c < count; ++c) {
+			LullabyGraphNode& node = nodes[scoped[rows[r][c]]];
+			node.x = start_x + static_cast<Real>(c) * kSpacingX;
+			node.y = static_cast<Real>(r) * kSpacingY;
+		}
+	}
 }
 
 String
