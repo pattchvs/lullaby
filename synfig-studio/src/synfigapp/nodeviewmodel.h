@@ -135,6 +135,14 @@ private:
 
 	bool commit_graph(const synfig::LullabyNodeGraph& updated, const synfig::String& action_label);
 
+	//! Canvas inside the active layer, created when missing.
+	synfig::Canvas::Handle get_layers_canvas();
+	//! Create the layer of a new Peg or Drawing node. A Drawing starts with one exposure and its four art layers.
+	synfig::Layer::Handle create_node_layer(const synfig::String& type, const synfig::String& description);
+	bool move_layer(const synfig::Layer::Handle& layer, const synfig::Canvas::Handle& dest);
+	//! Put the layer of a node inside the layer of its Peg, so canvas handles follow the Peg.
+	void nest_node_layer(const synfig::LullabyNodeGraph& graph, const synfig::String& node_id);
+
 public:
 	NodeViewModel();
 	explicit NodeViewModel(etl::loose_handle<CanvasInterface> ci);
@@ -180,14 +188,18 @@ public:
 	bool can_connect(const synfig::String& from_id, const synfig::String& to_id, const synfig::String& kind) const;
 
 	// Undoable graph editing operations (all commit via CanvasInterface::change_value)
+	//! Peg and Drawing nodes also get a new layer, unless `layer_desc` names an existing one.
+	//! They are wired next to `selected_id`: a Drawing goes under a Peg, a Peg goes above its target.
 	synfig::String add_node(
 		const synfig::String& type,
 		const synfig::String& name,
 		synfig::Real x,
 		synfig::Real y,
 		const synfig::String& effect_type = synfig::String(),
-		const synfig::String& layer_desc = synfig::String() );
+		const synfig::String& layer_desc = synfig::String(),
+		const synfig::String& selected_id = synfig::String() );
 
+	//! Also removes the layers that only these nodes use. Layers inside a removed Peg are kept.
 	bool remove_nodes(const std::vector<synfig::String>& node_ids);
 	bool move_nodes(const std::map<synfig::String, synfig::Point>& new_positions);
 
@@ -219,6 +231,14 @@ public:
 	// Studio selection sync & search helpers
 	synfig::Layer::Handle find_layer_for_node(const synfig::String& node_id) const;
 	std::vector<synfig::String> available_child_layers() const;
+
+	//! When `layer` belongs to a Node Graph node, point that node at `new_desc`. Used by LayerSetDesc.
+	//! Returns the Node Graph layer and fills its new XML, or returns null when nothing is bound.
+	//! Throws a String when the new name cannot identify the layer.
+	static synfig::Layer::Handle relink_renamed_layer(
+		const synfig::Layer::Handle& layer,
+		const synfig::String& new_desc,
+		synfig::String& out_xml );
 	std::vector<NodeSearchHit> search_nodes(const synfig::String& query) const;
 };
 

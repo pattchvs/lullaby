@@ -54,6 +54,110 @@ static void collect_node_graph_layers(const Canvas::Handle& canvas, std::vector<
 	}
 }
 
+typedef std::map<String, Layer::Handle> LayerIndex;
+
+//! Layers that nodes can use, by description. Keep the same rules as GraphEvalContext::index_layers().
+static void index_layers(const Canvas::Handle& canvas, LayerIndex& index, std::vector<String>* order = nullptr)
+{
+	if (!canvas)
+		return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer::Handle layer = *it;
+		if (!layer)
+			continue;
+		const String desc = layer->get_description();
+		if (!desc.empty() && index.insert(std::make_pair(desc, layer)).second && order)
+			order->push_back(desc);
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+		if (pc && !etl::handle<Layer_Switch>::cast_dynamic(layer))
+			index_layers(pc->get_sub_canvas(), index, order);
+	}
+}
+
+static LayerIndex index_layers_of(const Layer::Handle& graph_layer, std::vector<String>* order = nullptr)
+{
+	LayerIndex index;
+	if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(graph_layer))
+		index_layers(pc->get_sub_canvas(), index, order);
+	return index;
+}
+
+static bool uses_layer(const LullabyGraphNode& n)
+{
+	return n.type == "peg" || n.type == "deformer" || n.type == "drawing";
+}
+
+static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
+{
+	if (!uses_layer(n))
+		return Layer::Handle();
+	LayerIndex::const_iterator it = index.find(n.layer.empty() ? n.id : n.layer);
+	if (it == index.end())
+		it = index.find(n.name);
+	return it == index.end() ? Layer::Handle() : it->second;
+}
+
+//! Canvas where a Peg keeps the layers it moves, or null for other layers.
+static Canvas::Handle peg_canvas(const Layer::Handle& layer)
+{
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+	return pc && !etl::handle<Layer_Switch>::cast_dynamic(layer) ? pc->get_sub_canvas() : Canvas::Handle();
+}
+
+static bool canvas_contains(const Canvas::Handle& canvas, const Layer::Handle& layer)
+{
+	if (!canvas)
+		return false;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		if (*it == layer)
+			return true;
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+		if (pc && canvas_contains(pc->get_sub_canvas(), layer))
+			return true;
+	}
+	return false;
+}
+
+static String transform_parent(const LullabyNodeGraph& graph, const String& node_id)
+{
+	const std::vector<LullabyGraphLink> links = graph.incoming_links(node_id, "transform");
+	return links.empty() ? String() : links.front().from;
+}
+
+//! Composite where a new drawing shows up: one of the current group, else the one before the output.
+static String find_main_composite(const LullabyNodeGraph& graph, const String& group)
+{
+	String main_id;
+	std::set<String> visited;
+	String id = graph.output_node_id;
+	while (!id.empty() && visited.insert(id).second) {
+		const LullabyGraphNode* n = graph.find_node(id);
+		if (n && n->type == "composite") {
+			main_id = id;
+			break;
+		}
+		const std::vector<LullabyGraphLink> links = graph.incoming_links(id, "image");
+		id = links.empty() ? String() : links.front().from;
+	}
+	const LullabyGraphNode* main = graph.find_node(main_id);
+	if (main && main->group == group)
+		return main_id;
+	// The last composite of a chain shows everything in the group.
+	for (const LullabyGraphNode& n : graph.nodes) {
+		if (n.type != "composite" || n.group != group)
+			continue;
+		bool last = true;
+		for (const LullabyGraphLink& l : graph.links) {
+			const LullabyGraphNode* dst = l.from == n.id ? graph.find_node(l.to) : nullptr;
+			if (dst && dst->group == group)
+				last = false;
+		}
+		if (last)
+			return n.id;
+	}
+	return main_id;
+}
+
 static bool is_inside_group(const String& node_group, const String& scope)
 {
 	if (scope.empty())
@@ -1030,6 +1134,122 @@ NodeViewModel::can_connect(const String& from_id, const String& to_id, const Str
 	return probe.add_link(link);
 }
 
+Canvas::Handle
+NodeViewModel::get_layers_canvas()
+{
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
+	if (!pc || !canvas_interface_)
+		return Canvas::Handle();
+	if (!pc->get_sub_canvas())
+		canvas_interface_->change_value(
+			ValueDesc(active_layer_, "canvas"),
+			ValueBase(Canvas::create_inline(active_layer_->get_canvas())) );
+	return pc->get_sub_canvas();
+}
+
+Layer::Handle
+NodeViewModel::create_node_layer(const String& type, const String& description)
+{
+	Canvas::Handle canvas = get_layers_canvas();
+	if (!canvas)
+		return Layer::Handle();
+
+	Layer::Handle layer = canvas_interface_->layer_create(type == "drawing" ? "switch" : "group", canvas);
+	if (!layer)
+		return Layer::Handle();
+	layer->set_description(description);
+
+	if (type == "drawing") {
+		auto add_group = [](const Canvas::Handle& parent, const String& name) {
+			Layer::Handle group = Layer::create("group");
+			group->set_description(name);
+			group->set_canvas(parent);
+			Canvas::Handle sub = Canvas::create_inline(parent);
+			group->set_param("canvas", ValueBase(sub));
+			parent->push_back(group);
+			return sub;
+		};
+		Canvas::Handle exposure = add_group(Layer_PasteCanvas::Handle::cast_dynamic(layer)->get_sub_canvas(), "1");
+		for (const char* art : { "Overlay", "LineArt", "ColorArt", "Underlay" }) // front to back
+			add_group(exposure, art);
+		layer->set_param("layer_name", ValueBase(String("1")));
+	}
+
+	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
+}
+
+bool
+NodeViewModel::move_layer(const Layer::Handle& layer, const Canvas::Handle& dest)
+{
+	Action::Handle action = Action::create("LayerMove");
+	if (!action)
+		return false;
+	action->set_param("canvas", active_layer_->get_canvas());
+	action->set_param("canvas_interface", canvas_interface_);
+	action->set_param("layer", layer);
+	action->set_param("dest_canvas", dest);
+	action->set_param("new_index", 0);
+	return canvas_interface_->get_instance()->perform_action(action);
+}
+
+void
+NodeViewModel::nest_node_layer(const LullabyNodeGraph& graph, const String& node_id)
+{
+	const LayerIndex index = index_layers_of(active_layer_);
+	Canvas::Handle root = get_layers_canvas();
+
+	std::set<Layer::Handle> pegs;
+	for (const LullabyGraphNode& n : graph.nodes)
+		if (n.type == "peg")
+			if (Layer::Handle layer = find_node_layer(index, n))
+				pegs.insert(layer);
+
+	auto place = [&](const String& id) {
+		const LullabyGraphNode* n = graph.find_node(id);
+		Layer::Handle layer = n ? find_node_layer(index, *n) : Layer::Handle();
+		if (!layer)
+			return;
+		const LullabyGraphNode* parent = graph.find_node(transform_parent(graph, id));
+		Layer::Handle parent_layer = parent ? find_node_layer(index, *parent) : Layer::Handle();
+		Canvas::Handle dest;
+		if (parent_layer) {
+			// Deformers and drawings keep what they move beside them.
+			dest = parent->type == "peg" ? peg_canvas(parent_layer) : Canvas::Handle(parent_layer->get_canvas());
+		} else if (!parent) {
+			// A node without a Peg must not stay inside the layer of another one.
+			for (const Layer::Handle& peg : pegs)
+				if (peg != layer && canvas_contains(peg_canvas(peg), layer))
+					dest = root;
+		}
+		if (!dest || dest == layer->get_canvas())
+			return;
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+		if (pc && (pc->get_sub_canvas() == dest || (parent_layer && canvas_contains(pc->get_sub_canvas(), parent_layer))))
+			return;
+		move_layer(layer, dest);
+	};
+
+	// From the top Peg down, so a layer never has to enter itself.
+	std::vector<String> chain;
+	std::set<String> visited;
+	for (String id = node_id; !id.empty() && visited.insert(id).second; id = transform_parent(graph, id))
+		chain.push_back(id);
+	for (std::vector<String>::const_reverse_iterator it = chain.rbegin(); it != chain.rend(); ++it)
+		place(*it);
+
+	// What hangs from a deformer or a drawing is beside it, not inside, so it has to follow.
+	std::vector<String> pending(1, node_id);
+	while (!pending.empty()) {
+		const String id = pending.back();
+		pending.pop_back();
+		for (const LullabyGraphLink& l : graph.links)
+			if (l.kind == "transform" && l.from == id && visited.insert(l.to).second) {
+				place(l.to);
+				pending.push_back(l.to);
+			}
+	}
+}
+
 String
 NodeViewModel::add_node(
 	const String& type,
@@ -1037,16 +1257,28 @@ NodeViewModel::add_node(
 	Real x,
 	Real y,
 	const String& effect_type,
-	const String& layer_desc )
+	const String& layer_desc,
+	const String& selected_id )
 {
-	if (!active_layer_)
+	if (!active_layer_ || !canvas_interface_)
 		return String();
 
 	LullabyNodeGraph updated = graph_;
 	LullabyGraphNode node;
-	const String base_name = name.empty() ? type : name;
-	node.id = updated.make_unique_id(base_name);
 	node.type = type;
+	const bool creates_layer = layer_desc.empty() && (type == "peg" || type == "drawing");
+	const LullabyGraphNode* selected = creates_layer ? graph_.find_node(selected_id) : nullptr;
+
+	String base_name = name.empty() ? type : name;
+	if (selected && type == "peg" && selected->type == "drawing")
+		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
+	node.id = updated.make_unique_id(base_name);
+	if (creates_layer) {
+		// Nodes find their layer by name, so it has to be new in both places.
+		const LayerIndex index = index_layers_of(active_layer_);
+		for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
+			node.id = base_name + "_" + std::to_string(i);
+	}
 	node.name = node.id;
 	node.group = current_group_;
 	node.effect_type = effect_type;
@@ -1083,14 +1315,64 @@ NodeViewModel::add_node(
 		node.opacity = 0.55;
 	}
 
+	if (creates_layer)
+		node.layer = node.id;
+
 	if (!updated.add_node(node))
 		return String();
 
 	if (updated.output_node_id.empty() && (type == "display" || type == "composite"))
 		updated.output_node_id = node.id;
 
-	if (!commit_graph(updated, _("Add Node")))
+	auto find_free_place = [&]() {
+		LullabyGraphNode* n = updated.find_node(node.id);
+		for (size_t i = 0; i < updated.nodes.size(); ++i)
+			for (const LullabyGraphNode& other : updated.nodes)
+				if (other.id != n->id && other.group == n->group
+				 && std::fabs(other.x - n->x) < 120.0 && std::fabs(other.y - n->y) < 30.0)
+					n->x = other.x + 130.0;
+	};
+
+	if (!creates_layer) {
+		find_free_place();
+		return commit_graph(updated, _("Add Node")) ? node.id : String();
+	}
+
+	LullabyGraphNode* added = updated.find_node(node.id);
+	if (type == "drawing") {
+		const String composite = find_main_composite(updated, current_group_);
+		if (!composite.empty()) {
+			updated.add_link({ node.id, 0, composite, -1, "image" });
+			// Networks read from top to bottom.
+			added->y = std::min(added->y, updated.find_node(composite)->y - 80.0);
+		}
+		if (selected && selected->type == "peg") {
+			updated.add_link({ selected->id, 0, node.id, 0, "transform" });
+			added->x = selected->x;
+			added->y = selected->y + 60.0;
+		}
+	} else if (selected && uses_layer(*selected)) {
+		// The Peg goes above the deformers of the drawing.
+		const LullabyGraphNode* target = selected;
+		for (const LullabyGraphNode* up = graph_.find_node(transform_parent(graph_, target->id));
+		     up && up->type == "deformer";
+		     up = graph_.find_node(transform_parent(graph_, target->id)))
+			target = up;
+		const String parent = transform_parent(graph_, target->id);
+		updated.add_link({ node.id, 0, target->id, 0, "transform" });
+		if (!parent.empty())
+			updated.add_link({ parent, 0, node.id, 0, "transform" });
+		added->x = target->x;
+		added->y = target->y - 60.0;
+	}
+	find_free_place();
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Node"));
+	if (!create_node_layer(type, node.id) || !commit_graph(updated, _("Add Node"))) {
+		group.cancel();
 		return String();
+	}
+	nest_node_layer(updated, node.id);
 	return node.id;
 }
 
@@ -1100,16 +1382,70 @@ NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
 	if (!active_layer_ || node_ids.empty())
 		return false;
 
+	const LayerIndex index = index_layers_of(active_layer_);
 	LullabyNodeGraph updated = graph_;
+	std::set<Layer::Handle> unused;
+	std::vector<String> orphans;
 	bool removed_any = false;
 	for (size_t i = 0; i < node_ids.size(); ++i) {
+		const LullabyGraphNode* n = updated.find_node(node_ids[i]);
+		if (!n)
+			continue;
+		if (Layer::Handle layer = find_node_layer(index, *n))
+			unused.insert(layer);
+		for (const LullabyGraphLink& l : updated.links)
+			if (l.kind == "transform" && l.from == node_ids[i])
+				orphans.push_back(l.to);
 		if (updated.remove_node(node_ids[i]))
 			removed_any = true;
 	}
 	if (!removed_any)
 		return false;
 
-	return commit_graph(updated, _("Delete Node(s)"));
+	std::set<Layer::Handle> used;
+	for (const LullabyGraphNode& n : updated.nodes)
+		if (Layer::Handle layer = find_node_layer(index, n))
+			used.insert(layer);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Node(s)"));
+	if (!commit_graph(updated, _("Delete Node(s)"))) {
+		group.cancel();
+		return false;
+	}
+	for (const String& id : orphans)
+		if (updated.find_node(id))
+			nest_node_layer(updated, id);
+
+	// First take out of the removed layers everything that stays.
+	for (const Layer::Handle& layer : unused) {
+		if (used.count(layer))
+			continue;
+		Canvas::Handle inside = peg_canvas(layer);
+		if (!inside)
+			continue;
+		const std::vector<Layer::Handle> children(inside->begin(), inside->end());
+		for (const Layer::Handle& child : children) {
+			bool keep = used.count(child);
+			Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(child);
+			for (const Layer::Handle& other : used)
+				keep = keep || (pc && canvas_contains(pc->get_sub_canvas(), other));
+			if (keep)
+				move_layer(child, get_layers_canvas());
+		}
+	}
+	for (const Layer::Handle& layer : unused) {
+		// A removed Peg may already have taken this layer with it.
+		if (used.count(layer) || !canvas_contains(get_layers_canvas(), layer))
+			continue;
+		Action::Handle action = Action::create("LayerRemove");
+		if (!action)
+			continue;
+		action->set_param("canvas", layer->get_canvas());
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", layer);
+		canvas_interface_->get_instance()->perform_action(action);
+	}
+	return true;
 }
 
 bool
@@ -1181,7 +1517,14 @@ NodeViewModel::connect_ports(
 	if (!updated.add_link(link))
 		return false;
 
-	return commit_graph(updated, _("Connect Nodes"));
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Connect Nodes"));
+	if (!commit_graph(updated, _("Connect Nodes"))) {
+		group.cancel();
+		return false;
+	}
+	if (norm_kind == "transform")
+		nest_node_layer(updated, to_id);
+	return true;
 }
 
 bool
@@ -1194,7 +1537,14 @@ NodeViewModel::disconnect_link(const LullabyGraphLink& link)
 	if (!updated.remove_link(link.from, link.from_port, link.to, link.to_port, link.kind))
 		return false;
 
-	return commit_graph(updated, _("Disconnect Wire"));
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Disconnect Wire"));
+	if (!commit_graph(updated, _("Disconnect Wire"))) {
+		group.cancel();
+		return false;
+	}
+	if (link.kind == "transform")
+		nest_node_layer(updated, link.to);
+	return true;
 }
 
 bool
@@ -1272,10 +1622,34 @@ NodeViewModel::rename_node(const String& node_id, const String& new_name)
 	if (!active_layer_ || new_name.empty())
 		return false;
 
+	const LullabyGraphNode* old = graph_.find_node(node_id);
+	if (!old || old->name == new_name)
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Node"));
+	const LayerIndex index = index_layers_of(active_layer_);
+	Layer::Handle layer = find_node_layer(index, *old);
+	if (layer && layer->get_description() != new_name) {
+		String desc = new_name;
+		for (int i = 1; index.count(desc); ++i)
+			desc = new_name + "_" + std::to_string(i);
+		Action::Handle action = Action::create("LayerSetDesc");
+		if (action) {
+			action->set_param("canvas", layer->get_canvas());
+			action->set_param("canvas_interface", canvas_interface_);
+			action->set_param("layer", layer);
+			action->set_param("new_description", desc);
+			canvas_interface_->get_instance()->perform_action(action);
+			reload(); // the action points the node at the new layer name
+		}
+	}
+
 	LullabyNodeGraph updated = graph_;
 	LullabyGraphNode* n = updated.find_node(node_id);
-	if (!n || n->name == new_name)
+	if (!n)
 		return false;
+	if (n->name == new_name)
+		return true;
 	n->name = new_name;
 	return commit_graph(updated, _("Rename Node"));
 }
@@ -1346,33 +1720,53 @@ NodeViewModel::find_layer_for_node(const String& node_id) const
 	if (!n)
 		return Layer::Handle();
 
-	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
-	if (!pc || !pc->get_sub_canvas())
-		return Layer::Handle();
-
-	const String target = n->layer.empty() ? n->name : n->layer;
-	Canvas::Handle sub = pc->get_sub_canvas();
-	for (Canvas::const_iterator it = sub->begin(); it != sub->end(); ++it) {
-		if (*it && (*it)->get_description() == target)
-			return *it;
-	}
-	return Layer::Handle();
+	return find_node_layer(index_layers_of(active_layer_), *n);
 }
 
 std::vector<String>
 NodeViewModel::available_child_layers() const
 {
 	std::vector<String> out;
-	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
-	if (!pc || !pc->get_sub_canvas())
-		return out;
-
-	Canvas::Handle sub = pc->get_sub_canvas();
-	for (Canvas::const_iterator it = sub->begin(); it != sub->end(); ++it) {
-		if (*it && !(*it)->get_description().empty())
-			out.push_back((*it)->get_description());
-	}
+	index_layers_of(active_layer_, &out);
 	return out;
+}
+
+Layer::Handle
+NodeViewModel::relink_renamed_layer(const Layer::Handle& layer, const String& new_desc, String& out_xml)
+{
+	if (!layer || !layer->get_canvas() || layer->get_description() == new_desc)
+		return Layer::Handle();
+
+	std::vector<Layer::Handle> graph_layers;
+	collect_node_graph_layers(layer->get_canvas()->get_root(), graph_layers);
+	for (const Layer::Handle& graph_layer : graph_layers) {
+		const LayerIndex index = index_layers_of(graph_layer);
+		const LayerIndex::const_iterator found = index.find(layer->get_description());
+		if (found == index.end() || found->second != layer || graph_layer->dynamic_param_list().count("graph_xml"))
+			continue;
+
+		LullabyNodeGraph graph;
+		if (!LullabyNodeGraph::parse_xml(graph_layer->get_param("graph_xml").get(String()), graph))
+			continue;
+		bool bound = false;
+		for (LullabyGraphNode& n : graph.nodes) {
+			if (find_node_layer(index, n) != layer)
+				continue;
+			if (n.name == layer->get_description())
+				n.name = new_desc;
+			n.layer = new_desc;
+			bound = true;
+		}
+		if (!bound)
+			continue;
+		if (new_desc.empty())
+			throw String(_("A layer used by the Node View needs a name."));
+		if (index.count(new_desc))
+			throw String(_("Another layer of this Node Graph already has this name."));
+		out_xml = graph.to_xml();
+		return graph_layer;
+	}
+	return Layer::Handle();
 }
 
 std::vector<NodeSearchHit>

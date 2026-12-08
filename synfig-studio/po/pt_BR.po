@@ -8472,11 +8472,8 @@ msgstr "Sair do grupo atual (Backspace)"
 msgid "Search node (Peg, Drawing, Cutter, Blur...)"
 msgstr "Buscar nó (Peg, Desenho, Cutter, Desfoque...)"
 
-msgid "No Node Graph layer — click '+ New Graph' to start"
-msgstr "Sem camada de Grafo de Nós — clique em '+ Novo Grafo' para começar"
-
-msgid "Click '+ New Graph' to create a Harmony-style Node View network"
-msgstr "Clique em '+ Novo Grafo' para criar uma rede de nós no estilo Harmony"
+msgid "Press + to add the first node"
+msgstr "Aperte + para adicionar o primeiro nó"
 
 msgid "%d nodes  •  %d wires"
 msgstr "%d nós  •  %d cabos"
@@ -8552,3 +8549,12 @@ msgstr "Converte a pilha de camadas atual em um grafo da Visualização de Nós 
 
 msgid "Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"
 msgstr "Converte o Grafo de Nós ativo de volta em camadas clássicas em pilha (desfazível com Ctrl+Z)"
+
+msgid "Rename Node (F2)"
+msgstr "Renomear nó (F2)"
+
+msgid "A layer used by the Node View needs a name."
+msgstr "Uma camada usada pela Node View precisa de nome."
+
+msgid "Another layer of this Node Graph already has this name."
+msgstr "Outra camada deste Node Graph já tem esse nome."

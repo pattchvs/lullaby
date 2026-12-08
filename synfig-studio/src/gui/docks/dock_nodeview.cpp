@@ -44,6 +44,7 @@
 #include <gtkmm/tooltip.h>
 #include <gdk/gdkkeysyms.h>
 
+#include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/localization.h>
 #include <gui/macos_pinch.h>
@@ -727,7 +728,7 @@ private:
 			selected_wire_idx_ = -1;
 
 		const bool has_layer = bool(model_.get_active_layer());
-		btn_add_node_.set_sensitive(has_layer);
+		btn_add_node_.set_sensitive(true); // starts a graph when there is none
 		btn_to_stack_.set_sensitive(has_layer);
 		btn_auto_layout_.set_sensitive(has_layer && !scene_.items.empty());
 		btn_zoom_100_.set_sensitive(has_layer && !scene_.items.empty());
@@ -736,7 +737,7 @@ private:
 		update_selection_buttons();
 
 		if (!has_layer) {
-			status_label_.set_text(_("No Node Graph layer — click '+ New Graph' to start"));
+			status_label_.set_text(_("Press + to add the first node"));
 		} else {
 			status_label_.set_text(
 				strprintf(_("%d/%d nodes  •  %d%%"),
@@ -935,8 +936,6 @@ private:
 
 	void open_quick_insert(double wx, double wy, Gtk::Widget& anchor)
 	{
-		if (!model_.get_active_layer())
-			return;
 		pending_insert_wx_ = wx;
 		pending_insert_wy_ = wy;
 		insert_popover_.set_relative_to(anchor);
@@ -950,16 +949,60 @@ private:
 	{
 		if (index < 0 || index >= static_cast<int>(filtered_catalog_.size()))
 			return;
-		const NodeCatalogEntry& e = filtered_catalog_[index];
+		const NodeCatalogEntry e = filtered_catalog_[index];
+		if (!model_.get_active_layer() && !create_graph())
+			return;
 		const String new_id = model_.add_node(
-			e.type, e.default_name, pending_insert_wx_, pending_insert_wy_, e.effect_type );
+			e.type, e.default_name, pending_insert_wx_, pending_insert_wy_, e.effect_type, String(), selected_node_id() );
 		insert_popover_.popdown();
-		if (!new_id.empty()) {
-			selected_items_.clear();
-			selected_items_.insert(new_id);
-			selected_wire_idx_ = -1;
+		select_new_node(new_id);
+	}
+
+	bool create_graph()
+	{
+		if (!model_.create_node_graph_layer(_("Node Graph")))
+			return false;
+		refresh_layer_combo();
+		first_fit_done_ = false;
+		refresh_scene();
+		return true;
+	}
+
+	//! The only selected node, or empty.
+	String selected_node_id() const
+	{
+		return selected_items_.size() == 1 ? *selected_items_.begin() : String();
+	}
+
+	void select_new_node(const String& node_id)
+	{
+		if (node_id.empty())
+			return;
+		selected_items_.clear();
+		selected_items_.insert(node_id);
+		selected_wire_idx_ = -1;
+		refresh_scene();
+		sync_studio_layer_selection(node_id);
+		area_.grab_focus(); // so F2, Delete and the other keys act on the new node
+
+		const NodeViewItem* item = scene_.find_item(node_id);
+		double x0, y0, x1, y1;
+		screen_to_world(0.0, 0.0, x0, y0);
+		screen_to_world(area_.get_allocated_width(), area_.get_allocated_height(), x1, y1);
+		if (item && (item->x - 0.5*item->width < x0 || item->x + 0.5*item->width > x1
+		          || item->y - item->height < y0 || item->y + item->height > y1))
+			fit_view();
+	}
+
+	void action_rename_node(const String& node_id)
+	{
+		const LullabyGraphNode* node = model_.graph().find_node(node_id);
+		if (!node)
+			return;
+		String name = node->name;
+		if (App::dialog_entry(_("Rename Node"), _("Name:"), name, _("Cancel"), _("Rename"))
+		 && model_.rename_node(node_id, name))
 			refresh_scene();
-		}
 	}
 
 	void action_group_selected()
@@ -1117,6 +1160,10 @@ private:
 				}
 			}
 
+			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));
+			mi_rename->signal_activate().connect([this, nid]() { action_rename_node(nid); });
+			active_menu_->append(*mi_rename);
+
 			Gtk::MenuItem* mi_out = Gtk::manage(new Gtk::MenuItem(_("Set as Display Output")));
 			mi_out->signal_activate().connect([this, nid]() {
 				if (model_.set_output_node(nid))
@@ -1177,12 +1224,8 @@ private:
 					const NodeCatalogEntry entry = cat[i];
 					Gtk::MenuItem* mi = Gtk::manage(new Gtk::MenuItem(_("Add ") + entry.label));
 					mi->signal_activate().connect([this, entry, wx, wy]() {
-						const String nid = model_.add_node(entry.type, entry.default_name, wx, wy, entry.effect_type);
-						if (!nid.empty()) {
-							selected_items_.clear();
-							selected_items_.insert(nid);
-							refresh_scene();
-						}
+						select_new_node(model_.add_node(
+							entry.type, entry.default_name, wx, wy, entry.effect_type, String(), selected_node_id() ));
 					});
 					active_menu_->append(*mi);
 				}
@@ -1237,7 +1280,7 @@ private:
 			cr->set_source_rgba(0.85, 0.89, 0.93, 0.65);
 			cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_NORMAL);
 			cr->set_font_size(14.0);
-			const String msg = _("Click '+ New Graph' to create a Harmony-style Node View network");
+			const String msg = _("Press + to add the first node");
 			Cairo::TextExtents ext;
 			cr->get_text_extents(msg, ext);
 			cr->move_to((w - ext.width) * 0.5, h * 0.5);
@@ -1959,6 +2002,10 @@ private:
 			search_entry_.select_region(0, -1);
 			return true;
 		}
+		if (ev->keyval == GDK_KEY_F2) {
+			action_rename_node(selected_node_id());
+			return true;
+		}
 		if (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F) {
 			fit_selection_or_all();
 			return true;
@@ -2200,12 +2247,7 @@ public:
 		});
 		btn_new_graph_.signal_clicked().connect([this]() {
 			actions_popover_.popdown();
-			Layer::Handle created = model_.create_node_graph_layer(_("Node Graph"));
-			if (created) {
-				refresh_layer_combo();
-				first_fit_done_ = false;
-				refresh_scene();
-			}
+			create_graph();
 		});
 		btn_from_stack_.signal_clicked().connect([this]() {
 			actions_popover_.popdown();

@@ -55,6 +55,13 @@ private:
 	synfig::String old_description;
 	synfig::String new_description;
 
+	// Node Graph whose node uses this layer by name
+	synfig::Layer::Handle graph_layer;
+	synfig::String old_graph_xml;
+	synfig::String new_graph_xml;
+
+	void set_graph_xml(const synfig::String& graph_xml);
+
 public:
 
 	LayerSetDesc();
