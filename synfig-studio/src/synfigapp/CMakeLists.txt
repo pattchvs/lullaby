@@ -20,6 +20,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/uimanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/value_desc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/artlayers.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/paintbucket.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/nodeviewmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuegraphmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/xsheetmodel.cpp"
