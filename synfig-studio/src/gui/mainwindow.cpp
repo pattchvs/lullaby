@@ -505,7 +505,7 @@ MainWindow::set_workspace_default()
 				"|[book|canvases|pal_edit|navigator|info]"
 				"|[vert|%25y"
 					"|[book|tool_options|history]"
-										"|[book|layers|groups|node_view]"
+										"|[book|layers|groups|node_view|substitutions]"
 				"]"
 			"]"
 		"]"
@@ -542,7 +542,7 @@ MainWindow::set_workspace_animating()
 				"|[hor|%25x|[book|params|children]|[book|timetrack|xsheet|value_graph|curves|soundwave|]]"
 			"]"
 			"|[vert|%30y"
-				"|[book|keyframes|history|groups|node_view]|[book|layers|canvases]]"
+				"|[book|keyframes|substitutions|history|groups|node_view]|[book|layers|canvases]]"
 			"]"
 		"]"
 	"]";

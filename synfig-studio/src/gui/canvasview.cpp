@@ -64,6 +64,7 @@
 #include <gui/dials/keyframedial.h>
 #include <gui/dials/resolutiondial.h>
 #include <gui/docks/dockbook.h>
+#include <gui/docks/dock_substitutions.h>
 #include <gui/docks/dockmanager.h>
 #include <gui/docks/dock_toolbox.h>
 #include <gui/eventkey.h>
@@ -1598,6 +1599,9 @@ CanvasView::init_menus()
 
 		{"seek-end",   "animate_seek_end_icon",   N_("Seek to End"),   "", sigc::mem_fun(*this, &CanvasView::on_seek_end_pressed) },
 		{"seek-begin", "animate_seek_begin_icon", N_("Seek to Begin"), "", sigc::mem_fun(*this, &CanvasView::on_seek_begin_pressed) },
+
+		{"swap-next-drawing", "go-next",     N_("Next Drawing"),     "", [this]() { Dock_Substitutions::step_selected(*this, 1); } },
+		{"swap-prev-drawing", "go-previous", N_("Previous Drawing"), "", [this]() { Dock_Substitutions::step_selected(*this, -1); } },
 
 		{"jump-next-keyframe", "animate_seek_next_keyframe_icon", N_("Seek to Next Keyframe"),      "", sigc::mem_fun(*canvas_interface(), &CanvasInterface::jump_to_next_keyframe) },
 		{"jump-prev-keyframe", "animate_seek_prev_keyframe_icon", N_("Seek to Previous Keyframe") , "", sigc::mem_fun(*canvas_interface(), &CanvasInterface::jump_to_prev_keyframe) },

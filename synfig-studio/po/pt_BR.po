@@ -8925,3 +8925,54 @@ msgstr "Remover as pontas de uma linha que cruza a si mesma e fechá-la"
 
 msgid "Close the line with a smooth curve instead of a corner"
 msgstr "Fechar a linha com uma curva suave em vez de um canto"
+
+msgid "Drawing Substitutions"
+msgstr "Troca de desenhos"
+
+msgid "Next Drawing"
+msgstr "Próximo desenho"
+
+msgid "Previous Drawing"
+msgstr "Desenho anterior"
+
+msgid "Swap Drawing"
+msgstr "Trocar desenho"
+
+msgid "Duplicate Drawing"
+msgstr "Duplicar desenho"
+
+msgid "Rename Drawing"
+msgstr "Renomear desenho"
+
+msgid "Select a piece with drawings"
+msgstr "Selecione uma peça com desenhos"
+
+msgid "Pieces in the selection"
+msgstr "Peças da seleção"
+
+msgid "Type the name of a drawing and press Enter"
+msgstr "Digite o nome de um desenho e aperte Enter"
+
+msgid "This piece has no drawing with this name."
+msgstr "Esta peça não tem desenho com este nome."
+
+msgid "This name is empty or in use."
+msgstr "Este nome está vazio ou já está em uso."
+
+msgid "Drag to go through the drawings"
+msgstr "Arraste para passar pelos desenhos"
+
+msgid "Add an empty drawing and show it from this frame on"
+msgstr "Criar um desenho vazio e mostrá-lo a partir deste quadro"
+
+msgid "Copy this drawing and show the copy from this frame on"
+msgstr "Copiar este desenho e mostrar a cópia a partir deste quadro"
+
+msgid "Rename this drawing in all frames"
+msgstr "Renomear este desenho em todos os quadros"
+
+msgid "Create Key Exposure"
+msgstr "Criar exposição-chave"
+
+msgid "On: always start a new exposure in this frame.\nOff: a drawing equal to the one in the previous frame joins its exposure."
+msgstr "Ligado: sempre começa uma exposição nova neste quadro.\nDesligado: um desenho igual ao do quadro anterior se junta à exposição dele."

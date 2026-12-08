@@ -44,6 +44,7 @@
 #include <gui/cellrenderer/cellrenderer_icontoggle.h>
 #include <gui/cellrenderer/cellrenderer_value.h>
 #include <gui/cellrenderer/cellrenderer_timetrack.h>
+#include <gui/docks/dock_substitutions.h>
 #include <gui/exception_guard.h>
 #include <gui/instance.h>
 #include <gui/localization.h>
@@ -54,6 +55,7 @@
 
 #include <synfigapp/actions/layerremove.h>
 #include <synfigapp/instance.h>
+#include <synfigapp/xsheetmodel.h>
 
 #endif
 
@@ -927,6 +929,15 @@ LayerTree::on_param_tree_event(GdkEvent *event)
 				else
 				{
 					if(column->get_first_cell()==cellrenderer_value) {
+						// Drag the name of a drawing to go through the others. A click edits it, when released.
+						if (event->button.button == 1 && ParamDesc(row[param_model.param_desc]).get_hint() == "sublayer_name"
+						 && synfigapp::ValueDesc(row[param_model.value_desc]).parent_is_layer())
+						{
+							drawing_drag_ = synfigapp::ValueDesc(row[param_model.value_desc]).get_layer();
+							drawing_drag_x_ = event->button.x;
+							drawing_drag_moved_ = false;
+							return true;
+						}
 						bool ok = false;
 						if (!disable_single_click_for_param_editing) {
 							param_tree_view().set_cursor(path, *column, true);
@@ -943,6 +954,19 @@ LayerTree::on_param_tree_event(GdkEvent *event)
 		break;
 
 	case GDK_MOTION_NOTIFY:
+		if (drawing_drag_ && (event->motion.state & GDK_BUTTON1_MASK)) {
+			const int steps = int((event->motion.x - drawing_drag_x_)/12.0);
+			if (steps) {
+				const etl::loose_handle<synfigapp::CanvasInterface> canvas_interface = param_tree_store_->canvas_interface();
+				if (!drawing_drag_group_)
+					drawing_drag_group_.reset(new synfigapp::Action::PassiveGrouper(canvas_interface->get_instance().get(), _("Swap Drawing")));
+				drawing_drag_moved_ = true;
+				drawing_drag_x_ += 12.0*steps;
+				synfigapp::XsheetModel model(canvas_interface);
+				model.step_drawing(model.find_column(drawing_drag_), model.frame_of_time(canvas_interface->get_time()), steps, Dock_Substitutions::get_create_key());
+			}
+			return true;
+		}
 		{
 			Gtk::TreeModel::Path path;
 			Gtk::TreeViewColumn *column;
@@ -975,7 +999,24 @@ LayerTree::on_param_tree_event(GdkEvent *event)
 #endif	// TIMETRACK_IN_PARAMS_PANEL
 		}
 		break;
+	case GDK_2BUTTON_PRESS:
 	case GDK_BUTTON_RELEASE:
+		if (drawing_drag_) {
+			const bool edit = !drawing_drag_moved_ && (event->type == GDK_2BUTTON_PRESS || !disable_single_click_for_param_editing);
+			const bool moved = drawing_drag_moved_;
+			drawing_drag_.reset();
+			drawing_drag_group_.reset();
+			Gtk::TreeModel::Path path;
+			Gtk::TreeViewColumn *column;
+			int cell_x, cell_y;
+			if (!moved && param_tree_view().get_path_at_pos(int(event->button.x), int(event->button.y), path, column, cell_x, cell_y)) {
+				param_tree_view().grab_focus();
+				param_tree_view().set_cursor(path, *column, edit);
+			}
+			return true;
+		}
+		if (event->type == GDK_2BUTTON_PRESS)
+			break;
 		{
 			Gtk::TreeModel::Path path;
 			Gtk::TreeViewColumn *column;
