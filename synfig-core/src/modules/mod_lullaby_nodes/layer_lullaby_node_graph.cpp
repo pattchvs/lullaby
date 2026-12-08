@@ -642,6 +642,9 @@ struct GraphEvalContext
 			TransformResult parent_tr = eval_transform(tlinks.front().from);
 			parent_m = parent_tr.matrix;
 			parent_z = parent_tr.z_depth;
+			// Drawings bend with a deformer. A Peg below it holds on to the end of the curve.
+			if (node->type == "peg" || node->type == "apply_peg")
+				parent_m = parent_m*find_tip_matrix(node_id);
 		}
 
 		Matrix local_m;
@@ -673,8 +676,24 @@ struct GraphEvalContext
 		return result;
 	}
 
+	//! Rigid move of the end of the closest deformer above a node, from the rest to the pose.
+	Matrix find_tip_matrix(const String& node_id) const
+	{
+		std::vector<BLinePoint> rest;
+		const std::vector<CurveDeformation> deformations = find_deformations(node_id, &rest);
+		Vector from, from_direction;
+		if (deformations.empty() || !CurveDeformation::find_tip(rest, from, from_direction))
+			return Matrix();
+		Vector to = from, to_direction = from_direction;
+		for (const CurveDeformation& deformation : deformations)
+			deformation.carry(to, to_direction);
+		const Angle turn = to_direction.angle() - from_direction.angle();
+		return Matrix().set_translate(to)*Matrix().set_rotate(turn)*Matrix().set_translate(-from);
+	}
+
 	//! Curve deformers between a drawing and its Peg, the closest to the drawing first.
-	std::vector<CurveDeformation> find_deformations(const String& drawing_id) const
+	//! `closest_rest` gets the rest curve of the closest one, even when it does not bend anything.
+	std::vector<CurveDeformation> find_deformations(const String& drawing_id, std::vector<BLinePoint>* closest_rest = nullptr) const
 	{
 		std::vector<CurveDeformation> result;
 		std::set<String> visited;
@@ -694,6 +713,8 @@ struct GraphEvalContext
 			const ValueBase deformed = layer->get_param("deform_bline");
 			if (rest.get_type() != type_list || deformed.get_type() != type_list)
 				continue;
+			if (closest_rest && closest_rest->empty())
+				*closest_rest = rest.get_list_of(BLinePoint());
 			CurveDeformation deformation(rest.get_list_of(BLinePoint()), deformed.get_list_of(BLinePoint()));
 			if (deformation.is_active())
 				result.push_back(deformation);

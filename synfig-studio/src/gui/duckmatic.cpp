@@ -1590,33 +1590,66 @@ public:
 
 } // namespace
 
+namespace {
+
+//! Node Graph layer of `layer`, or null when it has no handles to show: reading the graph takes time.
+Layer::Handle graph_layer_for_handles(const Layer::Handle& layer, const std::set<Layer::Handle>& selected_layer_set)
+{
+	for (const Layer::Handle& selected : selected_layer_set)
+		for (Layer::Handle l = selected; l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+			if (l == layer)
+				return synfigapp::NodeViewModel::find_graph_layer_of(layer);
+	return Layer::Handle();
+}
+
+int push_deformers(const std::vector<Layer::Handle>& deformers, size_t first, TransformStack& transform_stack)
+{
+	int count = 0;
+	for (size_t i = deformers.size(); i-- > first; ) {
+		const Layer::Handle& deformer = deformers[i];
+		if (!deformer->active() || deformer->get_param("rest_bline") == deformer->get_param("deform_bline"))
+			continue;
+		if (Transform::Handle transform = deformer->get_transform()) {
+			transform_stack.push_back(new Transform_Deformer(deformer->get_guid(), transform));
+			++count;
+		}
+	}
+	return count;
+}
+
+} // namespace
+
+int
+Duckmatic::push_followed_deformers(const Layer::Handle& layer, const std::set<Layer::Handle>& selected_layer_set, TransformStack& transform_stack)
+{
+	if (layer->get_name() != "group")
+		return 0;
+	Layer::Handle graph_layer = graph_layer_for_handles(layer, selected_layer_set);
+	if (!graph_layer)
+		return 0;
+	if (!node_graph_followers.count(graph_layer))
+		node_graph_followers[graph_layer] = synfigapp::NodeViewModel::find_deformers(graph_layer, "peg");
+	const std::vector<Layer::Handle>& deformers = node_graph_followers[graph_layer][layer];
+	if (deformers.empty())
+		return 0;
+	const int count = push_deformers(deformers, 1, transform_stack);
+	transform_stack.push_back(new Transform_Matrix(
+		deformers.front()->get_guid(), synfigapp::NodeViewModel::get_tip_matrix(deformers.front()) ));
+	return count + 1;
+}
+
 int
 Duckmatic::push_drawing_deformers(const Layer::Handle& layer, const std::set<Layer::Handle>& selected_layer_set, TransformStack& transform_stack)
 {
 	if (!etl::handle<Layer_Switch>::cast_dynamic(layer))
 		return 0;
-	// Reading the graph takes time, so do it only for drawings that will show handles.
-	bool needed = false;
-	for (const Layer::Handle& selected : selected_layer_set)
-		for (Layer::Handle l = selected; l && !needed; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
-			needed = l == layer;
-	Layer::Handle graph_layer = needed ? synfigapp::NodeViewModel::find_graph_layer_of(layer) : Layer::Handle();
+	Layer::Handle graph_layer = graph_layer_for_handles(layer, selected_layer_set);
 	if (!graph_layer)
 		return 0;
 	if (!node_graph_deformers.count(graph_layer))
 		node_graph_deformers[graph_layer] = synfigapp::NodeViewModel::find_deformers(graph_layer);
 
-	int count = 0;
-	const std::vector<Layer::Handle>& deformers = node_graph_deformers[graph_layer][layer];
-	for (std::vector<Layer::Handle>::const_reverse_iterator it = deformers.rbegin(); it != deformers.rend(); ++it) {
-		if (!(*it)->active() || (*it)->get_param("rest_bline") == (*it)->get_param("deform_bline"))
-			continue;
-		if (Transform::Handle transform = (*it)->get_transform()) {
-			transform_stack.push_back(new Transform_Deformer((*it)->get_guid(), transform));
-			++count;
-		}
-	}
-	return count;
+	return push_deformers(node_graph_deformers[graph_layer][layer], 0, transform_stack);
 }
 
 void
@@ -1636,6 +1669,7 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 		Layer::Handle layer(*iter);
 		const bool graph_deformer = layer->get_name() == "lullaby_curve_deform"
 			&& synfigapp::NodeViewModel::find_graph_layer_of(layer);
+		int followed = push_followed_deformers(layer, selected_layer_set, transform_stack);
 
 		if(selected_layer_set.count(layer))
 		{
@@ -1728,6 +1762,8 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 					transform_stack.pop();
 			}
 		}
+		while (followed-- > 0)
+			transform_stack.pop();
 	}
 
 	if (out_transform_count)

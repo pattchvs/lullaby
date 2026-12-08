@@ -1210,6 +1210,12 @@ private:
 				active_menu_->append(*mi_new);
 			}
 
+			if (ntype == "deformer") {
+				Gtk::MenuItem* mi_attach = Gtk::manage(new Gtk::MenuItem(_("Attach Drawing to the Tip")));
+				mi_attach->signal_activate().connect([this, nid]() { select_new_node(model_.attach_drawing(nid)); });
+				active_menu_->append(*mi_attach);
+			}
+
 			if (selected_drawings().size() > 1) {
 				Gtk::MenuItem* mi_joint = Gtk::manage(new Gtk::MenuItem(_("Quick Joint with Auto-Patch (J)")));
 				mi_joint->signal_activate().connect([this]() { action_quick_joint(); });

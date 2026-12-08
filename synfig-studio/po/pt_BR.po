@@ -8612,3 +8612,9 @@ msgstr "Junta rápida com Auto-Patch (J)"
 
 msgid "Connect the drawings to the same Composite to create a joint."
 msgstr "Ligue os desenhos ao mesmo Composite para criar a junta."
+
+msgid "Attach Drawing to the Tip"
+msgstr "Prender desenho na ponta"
+
+msgid "Attach Drawing"
+msgstr "Prender desenho"
