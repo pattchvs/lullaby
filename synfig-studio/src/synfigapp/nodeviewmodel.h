@@ -28,6 +28,16 @@
 
 namespace synfigapp {
 
+//! Port of a group box or of a Multi-Port bar.
+struct NodeViewPort
+{
+	bool is_output;              //!< Output of the group: below its box, and an input of Multi-Port-Out
+	synfig::String kind;
+	synfig::String name;
+	synfig::String tip;          //!< Nodes on both sides
+	int index;                   //!< Index in LullabyNodeGraph::ports_of_group()
+};
+
 struct NodeViewItem
 {
 	synfig::String id;           //!< Real node ID, group path (for group box), or "__multi_in__" / "__multi_out__"
@@ -48,6 +58,8 @@ struct NodeViewItem
 	int image_in_count;          //!< Number of visible image input slots (Composite: connected + 1 drop slot; Cutter: 2; others: 0 or 1)
 	bool has_image_out;
 	int member_count;            //!< For group boxes
+	synfig::String color;        //!< "#RRGGBB", or empty
+	std::vector<NodeViewPort> ports; //!< For group boxes and Multi-Port bars
 
 	NodeViewItem():
 		x(0.0), y(0.0), width(112.0), height(22.0),
@@ -66,9 +78,10 @@ struct NodeViewBackdrop
 	synfig::Real y;
 	synfig::Real width;
 	synfig::Real height;
+	int index;                   //!< Index in LullabyNodeGraph::backdrops
 
 	NodeViewBackdrop():
-		color("#3C4654FF"), x(0.0), y(0.0), width(0.0), height(0.0)
+		color("#3C4654FF"), x(0.0), y(0.0), width(0.0), height(0.0), index(-1)
 	{ }
 };
 
@@ -93,7 +106,9 @@ struct NodeViewWire
 	synfig::String dst_item_id;  //!< Visible item ID (node ID, group box ID, or "__multi_out__")
 	int dst_port;
 	synfig::String kind;         //!< "transform" or "image"
-	synfig::LullabyGraphLink orig_link;
+	synfig::LullabyGraphLink orig_link;            //!< First of `links`, or empty inside a group when its port has no wire outside
+	std::vector<synfig::LullabyGraphLink> links;   //!< A port can join several, all from the same node
+	std::vector<synfig::Point> bends;
 	bool crosses_group_boundary;
 
 	NodeViewWire():
@@ -135,6 +150,8 @@ private:
 	synfig::LullabyNodeGraph graph_;
 	synfig::String current_group_;
 
+	//! Move nodes and boxes of the current group, with the bend points between them.
+	bool move_items(synfig::LullabyNodeGraph& graph, const std::map<synfig::String, synfig::Point>& new_positions) const;
 	bool commit_graph(const synfig::LullabyNodeGraph& updated, const synfig::String& action_label);
 
 	//! Canvas inside the active layer, created when missing.
@@ -272,6 +289,25 @@ public:
 	//! Add several wires in one undo step.
 	bool connect_links(const std::vector<synfig::LullabyGraphLink>& links);
 
+	//! Connect what is seen in the Node View: nodes, ports of group boxes and ports of the Multi-Port bars.
+	//! A port of -1 on a box or bar makes a new one. On a box it goes to `nodes`, taken from port_choices().
+	bool connect_items(
+		const synfig::String& src_item, int src_port, const synfig::String& dst_item, int dst_port,
+		const synfig::String& kind, const std::vector<synfig::String>& nodes = std::vector<synfig::String>() );
+	//! What a new port of a closed group can connect to, the best first. An input can go to several nodes.
+	std::vector< std::vector<synfig::String> > port_choices(
+		const synfig::String& group_path, bool is_output, const synfig::String& kind ) const;
+	bool add_port(const synfig::String& group_path, bool is_output, const synfig::String& kind, const std::vector<synfig::String>& nodes);
+	bool rename_port(const synfig::String& group_path, int index, const synfig::String& name);
+	//! Change places with the next (1) or the previous (-1) port of the same side and kind.
+	bool move_port(const synfig::String& group_path, int index, int step);
+	//! Also removes its wires.
+	bool remove_port(const synfig::String& group_path, int index);
+	//! A wire between a node and a Multi-Port bar takes the node out of the port.
+	bool disconnect_wires(const std::vector<NodeViewWire>& wires);
+	//! Bend points in the current group, from the output to the input.
+	bool set_bends(const NodeViewWire& wire, const std::vector<synfig::Point>& points);
+
 	bool disconnect_link(const synfig::LullabyGraphLink& link) { return disconnect_links({ link }); }
 	bool disconnect_links(std::vector<synfig::LullabyGraphLink> links);
 
@@ -287,6 +323,21 @@ public:
 	bool rename_node(const synfig::String& node_id, const synfig::String& new_name);
 	bool bind_node_layer(const synfig::String& node_id, const synfig::String& layer_desc);
 
+	//! Color of nodes and group boxes ("#RRGGBB"). Empty goes back to the color of the type.
+	bool set_color(const std::vector<synfig::String>& item_ids, const synfig::String& color);
+	//! A backdrop of the current group. Returns its index, or -1.
+	int add_backdrop(const NodeViewBackdrop& backdrop);
+	bool edit_backdrop(int index, const NodeViewBackdrop& backdrop);
+	//! Move a backdrop with the nodes, boxes and backdrops that are on it.
+	bool move_backdrop(int index, const synfig::Vector& offset);
+	//! Nodes and boxes with their center on a backdrop.
+	std::vector<synfig::String> items_on_backdrop(int index) const;
+	//! The nodes on it stay.
+	bool remove_backdrop(int index);
+
+	//! Change the last part of a group path.
+	bool rename_group(const synfig::String& group_path, const synfig::String& new_name);
+	//! `node_ids` can have group boxes too.
 	bool group_selection(const std::vector<synfig::String>& node_ids, const synfig::String& group_name);
 	bool ungroup(const synfig::String& group_path);
 	bool auto_layout_current_group();

@@ -42,17 +42,18 @@ O **Lullaby** é um fork de estúdio do [Synfig Studio](https://github.com/synfi
 
 ## Roadmap
 
-O plano completo com as 50 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
+O plano completo com as 58 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
 
 | Fase | Escopo | Status |
 | --- | --- | --- |
 | **Fase 0 · Base** | Build/CI nos 3 sistemas, rebrand, benchmark, `lullaby_sif`, Git LFS e render farm | ✅ Concluída |
-| **Fase 1 · Plugins** | Paletas, lip sync, câmera multiplano, Xsheet CSV, controles, breakdown, constraint, importação `.xstage`, templates (salvar e inserir) e sprite sheet | 🔄 Em andamento |
-| **Fase 2 · Core e UI** | Desempenho da área de trabalho, IK, painel Xsheet, Python embutido ao vivo, onion skin avançado/Shift & Trace e grafo de valores | ⬜ Planejada |
-| **Fase 3 · Motor avançado** | Animação raster, câmera nativa, Curve Deformer, partículas determinísticas, linha texturizada e estudo de GPU | ⬜ Planejada |
-| **Fase 4 · Node View** | Node View completa no estilo Harmony Premium (grafo de compositing no Cobra, Pegs, Composites, Cutters, efeitos e importação `.xstage`) | ⬜ Planejada |
-| **Fase 5 · Criar rigs do zero** | Nós com camadas prontas, seletor de camada de arte, deformadores criados na tela, juntas rápidas, peças presas na ponta do deformador, rigs reutilizáveis e balde de tinta | 🔄 Em andamento |
-| **Fase 6 · Node View a par com o Harmony** | Edição rápida, propriedades animáveis, seleção ligada ao palco, grupos, mesclagem, efeitos, restrições, deformadores, controles e cache | ⬜ Planejada |
+| **Fase 1 · Plugins** | Paletas, lip sync, câmera multiplano, Xsheet CSV, controles, breakdown, constraint, importação `.xstage`, templates (salvar e inserir) e sprite sheet | ✅ Tarefas prontas |
+| **Fase 2 · Core e UI** | Desempenho da área de trabalho, IK, painel Xsheet, Python embutido ao vivo, onion skin avançado/Shift & Trace e grafo de valores | ✅ Tarefas prontas |
+| **Fase 3 · Motor avançado** | Animação raster, câmera nativa, Curve Deformer, partículas determinísticas, linha texturizada e estudo de GPU | 🔄 Falta a câmera nativa |
+| **Fase 4 · Node View** | Node View completa no estilo Harmony Premium (grafo de compositing no Cobra, Pegs, Composites, Cutters, efeitos e importação `.xstage`) | ✅ Tarefas prontas |
+| **Fase 5 · Criar rigs do zero** | Nós com camadas prontas, seletor de camada de arte, deformadores criados na tela, juntas rápidas, peças presas na ponta do deformador, rigs reutilizáveis e balde de tinta | ✅ Tarefas prontas |
+| **Fase 6 · Node View a par com o Harmony** | Edição rápida, propriedades animáveis, seleção ligada ao palco, grupos, mesclagem, efeitos, restrições, deformadores, controles e cache | 🔄 Em andamento |
+| **Fase 7 · Desenho e animação do dia a dia** | Borracha e cortador vetoriais, troca de desenhos, pivô por desenho, mesa de luz, guias, ciclos, morphing e pintura avançada | ⬜ Planejada |
 
 ---
 

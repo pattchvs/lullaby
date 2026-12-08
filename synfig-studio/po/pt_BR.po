@@ -8714,3 +8714,121 @@ msgstr "Trava de seleção (Selection Lock)"
 
 msgid "Transform Nodes"
 msgstr "Transformar nós"
+
+msgid "Rename Group"
+msgstr "Renomear grupo"
+
+msgid "Rename Group (F2)"
+msgstr "Renomear grupo (F2)"
+
+msgid "Port Name"
+msgstr "Nome da porta"
+
+msgid "Add Port"
+msgstr "Adicionar porta"
+
+msgid "Transformation Input"
+msgstr "Entrada de transformação"
+
+msgid "Image Input"
+msgstr "Entrada de imagem"
+
+msgid "Transformation Output"
+msgstr "Saída de transformação"
+
+msgid "Image Output"
+msgstr "Saída de imagem"
+
+#, c-format
+msgid "All (%d)"
+msgstr "Todos (%d)"
+
+msgid "Rename Port"
+msgstr "Renomear porta"
+
+msgid "Move Port to the Left"
+msgstr "Mover porta para a esquerda"
+
+msgid "Move Port to the Right"
+msgstr "Mover porta para a direita"
+
+msgid "Remove Port"
+msgstr "Remover porta"
+
+msgid "Move Port"
+msgstr "Mover porta"
+
+msgid "Backdrop"
+msgstr "Backdrop"
+
+msgid "Title:"
+msgstr "Título:"
+
+msgid "Note:"
+msgstr "Nota:"
+
+msgid "Color:"
+msgstr "Cor:"
+
+msgid "Color..."
+msgstr "Cor..."
+
+msgid "Default Color"
+msgstr "Cor padrão"
+
+msgid "Set Node Color"
+msgstr "Mudar cor do nó"
+
+msgid "Backdrop Around Selection (Ctrl+B)"
+msgstr "Backdrop em volta da seleção (Ctrl+B)"
+
+msgid "Add Backdrop (Ctrl+B)"
+msgstr "Adicionar backdrop (Ctrl+B)"
+
+msgid "Add Backdrop"
+msgstr "Adicionar backdrop"
+
+msgid "Edit Backdrop"
+msgstr "Editar backdrop"
+
+msgid "Move Backdrop"
+msgstr "Mover backdrop"
+
+msgid "Delete Backdrop"
+msgstr "Apagar backdrop"
+
+msgid "Edit Backdrop (Double-Click)"
+msgstr "Editar backdrop (duplo clique)"
+
+msgid "Select Nodes on Backdrop"
+msgstr "Selecionar nós do backdrop"
+
+msgid "Delete Backdrop (Del)"
+msgstr "Apagar backdrop (Del)"
+
+msgid "Add Bend Point (Double-Click)"
+msgstr "Adicionar ponto de dobra (duplo clique)"
+
+msgid "Remove Bend Point"
+msgstr "Remover ponto de dobra"
+
+msgid "Straighten Wire"
+msgstr "Endireitar fio"
+
+msgid "Bend Wire"
+msgstr "Dobrar fio"
+
+msgid "Show Drawings"
+msgstr "Mostrar desenhos"
+
+msgid "Show a small picture in each Drawing node"
+msgstr "Mostra uma miniatura em cada nó de desenho"
+
+msgid "Keep this node at the top of the list"
+msgstr "Manter este nó no topo da lista"
+
+msgid "Nothing in this group can take this wire."
+msgstr "Nada neste grupo pode receber este fio."
+
+msgid "This name is in use, or has a slash."
+msgstr "Este nome já está em uso ou tem uma barra."

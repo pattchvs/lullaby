@@ -255,6 +255,26 @@ static String immediate_child_group(const String& node_group, const String& scop
 	return (slash == String::npos) ? node_group : node_group.substr(0, slash);
 }
 
+static std::vector<Point> parse_points(const String& text)
+{
+	std::vector<Point> points;
+	std::istringstream in(text);
+	in.imbue(std::locale::classic());
+	char comma;
+	for (Point p; in >> p[0] >> comma >> p[1]; )
+		points.push_back(p);
+	return points;
+}
+
+static String format_points(const std::vector<Point>& points)
+{
+	std::ostringstream out;
+	out.imbue(std::locale::classic());
+	for (const Point& p : points)
+		out << (&p == &points.front() ? "" : " ") << std::round(p[0]*10.0)/10.0 << "," << std::round(p[1]*10.0)/10.0;
+	return out.str();
+}
+
 static String group_leaf_name(const String& path)
 {
 	const size_t slash = path.rfind('/');
@@ -865,15 +885,18 @@ NodeViewModel::commit_graph(const LullabyNodeGraph& updated, const String& actio
 	if (!canvas_interface_ || !active_layer_)
 		return false;
 
+	LullabyNodeGraph next = updated;
+	next.update_ports(graph_);
+
 	Action::PassiveGrouper group(
 		canvas_interface_->get_instance().get(),
 		action_label );
 
 	const bool ok = canvas_interface_->change_value(
 		ValueDesc(active_layer_, "graph_xml"),
-		ValueBase(updated.to_xml()) );
+		ValueBase(next.to_xml()) );
 	if (ok)
-		graph_ = updated;
+		graph_ = next;
 	else
 		group.cancel();
 	return ok;
@@ -971,6 +994,7 @@ NodeViewModel::build_scene() const
 			item.x = n.x;
 			item.y = n.y;
 			item.enabled = n.enabled;
+			item.color = n.color;
 			item.is_output = (!graph_.output_node_id.empty() && graph_.output_node_id == n.id);
 			const int inc = img_in_counts.count(n.id) ? img_in_counts[n.id] : 0;
 			configure_port_capabilities(n, item, inc);
@@ -1000,6 +1024,7 @@ NodeViewModel::build_scene() const
 		vbd.y = b.y;
 		vbd.width = b.w;
 		vbd.height = b.h;
+		vbd.index = static_cast<int>(i);
 		scene.backdrops.push_back(vbd);
 	}
 	std::stable_sort(scene.backdrops.begin(), scene.backdrops.end(),
@@ -1007,14 +1032,56 @@ NodeViewModel::build_scene() const
 			return (a.width * a.height) > (b.width * b.height);
 		});
 
+	// Ports of the boxes and of the Multi-Port bars, and which one each link goes through.
+	std::map< std::pair<String, size_t>, int> port_of_link;
+	std::map<String, std::vector<LullabyGraphPort> > group_ports;
+	auto add_ports = [&](const String& path, NodeViewItem& item, Real min_width) {
+		if (!group_ports.count(path)) {
+			group_ports[path] = graph_.ports_of_group(path);
+			for (size_t k = 0; k < group_ports[path].size(); ++k)
+				for (size_t i : group_ports[path][k].links)
+					port_of_link[std::make_pair(path, i)] = static_cast<int>(k);
+		}
+		auto name_of = [&](const String& id) {
+			const LullabyGraphNode* n = graph_.find_node(id);
+			return n && !n->name.empty() ? n->name : id;
+		};
+		int count[] = { 0, 0 };
+		for (size_t k = 0; k < group_ports[path].size(); ++k) {
+			const LullabyGraphPort& p = group_ports[path][k];
+			if (item.is_port_bar && p.is_output != (item.type == "multi_out"))
+				continue;
+			String inner, outer;
+			for (const LullabyGraphPort::Anchor& a : p.anchors)
+				inner += (inner.empty() ? "" : ", ") + name_of(a.node);
+			for (size_t i : p.links) {
+				const String other = name_of(p.is_output ? graph_.links[i].to : graph_.links[i].from);
+				if (outer.find(other) == String::npos)
+					outer += (outer.empty() ? "" : ", ") + other;
+			}
+			if (outer.empty())
+				outer = "-";
+			item.ports.push_back({ p.is_output, p.kind, p.name, p.is_output ? inner + " → " + outer : outer + " → " + inner, static_cast<int>(k) });
+			++count[p.is_output];
+		}
+		item.width = std::max(min_width, 24.0 + 14.0*std::max(count[0], count[1]));
+	};
+	auto port_index = [&](const String& item_id, size_t link) {
+		const String path = item_id.compare(0, 8, "__grp__:") == 0 ? item_id.substr(8) : current_group_;
+		const auto found = port_of_link.find(std::make_pair(path, link));
+		return found == port_of_link.end() ? 0 : found->second;
+	};
+
 	// Build collapsed child group boxes using explicit Harmony <group pos> if present, falling back to member centroid.
 	for (auto it = child_groups.begin(); it != child_groups.end(); ++it) {
 		const String& gpath = it->first;
 		const std::vector<const LullabyGraphNode*>& members = it->second;
 		Real gx = 0.0, gy = 0.0;
+		NodeViewItem gitem;
 		if (const LullabyGraphGroupPos* explicit_pos = graph_.find_group_pos(gpath)) {
 			gx = explicit_pos->x;
 			gy = explicit_pos->y;
+			gitem.color = explicit_pos->color;
 		} else {
 			for (size_t k = 0; k < members.size(); ++k) {
 				gx += members[k]->x;
@@ -1026,7 +1093,6 @@ NodeViewModel::build_scene() const
 			}
 		}
 
-		NodeViewItem gitem;
 		gitem.id = "__grp__:" + gpath;
 		gitem.label = group_leaf_name(gpath);
 		gitem.type = "group";
@@ -1035,14 +1101,10 @@ NodeViewModel::build_scene() const
 		gitem.sublabel = std::to_string(gitem.member_count) + " nodes";
 		gitem.x = gx;
 		gitem.y = gy;
-		gitem.width = 128.0;
 		gitem.height = 24.0;
 		gitem.enabled = true;
 		gitem.is_group_box = true;
-		gitem.has_transform_in = true;
-		gitem.has_transform_out = true;
-		gitem.image_in_count = 1;
-		gitem.has_image_out = true;
+		add_ports(gpath, gitem, 128.0);
 		scene.items.push_back(gitem);
 
 		if (gy < min_y) min_y = gy;
@@ -1073,11 +1135,9 @@ NodeViewModel::build_scene() const
 		min_bar.sublabel = group_leaf_name(current_group_);
 		min_bar.x = center_x;
 		min_bar.y = min_y - 68.0;
-		min_bar.width = 176.0;
 		min_bar.height = 22.0;
 		min_bar.is_port_bar = true;
-		min_bar.has_transform_out = true;
-		min_bar.has_image_out = true;
+		add_ports(current_group_, min_bar, 176.0);
 		scene.items.push_back(min_bar);
 
 		NodeViewItem mout_bar;
@@ -1087,63 +1147,75 @@ NodeViewModel::build_scene() const
 		mout_bar.sublabel = group_leaf_name(current_group_);
 		mout_bar.x = center_x;
 		mout_bar.y = max_y + 68.0;
-		mout_bar.width = 176.0;
 		mout_bar.height = 22.0;
 		mout_bar.is_port_bar = true;
-		mout_bar.has_transform_in = true;
-		mout_bar.image_in_count = 1;
+		add_ports(current_group_, mout_bar, 176.0);
 		scene.items.push_back(mout_bar);
 	}
 
-	// Project links into visible wires
+	// Project links into visible wires. Links of the same node through the same port are one wire.
+	auto is_box = [](const String& id) { return id.compare(0, 8, "__grp__:") == 0; };
+	std::map<String, size_t> wire_index;
 	for (size_t i = 0; i < graph_.links.size(); ++i) {
 		const LullabyGraphLink& l = graph_.links[i];
 		const auto it_src = node_to_visible.find(l.from);
 		const auto it_dst = node_to_visible.find(l.to);
 		const bool src_in = (it_src != node_to_visible.end());
 		const bool dst_in = (it_dst != node_to_visible.end());
-
-		if (!src_in && !dst_in)
+		// Skip what is outside, or inside a single collapsed child group
+		if ((!src_in && !dst_in) || ((!src_in || !dst_in) && !in_subgroup) || (src_in && dst_in && it_src->second == it_dst->second))
 			continue;
 
-		if (src_in && dst_in) {
-			// Skip internal links inside a single collapsed child group
-			if (it_src->second == it_dst->second)
-				continue;
-			NodeViewWire w;
-			w.src_item_id = it_src->second;
-			w.src_port = l.from_port;
-			w.dst_item_id = it_dst->second;
-			w.dst_port = (it_dst->second.compare(0, 8, "__grp__:") == 0) ? 0 : l.to_port;
-			w.kind = l.kind.empty() ? "image" : l.kind;
-			w.orig_link = l;
-			w.crosses_group_boundary = (it_src->second.compare(0, 8, "__grp__:") == 0)
-			                        || (it_dst->second.compare(0, 8, "__grp__:") == 0);
-			scene.wires.push_back(w);
-		} else if (!src_in && dst_in && in_subgroup) {
-			// Incoming wire from outside current group -> Multi-Port-In
-			NodeViewWire w;
-			w.src_item_id = "__multi_in__";
-			w.src_port = 0;
-			w.dst_item_id = it_dst->second;
-			w.dst_port = (it_dst->second.compare(0, 8, "__grp__:") == 0) ? 0 : l.to_port;
-			w.kind = l.kind.empty() ? "image" : l.kind;
-			w.orig_link = l;
-			w.crosses_group_boundary = true;
-			scene.wires.push_back(w);
-		} else if (src_in && !dst_in && in_subgroup) {
-			// Outgoing wire leaving current group -> Multi-Port-Out
-			NodeViewWire w;
-			w.src_item_id = it_src->second;
-			w.src_port = l.from_port;
-			w.dst_item_id = "__multi_out__";
-			w.dst_port = 0;
-			w.kind = l.kind.empty() ? "image" : l.kind;
-			w.orig_link = l;
-			w.crosses_group_boundary = true;
+		NodeViewWire w;
+		w.src_item_id = src_in ? it_src->second : "__multi_in__";
+		w.dst_item_id = dst_in ? it_dst->second : "__multi_out__";
+		w.src_port = !src_in || is_box(w.src_item_id) ? port_index(w.src_item_id, i) : l.from_port;
+		w.dst_port = !dst_in || is_box(w.dst_item_id) ? port_index(w.dst_item_id, i) : l.to_port;
+		w.kind = l.kind.empty() ? "image" : l.kind;
+		w.orig_link = l;
+		w.crosses_group_boundary = !src_in || !dst_in || is_box(w.src_item_id) || is_box(w.dst_item_id);
+		const String key = l.from + "\n" + w.kind + "\n" + w.src_item_id + "\n" + std::to_string(w.src_port)
+		                 + "\n" + w.dst_item_id + "\n" + std::to_string(w.dst_port);
+		const auto added = wire_index.insert(std::make_pair(key, scene.wires.size()));
+		if (added.second) {
+			const auto bends = l.bends.find(current_group_);
+			if (bends != l.bends.end())
+				w.bends = parse_points(bends->second);
 			scene.wires.push_back(w);
 		}
+		scene.wires[added.first->second].links.push_back(l);
 	}
+
+	// Ports of this group without a wire outside
+	if (in_subgroup)
+		for (size_t k = 0; k < group_ports[current_group_].size(); ++k) {
+			const LullabyGraphPort& p = group_ports[current_group_][k];
+			if (!p.links.empty())
+				continue;
+			std::set< std::pair<String, int> > done;
+			for (const LullabyGraphPort::Anchor& a : p.anchors) {
+				const String item = node_to_visible[a.node];
+				int port = a.port;
+				if (is_box(item)) {
+					const std::vector<LullabyGraphPort>& inner = group_ports[item.substr(8)];
+					for (size_t n = 0; n < inner.size(); ++n)
+						if (inner[n].is_output == p.is_output && inner[n].kind == p.kind && inner[n].has_anchor(a.node)) {
+							port = static_cast<int>(n);
+							break;
+						}
+				}
+				if (!done.insert(std::make_pair(item, port)).second)
+					continue;
+				NodeViewWire w;
+				w.src_item_id = p.is_output ? item : "__multi_in__";
+				w.src_port = p.is_output ? port : static_cast<int>(k);
+				w.dst_item_id = p.is_output ? "__multi_out__" : item;
+				w.dst_port = p.is_output ? static_cast<int>(k) : port;
+				w.kind = p.kind;
+				w.crosses_group_boundary = true;
+				scene.wires.push_back(w);
+			}
+		}
 
 	return scene;
 }
@@ -1932,6 +2004,9 @@ NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
 		if (Layer::Handle layer = find_node_layer(index, *n))
 			unused.insert(layer);
 		groups.insert(n->group);
+		for (const LullabyGraphLink& l : std::vector<LullabyGraphLink>(updated.links))
+			if (l.from == node_ids[i] || l.to == node_ids[i])
+				updated.store_crossed_ports(l);
 		bypass_image(updated, node_ids[i]);
 		const std::vector<String> children = bypass_transform(updated, node_ids[i]);
 		orphans.insert(orphans.end(), children.begin(), children.end());
@@ -2010,36 +2085,58 @@ NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
 }
 
 bool
+NodeViewModel::move_items(LullabyNodeGraph& graph, const std::map<String, Point>& new_positions) const
+{
+	bool moved_any = false;
+	std::map<String, Vector> offsets;
+	for (const auto& entry : new_positions) {
+		const bool box = entry.first.compare(0, 8, "__grp__:") == 0;
+		LullabyGraphNode* n = box ? nullptr : graph.find_node(entry.first);
+		const LullabyGraphGroupPos* pos = box ? graph.find_group_pos(entry.first.substr(8)) : nullptr;
+		if (!box && !n)
+			continue;
+		if (n || pos) {
+			offsets[entry.first] = entry.second - (n ? Point(n->x, n->y) : Point(pos->x, pos->y));
+			if (offsets[entry.first].mag() < 1e-4)
+				continue;
+		}
+		if (n) {
+			n->x = entry.second[0];
+			n->y = entry.second[1];
+		} else {
+			graph.set_group_pos(entry.first.substr(8), entry.second[0], entry.second[1]);
+		}
+		moved_any = true;
+	}
+
+	// A wire between two moved items goes with them.
+	auto offset_of = [&](const String& id) {
+		const LullabyGraphNode* n = graph.find_node(id);
+		if (!n || !is_inside_group(n->group, current_group_))
+			return offsets.end();
+		const String box = immediate_child_group(n->group, current_group_);
+		return offsets.find(box.empty() ? id : "__grp__:" + box);
+	};
+	for (LullabyGraphLink& l : graph.links) {
+		const auto bends = l.bends.find(current_group_);
+		if (bends == l.bends.end())
+			continue;
+		const auto from = offset_of(l.from), to = offset_of(l.to);
+		if (from == offsets.end() || to == offsets.end() || (from->second - to->second).mag() > 1e-3)
+			continue;
+		std::vector<Point> points = parse_points(bends->second);
+		for (Point& p : points)
+			p += from->second;
+		bends->second = format_points(points);
+	}
+	return moved_any;
+}
+
+bool
 NodeViewModel::move_nodes(const std::map<String, Point>& new_positions)
 {
-	if (!active_layer_ || new_positions.empty())
-		return false;
-
 	LullabyNodeGraph updated = graph_;
-	bool moved_any = false;
-	for (auto it = new_positions.begin(); it != new_positions.end(); ++it) {
-		if (it->first.compare(0, 8, "__grp__:") == 0) {
-			const String gpath = it->first.substr(8);
-			const LullabyGraphGroupPos* prev = updated.find_group_pos(gpath);
-			if (!prev || std::fabs(prev->x - it->second[0]) > 1e-4 || std::fabs(prev->y - it->second[1]) > 1e-4) {
-				updated.set_group_pos(gpath, it->second[0], it->second[1]);
-				moved_any = true;
-			}
-			continue;
-		}
-		LullabyGraphNode* n = updated.find_node(it->first);
-		if (!n)
-			continue;
-		if (std::fabs(n->x - it->second[0]) > 1e-4 || std::fabs(n->y - it->second[1]) > 1e-4) {
-			n->x = it->second[0];
-			n->y = it->second[1];
-			moved_any = true;
-		}
-	}
-	if (!moved_any)
-		return false;
-
-	return commit_graph(updated, _("Move Node(s)"));
+	return active_layer_ && move_items(updated, new_positions) && commit_graph(updated, _("Move Node(s)"));
 }
 
 bool
@@ -2116,6 +2213,455 @@ NodeViewModel::connect_links(const std::vector<LullabyGraphLink>& links)
 	return true;
 }
 
+std::vector< std::vector<String> >
+NodeViewModel::port_choices(const String& group_path, bool is_output, const String& kind) const
+{
+	struct Choice { const LullabyGraphNode* node; int rank; };
+	std::vector<Choice> found;
+	const bool transform = kind == "transform";
+	for (const LullabyGraphNode& n : graph_.nodes) {
+		if (group_path.empty() || !is_inside_group(n.group, group_path))
+			continue;
+		bool free = true;
+		if (is_output && transform) {
+			if (node_accepts_transform_out(n))
+				found.push_back({ &n, n.type == "peg" ? 0 : n.type == "deformer" ? 1 : 2 });
+			continue;
+		}
+		for (const LullabyGraphLink& l : graph_.links) {
+			if (l.kind != kind || (is_output ? l.from : l.to) != n.id)
+				continue;
+			const LullabyGraphNode* other = graph_.find_node(is_output ? l.to : l.from);
+			if (is_output ? other && is_inside_group(other->group, group_path) : n.type != "composite" && l.to_port == 0)
+				free = false;
+		}
+		if (free && (transform ? node_accepts_transform_in(n) : is_output ? node_accepts_image_out(n) : node_accepts_image_in(n)))
+			found.push_back({ &n, n.type == (transform ? "peg" : "composite") ? 0 : 1 });
+	}
+	// The last Composite, or the first Peg, is what the group is about.
+	std::stable_sort(found.begin(), found.end(), [&](const Choice& a, const Choice& b) {
+		if (a.rank != b.rank)
+			return a.rank < b.rank;
+		return transform ? a.node->y < b.node->y : a.node->y > b.node->y;
+	});
+
+	std::vector< std::vector<String> > choices;
+	if (!is_output && transform && found.size() > 1) {
+		choices.push_back(std::vector<String>());
+		for (const Choice& c : found)
+			choices.back().push_back(c.node->id);
+	}
+	for (const Choice& c : found)
+		choices.push_back(std::vector<String>(1, c.node->id));
+	return choices;
+}
+
+bool
+NodeViewModel::connect_items(
+	const String& src_item, int src_port, const String& dst_item, int dst_port,
+	const String& kind, const std::vector<String>& nodes )
+{
+	typedef LullabyGraphPort::Anchor Anchor;
+	if (!active_layer_ || src_item == dst_item)
+		return false;
+	const bool from_box = src_item.compare(0, 8, "__grp__:") == 0, to_box = dst_item.compare(0, 8, "__grp__:") == 0;
+	const bool from_bar = src_item == "__multi_in__", to_bar = dst_item == "__multi_out__";
+	if (!from_box && !to_box && !from_bar && !to_bar)
+		return connect_ports(src_item, src_port, dst_item, dst_port, kind);
+	if ((from_bar && to_bar) || ((from_bar || to_bar) && current_group_.empty()))
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	std::vector<String> moved;
+	auto check_port = [&](const String& path, int index, bool is_output) {
+		const std::vector<LullabyGraphPort> ports = updated.ports_of_group(path);
+		return index >= 0 && index < static_cast<int>(ports.size()) && ports[index].is_output == is_output && ports[index].kind == kind;
+	};
+	auto link_to = [&](const String& from, const Anchor& a) {
+		const LullabyGraphNode* src = updated.find_node(from);
+		const LullabyGraphNode* dst = updated.find_node(a.node);
+		if (!src || !dst || !(kind == "transform"
+		  ? node_accepts_transform_out(*src) && node_accepts_transform_in(*dst)
+		  : node_accepts_image_out(*src) && node_accepts_image_in(*dst)))
+			return false;
+		int port = a.port;
+		if (dst->type == "composite" && port > static_cast<int>(updated.incoming_links(a.node, "image").size()))
+			port = -1;
+		if (!updated.add_link({ from, 0, a.node, port, kind }))
+			return false;
+		if (kind == "transform")
+			moved.push_back(a.node);
+		return true;
+	};
+	auto commit = [&]() {
+		Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Connect Nodes"));
+		if (!commit_graph(updated, _("Connect Nodes"))) {
+			group.cancel();
+			return false;
+		}
+		for (const String& id : moved)
+			nest_node_layer(updated, id);
+		return true;
+	};
+
+	// 1. The real node that the wire comes from
+	String from = src_item;
+	if (from_box) {
+		const String path = src_item.substr(8);
+		if (src_port < 0 && nodes.size() == 1)
+			src_port = updated.add_port(path, true, kind, { { nodes.front(), 0 } });
+		if (!check_port(path, src_port, true))
+			return false;
+		from = updated.ports_of_group(path)[src_port].anchors.front().node;
+	}
+	if (!from_bar) {
+		const LullabyGraphNode* n = updated.find_node(from);
+		if (!n || !(kind == "transform" ? node_accepts_transform_out(*n) : node_accepts_image_out(*n)))
+			return false;
+	}
+
+	if (to_bar) {
+		for (const LullabyGraphPort& p : updated.ports_of_group(current_group_))
+			if (p.is_output && p.kind == kind && p.has_anchor(from))
+				return false;
+		if (dst_port < 0)
+			return updated.add_port(current_group_, true, kind, { { from, 0 } }) >= 0 && commit();
+		// The wires of the port now come from this node.
+		if (!check_port(current_group_, dst_port, true))
+			return false;
+		LullabyGraphPort& port = *updated.store_ports(current_group_)[dst_port];
+		for (size_t i : port.links) {
+			LullabyGraphLink& l = updated.links[i];
+			for (const LullabyGraphLink& other : graph_.links)
+				if (other.from == from && other.to == l.to && other.kind == kind)
+					return false;
+			l.from = from;
+			l.from_port = 0;
+			if (kind == "transform")
+				moved.push_back(l.to);
+		}
+		port.anchors.front().node = from;
+		return !updated.has_cycle() && commit();
+	}
+
+	// 2. The real inputs that the wire goes to
+	std::vector<Anchor> targets(1, Anchor{ dst_item, dst_port });
+	const String box = to_box ? dst_item.substr(8) : String();
+	if (to_box) {
+		if (dst_port < 0) {
+			targets.clear();
+			for (const String& id : nodes)
+				targets.push_back({ id, static_cast<int>(updated.find_node(id) && updated.find_node(id)->type == "composite"
+					? updated.incoming_links(id, "image").size() : 0) });
+			dst_port = updated.add_port(box, false, kind, targets);
+		}
+		if (!check_port(box, dst_port, false))
+			return false;
+		targets = updated.ports_of_group(box)[dst_port].anchors;
+	}
+
+	if (from_bar) {
+		if (src_port < 0) {
+			const size_t before = updated.ports_of_group(current_group_).size();
+			return updated.add_port(current_group_, false, kind, targets) >= 0
+			    && updated.ports_of_group(current_group_).size() > before && commit();
+		}
+		if (!check_port(current_group_, src_port, false))
+			return false;
+		const std::vector<LullabyGraphPort*> ports = updated.store_ports(current_group_);
+		const String outside = ports[src_port]->links.empty() ? String() : ports[src_port]->from;
+		bool changed = false;
+		for (const Anchor& a : targets) {
+			if (ports[src_port]->has_anchor(a.node) && kind == "transform")
+				continue;
+			// Only a Composite can be in more than one port.
+			if (updated.find_node(a.node)->type != "composite")
+				for (LullabyGraphPort* p : ports)
+					if (!p->is_output && p->kind == kind)
+						p->anchors.erase(
+							std::remove_if(p->anchors.begin(), p->anchors.end(),
+								[&](const Anchor& b) { return b.node == a.node && b.port == a.port; }),
+							p->anchors.end() );
+			ports[src_port]->anchors.push_back(a);
+			if (!outside.empty() && !link_to(outside, a))
+				return false;
+			changed = true;
+		}
+		return changed && commit();
+	}
+
+	if (to_box) {
+		// A port takes one wire.
+		LullabyGraphPort& port = *updated.store_ports(box)[dst_port];
+		std::vector<LullabyGraphLink> old;
+		for (size_t i : port.links) {
+			if (updated.links[i].from == from)
+				return false;
+			old.push_back(updated.links[i]);
+		}
+		port.from = from;
+		std::sort(old.begin(), old.end(),
+			[](const LullabyGraphLink& a, const LullabyGraphLink& b) { return a.to_port > b.to_port; });
+		for (const LullabyGraphLink& l : old) {
+			updated.store_crossed_ports(l);
+			updated.remove_link(l.from, l.from_port, l.to, l.to_port, l.kind);
+		}
+	}
+	bool changed = false;
+	for (const Anchor& a : targets)
+		changed = link_to(from, a) || changed;
+	return changed && commit();
+}
+
+bool
+NodeViewModel::add_port(const String& group_path, bool is_output, const String& kind, const std::vector<String>& nodes)
+{
+	LullabyNodeGraph updated = graph_;
+	std::vector<LullabyGraphPort::Anchor> anchors;
+	for (const String& id : nodes)
+		anchors.push_back({ id, !is_output && graph_.find_node(id) && graph_.find_node(id)->type == "composite"
+			? static_cast<int>(graph_.incoming_links(id, "image").size()) : 0 });
+	const size_t before = graph_.ports_of_group(group_path).size();
+	return active_layer_ && updated.add_port(group_path, is_output, kind, anchors) >= 0
+	    && updated.ports_of_group(group_path).size() > before
+	    && commit_graph(updated, _("Add Port"));
+}
+
+bool
+NodeViewModel::rename_port(const String& group_path, int index, const String& name)
+{
+	LullabyNodeGraph updated = graph_;
+	const std::vector<LullabyGraphPort*> ports = updated.store_ports(group_path);
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(ports.size()) || ports[index]->name == name)
+		return false;
+	ports[index]->name = name;
+	return commit_graph(updated, _("Rename Port"));
+}
+
+bool
+NodeViewModel::move_port(const String& group_path, int index, int step)
+{
+	LullabyNodeGraph updated = graph_;
+	const std::vector<LullabyGraphPort*> ports = updated.store_ports(group_path);
+	if (!active_layer_ || step == 0 || index < 0 || index >= static_cast<int>(ports.size()))
+		return false;
+	for (int i = index + step; i >= 0 && i < static_cast<int>(ports.size()); i += step)
+		if (ports[i]->is_output == ports[index]->is_output && ports[i]->kind == ports[index]->kind) {
+			std::swap(*ports[i], *ports[index]);
+			return commit_graph(updated, _("Move Port"));
+		}
+	return false;
+}
+
+bool
+NodeViewModel::remove_port(const String& group_path, int index)
+{
+	LullabyNodeGraph updated = graph_;
+	const std::vector<LullabyGraphPort*> ports = updated.store_ports(group_path);
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(ports.size()))
+		return false;
+	std::vector<LullabyGraphLink> old;
+	for (size_t i : ports[index]->links)
+		old.push_back(updated.links[i]);
+	ports[index]->anchors.clear(); // dropped by update_ports()
+	std::sort(old.begin(), old.end(),
+		[](const LullabyGraphLink& a, const LullabyGraphLink& b) { return a.to_port > b.to_port; });
+	for (const LullabyGraphLink& l : old)
+		updated.remove_link(l.from, l.from_port, l.to, l.to_port, l.kind);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Remove Port"));
+	if (!commit_graph(updated, _("Remove Port"))) {
+		group.cancel();
+		return false;
+	}
+	for (const LullabyGraphLink& l : old)
+		if (l.kind == "transform")
+			nest_node_layer(updated, l.to);
+	return true;
+}
+
+bool
+NodeViewModel::disconnect_wires(const std::vector<NodeViewWire>& wires)
+{
+	if (!active_layer_ || wires.empty())
+		return false;
+	LullabyNodeGraph updated = graph_;
+	std::vector<LullabyGraphLink> links;
+	for (const NodeViewWire& w : wires)
+		links.insert(links.end(), w.links.begin(), w.links.end());
+	for (const LullabyGraphLink& l : links)
+		updated.store_crossed_ports(l);
+
+	const std::vector<LullabyGraphPort*> ports = updated.store_ports(current_group_);
+	bool changed = !links.empty();
+	for (const NodeViewWire& w : wires) {
+		const bool is_output = w.dst_item_id == "__multi_out__";
+		if (!is_output && w.src_item_id != "__multi_in__")
+			continue;
+		const String& item = is_output ? w.src_item_id : w.dst_item_id;
+		const int index = is_output ? w.dst_port : w.src_port;
+		if (index < 0 || index >= static_cast<int>(ports.size()))
+			continue;
+		const std::vector<String> nodes = nodes_of_items(std::vector<String>(1, item));
+		std::vector<LullabyGraphPort::Anchor> keep;
+		for (const LullabyGraphPort::Anchor& a : ports[index]->anchors)
+			if (std::find(nodes.begin(), nodes.end(), a.node) == nodes.end()
+			 // A node can have more than one input in the port.
+			 || (!is_output && item == a.node && a.port != w.dst_port && graph_.find_node(a.node)->type != "composite"))
+				keep.push_back(a);
+		ports[index]->anchors = keep;
+		changed = true;
+	}
+	if (!changed)
+		return false;
+
+	std::sort(links.begin(), links.end(),
+		[](const LullabyGraphLink& a, const LullabyGraphLink& b) { return a.to_port > b.to_port; });
+	std::vector<String> moved;
+	for (const LullabyGraphLink& l : links)
+		if (updated.remove_link(l.from, l.from_port, l.to, l.to_port, l.kind) && l.kind == "transform")
+			moved.push_back(l.to);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Disconnect Wire"));
+	if (!commit_graph(updated, _("Disconnect Wire"))) {
+		group.cancel();
+		return false;
+	}
+	for (const String& id : moved)
+		nest_node_layer(updated, id);
+	return true;
+}
+
+bool
+NodeViewModel::set_bends(const NodeViewWire& wire, const std::vector<Point>& points)
+{
+	if (!active_layer_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	for (const LullabyGraphLink& w : wire.links)
+		for (LullabyGraphLink& l : updated.links) {
+			if (l.from != w.from || l.to != w.to || l.to_port != w.to_port || l.kind != w.kind)
+				continue;
+			if (points.empty())
+				l.bends.erase(current_group_);
+			else
+				l.bends[current_group_] = format_points(points);
+			changed = true;
+		}
+	return changed && commit_graph(updated, _("Bend Wire"));
+}
+
+bool
+NodeViewModel::set_color(const std::vector<String>& item_ids, const String& color)
+{
+	if (!active_layer_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	const NodeViewScene scene = build_scene();
+	bool changed = false;
+	for (const String& id : item_ids) {
+		const NodeViewItem* item = scene.find_item(id);
+		if (!item || item->is_port_bar || item->color == color)
+			continue;
+		changed = true;
+		if (!item->is_group_box) {
+			updated.find_node(id)->color = color;
+			continue;
+		}
+		updated.set_group_pos(item->group_path, item->x, item->y);
+		for (LullabyGraphGroupPos& p : updated.group_positions)
+			if (p.path == item->group_path)
+				p.color = color;
+	}
+	return changed && commit_graph(updated, _("Set Node Color"));
+}
+
+int
+NodeViewModel::add_backdrop(const NodeViewBackdrop& backdrop)
+{
+	if (!active_layer_ || backdrop.width <= 0.0 || backdrop.height <= 0.0)
+		return -1;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphBackdrop b;
+	b.group = current_group_;
+	b.title = backdrop.title;
+	b.description = backdrop.description;
+	b.color = backdrop.color;
+	b.x = backdrop.x;
+	b.y = backdrop.y;
+	b.w = backdrop.width;
+	b.h = backdrop.height;
+	updated.backdrops.push_back(b);
+	return commit_graph(updated, _("Add Backdrop")) ? static_cast<int>(graph_.backdrops.size()) - 1 : -1;
+}
+
+bool
+NodeViewModel::edit_backdrop(int index, const NodeViewBackdrop& backdrop)
+{
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size())
+	 || backdrop.width <= 0.0 || backdrop.height <= 0.0)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphBackdrop& b = updated.backdrops[index];
+	b.title = backdrop.title;
+	b.description = backdrop.description;
+	b.color = backdrop.color;
+	b.x = backdrop.x;
+	b.y = backdrop.y;
+	b.w = backdrop.width;
+	b.h = backdrop.height;
+	return commit_graph(updated, _("Edit Backdrop"));
+}
+
+std::vector<String>
+NodeViewModel::items_on_backdrop(int index) const
+{
+	std::vector<String> ids;
+	if (index < 0 || index >= static_cast<int>(graph_.backdrops.size()))
+		return ids;
+	const LullabyGraphBackdrop& b = graph_.backdrops[index];
+	for (const NodeViewItem& item : build_scene().items)
+		if (!item.is_port_bar && item.x >= b.x && item.x <= b.x + b.w && item.y >= b.y && item.y <= b.y + b.h)
+			ids.push_back(item.id);
+	return ids;
+}
+
+bool
+NodeViewModel::move_backdrop(int index, const Vector& offset)
+{
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size()) || offset.mag() < 1e-4)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	const LullabyGraphBackdrop outer = graph_.backdrops[index];
+	for (LullabyGraphBackdrop& b : updated.backdrops)
+		if (b.group == outer.group && b.x >= outer.x && b.y >= outer.y
+		 && b.x + b.w <= outer.x + outer.w && b.y + b.h <= outer.y + outer.h) {
+			b.x += offset[0];
+			b.y += offset[1];
+		}
+	const NodeViewScene scene = build_scene();
+	std::map<String, Point> places;
+	for (const String& id : items_on_backdrop(index)) {
+		const NodeViewItem* item = scene.find_item(id);
+		if (item->is_group_box)
+			updated.set_group_pos(item->group_path, item->x, item->y);
+		places[id] = Point(item->x, item->y) + offset;
+	}
+	move_items(updated, places);
+	return commit_graph(updated, _("Move Backdrop"));
+}
+
+bool
+NodeViewModel::remove_backdrop(int index)
+{
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size()))
+		return false;
+	LullabyNodeGraph updated = graph_;
+	updated.backdrops.erase(updated.backdrops.begin() + index);
+	return commit_graph(updated, _("Delete Backdrop"));
+}
+
 bool
 NodeViewModel::disconnect_links(std::vector<LullabyGraphLink> links)
 {
@@ -2129,6 +2675,7 @@ NodeViewModel::disconnect_links(std::vector<LullabyGraphLink> links)
 	std::vector<String> moved;
 	bool changed = false;
 	for (const LullabyGraphLink& l : links) {
+		updated.store_crossed_ports(l);
 		if (!updated.remove_link(l.from, l.from_port, l.to, l.to_port, l.kind))
 			continue;
 		changed = true;
@@ -2172,6 +2719,12 @@ NodeViewModel::rewire_node(const String& node_id, const Point& position, const L
 	const String type = n->type;
 	const bool image = type == "cutter" || type == "effect" || type == "apply_peg" || type == "art_layer";
 	std::vector<String> moved;
+	std::vector<LullabyGraphLink> same_wire;
+	if (link)
+		for (const NodeViewWire& w : build_scene().wires)
+			for (const LullabyGraphLink& l : w.links)
+				if (l.from == link->from && l.to == link->to && l.to_port == link->to_port && l.kind == link->kind)
+					same_wire = w.links;
 	if (image || uses_layer(*n)) {
 		// The matte and the Peg of an Apply-Peg stay with the node.
 		bypass_image(updated, node_id);
@@ -2202,6 +2755,17 @@ NodeViewModel::rewire_node(const String& node_id, const Point& position, const L
 			return false;
 		target->from = node_id;
 		target->from_port = 0;
+		target->bends.clear();
+		// The other links of the same port go through the node too.
+		for (const LullabyGraphLink& l : same_wire)
+			for (LullabyGraphLink& other : updated.links)
+				if ((l.to != link->to || l.to_port != link->to_port)
+				 && other.from == l.from && other.to == l.to && other.kind == l.kind) {
+					other.from = node_id;
+					other.bends.clear();
+					if (other.kind == "transform")
+						moved.push_back(other.to);
+				}
 		if (!updated.add_link({ link->from, link->from_port, node_id, type == "composite" ? -1 : 0, link->kind }))
 			return false;
 		if (link->kind == "transform")
@@ -2416,6 +2980,18 @@ NodeViewModel::copy_items(const std::vector<String>& item_ids, CopyMode mode)
 			updated.backdrops.push_back(copy);
 	}
 
+	for (const LullabyGraphPort& p : graph_.ports) {
+		bool in_box = false;
+		LullabyGraphPort copy = p;
+		copy.group = group_of(p.group, in_box);
+		for (LullabyGraphPort::Anchor& a : copy.anchors)
+			a.node += suffix;
+		if (chosen.count(p.from))
+			copy.from += suffix;
+		if (in_box)
+			updated.ports.push_back(copy);
+	}
+
 	// 3. Place the copies beside the originals.
 	std::map<String, Point> boxes;
 	for (const auto& entry : new_groups) {
@@ -2463,8 +3039,15 @@ NodeViewModel::copy_items(const std::vector<String>& item_ids, CopyMode mode)
 	std::map<String, std::vector<String> > flipped; // parent -> copies that hang from it
 	for (const LullabyGraphLink& l : graph_.links) {
 		const bool from = chosen.count(l.from), to = chosen.count(l.to);
-		if (from && to)
+		if (from && to) {
 			updated.links.push_back({ l.from + suffix, l.from_port, l.to + suffix, l.to_port, l.kind });
+			for (const auto& b : l.bends) {
+				bool in_box = false;
+				const String path = group_of(b.first, in_box);
+				if (in_box)
+					updated.links.back().bends[path] = b.second;
+			}
+		}
 		else if (to && (l.kind == "transform" || l.to_port == 1) && graph_.find_node(l.to)->type != "composite")
 			updated.links.push_back({ l.from, l.from_port, l.to + suffix, l.to_port, l.kind });
 	}
@@ -2713,10 +3296,54 @@ NodeViewModel::group_selection(const std::vector<String>& node_ids, const String
 	const String full_path = current_group_.empty() ? clean_name : (current_group_ + "/" + clean_name);
 
 	LullabyNodeGraph updated = graph_;
-	if (!updated.group_nodes(node_ids, full_path))
+	std::vector<String> ids;
+	Point center;
+	int boxes = 0;
+	const NodeViewScene scene = build_scene();
+	for (const String& id : node_ids) {
+		if (id.compare(0, 8, "__grp__:") != 0) {
+			ids.push_back(id);
+			continue;
+		}
+		const String path = id.substr(8);
+		if (!updated.move_group(path, full_path + "/" + group_leaf_name(path)))
+			return false;
+		if (const NodeViewItem* item = scene.find_item(id)) {
+			// The box keeps its place, even when it never had one.
+			updated.set_group_pos(full_path + "/" + group_leaf_name(path), item->x, item->y);
+			center += Point(item->x, item->y);
+			++boxes;
+		}
+	}
+	if (!updated.group_nodes(ids, full_path) && boxes == 0)
 		return false;
-
+	if (boxes > 0 && !updated.find_group_pos(full_path))
+		updated.set_group_pos(full_path, center[0]/boxes, center[1]/boxes);
+	for (LullabyGraphLink& l : updated.links) {
+		const auto bends = l.bends.find(current_group_);
+		const LullabyGraphNode* from = updated.find_node(l.from);
+		const LullabyGraphNode* to = updated.find_node(l.to);
+		if (bends == l.bends.end() || !from || !to || !is_inside_group(from->group, full_path) || !is_inside_group(to->group, full_path))
+			continue;
+		l.bends[full_path] = bends->second;
+		l.bends.erase(current_group_);
+	}
 	return commit_graph(updated, _("Group Nodes"));
+}
+
+bool
+NodeViewModel::rename_group(const String& group_path, const String& new_name)
+{
+	if (!active_layer_ || group_path.empty() || new_name.empty() || new_name.find('/') != String::npos)
+		return false;
+	const size_t slash = group_path.rfind('/');
+	const String new_path = (slash == String::npos ? String() : group_path.substr(0, slash + 1)) + new_name;
+	LullabyNodeGraph updated = graph_;
+	if (!updated.move_group(group_path, new_path) || !commit_graph(updated, _("Rename Group")))
+		return false;
+	if (!current_group_.empty() && is_inside_group(current_group_, group_path))
+		current_group_ = new_path + current_group_.substr(group_path.size());
+	return true;
 }
 
 bool
@@ -2743,6 +3370,8 @@ NodeViewModel::auto_layout_current_group()
 
 	LullabyNodeGraph updated = graph_;
 	updated.auto_layout(current_group_, false);
+	for (LullabyGraphLink& l : updated.links)
+		l.bends.erase(current_group_);
 	return commit_graph(updated, _("Auto Layout Node View"));
 }
 

@@ -844,6 +844,130 @@ static void test_stage_selection()
 	CHECK(!hit(Point(1.8, 0.0)) && hit(Point(1.2, 0.0)) == layer_of(hand), "only the part that shows");
 }
 
+static void test_groups_and_ports()
+{
+	Canvas::Handle canvas = Canvas::create();
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer("Rig");
+	const String root = model.add_node("peg", "Master", 0.0, -300.0);
+	const String other = model.add_node("peg", "Other", 300.0, -300.0);
+	const String peg = model.add_node("peg", "ArmPeg", 0.0, -200.0);
+	const String arm = model.add_node("drawing", "Arm", 0.0, -100.0, "", "", peg);
+	const String hand = model.add_node("drawing", "Hand", 120.0, -100.0, "", "", peg);
+	model.connect_ports(root, 0, peg, 0, "transform");
+	const String comp = model.add_composite({ arm, hand });
+	const LullabyGraphNode* first = model.graph().find_node(comp);
+	CHECK(first != nullptr, "composite of the arm");
+	const std::vector<LullabyGraphLink> outs = model.graph().outgoing_links(comp, "image");
+	CHECK(outs.size() == 1, "the arm goes to the main Composite");
+	if (!first || outs.size() != 1)
+		return;
+	const String main_comp = outs.front().to;
+
+	auto ports = [&](const String& path) { return model.graph().ports_of_group(path); };
+	auto fed_by = [&](const String& from, const String& to) {
+		for (const LullabyGraphLink& l : model.graph().links)
+			if (l.from == from && l.to == to)
+				return true;
+		return false;
+	};
+	auto wire_between = [&](const String& a, const String& b) {
+		for (const NodeViewWire& w : model.build_scene().wires)
+			if (w.src_item_id == a && w.dst_item_id == b)
+				return w;
+		return NodeViewWire();
+	};
+
+	// A new group has a port for each thing that crosses its border.
+	CHECK(model.group_selection({ peg, arm, hand, comp }, "Arm-G"), "grouped");
+	const String box = "__grp__:Arm-G";
+	CHECK(ports("Arm-G").size() == 2 && !ports("Arm-G")[0].is_output && ports("Arm-G")[0].kind == "transform"
+	   && ports("Arm-G")[1].is_output && ports("Arm-G")[1].has_anchor(comp), "one input and one output");
+	CHECK(model.graph().ports.empty(), "nothing is stored before it is needed");
+	CHECK(model.rename_port("Arm-G", 0, "Shoulder") && ports("Arm-G")[0].name == "Shoulder", "named a port");
+
+	// Wires of the closed box
+	CHECK(model.disconnect_wires({ wire_between(root, box) }) && !fed_by(root, peg), "disconnected");
+	CHECK(ports("Arm-G").size() == 2 && ports("Arm-G")[0].name == "Shoulder", "the port stays");
+	CHECK(model.connect_items(other, 0, box, 0, "transform") && fed_by(other, peg), "connected to the port");
+	CHECK(model.connect_items(root, 0, box, 0, "transform") && fed_by(root, peg) && !fed_by(other, peg), "a port takes one wire");
+	CHECK(!model.connect_items(root, 0, box, 1, "transform"), "an output is not an input");
+	CHECK(instance->undo() && instance->undo(), "undo");
+	model.reload();
+	CHECK(!fed_by(root, peg) && !fed_by(other, peg) && ports("Arm-G").size() == 2, "undo keeps the port");
+	CHECK(instance->redo() && instance->redo() && model.reload() && fed_by(root, peg), "redo");
+
+	// An effect put in the wire outside, or inside, keeps the port.
+	CHECK(model.rename_port("Arm-G", 1, "Image"), "named the output");
+	const String blur = model.add_node_on_link("effect", "Blur", 0.0, 50.0, "blur", wire_between(box, main_comp).orig_link);
+	CHECK(fed_by(comp, blur) && fed_by(blur, main_comp) && ports("Arm-G").size() == 2, "effect outside");
+	model.enter_group("Arm-G");
+	const String glow = model.add_node_on_link("effect", "Glow", 0.0, 0.0, "glow", wire_between(comp, "__multi_out__").orig_link);
+	CHECK(fed_by(comp, glow) && fed_by(glow, blur), "effect inside");
+	CHECK(ports("Arm-G").size() == 2 && ports("Arm-G")[1].name == "Image" && ports("Arm-G")[1].has_anchor(glow), "the output follows the effect");
+	CHECK(model.remove_nodes({ glow }) && ports("Arm-G").size() == 2 && ports("Arm-G")[1].has_anchor(comp)
+	   && ports("Arm-G")[1].name == "Image", "and goes back");
+
+	// Ports made inside, with the bars
+	CHECK(model.connect_items(hand, 0, "__multi_out__", -1, "image") && ports("Arm-G").size() == 3, "new output from inside");
+	CHECK(wire_between(hand, "__multi_out__").kind == "image", "seen before it is used");
+	CHECK(model.disconnect_wires({ wire_between(hand, "__multi_out__") }) && ports("Arm-G").size() == 2, "removed from inside");
+	model.exit_group();
+
+	// Ports made outside: the choices are the nodes that can take the wire.
+	const std::vector< std::vector<String> > choices = model.port_choices("Arm-G", false, "image");
+	CHECK(choices.size() == 1 && choices.front() == std::vector<String>(1, comp), "the Composite takes images");
+	const String extra = model.add_node("drawing", "Glove", 400.0, 0.0);
+	CHECK(model.connect_items(extra, 0, box, -1, "image", choices.front()) && fed_by(extra, comp), "new input of a closed group");
+	const std::vector<LullabyGraphPort> three = ports("Arm-G");
+	CHECK(three.size() == 3 && three[1].name == "Image" && !three[2].is_output, "the new port is the last");
+	CHECK(model.disconnect_wires({ wire_between(extra, box) }) && !fed_by(extra, comp) && ports("Arm-G").size() == 3, "free again");
+	CHECK(model.connect_items(extra, 0, box, 2, "image") && fed_by(extra, comp), "back in the Composite");
+	CHECK(model.move_port("Arm-G", 2, -1) == false, "no other image input to change places with");
+	CHECK(model.remove_port("Arm-G", 2) && !fed_by(extra, comp) && ports("Arm-G").size() == 2, "removed the port");
+
+	// Groups in groups, names, copies
+	CHECK(model.group_selection({ box, root }, "Body-G"), "grouped a box");
+	CHECK(model.graph().find_node(peg)->group == "Body-G/Arm-G" && ports("Body-G/Arm-G").size() == 2
+	   && ports("Body-G/Arm-G")[0].name == "Shoulder", "the box keeps its ports");
+	CHECK(ports("Body-G").size() == 1 && ports("Body-G")[0].has_anchor(comp), "the outer group has its own");
+	CHECK(!model.rename_group("Body-G", "A/B") && model.rename_group("Body-G", "Torso"), "renamed a group");
+	CHECK(model.graph().find_node(peg)->group == "Torso/Arm-G" && ports("Torso/Arm-G")[0].name == "Shoulder", "all paths change");
+	const std::vector<String> copies = model.copy_items({ "__grp__:Torso" }, NodeViewModel::COPY_DUPLICATE);
+	CHECK(copies.size() == 1 && ports(copies.front().substr(8) + "/Arm-G").size() == 2
+	   && ports(copies.front().substr(8) + "/Arm-G")[0].name == "Shoulder", "copies keep the names");
+	CHECK(model.ungroup("Torso") && ports("Arm-G").size() == 2 && ports("Arm-G")[1].name == "Image", "ungrouped");
+
+	// Colors, bend points and backdrops
+	CHECK(model.set_color({ box, root }, "#E596C4") && model.build_scene().find_item(box)->color == "#E596C4"
+	   && model.graph().find_node(root)->color == "#E596C4", "colors");
+	const Point at_root(model.graph().find_node(root)->x, model.graph().find_node(root)->y);
+	const Point at_box(model.build_scene().find_item(box)->x, model.build_scene().find_item(box)->y);
+	CHECK(model.set_bends(wire_between(root, box), { Point(10.0, -250.5), Point(20.0, -240.0) }), "bent a wire");
+	NodeViewBackdrop bd;
+	bd.title = "ARM";
+	bd.x = std::min(at_root[0], at_box[0]) - 50.0;
+	bd.y = std::min(at_root[1], at_box[1]) - 50.0;
+	bd.width = std::fabs(at_root[0] - at_box[0]) + 100.0;
+	bd.height = std::fabs(at_root[1] - at_box[1]) + 100.0;
+	const int index = model.add_backdrop(bd);
+	const std::vector<String> on = model.items_on_backdrop(index);
+	CHECK(index >= 0 && std::count(on.begin(), on.end(), box) && std::count(on.begin(), on.end(), root), "backdrop with nodes");
+	CHECK(model.move_backdrop(index, Vector(100.0, 5.0)), "moved");
+	CHECK((Point(model.graph().find_node(root)->x, model.graph().find_node(root)->y) - at_root - Vector(100.0, 5.0)).mag() < 1e-3
+	   && std::fabs(model.build_scene().find_item(box)->x - at_box[0] - 100.0) < 1e-3, "nodes and boxes move with it");
+	const std::vector<Point> bends = wire_between(root, box).bends;
+	CHECK(bends.size() == 2 && (bends[0] - Point(110.0, -245.5)).mag() < 1e-3, "bend points move with it");
+
+	// All of it is saved, and nothing is written for a graph that does not use it.
+	LullabyNodeGraph read;
+	CHECK(LullabyNodeGraph::parse_xml(model.graph().to_xml(), read) && read.to_xml() == model.graph().to_xml(), "saved and read");
+	CHECK(read.ports.size() == model.graph().ports.size() && read.ports_of_group("Arm-G")[0].name == "Shoulder", "ports are saved");
+	CHECK(model.remove_backdrop(index) && model.graph().find_node(root), "deleted the backdrop only");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -857,6 +981,7 @@ int main(int /*argc*/, const char* argv[])
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
 	test_stage_selection();
+	test_groups_and_ports();
 	test_quick_joint();
 	test_node_properties();
 	test_copy_nodes();

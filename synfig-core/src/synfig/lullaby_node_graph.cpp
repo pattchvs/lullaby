@@ -120,6 +120,7 @@ LullabyNodeGraph::clear()
 	links.clear();
 	group_positions.clear();
 	backdrops.clear();
+	ports.clear();
 }
 
 const LullabyGraphNode*
@@ -501,6 +502,25 @@ LullabyNodeGraph::ungroup_nodes(const String& group_path)
 		}
 	}
 	if (changed) {
+		ports.erase(
+			std::remove_if(ports.begin(), ports.end(),
+				[&](const LullabyGraphPort& p) { return p.group == group_path; }),
+			ports.end());
+		for (auto& p : ports)
+			if (is_inside(p.group, group_path))
+				p.group = (parent_prefix.empty() ? String() : parent_prefix + "/") + p.group.substr(prefix_slash.size());
+		for (auto& l : links) {
+			std::map<String, String> bends;
+			for (const auto& b : l.bends)
+				if (!is_inside(b.first, group_path))
+					bends.insert(b);
+				else if (b.first != group_path)
+					bends[(parent_prefix.empty() ? String() : parent_prefix + "/") + b.first.substr(prefix_slash.size())] = b.second;
+				else if (find_node(l.from) && find_node(l.to)
+				      && is_inside(find_node(l.from)->group, parent_prefix) && is_inside(find_node(l.to)->group, parent_prefix))
+					bends.insert(std::make_pair(parent_prefix, b.second));
+			l.bends.swap(bends);
+		}
 		// Drop the ungrouped box position and remap nested group positions & backdrops up one level.
 		group_positions.erase(
 			std::remove_if(group_positions.begin(), group_positions.end(),
@@ -524,6 +544,299 @@ LullabyNodeGraph::ungroup_nodes(const String& group_path)
 		}
 	}
 	return changed;
+}
+
+bool
+LullabyNodeGraph::is_inside(const String& group, const String& path)
+{
+	return path.empty() || group == path
+	    || (group.size() > path.size() && group[path.size()] == '/' && group.compare(0, path.size(), path) == 0);
+}
+
+bool
+LullabyNodeGraph::move_group(const String& old_path, const String& new_path)
+{
+	if (old_path.empty() || new_path.empty() || is_inside(new_path, old_path))
+		return false;
+	bool found = false;
+	for (const auto& n : nodes) {
+		if (is_inside(n.group, new_path))
+			return false;
+		found = found || is_inside(n.group, old_path);
+	}
+	if (!found)
+		return false;
+
+	// Nothing is left of an old group with the new name.
+	group_positions.erase(
+		std::remove_if(group_positions.begin(), group_positions.end(),
+			[&](const LullabyGraphGroupPos& p) { return is_inside(p.path, new_path); }),
+		group_positions.end());
+	auto move = [&](String& path) {
+		if (is_inside(path, old_path))
+			path = new_path + path.substr(old_path.size());
+	};
+	for (auto& n : nodes)
+		move(n.group);
+	for (auto& p : group_positions)
+		move(p.path);
+	for (auto& b : backdrops)
+		move(b.group);
+	for (auto& p : ports)
+		move(p.group);
+	for (auto& l : links) {
+		std::map<String, String> bends;
+		for (const auto& b : l.bends) {
+			String path = b.first;
+			move(path);
+			bends[path] = b.second;
+		}
+		l.bends.swap(bends);
+	}
+	return true;
+}
+
+bool
+LullabyGraphPort::has_anchor(const String& node) const
+{
+	for (const Anchor& a : anchors)
+		if (a.node == node)
+			return true;
+	return false;
+}
+
+std::vector<LullabyGraphPort>
+LullabyNodeGraph::ports_of_group(const String& path) const
+{
+	std::vector<LullabyGraphPort> result;
+	if (path.empty())
+		return result;
+
+	std::unordered_map<String, const LullabyGraphNode*> inside;
+	for (const auto& n : nodes)
+		if (is_inside(n.group, path))
+			inside[n.id] = &n;
+
+	for (const auto& p : ports) {
+		if (p.group != path)
+			continue;
+		LullabyGraphPort port = p;
+		port.links.clear();
+		port.is_stored = true;
+		port.anchors.erase(
+			std::remove_if(port.anchors.begin(), port.anchors.end(),
+				[&](const LullabyGraphPort::Anchor& a) { return !inside.count(a.node); }),
+			port.anchors.end());
+		if (!port.anchors.empty())
+			result.push_back(port);
+	}
+
+	// Wires of stored ports. The ones of a Composite are known by the other end, or else take a free port.
+	std::vector<size_t> left;
+	for (size_t i = 0; i < links.size(); ++i) {
+		const LullabyGraphLink& l = links[i];
+		const bool is_output = inside.count(l.from);
+		if (is_output == bool(inside.count(l.to)) || !(is_output ? find_node(l.to) : find_node(l.from)))
+			continue;
+		LullabyGraphPort* found = nullptr;
+		for (auto& p : result) {
+			if (found || p.is_output != is_output || p.kind != l.kind)
+				continue;
+			if (is_output) {
+				if (p.has_anchor(l.from))
+					found = &p;
+			} else if (inside[l.to]->type != "composite" || p.from == l.from) {
+				for (const auto& a : p.anchors)
+					if (a.node == l.to && (inside[l.to]->type == "composite" || a.port == l.to_port))
+						found = &p;
+			}
+		}
+		if (found)
+			found->links.push_back(i);
+		else
+			left.push_back(i);
+	}
+	const size_t stored = result.size();
+	for (size_t i : left) {
+		const LullabyGraphLink& l = links[i];
+		const bool is_output = inside.count(l.from);
+		const String& node = is_output ? l.from : l.to;
+		LullabyGraphPort* found = nullptr;
+		for (size_t k = 0; k < result.size() && !found; ++k) {
+			LullabyGraphPort& p = result[k];
+			if (p.is_output != is_output || p.kind != l.kind)
+				continue;
+			if (k < stored ? !is_output && p.links.empty() && p.has_anchor(node) && inside[node]->type == "composite"
+			               : (is_output ? p.has_anchor(node) : p.from == l.from))
+				found = &p;
+		}
+		if (!found) {
+			LullabyGraphPort port;
+			port.group = path;
+			port.is_output = is_output;
+			port.kind = l.kind;
+			result.push_back(port);
+			found = &result.back();
+		}
+		if (!is_output)
+			found->from = l.from;
+		if (!found->is_stored && (!is_output || found->anchors.empty()))
+			found->anchors.push_back({ node, is_output ? 0 : l.to_port });
+		found->links.push_back(i);
+	}
+	std::stable_sort(result.begin() + stored, result.end(),
+		[&](const LullabyGraphPort& a, const LullabyGraphPort& b) {
+			return inside[a.anchors.front().node]->x < inside[b.anchors.front().node]->x;
+		});
+	std::stable_sort(result.begin(), result.end(),
+		[](const LullabyGraphPort& a, const LullabyGraphPort& b) { return a.kind == "transform" && b.kind != "transform"; });
+	return result;
+}
+
+std::vector<LullabyGraphPort*>
+LullabyNodeGraph::store_ports(const String& path)
+{
+	const std::vector<LullabyGraphPort> all = ports_of_group(path);
+	ports.erase(
+		std::remove_if(ports.begin(), ports.end(), [&](const LullabyGraphPort& p) { return p.group == path; }),
+		ports.end());
+	const size_t first = ports.size();
+	ports.insert(ports.end(), all.begin(), all.end());
+	std::vector<LullabyGraphPort*> result;
+	for (size_t i = first; i < ports.size(); ++i)
+		result.push_back(&ports[i]);
+	return result;
+}
+
+int
+LullabyNodeGraph::add_port(const String& path, bool is_output, const String& kind, const std::vector<LullabyGraphPort::Anchor>& anchors)
+{
+	LullabyGraphPort port;
+	port.group = path;
+	port.is_output = is_output;
+	port.kind = kind;
+	std::set<String> inner;
+	for (const auto& a : anchors) {
+		const LullabyGraphNode* n = find_node(a.node);
+		if (!n || path.empty() || !is_inside(n->group, path))
+			continue;
+		port.anchors.push_back(a);
+		for (String group = n->group; group != path; group = group.substr(0, group.rfind('/')))
+			inner.insert(group);
+	}
+	if (port.anchors.empty() || (is_output && port.anchors.size() > 1))
+		return -1;
+
+	auto find_port = [&](const std::vector<LullabyGraphPort>& list, const LullabyGraphPort& p) {
+		for (size_t i = 0; i < list.size(); ++i) {
+			if (list[i].is_output != is_output || list[i].kind != kind)
+				continue;
+			// Only Composites can be fed by more than one port.
+			for (const auto& a : p.anchors)
+				for (const auto& b : list[i].anchors)
+					if (a.node == b.node && (is_output || (a.port == b.port && find_node(a.node)->type != "composite")))
+						return int(i);
+		}
+		return -1;
+	};
+	for (const String& group : inner) {
+		LullabyGraphPort p = port;
+		p.group = group;
+		p.anchors.clear();
+		for (const auto& a : port.anchors)
+			if (is_inside(find_node(a.node)->group, group))
+				p.anchors.push_back(a);
+		if (find_port(ports_of_group(group), p) >= 0)
+			continue;
+		store_ports(group);
+		ports.push_back(p);
+	}
+
+	const int found = find_port(ports_of_group(path), port);
+	if (found >= 0)
+		return found;
+	store_ports(path);
+	ports.push_back(port);
+	// Transforms go before the images.
+	int index = -1;
+	for (const auto& p : ports)
+		if (p.group == path && (p.kind == "transform" || kind != "transform"))
+			++index;
+	return index;
+}
+
+void
+LullabyNodeGraph::store_crossed_ports(const LullabyGraphLink& link)
+{
+	const LullabyGraphNode* from = find_node(link.from);
+	const LullabyGraphNode* to = find_node(link.to);
+	if (!from || !to)
+		return;
+	const String ends[] = { from->group, to->group };
+	for (int i = 0; i < 2; ++i)
+		for (String path = ends[i]; !path.empty() && !is_inside(ends[1 - i], path); ) {
+			store_ports(path);
+			const size_t slash = path.rfind('/');
+			path = slash == String::npos ? String() : path.substr(0, slash);
+		}
+}
+
+void
+LullabyNodeGraph::update_ports(const LullabyNodeGraph& old)
+{
+	std::set<String> groups;
+	for (const auto& p : ports)
+		groups.insert(p.group);
+	for (const String& path : groups) {
+		const std::vector<LullabyGraphPort> before = old.ports_of_group(path);
+		auto has_port = [&](const std::vector<LullabyGraphPort>& list, const String& node, const String& kind) {
+			for (const auto& p : list)
+				if (p.group == path && p.is_output && p.kind == kind && p.has_anchor(node))
+					return true;
+			return false;
+		};
+		for (auto& p : ports) {
+			if (p.group != path || !p.is_output || p.anchors.empty())
+				continue;
+			String& anchor = p.anchors.front().node;
+			String next;
+			bool linked = false;
+			for (const auto& b : before) {
+				if (!b.is_output || b.kind != p.kind || !b.has_anchor(anchor))
+					continue;
+				for (size_t i : b.links)
+					for (const auto& l : links) {
+						const LullabyGraphLink& was = old.links[i];
+						const LullabyGraphNode* n = find_node(l.from);
+						if (l.to != was.to || l.kind != was.kind || !n)
+							continue;
+						if (l.from == anchor)
+							linked = true;
+						else if (l.to_port == was.to_port && is_inside(n->group, path))
+							next = l.from;
+					}
+			}
+			if (!linked && !next.empty() && !has_port(before, next, p.kind) && !has_port(ports, next, p.kind))
+				anchor = next;
+		}
+
+		// Remember the other end, and drop the ports of removed nodes.
+		const std::vector<LullabyGraphPort> now = ports_of_group(path);
+		ports.erase(
+			std::remove_if(ports.begin(), ports.end(), [&](const LullabyGraphPort& p) { return p.group == path; }),
+			ports.end());
+		for (LullabyGraphPort p : now) {
+			if (!p.is_stored)
+				continue;
+			if (!p.is_output)
+				p.from = p.links.empty() ? String() : links[p.links.front()].from;
+			for (size_t i : p.links)
+				for (auto& a : p.anchors)
+					if (!p.is_output && a.node == links[i].to && links[i].from == p.from && find_node(a.node)->type == "composite")
+						a.port = links[i].to_port;
+			ports.push_back(p);
+		}
+	}
 }
 
 void
@@ -670,6 +983,8 @@ LullabyNodeGraph::to_xml() const
 		}
 		if (n.opacity < Real(0.999999))
 			out << " opacity=\"" << format_real(n.opacity) << "\"";
+		if (!n.color.empty())
+			out << " color=\"" << xml_escape(n.color) << "\"";
 		out << " x=\"" << format_real(n.x) << "\" y=\"" << format_real(n.y) << "\"";
 		if (n.params.empty()) {
 			out << "/>\n";
@@ -688,7 +1003,15 @@ LullabyNodeGraph::to_xml() const
 		    << " from_port=\"" << l.from_port << "\""
 		    << " to=\"" << xml_escape(l.to) << "\""
 		    << " to_port=\"" << l.to_port << "\""
-		    << " kind=\"" << xml_escape(l.kind) << "\"/>\n";
+		    << " kind=\"" << xml_escape(l.kind) << "\"";
+		if (l.bends.empty()) {
+			out << "/>\n";
+			continue;
+		}
+		out << ">\n";
+		for (const auto& b : l.bends)
+			out << "    <bends group=\"" << xml_escape(b.first) << "\" points=\"" << xml_escape(b.second) << "\"/>\n";
+		out << "  </link>\n";
 	}
 
 	for (const auto& gp : group_positions) {
@@ -696,7 +1019,24 @@ LullabyNodeGraph::to_xml() const
 			continue;
 		out << "  <group_pos path=\"" << xml_escape(gp.path) << "\""
 		    << " x=\"" << format_real(gp.x) << "\""
-		    << " y=\"" << format_real(gp.y) << "\"/>\n";
+		    << " y=\"" << format_real(gp.y) << "\"";
+		if (!gp.color.empty())
+			out << " color=\"" << xml_escape(gp.color) << "\"";
+		out << "/>\n";
+	}
+
+	for (const auto& p : ports) {
+		out << "  <group_port group=\"" << xml_escape(p.group) << "\""
+		    << " side=\"" << (p.is_output ? "out" : "in") << "\""
+		    << " kind=\"" << xml_escape(p.kind) << "\"";
+		if (!p.name.empty())
+			out << " name=\"" << xml_escape(p.name) << "\"";
+		if (!p.from.empty())
+			out << " from=\"" << xml_escape(p.from) << "\"";
+		out << ">\n";
+		for (const auto& a : p.anchors)
+			out << "    <anchor node=\"" << xml_escape(a.node) << "\" port=\"" << a.port << "\"/>\n";
+		out << "  </group_port>\n";
 	}
 
 	for (const auto& bd : backdrops) {
@@ -770,6 +1110,7 @@ LullabyNodeGraph::parse_xml(const String& xml_text, LullabyNodeGraph& out_graph,
 				n.x = get_real_attr(el, "x", 0.0);
 				n.y = get_real_attr(el, "y", 0.0);
 				n.opacity = get_real_attr(el, "opacity", 1.0);
+				n.color = get_attr(el, "color");
 
 				for (const auto* pnode : el->get_children()) {
 					const auto* pel = dynamic_cast<const xmlpp::Element*>(pnode);
@@ -789,6 +1130,11 @@ LullabyNodeGraph::parse_xml(const String& xml_text, LullabyNodeGraph& out_graph,
 				l.from_port = get_int_attr(el, "from_port", 0);
 				l.to_port = get_int_attr(el, "to_port", 0);
 				l.kind = get_attr(el, "kind", "image");
+				for (const auto* bnode : el->get_children()) {
+					const auto* bel = dynamic_cast<const xmlpp::Element*>(bnode);
+					if (bel && bel->get_name() == "bends")
+						l.bends[get_attr(bel, "group")] = get_attr(bel, "points");
+				}
 				out_graph.links.push_back(l);
 			} else if (tag == "group_pos") {
 				const String path = get_attr(el, "path");
@@ -797,7 +1143,24 @@ LullabyNodeGraph::parse_xml(const String& xml_text, LullabyNodeGraph& out_graph,
 						path,
 						get_real_attr(el, "x", 0.0),
 						get_real_attr(el, "y", 0.0) );
+					for (auto& gp : out_graph.group_positions)
+						if (gp.path == path)
+							gp.color = get_attr(el, "color");
 				}
+			} else if (tag == "group_port") {
+				LullabyGraphPort p;
+				p.group = get_attr(el, "group");
+				p.is_output = get_attr(el, "side") == "out";
+				p.kind = get_attr(el, "kind", "image");
+				p.name = get_attr(el, "name");
+				p.from = get_attr(el, "from");
+				for (const auto* anode : el->get_children()) {
+					const auto* ael = dynamic_cast<const xmlpp::Element*>(anode);
+					if (ael && ael->get_name() == "anchor")
+						p.anchors.push_back({ get_attr(ael, "node"), get_int_attr(ael, "port", 0) });
+				}
+				if (!p.group.empty() && !p.anchors.empty())
+					out_graph.ports.push_back(p);
 			} else if (tag == "backdrop") {
 				LullabyGraphBackdrop bd;
 				bd.group = get_attr(el, "group");
