@@ -5437,3 +5437,126 @@ msgstr "Esticar ao Longo da Curva"
 
 msgid "Stretch artwork across the full deformed curve length when enabled, or preserve rest arc length when disabled"
 msgstr "Estica a arte por todo o comprimento da curva deformada quando ativado, ou preserva o comprimento de arco em repouso quando desativado"
+
+msgid "Particles (Lullaby)"
+msgstr "Partículas (Lullaby)"
+
+msgid "Emission Rate"
+msgstr "Taxa de Emissão"
+
+msgid "Particles emitted per second"
+msgstr "Partículas emitidas por segundo"
+
+msgid "Lifetime"
+msgstr "Tempo de Vida"
+
+msgid "Base lifetime of each particle in seconds"
+msgstr "Tempo de vida base de cada partícula em segundos"
+
+msgid "Lifetime Variation"
+msgstr "Variação do Tempo de Vida"
+
+msgid "Random fractional variation in particle lifetime (0..0.95)"
+msgstr "Variação aleatória fracionária no tempo de vida das partículas (0..0,95)"
+
+msgid "Random Seed"
+msgstr "Semente Aleatória"
+
+msgid "Deterministic seed for reproducible particle simulation"
+msgstr "Semente determinística para simulação de partículas reproduzível"
+
+msgid "Emitter Origin"
+msgstr "Origem do Emissor"
+
+msgid "Center position of the particle emitter"
+msgstr "Posição central do emissor de partículas"
+
+msgid "Emitter Size"
+msgstr "Tamanho do Emissor"
+
+msgid "Width and height of the rectangular emission region"
+msgstr "Largura e altura da região retangular de emissão"
+
+msgid "Initial Velocity"
+msgstr "Velocidade Inicial"
+
+msgid "Base particle velocity in units per second"
+msgstr "Velocidade base das partículas em unidades por segundo"
+
+msgid "Velocity Spread"
+msgstr "Dispersão de Velocidade"
+
+msgid "Random velocity variation around initial velocity"
+msgstr "Variação aleatória em torno da velocidade inicial"
+
+msgid "Constant gravitational acceleration"
+msgstr "Aceleração gravitacional constante"
+
+msgid "Wind"
+msgstr "Vento"
+
+msgid "Constant wind acceleration"
+msgstr "Aceleração constante do vento"
+
+msgid "Particle Scale"
+msgstr "Escala da Partícula"
+
+msgid "Base scale multiplier for each particle sprite"
+msgstr "Multiplicador de escala base para cada sprite de partícula"
+
+msgid "Scale Variation"
+msgstr "Variação de Escala"
+
+msgid "Random fractional scale variation (0..0.95)"
+msgstr "Variação aleatória fracionária de escala (0..0,95)"
+
+msgid "Rotation Speed"
+msgstr "Velocidade de Rotação"
+
+msgid "Angular rotation speed per second"
+msgstr "Velocidade angular de rotação por segundo"
+
+msgid "Rotation Variation"
+msgstr "Variação de Rotação"
+
+msgid "Random initial rotation angle spread"
+msgstr "Dispersão aleatória do ângulo inicial de rotação"
+
+msgid "Orient to Velocity"
+msgstr "Orientar pela Velocidade"
+
+msgid "Align particle rotation along its instantaneous velocity vector"
+msgstr "Alinha a rotação da partícula ao seu vetor de velocidade instantânea"
+
+msgid "Fade In"
+msgstr "Entrada Suave"
+
+msgid "Fade-in duration after particle birth in seconds"
+msgstr "Duração da entrada suave após o nascimento da partícula em segundos"
+
+msgid "Fade-out duration before particle death in seconds"
+msgstr "Duração da saída suave antes do desaparecimento da partícula em segundos"
+
+msgid "Prewarm"
+msgstr "Pré-aquecer"
+
+msgid "Emit particles before time zero so the stream is active on frame 0"
+msgstr "Emite partículas antes do tempo zero para que o fluxo já esteja ativo no quadro 0"
+
+msgid "Max Particles"
+msgstr "Máximo de Partículas"
+
+msgid "Maximum simultaneous live particles"
+msgstr "Número máximo de partículas simultâneas ativas"
+
+msgid "Default Color"
+msgstr "Cor Padrão"
+
+msgid "Fallback particle color when no child artwork layers are present"
+msgstr "Cor padrão das partículas quando não há camadas de arte filhas"
+
+msgid "Default Radius"
+msgstr "Raio Padrão"
+
+msgid "Fallback particle disc radius when no child artwork layers are present"
+msgstr "Raio padrão do disco da partícula quando não há camadas de arte filhas"

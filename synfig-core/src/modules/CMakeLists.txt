@@ -36,6 +36,7 @@ set(MODS_ENABLED
     mod_lullaby_deform
     mod_lullaby_ik
     mod_lullaby_nodes
+    mod_lullaby_particles
     mod_lullaby_raster
     mod_noise
     mod_openexr
