@@ -79,6 +79,9 @@
 
 #include <synfig/layers/layer_switch.h>
 #include <synfig/rendering/renderer.h>
+#ifdef WITH_WGPU
+#include <synfig/rendering/wgpu/rendererwgpu.h>
+#endif
 #include <synfig/valuenodes/valuenode_animated.h>
 
 #include <synfigapp/canvasinterface.h>
@@ -1113,11 +1116,27 @@ CanvasView::create_top_toolbar()
 		render_combobox->append("software-draft", _("Draft"));
 		if (synfig::rendering::Renderer::get_renderers().count("gl") != 0)
 			render_combobox->append("gl", _("GL"));
+#ifdef WITH_WGPU
+		if (synfig::rendering::Renderer::get_renderers().count("gpu-preview") != 0)
+			render_combobox->append("gpu-preview", _("GPU Preview"));
+		if (synfig::rendering::Renderer::get_renderers().count("gpu") != 0)
+			render_combobox->append("gpu", _("GPU"));
+#endif
 		render_combobox->append("software-preview", _("Preview"));
 		render_combobox->append("software", _("Final"));
 		render_combobox->signal_changed().connect(sigc::mem_fun(*this, &CanvasView::toggle_render_combobox));
 		render_combobox->set_tooltip_text(_("Select rendering mode"));
-		render_combobox->set_active(1);
+		String initial_renderer = App::workarea_renderer;
+		if (initial_renderer.empty()) {
+#ifdef WITH_WGPU
+			if (synfig::rendering::RendererWGPU::is_hardware_available())
+				initial_renderer = "gpu-preview";
+			else
+#endif
+				initial_renderer = "software-preview";
+		}
+		if (!render_combobox->set_active_id(initial_renderer))
+			render_combobox->set_active_id("software-preview");
 		render_combobox->show();
 		auto container = Gtk::manage(new class Gtk::ToolItem());
 		container->add(*render_combobox);

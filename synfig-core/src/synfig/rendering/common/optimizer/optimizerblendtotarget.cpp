@@ -87,6 +87,7 @@ OptimizerBlendToTarget::run(const RunParams& params) const
 		{
 			TaskInterfaceBlendToTarget *interface = blend->sub_task_b().type_pointer<TaskInterfaceBlendToTarget>();
 			if ( interface
+			  && blend->sub_task_b()->get_target_token() == blend->get_target_token()
 			  && interface->is_blend_method_supported(blend->blend_method)
 			  && (!interface->target_subtask())
 			  && ( !interface->blend

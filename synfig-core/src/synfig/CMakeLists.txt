@@ -111,6 +111,14 @@ target_sources(libsynfig
 ## Sub-dirs
 ##
 
+if (WITH_WGPU)
+	find_package(WGPUNative)
+	if (NOT WGPUNative_FOUND)
+		message(WARNING "WITH_WGPU is ON, but wgpu-native could not be found; building without WebGPU backend.")
+		set(WITH_WGPU OFF)
+	endif()
+endif()
+
 ## include sub-dirs
 include(color/CMakeLists.txt)
 include(layers/CMakeLists.txt)
@@ -135,6 +143,16 @@ target_link_libraries(libsynfig PUBLIC
 if (MLT_FOUND)
 	target_link_libraries(libsynfig PUBLIC PkgConfig::MLT)
 endif ()
+
+if (WITH_WGPU AND WGPUNative_FOUND)
+	target_compile_definitions(libsynfig PUBLIC WITH_WGPU=1)
+	target_link_libraries(libsynfig PUBLIC WGPUNative::wgpu_native)
+	if (WIN32)
+		install(FILES "${WGPU_NATIVE_RUNTIME_LIB}" DESTINATION bin)
+	else()
+		install(FILES "${WGPU_NATIVE_RUNTIME_LIB}" DESTINATION lib)
+	endif()
+endif()
 
 ## Install headers
 ## TODO: find a better way to do that, maybe?

@@ -59,6 +59,9 @@
 #include "opengl/renderergl.h"
 #include "opengl/task/taskgl.h"
 #endif
+#ifdef WITH_WGPU
+#include "wgpu/rendererwgpu.h"
+#endif
 
 #endif
 
@@ -101,6 +104,9 @@ Renderer::initialize_renderers()
 #ifdef WITH_OPENGL
 	RendererGL::initialize();
 #endif
+#ifdef WITH_WGPU
+	RendererWGPU::initialize();
+#endif
 
 	// register renderers
 	register_renderer("software", new RendererSW());
@@ -114,11 +120,18 @@ Renderer::initialize_renderers()
 #ifdef WITH_OPENGL
 	register_renderer("gl", new RendererGL());
 #endif
+#ifdef WITH_WGPU
+	register_renderer("gpu", new RendererWGPU());
+	register_renderer("gpu-preview", new RendererPreviewWGPU());
+#endif
 }
 
 void
 Renderer::deinitialize_renderers()
 {
+#ifdef WITH_WGPU
+	RendererWGPU::deinitialize();
+#endif
 #ifdef WITH_OPENGL
 	RendererGL::deinitialize();
 #endif
@@ -1036,6 +1049,13 @@ const Renderer::Handle&
 Renderer::get_renderer(const String &name)
 {
 	static const char default_engine[] = "software";
+#ifdef WITH_WGPU
+	if ((name == "gpu" || name == "gpu-preview") && !RendererWGPU::is_available()) {
+		const String fallback = (name == "gpu-preview") ? "software-preview" : "software";
+		if (get_renderers().count(fallback) > 0)
+			return get_renderers().find(fallback)->second;
+	}
+#endif
 	return get_renderers().count(name) > 0           ? get_renderers().find(name)->second
 		 : get_renderers().count(default_engine) > 0 ? get_renderers().find(default_engine)->second
 		 : blank;
