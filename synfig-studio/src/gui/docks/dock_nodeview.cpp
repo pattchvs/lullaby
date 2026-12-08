@@ -1881,19 +1881,20 @@ private:
 		const bool zoom_mod = (ev->state & (GDK_CONTROL_MASK | GDK_META_MASK | GDK_MOD2_MASK)) != 0;
 
 #ifdef __APPLE__
-		// On macOS trackpads, GTK3 Quartz delivers 2-finger swipe as GDK_SCROLL_SMOOTH.
-		// Two-finger swipe pans freely in 2D; pinch (macos_pinch) or Cmd/Ctrl+scroll zooms around pointer.
+		// On macOS trackpads, GTK3 Quartz delivers 2-finger swipe as GDK_SCROLL_SMOOTH
+		// with delta_x/delta_y already in Cocoa scrollingDelta points (~1:1 screen pixels).
+		// Two-finger swipe pans 1:1 in 2D; pinch (macos_pinch) or Cmd/Ctrl+scroll zooms around pointer.
 		if (ev->direction == GDK_SCROLL_SMOOTH) {
 			if (std::fabs(ev->delta_x) < 1e-6 && std::fabs(ev->delta_y) < 1e-6)
 				return true;
 			if (zoom_mod) {
-				const double dy = std::max(-4.0, std::min(4.0, ev->delta_y));
+				const double dy = std::max(-24.0, std::min(24.0, ev->delta_y));
 				if (std::fabs(dy) >= 1e-6)
-					zoom_at_screen(zoom_ * std::pow(1.12, -dy), ev->x, ev->y);
+					zoom_at_screen(zoom_ * std::pow(1.015, -dy), ev->x, ev->y);
 			} else {
-				const double kTrackpadPanPx = 24.0;
-				pan_x_ -= (ev->delta_x * kTrackpadPanPx) / zoom_;
-				pan_y_ -= (ev->delta_y * kTrackpadPanPx) / zoom_;
+				const double kMacTrackpadPanScale = 1.0;
+				pan_x_ -= (ev->delta_x * kMacTrackpadPanScale) / zoom_;
+				pan_y_ -= (ev->delta_y * kMacTrackpadPanScale) / zoom_;
 				area_.queue_draw();
 			}
 			return true;
@@ -1908,7 +1909,7 @@ private:
 			GdkDevice* src_dev = gdk_event_get_source_device(reinterpret_cast<const GdkEvent*>(ev));
 			const bool is_touchpad = src_dev && gdk_device_get_source(src_dev) == GDK_SOURCE_TOUCHPAD;
 			if (is_touchpad && !zoom_mod) {
-				const double kTrackpadPanPx = 24.0;
+				const double kTrackpadPanPx = 16.0;
 				pan_x_ -= (ev->delta_x * kTrackpadPanPx) / zoom_;
 				pan_y_ -= (ev->delta_y * kTrackpadPanPx) / zoom_;
 				area_.queue_draw();
