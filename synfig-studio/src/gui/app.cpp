@@ -87,6 +87,7 @@
 #include <gui/dialogs/vectorizersettings.h>
 
 #include <gui/docks/dialog_tooloptions.h>
+#include <gui/docks/dockbook.h>
 #include <gui/docks/dockmanager.h>
 #include <gui/docks/dock_canvases.h>
 #include <gui/docks/dock_children.h>
@@ -1826,6 +1827,20 @@ void App::init(const synfig::String& rootpath)
 			MainWindow::set_workspace_default();
 		if (!load_settings("workspace.layout"))
 			MainWindow::set_workspace_default();
+		// One-time migration: place Node View right next to Sets ("groups") in the bottom-right dockbook.
+		if (_preferences.get_value("node_view_docked_with_sets", "0") != "1"
+		 && dock_node_view && dock_layer_groups) {
+			if (DockBook* groups_book = dynamic_cast<DockBook*>(dock_layer_groups->get_parent())) {
+				DockBook* cur_book = dynamic_cast<DockBook*>(dock_node_view->get_parent());
+				if (cur_book != groups_book) {
+					if (cur_book)
+						cur_book->remove(*dock_node_view);
+					const int groups_pos = groups_book->page_num(*dock_layer_groups);
+					groups_book->add(*dock_node_view, groups_pos >= 0 ? groups_pos + 1 : -1);
+				}
+			}
+			_preferences.set_value("node_view_docked_with_sets", "1");
+		}
 		load_recent_files();
 
 		// Init Tools must be done after load_accel_map() : accelerators keys
