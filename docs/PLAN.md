@@ -76,7 +76,9 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T5.3 | Criar deformador de curva na tela | C++ (GTK) | T3.3, T5.1 | 1 |
 | T5.4 | Juntas rápidas com Auto-Patch | C++ (GTK) | T5.1, T5.2 | 13 |
 | T5.5 | Salvar e reusar rigs de nós | Plugin | T1.9, T5.3 | 23 |
-| **Portão 5** | Um personagem com braço, rabo, boca e piscada montado do zero só pela interface |  |  |  |
+| T5.6 | Peças que seguem a ponta do deformador | C++ | T5.3 | 1 |
+| T5.7 | Balde de tinta que preenche áreas fechadas por linhas | C++ (GTK) | T5.2 | 10 |
+| **Portão 5** | Um personagem com braço, mão, rabo, boca e piscada montado do zero só pela interface |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
 
@@ -450,7 +452,23 @@ A importação do Harmony mostra que o motor aguenta um rig completo. Esta fase 
 
 **Aceite:** o rig inserido renderiza igual ao original, com Pegs, deformadores e paleta.
 
-**Portão 5:** um personagem com braço que dobra, rabo, troca de boca e piscada, montado do zero só pela interface.
+### T5.6 · Peças que seguem a ponta do deformador (guia 1)
+
+**Objetivo:** a mão acompanhar o braço que dobra, sem entortar, como no Kinematic Output do Harmony.
+
+**Faz:** um Peg abaixo de um deformador recebe o movimento e o giro da ponta da curva; as alças seguem na tela; um comando cria o desenho já preso na ponta.
+
+**Aceite:** dobrar o braço leva a mão junto, a mão gira no pulso, e as cenas importadas do Harmony renderizam igual.
+
+### T5.7 · Balde de tinta (guia 10)
+
+**Objetivo:** pintar uma área cercada por linhas com um clique.
+
+**Faz:** acha a área fechada em volta do clique nas linhas do desenho, tolera frestas até um tamanho ajustável e cria uma forma vetorial na Color Art, um pouco por baixo da linha.
+
+**Aceite:** um rosto desenhado com vários traços, com pequenas frestas, é pintado com um clique, sem borda branca e com Ctrl+Z.
+
+**Portão 5:** um personagem com braço que dobra e leva a mão, rabo, troca de boca e piscada, montado do zero só pela interface.
 
 ## Modelos e limites do plano Pro
 

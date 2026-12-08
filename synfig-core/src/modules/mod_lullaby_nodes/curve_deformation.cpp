@@ -160,6 +160,27 @@ CurveDeformation::map(const Vector& p) const
 	return to.point(t) + t_to*(offset*t_from) + normal_of(t_to)*(offset*normal_of(t_from));
 }
 
+bool
+CurveDeformation::find_tip(const std::vector<BLinePoint>& points, Vector& tip, Vector& direction)
+{
+	const std::vector<Segment> segments = make_segments(points);
+	if (segments.empty())
+		return false;
+	tip = segments.back().p[3];
+	direction = segments.back().tangent(1.0);
+	return true;
+}
+
+void
+CurveDeformation::carry(Vector& p, Vector& direction) const
+{
+	const Vector moved = map(p);
+	const Vector along = map(p + direction*(length*1e-3)) - moved;
+	p = moved;
+	if (along.mag() > 1e-12)
+		direction = along/along.mag();
+}
+
 Vector
 CurveDeformation::map_direction(const Vector& p, const Vector& direction) const
 {

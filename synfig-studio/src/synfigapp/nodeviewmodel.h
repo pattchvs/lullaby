@@ -208,9 +208,16 @@ public:
 	//! They must be linked to the same Composite. Returns the Auto-Patch ID, or an empty string.
 	synfig::String add_quick_joint(const std::vector<synfig::String>& node_ids);
 
-	//! Deformers of each drawing of a Node Graph layer, the closest to the drawing first.
+	//! Add a drawing with its Peg at the end of a deformer, such as a hand at the wrist. It follows without bending.
+	//! Returns the ID of the drawing, or an empty string.
+	synfig::String attach_drawing(const synfig::String& deformer_id);
+
+	//! Deformers above each "drawing" (they bend it) or each "peg" (it follows the end of the curve)
+	//! of a Node Graph layer, the closest first.
 	typedef std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > DeformerMap;
-	static DeformerMap find_deformers(const synfig::Layer::Handle& graph_layer);
+	static DeformerMap find_deformers(const synfig::Layer::Handle& graph_layer, const synfig::String& type = "drawing");
+	//! Rigid move of the end of a deformer, from the rest to the pose.
+	static synfig::Matrix get_tip_matrix(const synfig::Layer::Handle& deformer);
 
 	//! The Node Graph layer that holds `layer`, or null.
 	static synfig::Layer::Handle find_graph_layer_of(const synfig::Layer::Handle& layer);

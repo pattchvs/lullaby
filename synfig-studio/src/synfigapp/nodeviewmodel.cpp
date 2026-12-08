@@ -1419,17 +1419,6 @@ bool same_curve(const std::vector<BLinePoint>& a, const std::vector<BLinePoint>&
 	return true;
 }
 
-//! From the canvas of `layer` to the scene.
-Matrix scene_matrix(const Layer::Handle& layer)
-{
-	Matrix matrix;
-	for (Layer::Handle parent(layer->get_parent_paste_canvas_layer()); parent;
-	     parent = Layer::Handle(parent->get_parent_paste_canvas_layer()))
-		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(parent))
-			matrix = pc->get_summary_transformation().get_matrix()*matrix;
-	return matrix;
-}
-
 //! Read from the value node: the layer itself only learns new values when the time is set.
 std::vector<BLinePoint> read_curve(const Layer::Handle& layer, const String& param)
 {
@@ -1446,6 +1435,39 @@ bool is_animated(const Layer::Handle& layer, const String& param)
 	return it != layer->dynamic_param_list().end() && !it->second->get_times().empty();
 }
 
+//! From the canvas of `layer` to the scene.
+Matrix scene_matrix(const Layer::Handle& layer)
+{
+	const NodeViewModel::DeformerMap followers =
+		NodeViewModel::find_deformers(NodeViewModel::find_graph_layer_of(layer), "peg");
+	Matrix matrix;
+	for (Layer::Handle parent(layer->get_parent_paste_canvas_layer()); parent;
+	     parent = Layer::Handle(parent->get_parent_paste_canvas_layer())) {
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(parent))
+			matrix = pc->get_summary_transformation().get_matrix()*matrix;
+		NodeViewModel::DeformerMap::const_iterator it = followers.find(parent);
+		if (it != followers.end() && !it->second.empty())
+			matrix = NodeViewModel::get_tip_matrix(it->second.front())*matrix;
+	}
+	return matrix;
+}
+
+//! End of a curve and the direction in which it leaves.
+bool find_tip(const std::vector<BLinePoint>& curve, Point& tip, Vector& direction)
+{
+	if (curve.size() < 2)
+		return false;
+	const BLinePoint& a = curve[curve.size() - 2];
+	const BLinePoint& b = curve.back();
+	tip = b.get_vertex();
+	direction = b.get_tangent1();
+	if (direction.mag() < 1e-8)
+		direction = tip - a.get_vertex() - a.get_tangent2()/3.0;
+	if (direction.mag() < 1e-8)
+		direction = tip - a.get_vertex();
+	return direction.mag() >= 1e-8;
+}
+
 } // namespace
 
 Layer::Handle
@@ -1458,7 +1480,7 @@ NodeViewModel::find_graph_layer_of(const Layer::Handle& layer)
 }
 
 NodeViewModel::DeformerMap
-NodeViewModel::find_deformers(const Layer::Handle& graph_layer)
+NodeViewModel::find_deformers(const Layer::Handle& graph_layer, const String& type)
 {
 	DeformerMap result;
 	LullabyNodeGraph graph;
@@ -1466,7 +1488,7 @@ NodeViewModel::find_deformers(const Layer::Handle& graph_layer)
 		return result;
 	const LayerIndex index = index_layers_of(graph_layer);
 	for (const LullabyGraphNode& n : graph.nodes) {
-		Layer::Handle drawing = n.type == "drawing" ? find_node_layer(index, n) : Layer::Handle();
+		Layer::Handle drawing = n.type == type ? find_node_layer(index, n) : Layer::Handle();
 		if (!drawing)
 			continue;
 		std::vector<Layer::Handle>& deformers = result[drawing];
@@ -1576,6 +1598,45 @@ NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>
 		return String();
 	}
 	return node.id;
+}
+
+Matrix
+NodeViewModel::get_tip_matrix(const Layer::Handle& deformer)
+{
+	Point from, to;
+	Vector from_direction, to_direction;
+	if (!deformer || !deformer->active()
+	 || !find_tip(read_curve(deformer, "rest_bline"), from, from_direction)
+	 || !find_tip(read_curve(deformer, "deform_bline"), to, to_direction))
+		return Matrix();
+	return Matrix().set_translate(to)
+	     * Matrix().set_rotate(to_direction.angle() - from_direction.angle())
+	     * Matrix().set_translate(-from);
+}
+
+String
+NodeViewModel::attach_drawing(const String& deformer_id)
+{
+	const LullabyGraphNode* deformer = graph_.find_node(deformer_id);
+	Layer::Handle deformer_layer = deformer && deformer->type == "deformer" ? find_layer_for_node(deformer_id) : Layer::Handle();
+	Point tip;
+	Vector direction;
+	if (!canvas_interface_ || !deformer_layer || !find_tip(read_curve(deformer_layer, "rest_bline"), tip, direction))
+		return String();
+	const Real x = deformer->x + 130.0, y = deformer->y;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Attach Drawing"));
+	const String peg_id = add_node("peg", "Attached-P", x, y);
+	Transformation place;
+	place.offset = tip; // turns around the joint
+	if (peg_id.empty()
+	 || !connect_ports(deformer_id, 0, peg_id, 0, "transform")
+	 || !canvas_interface_->change_value(ValueDesc(find_layer_for_node(peg_id), "transformation"), ValueBase(place))) {
+		group.cancel();
+		reload();
+		return String();
+	}
+	return add_node("drawing", "Attached", x, y, String(), String(), peg_id);
 }
 
 String

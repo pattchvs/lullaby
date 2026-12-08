@@ -311,6 +311,62 @@ static void test_create_deformer()
 	CHECK(parent_of(arm_id) == peg_id && !model.graph().find_node(id) && arm->get_canvas()->size() == 1, "undo removes node and layer");
 }
 
+//! T5.6: a hand at the end of a deformer follows the wrist without bending.
+static void test_attached_drawing_follows_the_tip()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-3.0, 3.0));
+	canvas->rend_desc().set_br(Point(3.0, -3.0));
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	Layer::Handle graph_layer = model.create_node_graph_layer("Rig");
+	const String arm = model.add_node("drawing", "Arm", 0.0, 0.0);
+	const String bend = model.add_deformer(model.find_layer_for_node(arm), { Point(-2.0, 0.0), Point(-1.0, 0.0), Point(0.0, 0.0) });
+	canvas->set_time(Time(1.0));
+	const size_t nodes = model.graph().nodes.size();
+	CHECK(model.attach_drawing(arm).empty(), "only deformers hold drawings");
+	const String hand = model.attach_drawing(bend);
+	CHECK(!hand.empty() && instance->undo(), "attached a drawing and undid it");
+	model.reload();
+	CHECK(model.graph().nodes.size() == nodes && instance->redo(), "one undo removes the Peg and the drawing");
+	model.reload();
+	canvas->set_time(Time(2.0));
+
+	// A hand from x = 0 to 1, in the space of its Peg, which starts at the wrist.
+	Layer::Handle hand_layer = model.find_layer_for_node(hand);
+	Layer::Handle box = ci->add_drawn_layer("rectangle", hand_layer->get_canvas(), hand_layer->get_depth());
+	box->set_param("point1", ValueBase(Point(0.0, -0.2)));
+	box->set_param("point2", ValueBase(Point(1.0, 0.2)));
+	box->set_param("color", ValueBase(Color(1, 0, 0, 1)));
+	const int W = 120, H = 120;
+	auto red_at = [&](const Point& p) {
+		return sample_world(render_canvas(canvas, W, H), W, H, canvas->rend_desc(), p).get_r() > 0.9f;
+	};
+	CHECK(red_at(Point(0.9, 0.0)) && !red_at(Point(0.9, 0.3)), "the hand starts at the wrist");
+
+	// Straight up from the elbow, so the hand points up from (-1, 1).
+	Layer::Handle deformer = model.find_layer_for_node(bend);
+	std::vector<BLinePoint> pose(2);
+	pose[0].set_vertex(Point(-1.0, 0.0));
+	pose[1].set_vertex(Point(-1.0, 1.0));
+	std::vector<BLinePoint> start(1);
+	start[0].set_vertex(Point(-2.0, 0.0));
+	pose.insert(pose.begin(), start.begin(), start.end());
+	deformer->disconnect_dynamic_param("deform_bline");
+	deformer->set_param("deform_bline", ValueBase(pose));
+	CHECK(red_at(Point(-1.0, 1.9)) && red_at(Point(-1.15, 1.5)) && !red_at(Point(0.9, 0.0)), "the hand follows and turns with the wrist");
+	CHECK(!red_at(Point(-1.3, 1.5)) && !red_at(Point(-1.0, 2.1)), "the hand keeps its shape");
+	const Point tip = NodeViewModel::get_tip_matrix(deformer).get_transformed(Point(1.0, 0.0));
+	CHECK((tip - Point(-1.0, 2.0)).mag() < 1e-6, "handles use the same move");
+
+	// A deformer clicked over the moved hand lands in its space.
+	const String fingers = model.add_deformer(hand_layer, { Point(-1.0, 1.0), Point(-1.0, 2.0) });
+	const std::vector<Point> points = NodeViewModel::get_rest_points(model.find_layer_for_node(fingers));
+	CHECK(points.size() == 2 && (points[1] - Point(-1.0, 2.0)).mag() < 1e-6, "rest points read back in scene space");
+	CHECK(red_at(Point(-1.0, 1.9)), "an unbent deformer changes nothing");
+}
+
 //! T5.4: the lines of two pieces disappear where they meet, in any pose.
 static void test_quick_joint()
 {
@@ -379,6 +435,7 @@ int main(int /*argc*/, const char* argv[])
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
 	test_quick_joint();
+	test_attached_drawing_follows_the_tip();
 
 	const int W = 96, H = 96;
 	Canvas::Handle canvas = Canvas::create();

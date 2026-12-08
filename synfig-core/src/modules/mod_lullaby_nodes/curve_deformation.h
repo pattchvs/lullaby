@@ -51,6 +51,11 @@ public:
 
 	Vector map(const Vector& p) const;
 
+	//! End of a curve and the unit direction in which it leaves.
+	static bool find_tip(const std::vector<BLinePoint>& points, Vector& tip, Vector& direction);
+	//! Carry a point and a unit direction along with the curve.
+	void carry(Vector& p, Vector& direction) const;
+
 	//! Deform `src`, after placing it with `matrix`.
 	rendering::Contour::Handle map(const rendering::Contour& src, const Matrix& matrix) const;
 
