@@ -8333,3 +8333,12 @@ msgstr "Ajustar grafo ao painel (F)"
 
 msgid "Re-run automatic layered DAG layout"
 msgstr "Reorganizar automaticamente o grafo em camadas"
+
+msgid "Create a textured outline layer"
+msgstr "Criar uma camada de contorno texturizado"
+
+msgid " Textured Outline"
+msgstr " Contorno Texturizado"
+
+msgid "Unable to create Textured Outline layer"
+msgstr "Não foi possível criar a camada de Contorno Texturizado"

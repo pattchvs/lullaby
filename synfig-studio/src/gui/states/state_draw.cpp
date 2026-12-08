@@ -140,6 +140,7 @@ class studio::StateDraw_Context : public sigc::trackable
 	Gtk::ToggleButton layer_region_togglebutton;
 	Gtk::ToggleButton layer_outline_togglebutton;
 	Gtk::ToggleButton layer_advanced_outline_togglebutton;
+	Gtk::ToggleButton layer_textured_outline_togglebutton;
 	Gtk::Box layer_types_box;
 
 	Gtk::Label blend_label;
@@ -259,6 +260,9 @@ public:
 	bool get_layer_advanced_outline_flag()const { return layer_advanced_outline_togglebutton.get_active(); }
 	void set_layer_advanced_outline_flag(bool x) { return layer_advanced_outline_togglebutton.set_active(x); }
 
+	bool get_layer_textured_outline_flag()const { return layer_textured_outline_togglebutton.get_active(); }
+	void set_layer_textured_outline_flag(bool x) { return layer_textured_outline_togglebutton.set_active(x); }
+
 	bool get_layer_link_origins_flag()const { return layer_link_origins_checkbutton.get_active(); }
 	void set_layer_link_origins_flag(bool x) { return layer_link_origins_checkbutton.set_active(x); }
 
@@ -298,6 +302,7 @@ public:
   bool layer_region_flag;
   bool layer_outline_flag;
   bool layer_advanced_outline_flag;
+  bool layer_textured_outline_flag;
 
 	void load_settings();
 	void save_settings();
@@ -385,6 +390,8 @@ StateDraw_Context::load_settings()
 
 		set_layer_advanced_outline_flag(settings.get_value("draw.advanced_outline", true));
 
+		set_layer_textured_outline_flag(settings.get_value("draw.textured_outline", false));
+
 		set_layer_link_origins_flag(settings.get_value("draw.layer_link_origins", true));
 
 		set_auto_export_flag(settings.get_value("draw.auto_export", false));
@@ -409,6 +416,7 @@ StateDraw_Context::load_settings()
 		layer_region_flag = get_layer_region_flag();
 		layer_outline_flag = get_layer_outline_flag();
 		layer_advanced_outline_flag = get_layer_advanced_outline_flag();
+		layer_textured_outline_flag = get_layer_textured_outline_flag();
 	}
 	catch(...)
 	{
@@ -432,6 +440,7 @@ StateDraw_Context::save_settings()
 		settings.set_value("draw.region",get_layer_region_flag());
 		settings.set_value("draw.outline",get_layer_outline_flag());
 		settings.set_value("draw.advanced_outline",get_layer_advanced_outline_flag());
+		settings.set_value("draw.textured_outline",get_layer_textured_outline_flag());
 		settings.set_value("draw.layer_link_origins",get_layer_link_origins_flag());
 		settings.set_value("draw.auto_export",get_auto_export_flag());
 		settings.set_value("draw.min_pressure",get_min_pressure());
@@ -538,12 +547,15 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 		"layer_geometry_outline_icon", _("Create an outline layer"));
 	LAYER_CREATION(layer_advanced_outline_togglebutton,
 		"layer_geometry_advanced_outline_icon", _("Create an advanced outline layer"));
+	LAYER_CREATION(layer_textured_outline_togglebutton,
+		"tool_brush_icon", _("Create a textured outline layer"));
 
 	layer_region_togglebutton.get_style_context()->add_class("indentation");
 
 	layer_types_box.pack_start(layer_region_togglebutton, false, false, 0);
 	layer_types_box.pack_start(layer_outline_togglebutton, false, false, 0);
 	layer_types_box.pack_start(layer_advanced_outline_togglebutton, false, false, 0);
+	layer_types_box.pack_start(layer_textured_outline_togglebutton, false, false, 0);
 
 	blend_label.set_label(_("Blend Method:"));
 	blend_label.set_halign(Gtk::ALIGN_START);
@@ -1052,7 +1064,8 @@ StateDraw_Context::process_stroke(StrokeData stroke_data, WidthData width_data, 
 	ValueNode::Handle value_node_origin = nullptr;
 	int layers_to_create = get_layer_region_flag() +
 			get_layer_outline_flag() +
-			get_layer_advanced_outline_flag();
+			get_layer_advanced_outline_flag() +
+			get_layer_textured_outline_flag();
 	if (get_layer_link_origins_flag() && layers_to_create > 1)
 		value_node_origin = ValueNode_Const::create(Vector());
 
@@ -1318,7 +1331,7 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 
 	{
 		// Create the layer(s)
-		Layer::Handle layer, layer2, somelayer;
+		Layer::Handle layer, layer2, layer3, somelayer;
 		Canvas::Handle canvas(get_canvas_view()->get_canvas());
 		int depth(0);
 
@@ -1331,7 +1344,7 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 		}
 
 		// fill_last_stroke() will take care of clearing the selection if we're calling it
-		if((get_layer_outline_flag() || get_layer_advanced_outline_flag()) && get_layer_region_flag())
+		if((get_layer_outline_flag() || get_layer_advanced_outline_flag() || get_layer_textured_outline_flag()) && get_layer_region_flag())
 		{
 			if (fill_last_stroke_and_unselect_other_layers() == Smach::RESULT_ERROR)
 			{
@@ -1349,7 +1362,7 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
 		// if they're both defined, we'll add the region later
-		if(get_layer_outline_flag() || get_layer_advanced_outline_flag())
+		if(get_layer_outline_flag() || get_layer_advanced_outline_flag() || get_layer_textured_outline_flag())
 		{
 			if(get_layer_outline_flag())
 			{
@@ -1417,6 +1430,27 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 					get_canvas_interface()->signal_layer_param_changed()(layer2, (ValueBase(), "end_tip"));
 				}
 			}
+			if(get_layer_textured_outline_flag())
+			{
+				layer3=get_canvas_interface()->add_layer_to("lullaby_textured_outline",canvas,depth);
+				if (!layer3)
+				{
+					get_canvas_view()->get_selection_manager()->set_selected_layers(layer_list);
+					get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
+					group.cancel();
+					return Smach::RESULT_ERROR;
+				}
+				layer3->set_description(get_id()+_(" Textured Outline"));
+
+				layer3->set_param("blend_method",blend_param_value);
+				get_canvas_interface()->signal_layer_param_changed()(layer3,"blend_method");
+
+				layer3->set_param("amount",get_opacity());
+				get_canvas_interface()->signal_layer_param_changed()(layer3,"amount");
+
+				layer3->set_param("width",get_bline_width());
+				get_canvas_interface()->signal_layer_param_changed()(layer3,"width");
+			}
 		}
 		else if(get_layer_region_flag())
 		{
@@ -1453,6 +1487,7 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 		}
 		if(get_layer_outline_flag()) assert(layer);
 		if(get_layer_advanced_outline_flag()) assert(layer2);
+		if(get_layer_textured_outline_flag()) assert(layer3);
 		//layer->set_description(strprintf("Stroke %d",number));
 		//get_canvas_interface()->signal_layer_new_description()(layer,layer->get_description());
 
@@ -1462,6 +1497,8 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 				get_canvas_interface()->change_value(synfigapp::ValueDesc(layer,"origin"),shift_origin_vector);
 			if(layer2)
 				get_canvas_interface()->change_value(synfigapp::ValueDesc(layer2,"origin"),shift_origin_vector);
+			if(layer3)
+				get_canvas_interface()->change_value(synfigapp::ValueDesc(layer3,"origin"),shift_origin_vector);
 		}
 			// Regular Outline or Region
 		if(layer)
@@ -1546,6 +1583,39 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 				{
 					group.cancel();
 					get_canvas_view()->get_ui_interface()->error(_("Unable to create Advanced Outline layer"));
+					return Smach::RESULT_ERROR;
+				}
+			}
+		}
+		// Textured Outline (Lullaby T3.5)
+		if(layer3)
+		{
+			synfigapp::Action::Handle action_tex(synfigapp::Action::create("LayerParamConnect"));
+			assert(action_tex);
+			action_tex->set_param("canvas",get_canvas());
+			action_tex->set_param("canvas_interface",get_canvas_interface());
+			action_tex->set_param("layer",layer3);
+			if(!action_tex->set_param("param",String("bline")))
+				synfig::error("LayerParamConnect didn't like \"param\"");
+			if(!action_tex->set_param("value_node",ValueNode::Handle(value_node)))
+				synfig::error("LayerParamConnect didn't like \"value_node\"");
+
+			if(!get_canvas_interface()->get_instance()->perform_action(action_tex))
+			{
+				get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
+				group.cancel();
+				increment_id();
+				return Smach::RESULT_ERROR;
+			}
+			layer_list.push_back(layer3);
+
+			if (value_node_origin)
+			{
+				bool linked = link_layer_origin(layer3, value_node_origin);
+				if (!linked)
+				{
+					group.cancel();
+					get_canvas_view()->get_ui_interface()->error(_("Unable to create Textured Outline layer"));
 					return Smach::RESULT_ERROR;
 				}
 			}
@@ -2783,22 +2853,26 @@ StateDraw_Context::toggle_layer_creation()
   // don't allow none layer creation
   if (get_layer_region_flag() +
      get_layer_outline_flag() +
-     get_layer_advanced_outline_flag() == 0)
+     get_layer_advanced_outline_flag() +
+     get_layer_textured_outline_flag() == 0)
   {
     if(layer_region_flag) set_layer_region_flag(true);
     else if(layer_outline_flag) set_layer_outline_flag(true);
     else if(layer_advanced_outline_flag) set_layer_advanced_outline_flag(true);
+    else if(layer_textured_outline_flag) set_layer_textured_outline_flag(true);
   }
 
 	// update layer flags
 	layer_region_flag = get_layer_region_flag();
 	layer_outline_flag = get_layer_outline_flag();
 	layer_advanced_outline_flag = get_layer_advanced_outline_flag();
+	layer_textured_outline_flag = get_layer_textured_outline_flag();
 
 	// link origins
 	if (get_layer_region_flag() +
 		get_layer_outline_flag() +
-		get_layer_advanced_outline_flag() >= 2)
+		get_layer_advanced_outline_flag() +
+		get_layer_textured_outline_flag() >= 2)
 		{
 			link_origins_box.set_sensitive(true);
 		}
