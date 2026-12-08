@@ -139,6 +139,8 @@ private:
 	synfig::Canvas::Handle get_layers_canvas();
 	//! Create the layer of a new Peg or Drawing node. A Drawing starts with one exposure and its four art layers.
 	synfig::Layer::Handle create_node_layer(const synfig::String& type, const synfig::String& description);
+	//! Create the `lullaby_node_params` layer of an effect or a Cutter, with the values that the node has now.
+	synfig::Layer::Handle create_params_layer(const synfig::LullabyGraphNode& node);
 	bool move_layer(const synfig::Layer::Handle& layer, const synfig::Canvas::Handle& dest);
 	//! Put the layer of a node inside the layer of its Peg, so canvas handles follow the Peg.
 	void nest_node_layer(const synfig::LullabyNodeGraph& graph, const synfig::String& node_id);
@@ -285,6 +287,8 @@ public:
 	bool auto_layout_current_group();
 
 	// Studio selection sync & search helpers
+	//! Layer with the parameters of a node. Effects and Cutters of older scenes get one. Null for other nodes without a layer.
+	synfig::Layer::Handle open_properties(const synfig::String& node_id);
 	synfig::Layer::Handle find_layer_for_node(const synfig::String& node_id) const;
 	std::vector<synfig::String> available_child_layers() const;
 

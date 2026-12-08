@@ -47,6 +47,7 @@
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
+#include <gui/docks/dockmanager.h>
 #include <gui/localization.h>
 #include <gui/macos_pinch.h>
 #include <synfigapp/nodeviewmodel.h>
@@ -1196,6 +1197,20 @@ private:
 			refresh_scene();
 	}
 
+	//! Show the parameters of a node in the Parameters panel.
+	void action_properties(const String& node_id)
+	{
+		if (!model_.open_properties(node_id))
+			return;
+		refresh_scene();
+		sync_studio_layer_selection(node_id);
+		try {
+			App::dock_manager->find_dockable("params").present();
+		} catch (...) {
+			// The panel is not in this workspace.
+		}
+	}
+
 	void action_group_selected()
 	{
 		std::vector<String> ids;
@@ -1372,6 +1387,9 @@ private:
 				mi_joint->signal_activate().connect([this]() { action_quick_joint(); });
 				active_menu_->append(*mi_joint);
 			}
+
+			if (ntype == "effect" || ntype == "cutter" || ntype == "peg" || ntype == "drawing" || ntype == "deformer")
+				add_menu_item(_("Properties (Double-Click)"), [this, nid]() { action_properties(nid); });
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));
 			mi_rename->signal_activate().connect([this, nid]() { action_rename_node(nid); });
@@ -1995,6 +2013,10 @@ private:
 					selected_wire_idx_ = -1;
 					refresh_scene();
 					fit_view();
+					return true;
+				}
+				if (!it->is_group_box && !it->is_port_bar) {
+					action_properties(it->id);
 					return true;
 				}
 			}

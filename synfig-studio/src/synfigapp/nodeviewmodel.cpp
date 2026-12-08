@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <set>
 #include <sstream>
@@ -93,8 +94,18 @@ static bool uses_layer(const LullabyGraphNode& n)
 	return n.type == "peg" || n.type == "deformer" || n.type == "drawing";
 }
 
+//! Effects and Cutters can keep their parameters in a layer.
+static bool has_params(const LullabyGraphNode& n)
+{
+	return n.type == "effect" || n.type == "cutter";
+}
+
 static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
 {
+	if (has_params(n)) {
+		LayerIndex::const_iterator it = n.layer.empty() ? index.end() : index.find(n.layer);
+		return it != index.end() && it->second->get_name() == "lullaby_node_params" ? it->second : Layer::Handle();
+	}
 	if (!uses_layer(n))
 		return Layer::Handle();
 	LayerIndex::const_iterator it = index.find(n.layer.empty() ? n.id : n.layer);
@@ -764,7 +775,7 @@ NodeViewModel::flatten_node_graph_to_stack()
 		const std::vector<LullabyGraphLink> inc = graph_.incoming_links(graph_.nodes[i].id, "image");
 		for (int k = static_cast<int>(inc.size()) - 1; k >= 0; --k) {
 			const LullabyGraphNode* src_n = graph_.find_node(inc[static_cast<size_t>(k)].from);
-			if (!src_n || src_n->layer.empty())
+			if (!src_n || src_n->layer.empty() || has_params(*src_n))
 				continue;
 			auto lit = by_desc.find(src_n->layer);
 			if (lit != by_desc.end() && !seen.count(lit->second)) {
@@ -774,7 +785,7 @@ NodeViewModel::flatten_node_graph_to_stack()
 		}
 	}
 	for (Canvas::const_iterator it = sub_canvas->begin(); it != sub_canvas->end(); ++it) {
-		if (*it && !seen.count(*it)) {
+		if (*it && !seen.count(*it) && (*it)->get_name() != "lullaby_node_params") {
 			seen.insert(*it);
 			ordered.push_back(*it);
 		}
@@ -1225,6 +1236,90 @@ NodeViewModel::create_node_layer(const String& type, const String& description)
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
 
+Layer::Handle
+NodeViewModel::create_params_layer(const LullabyGraphNode& node)
+{
+	Canvas::Handle canvas = get_layers_canvas();
+	Layer::Handle layer = canvas ? canvas_interface_->layer_create("lullaby_node_params", canvas) : Layer::Handle();
+	if (!layer)
+		return Layer::Handle();
+
+	const String effect = node.type == "cutter" ? String("cutter") : node.effect_type;
+	const bool glow = effect == "glow", highlight = effect == "highlight", shade = effect == "tone" || highlight;
+	auto real = [&](const String& key, Real fallback) {
+		std::map<String, String>::const_iterator it = node.params.find(key);
+		return it == node.params.end() || it->second.empty() ? fallback : Real(std::atof(it->second.c_str()));
+	};
+	auto flag = [&](const String& key) {
+		std::map<String, String>::const_iterator it = node.params.find(key);
+		return it != node.params.end() && (it->second == "1" || it->second == "true" || it->second == "TRUE" || it->second == "yes");
+	};
+	// The same values that the Node Graph layer uses when a node does not set them.
+	const bool own_opacity = node.opacity < 0.999 || (!shade && effect != "drop_shadow" && effect != "shadow");
+	layer->set_description(node.layer);
+	layer->set_param("effect", ValueBase(effect));
+	layer->set_param("inverted", ValueBase(node.inverted));
+	layer->set_param("radius", ValueBase(real("radius", glow ? 0.25 : effect == "blur" || shade ? 0.05 : 0.18)));
+	layer->set_param("intensity", ValueBase(real("intensity", 0.8)));
+	layer->set_param("opacity", ValueBase(own_opacity && !node.params.count("opacity")
+		? node.opacity : real("opacity", effect == "tone" ? 0.45 : 0.55)));
+	layer->set_param("displacement", ValueBase(Vector(
+		real("offset_x", effect == "tone" ? -0.16 : highlight ? 0.16 : 0.15),
+		real("offset_y", effect == "tone" ? 0.16 : highlight ? -0.16 : -0.15) )));
+	layer->set_param("tolerance", ValueBase(real("tolerance", 0.08)));
+	layer->set_param("glow_only", ValueBase(flag("glow_only")));
+	layer->set_param("shadow_only", ValueBase(flag("shadow_only")));
+
+	// A hex color or the name of a palette color, which stays linked.
+	Color color = effect == "tone" ? Color(0.10f, 0.14f, 0.25f, 1.0f) : highlight ? Color(1.0f, 0.97f, 0.85f, 1.0f) : Color::black();
+	std::map<String, String>::const_iterator it = node.params.find("color");
+	String token = it == node.params.end() ? String() : it->second;
+	const String hex = !token.empty() && token[0] == '#' ? token.substr(1) : token;
+	ValueNode::Handle palette;
+	if ((hex.size() == 6 || hex.size() == 8) && hex.find_first_not_of("0123456789abcdefABCDEF") == String::npos) {
+		auto byte = [&](size_t i) { return std::strtoul(hex.substr(i, 2).c_str(), nullptr, 16)/255.0f; };
+		color = Color(byte(0), byte(2), byte(4), hex.size() == 8 ? byte(6) : 1.0f);
+	} else if (!token.empty() && token != "source") {
+		try {
+			palette = active_layer_->get_canvas()->get_root()->find_value_node(token, false);
+		} catch (...) {
+			// The name is not exported in this scene.
+		}
+		if (palette && palette->get_type() != type_color)
+			palette.reset();
+	}
+	layer->set_param("use_source_color", ValueBase(glow && (token.empty() || token == "source")));
+	layer->disconnect_dynamic_param("color");
+	layer->set_param("color", ValueBase(color));
+	if (palette)
+		layer->connect_dynamic_param("color", ValueNode::LooseHandle(palette));
+	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
+}
+
+Layer::Handle
+NodeViewModel::open_properties(const String& node_id)
+{
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	Layer::Handle layer = find_layer_for_node(node_id);
+	if (!n || layer || !has_params(*n))
+		return layer;
+
+	const LayerIndex index = index_layers_of(active_layer_);
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* node = updated.find_node(node_id);
+	node->layer = node->id;
+	for (int i = 1; index.count(node->layer); ++i)
+		node->layer = node->id + "_" + std::to_string(i);
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Node Properties"));
+	layer = create_params_layer(*node);
+	if (!layer || !commit_graph(updated, _("Node Properties"))) {
+		group.cancel();
+		reload();
+		return Layer::Handle();
+	}
+	return layer;
+}
+
 bool
 NodeViewModel::move_layer(const Layer::Handle& layer, const Canvas::Handle& dest)
 {
@@ -1326,7 +1421,8 @@ NodeViewModel::add_node(
 	if (selected && type == "peg" && selected->type == "drawing")
 		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
 	node.id = updated.make_unique_id(base_name);
-	if (creates_layer) {
+	const bool creates_params = type == "effect" && layer_desc.empty();
+	if (creates_layer || creates_params) {
 		// Nodes find their layer by name, so it has to be new in both places.
 		const LayerIndex index = index_layers_of(active_layer_);
 		for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
@@ -1368,7 +1464,7 @@ NodeViewModel::add_node(
 		node.opacity = 0.55;
 	}
 
-	if (creates_layer)
+	if (creates_layer || creates_params)
 		node.layer = node.id;
 
 	if (!updated.add_node(node))
@@ -1379,7 +1475,12 @@ NodeViewModel::add_node(
 
 	if (!creates_layer) {
 		find_free_place(updated, node.id);
-		return commit_graph(updated, _("Add Node")) ? node.id : String();
+		Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Node"));
+		if ((creates_params && !create_params_layer(node)) || !commit_graph(updated, _("Add Node"))) {
+			group.cancel();
+			return String();
+		}
+		return node.id;
 	}
 
 	LullabyGraphNode* added = updated.find_node(node.id);
@@ -2524,6 +2625,10 @@ NodeViewModel::toggle_cutter_inverted(const String& node_id)
 	LullabyGraphNode* n = updated.find_node(node_id);
 	if (!n || n->type != "cutter")
 		return false;
+	if (Layer::Handle layer = find_layer_for_node(node_id)) {
+		const ValueDesc desc(layer, "inverted");
+		return canvas_interface_->change_value(desc, ValueBase(!desc.get_value(canvas_interface_->get_time()).get(bool())));
+	}
 	n->inverted = !n->inverted;
 	return commit_graph(updated, _("Toggle Cutter Inverted"));
 }
@@ -2650,7 +2755,10 @@ std::vector<String>
 NodeViewModel::available_child_layers() const
 {
 	std::vector<String> out;
-	index_layers_of(active_layer_, &out);
+	const LayerIndex index = index_layers_of(active_layer_, &out);
+	out.erase(std::remove_if(out.begin(), out.end(), [&](const String& desc) {
+		return index.find(desc)->second->get_name() == "lullaby_node_params";
+	}), out.end());
 	return out;
 }
 

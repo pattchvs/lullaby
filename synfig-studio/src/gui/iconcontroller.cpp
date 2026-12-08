@@ -230,6 +230,7 @@ static const std::map<std::string, std::string> layer_icon_names = {
 	// Blur Layers
 	{"blur",          "layer_blur_blur_icon"},
 	{"motion_blur",   "layer_blur_motion_icon"},
+	{"lullaby_node_params", "layer_blur_blur_icon"},
 	{"radial_blur",   "layer_blur_radial_icon"},
 	// Distortion Layers
 	{"curve_warp",           "layer_distortion_curvewarp_icon"},

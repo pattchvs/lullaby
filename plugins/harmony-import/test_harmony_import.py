@@ -771,6 +771,72 @@ def test_xstage_reconstructs_full_t45_effect_network(tmp_path):
     assert ("Composite", "Display", "0", "image") in link_set
 
 
+def test_harmony_effects_keep_their_animation(tmp_path):
+    """T6.2: animated effects are imported as layers with the keyframes of Harmony."""
+    xstage = tmp_path / "fx.xstage"
+    xstage.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium">
+  <elements><element id="1" elementName="Hero" elementFolder="Hero"><drawings><dwg name="1"/></drawings></element></elements>
+  <options>
+    <metrics unitAspectRatioX="4" unitAspectRatioY="3" numberOfUnits="24"/>
+    <resolution name="HDTV" size="640,360"/>
+    <framerate val="24"/>
+  </options>
+  <scenes>
+    <scene name="Top" nbframes="25">
+      <columns>
+        <column type="0" name="D" elementId="1"><elementSeq exposures="1-25" val="1" id="1"/></column>
+        <column type="3" name="Rad"><points><pt constSeg="false" x="1" y="0"/><pt constSeg="false" x="13" y="8"/></points></column>
+        <column type="3" name="Fade"><points><pt constSeg="true" x="1" y="0"/><pt constSeg="false" x="25" y="75"/></points></column>
+        <column type="3" name="OffX"><points><pt constSeg="false" x="1" y="0"/><pt constSeg="false" x="13" y="1"/></points></column>
+      </columns>
+      <rootgroup name="Top">
+        <nodeslist>
+          <module type="READ" name="Hero"><attrs><drawing><element col="D"/></drawing></attrs></module>
+          <module type="BLUR" name="Soft"><attrs><radius val="0" col="Rad"/></attrs></module>
+          <module type="SHADOW" name="Cast"><attrs><offsetX val="0" col="OffX"/></attrs></module>
+          <module type="FADE" name="Out"><attrs><transparency val="0" col="Fade"/></attrs></module>
+          <module type="DISPLAY" name="Display"/>
+        </nodeslist>
+        <linkedlist>
+          <link out="Hero" in="Soft" inport="0"/>
+          <link out="Soft" in="Cast" inport="0"/>
+          <link out="Cast" in="Out" inport="0"/>
+          <link out="Out" in="Display" inport="0"/>
+        </linkedlist>
+      </rootgroup>
+    </scene>
+  </scenes>
+</project>
+""", encoding="utf-8")
+    scene, _ = harmony_import.import_harmony_scene(xstage)
+    scene.save(tmp_path / "fx.sif")
+    scene = Scene.open(tmp_path / "fx.sif")
+
+    fade = scene.find("Node Graph/Out")
+    assert fade.type == "lullaby_node_params"
+    assert fade.param("effect").get() == "transparency"
+    keys = fade.param("opacity").waypoints()
+    assert [(k.time, k.value) for k in keys] == [(0, pytest.approx(1.0)), (1, pytest.approx(0.25))]
+    assert keys[0].after == "constant"
+    radius = scene.find("Node Graph/Soft").param("radius").waypoints()
+    assert [k.time for k in radius] == [0, 0.5]
+    assert radius[0].value == 0 and radius[1].value > 0
+    offset = scene.find("Node Graph/Cast").param("displacement").node
+    assert len(offset.findall(".//waypoint")) == 2
+
+    if "LULLABY_RENDER" in os.environ:
+        scene.find("Node Graph/Hero/1").canvas.add_layer("circle", "Ball", {"radius": 1.0, "color": (1.0, 0.0, 0.0, 1.0)})
+        scene.save(tmp_path / "fx.sif")
+        pngs = []
+        for frame in (0, 12, 24):
+            png = tmp_path / f"fx_{frame}.png"
+            subprocess.run([os.environ["LULLABY_RENDER"], "-t", "png", "--time", f"{frame}f",
+                            str(tmp_path / "fx.sif"), "-o", str(png)], check=True, capture_output=True)
+            pngs.append(png.read_bytes())
+        assert len(set(pngs)) == 3
+
+
 def test_harmony_import_preserves_group_positions_and_backdrops(tmp_path):
     """Harmony <group pos> and <backdrops> are preserved in <lullaby_graph> XML for clean Node View layout."""
     import xml.etree.ElementTree as ET

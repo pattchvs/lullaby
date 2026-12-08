@@ -39,6 +39,7 @@
 #include <synfig/string.h>
 
 #include "layer_lullaby_node_graph.h"
+#include "layer_lullaby_node_params.h"
 
 #endif
 
@@ -55,5 +56,6 @@ MODULE_DESC_END
 MODULE_INVENTORY_BEGIN(libmod_lullaby_nodes)
 	BEGIN_LAYERS
 		LAYER(Layer_LullabyNodeGraph)
+		LAYER(Layer_LullabyNodeParams)
 	END_LAYERS
 MODULE_INVENTORY_END
