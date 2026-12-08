@@ -570,7 +570,7 @@ StateText_Context::make_text(const Point& _point)
 		if (!App::dialog_entry(_("Input text"), _("Text: "), text, _("Cancel"), _("Ok"))) return;
 	}
 
-	layer=get_canvas_interface()->add_layer_to("text",canvas,depth);
+	layer=get_canvas_interface()->add_drawn_layer("text",canvas,depth);
 	if (!layer)
 	{
 		get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));

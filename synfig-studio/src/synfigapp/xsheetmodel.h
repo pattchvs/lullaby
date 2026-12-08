@@ -116,6 +116,9 @@ public:
 	//! Set a single exposure key at (col_index, frame). Wrapped in one Undo step.
 	bool set_cell(int col_index, int frame, const synfig::String& raw_drawing);
 
+	//! Add an empty drawing to a Switch column and expose it from `frame` on. Returns its name.
+	synfig::String add_drawing(int col_index, int frame);
+
 	//! Clear an exposure key at (col_index, frame) so it reverts to holding the previous drawing.
 	bool clear_cell(int col_index, int frame);
 

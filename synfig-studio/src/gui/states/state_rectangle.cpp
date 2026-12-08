@@ -713,7 +713,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 
 	if (get_layer_rectangle_flag())
 	{
-		layer=get_canvas_interface()->add_layer_to("rectangle",canvas,depth);
+		layer=get_canvas_interface()->add_drawn_layer("rectangle",canvas,depth);
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -752,7 +752,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("curve_gradient",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("curve_gradient",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -824,7 +824,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("plant",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("plant",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -893,7 +893,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("region",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("region",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -972,7 +972,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
 
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("outline",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("outline",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
@@ -1049,7 +1049,7 @@ StateRectangle_Context::make_rectangle(const Point& _p1, const Point& _p2)
 	if (get_layer_advanced_outline_flag())
 	{
 		synfigapp::PushMode push_mode(get_canvas_interface(),synfigapp::MODE_NORMAL);
-		Layer::Handle layer(get_canvas_interface()->add_layer_to("advanced_outline",canvas,depth));
+		Layer::Handle layer(get_canvas_interface()->add_drawn_layer("advanced_outline",canvas,depth));
 		if (!layer)
 		{
 			get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));

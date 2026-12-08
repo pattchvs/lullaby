@@ -302,6 +302,9 @@ public:
 	//! Creates a new layer, of type \c id at the top of the layer stack
 	synfig::Layer::Handle add_layer_to(const synfig::String &id, const synfig::Canvas::Handle &canvas, int depth = 0);
 
+	//! Creates the layer of a drawing tool. Inside a drawing it goes to the chosen art layer (see ArtLayers).
+	synfig::Layer::Handle add_drawn_layer(const synfig::String &id, synfig::Canvas::Handle canvas, int depth = 0);
+
 	//! Stage 1/4 of add_layer_to. Create new layer and assign canvas
 	synfig::Layer::Handle layer_create(const synfig::String &id, const synfig::Canvas::Handle &canvas);
 	//! Stage 2/4 of add_layer_to. Apply default parameters (canvas should be assigned before)

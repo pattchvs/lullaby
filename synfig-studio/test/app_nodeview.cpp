@@ -29,11 +29,13 @@
 #include <synfig/rendering/surface.h>
 
 #include <synfigapp/action.h>
+#include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/value_desc.h>
+#include <synfigapp/xsheetmodel.h>
 
 using namespace synfig;
 using namespace synfigapp;
@@ -202,6 +204,60 @@ static void test_nodes_create_and_keep_their_layers()
 	CHECK(model.find_layer_for_node(hand) == hand_layer, "undo restores the drawings");
 }
 
+//! T5.2: tools draw inside the selected Drawing, in the chosen art layer.
+static void test_drawing_tools_use_art_layers()
+{
+	Canvas::Handle canvas = Canvas::create();
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	model.create_node_graph_layer("Rig");
+	Layer::Handle mouth = model.find_layer_for_node(model.add_node("drawing", "Mouth", 0.0, 0.0));
+	auto parent_name = [](const Layer::Handle& layer) {
+		Layer::Handle parent(layer->get_parent_paste_canvas_layer());
+		return parent ? parent->get_description() : String();
+	};
+	// What a tool does: draw beside the selected layer.
+	auto draw = [&](const String& type, const Layer::Handle& selected) {
+		return ci->add_drawn_layer(type, selected->get_canvas(), selected->get_depth());
+	};
+
+	ArtLayers::set_current(ArtLayers::AUTO);
+	Layer::Handle line = draw("outline", mouth);
+	CHECK(parent_name(line) == "LineArt", "Auto puts lines in Line Art");
+	Layer::Handle fill = draw("region", line);
+	CHECK(parent_name(fill) == "ColorArt", "Auto puts fills in Color Art");
+	ArtLayers::set_current(ArtLayers::OVERLAY);
+	CHECK(parent_name(draw("outline", fill)) == "Overlay", "chosen art layer wins");
+	ArtLayers::set_current(ArtLayers::AUTO);
+
+	// A missing art group comes back in its place, with the stroke, in one undo step.
+	Layer::Handle color_art(fill->get_parent_paste_canvas_layer());
+	Canvas::Handle exposure = color_art->get_canvas();
+	const int depth = color_art->get_depth();
+	exposure->erase(std::find(exposure->begin(), exposure->end(), color_art));
+	fill = draw("region", line);
+	CHECK(parent_name(fill) == "ColorArt" && Layer::Handle(fill->get_parent_paste_canvas_layer())->get_depth() == depth,
+	      "missing Color Art created behind Line Art");
+	CHECK(instance->undo() && exposure->size() == 3, "undo removes the stroke and the group");
+
+	// Plain scenes keep working as before, whatever the names.
+	Layer::Handle plain = ci->add_layer_to("group", canvas);
+	plain->set_description("Overlay");
+	Layer::Handle inside = ci->add_layer_to("circle", Layer_PasteCanvas::Handle::cast_dynamic(plain)->get_sub_canvas());
+	CHECK(parent_name(draw("region", inside)) == "Overlay", "no art layers outside a Node Graph");
+
+	// A second drawing for the same node, exposed from frame 12.
+	XsheetModel xsheet(ci);
+	xsheet.refresh();
+	CHECK(xsheet.column_count() == 1 && xsheet.add_drawing(0, 12) == "2", "added drawing 2");
+	CHECK(xsheet.cell_at(0, 11).drawing == "1" && xsheet.cell_at(0, 12).drawing == "2", "drawing 2 shows from frame 12");
+	canvas->set_time(xsheet.time_of_frame(12));
+	line = draw("outline", mouth);
+	Layer::Handle art(line->get_parent_paste_canvas_layer());
+	CHECK(art->get_description() == "LineArt" && parent_name(art) == "2", "tools draw in the exposed drawing");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -212,6 +268,7 @@ int main(int /*argc*/, const char* argv[])
 	synfigapp::Main main_app(root_path);
 
 	test_nodes_create_and_keep_their_layers();
+	test_drawing_tools_use_art_layers();
 
 	const int W = 96, H = 96;
 	Canvas::Handle canvas = Canvas::create();

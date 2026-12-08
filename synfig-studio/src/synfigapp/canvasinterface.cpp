@@ -71,6 +71,7 @@
 
 #include "action_system.h"
 #include "canvasinterface.h"
+#include "artlayers.h"
 #include "instance.h"
 #include "main.h"
 
@@ -462,6 +463,14 @@ CanvasInterface::add_layer_to(const synfig::String &id, const synfig::Canvas::Ha
 		layer_move_action(layer, depth);
 
 	return layer;
+}
+
+Layer::Handle
+CanvasInterface::add_drawn_layer(const synfig::String &id, synfig::Canvas::Handle canvas, int depth)
+{
+	synfigapp::Action::PassiveGrouper group(get_instance().get(),_("Add Layer To"));
+	ArtLayers::get_target(*this, id, canvas, depth);
+	return add_layer_to(id, canvas, depth);
 }
 
 bool

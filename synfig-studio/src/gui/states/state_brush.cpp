@@ -201,7 +201,7 @@ create_bitmap_layer_above_layer(etl::handle<synfigapp::CanvasInterface> canvas_i
 		canvas = selected_layer->get_canvas();
 		depth = selected_layer->get_depth();
 	}
-	Layer::Handle new_layer = canvas_interface->add_layer_to("import", canvas, depth);
+	Layer::Handle new_layer = canvas_interface->add_drawn_layer("import", canvas, depth);
 	return Layer_Bitmap::Handle::cast_dynamic(new_layer);
 }
 

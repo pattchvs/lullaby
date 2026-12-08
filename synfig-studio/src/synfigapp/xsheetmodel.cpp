@@ -41,12 +41,14 @@
 
 #include <synfig/layers/layer_bitmap.h>
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/layers/layer_switch.h>
 #include <synfig/renddesc.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_const.h>
 
 #include "action.h"
 #include "action_system.h"
+#include "artlayers.h"
 #include "canvasinterface.h"
 #include "instance.h"
 #include "localization.h"
@@ -561,6 +563,46 @@ XsheetModel::set_cell(int col_index, int frame, const String& raw_drawing)
 		last_frame_ = frame;
 	notify_column_changed(col.layer, col.exposure_param);
 	return true;
+}
+
+String
+XsheetModel::add_drawing(int col_index, int frame)
+{
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count())
+		return String();
+	const Layer::Handle column_layer = columns_[col_index].layer;
+	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(column_layer);
+	Canvas::Handle canvas = layer ? layer->get_sub_canvas() : Canvas::Handle();
+	if (!canvas)
+		return String();
+
+	// Next number, and the same structure as the drawings already there.
+	int number = 1;
+	bool has_art_layers = canvas->empty();
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		const String desc = (*it)->get_description();
+		if (!desc.empty() && desc.size() < 7 && desc.find_first_not_of("0123456789") == String::npos)
+			number = std::max(number, std::stoi(desc) + 1);
+		Layer_PasteCanvas::Handle exposure = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+		has_art_layers = has_art_layers || (exposure && ArtLayers::is_exposure(exposure->get_sub_canvas()));
+	}
+	const String name = std::to_string(number);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("New Drawing"));
+	Layer::Handle exposure = canvas_interface_->layer_create("group", canvas);
+	exposure->set_description(name);
+	if (has_art_layers)
+		ArtLayers::fill_exposure(exposure);
+	if (!canvas_interface_->layer_add_action(exposure)) {
+		group.cancel();
+		return String();
+	}
+	refresh();
+	for (int i = 0; i < column_count(); ++i)
+		if (columns_[i].layer == column_layer && set_cell(i, frame, name))
+			return name;
+	group.cancel();
+	return String();
 }
 
 bool

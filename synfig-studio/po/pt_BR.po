@@ -8558,3 +8558,27 @@ msgstr "Uma camada usada pela Node View precisa de nome."
 
 msgid "Another layer of this Node Graph already has this name."
 msgstr "Outra camada deste Node Graph já tem esse nome."
+
+msgid "New Drawing"
+msgstr "Novo desenho"
+
+msgid "New Drawing at Current Frame"
+msgstr "Novo desenho no quadro atual"
+
+msgid "Art: Auto"
+msgstr "Arte: automática"
+
+msgid "Art: Underlay"
+msgstr "Arte: Underlay"
+
+msgid "Art: Color"
+msgstr "Arte: cor"
+
+msgid "Art: Line"
+msgstr "Arte: linha"
+
+msgid "Art: Overlay"
+msgstr "Arte: Overlay"
+
+msgid "Art layer for what you draw in a Node View drawing.\nAuto puts lines in Line Art and fills in Color Art."
+msgstr "Camada de arte do que você desenha em um desenho da Node View.\nAutomática põe linhas na Line Art e preenchimentos na Color Art."

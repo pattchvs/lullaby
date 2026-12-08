@@ -73,6 +73,7 @@
 #include <synfig/valuenodes/valuenode_timedswap.h>
 #include <synfig/valuenodes/valuenode_wplist.h>
 
+#include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/value_desc.h>
 
@@ -1591,6 +1592,11 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			{
 				curr_transform_stack_set=true;
 				curr_transform_stack=transform_stack;
+				// Tools draw inside a selected drawing, so its own transform counts too.
+				for (const Layer::Handle& inner : synfigapp::ArtLayers::path_to_exposure(layer))
+					curr_transform_stack.push_back(new Transform_Matrix(
+						inner->get_guid(),
+						Layer_PasteCanvas::Handle::cast_dynamic(inner)->get_summary_transformation().get_matrix() ));
 			}
 
 			// This layer is currently selected.

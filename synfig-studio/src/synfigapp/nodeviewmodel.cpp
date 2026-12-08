@@ -18,6 +18,8 @@
 
 #include "nodeviewmodel.h"
 
+#include "artlayers.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -1160,18 +1162,11 @@ NodeViewModel::create_node_layer(const String& type, const String& description)
 	layer->set_description(description);
 
 	if (type == "drawing") {
-		auto add_group = [](const Canvas::Handle& parent, const String& name) {
-			Layer::Handle group = Layer::create("group");
-			group->set_description(name);
-			group->set_canvas(parent);
-			Canvas::Handle sub = Canvas::create_inline(parent);
-			group->set_param("canvas", ValueBase(sub));
-			parent->push_back(group);
-			return sub;
-		};
-		Canvas::Handle exposure = add_group(Layer_PasteCanvas::Handle::cast_dynamic(layer)->get_sub_canvas(), "1");
-		for (const char* art : { "Overlay", "LineArt", "ColorArt", "Underlay" }) // front to back
-			add_group(exposure, art);
+		Canvas::Handle exposures = Layer_PasteCanvas::Handle::cast_dynamic(layer)->get_sub_canvas();
+		Layer::Handle exposure = canvas_interface_->layer_create("group", exposures);
+		exposure->set_description("1");
+		ArtLayers::fill_exposure(exposure);
+		exposures->push_back(exposure);
 		layer->set_param("layer_name", ValueBase(String("1")));
 	}
 
