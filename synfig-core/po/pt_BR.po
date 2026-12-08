@@ -5395,3 +5395,45 @@ msgstr "Prefixo das células"
 
 msgid "Cels"
 msgstr "Células"
+
+msgid "Curve Deformer (Lullaby)"
+msgstr "Deformador de Curva (Lullaby)"
+
+msgid "Origin offset shared by rest and deformed splines"
+msgstr "Deslocamento de origem compartilhado pelas curvas de repouso e deformada"
+
+msgid "Rest Curve"
+msgstr "Curva de Repouso"
+
+msgid "Rest-pose Bézier spline aligned with the undeformed artwork"
+msgstr "Curva Bézier em pose de repouso alinhada com a arte sem deformação"
+
+msgid "Deformed Curve"
+msgstr "Curva Deformada"
+
+msgid "Animated Bézier spline that bends the artwork"
+msgstr "Curva Bézier animada que dobra a arte"
+
+msgid "Influence Width"
+msgstr "Largura de Influência"
+
+msgid "Perpendicular half-width on each side of the curve"
+msgstr "Meia-largura perpendicular em cada lado da curva"
+
+msgid "Curve Subdivisions"
+msgstr "Subdivisões da Curva"
+
+msgid "Number of mesh strips along the curve"
+msgstr "Número de faixas da malha ao longo da curva"
+
+msgid "Cross Subdivisions"
+msgstr "Subdivisões Transversais"
+
+msgid "Number of mesh subdivisions across the perpendicular width"
+msgstr "Número de subdivisões da malha na largura perpendicular"
+
+msgid "Stretch Along Curve"
+msgstr "Esticar ao Longo da Curva"
+
+msgid "Stretch artwork across the full deformed curve length when enabled, or preserve rest arc length when disabled"
+msgstr "Estica a arte por todo o comprimento da curva deformada quando ativado, ou preserva o comprimento de arco em repouso quando desativado"

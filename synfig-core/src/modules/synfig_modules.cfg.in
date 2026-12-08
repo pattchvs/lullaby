@@ -9,6 +9,7 @@ mod_gif
 mod_imagemagick
 mod_magickpp
 mod_mng
+mod_lullaby_deform
 mod_lullaby_ik
 mod_lullaby_nodes
 mod_lullaby_raster
