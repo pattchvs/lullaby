@@ -42,7 +42,7 @@ O **Lullaby** é um fork de estúdio do [Synfig Studio](https://github.com/synfi
 
 ## Roadmap
 
-O plano completo com as 49 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
+O plano completo com as 50 tarefas e critérios de aceite está em [docs/PLAN.md](docs/PLAN.md), e o estudo comparativo com o Harmony em [docs/HARMONY-GAP.md](docs/HARMONY-GAP.md).
 
 | Fase | Escopo | Status |
 | --- | --- | --- |
