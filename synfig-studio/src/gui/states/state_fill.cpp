@@ -47,6 +47,7 @@
 
 #include <synfig/general.h>
 
+#include <synfig/layers/layer_switch.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/paintbucket.h>
@@ -224,6 +225,13 @@ StateFill_Context::event_workarea_layer_clicked_handler(const Smach::event& x)
 	// In a Node View drawing, paint the area closed by its lines.
 	synfig::Layer::Handle drawing = synfigapp::NodeViewModel::find_drawing_of(
 		get_canvas_view()->get_selection_manager()->get_selected_layer());
+	if (!drawing && synfig::Layer_Switch::Handle::cast_dynamic(event.layer)
+	 && (drawing = synfigapp::NodeViewModel::find_drawing_of(event.layer)))
+	{
+		// Nothing was selected: paint the drawing that was clicked.
+		get_canvas_view()->get_selection_manager()->set_selected_layer(drawing);
+		get_canvas_view()->rebuild_ducks();
+	}
 	if (drawing && event.button == BUTTON_LEFT)
 	{
 		const synfig::RendDesc& desc = get_canvas()->rend_desc();

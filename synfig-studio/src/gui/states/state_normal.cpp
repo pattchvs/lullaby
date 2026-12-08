@@ -761,7 +761,7 @@ StateNormal_Context::event_layer_click(const Smach::event& x)
 	switch(event.button)
 	{
 	case BUTTON_LEFT:
-		if(!(event.modifier&Gdk::CONTROL_MASK))
+		if(!(event.modifier&(Gdk::CONTROL_MASK|Gdk::SHIFT_MASK|Gdk::META_MASK)))
 			canvas_view_->get_selection_manager()->clear_selected_layers();
 		if(event.layer)
 		{

@@ -1023,6 +1023,12 @@ DEFINE_ACTION("unselect-all-ducks",       _("Unselect All Handles"))
 DEFINE_ACTION("select-all-layers",        _("Select All Layers"))
 DEFINE_ACTION("unselect-all-layers",      _("Unselect All Layers"))
 DEFINE_ACTION("select-parent-layer",      _("Select Parent Layer"))
+DEFINE_ACTION("select-parent-node", _("Select Parent Node"))
+DEFINE_ACTION("select-child-node", _("Select Child Node"))
+DEFINE_ACTION("select-prev-node", _("Select Previous Sibling Node"))
+DEFINE_ACTION("select-next-node", _("Select Next Sibling Node"))
+DEFINE_ACTION("select-parent-node-all", _("Select Parent Node or Effect"))
+DEFINE_ACTION("select-child-node-all", _("Select Child Node or Effect"))
 DEFINE_ACTION("input-devices",            _("Input Devices..."))
 DEFINE_ACTION("preferences",              _("Preferences..."))
 
@@ -1180,6 +1186,12 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='select-all-ducks'/>"
 "		<menuitem action='unselect-all-ducks'/>"
 "		<menuitem action='select-parent-layer'/>"
+"		<menuitem action='select-parent-node'/>"
+"		<menuitem action='select-child-node'/>"
+"		<menuitem action='select-prev-node'/>"
+"		<menuitem action='select-next-node'/>"
+"		<menuitem action='select-parent-node-all'/>"
+"		<menuitem action='select-child-node-all'/>"
 "		<separator name='sep-edit3'/>"
 "		<menuitem action='input-devices' />"
 "		<menuitem action='preferences' />"
@@ -1425,6 +1437,12 @@ App::get_default_accel_map()
 		{"<Control><Shift>a",       "<Actions>/canvasview/select-all-layers"},
 		{"<Control><Shift>d",       "<Actions>/canvasview/unselect-all-layers"},
 		{"<Mod1>Page_Up",           "<Actions>/canvasview/select-parent-layer"},
+		{"<Mod1>Up",                 "<Actions>/canvasview/select-parent-node"},
+		{"<Mod1>Down",               "<Actions>/canvasview/select-child-node"},
+		{"<Mod1>Left",               "<Actions>/canvasview/select-prev-node"},
+		{"<Mod1>Right",              "<Actions>/canvasview/select-next-node"},
+		{"<Mod1><Shift>Up",          "<Actions>/canvasview/select-parent-node-all"},
+		{"<Mod1><Shift>Down",        "<Actions>/canvasview/select-child-node-all"},
 		{"F9",                      "<Actions>/canvasview/render"},
 		{"F11",                     "<Actions>/canvasview/preview"},
 		{"F8",                      "<Actions>/canvasview/properties"},

@@ -27,6 +27,7 @@ Estas regras valem para todas as tarefas. Elas também estão no CLAUDE.md do fi
 8. **Pergunte antes de decisões caras.** Mudar o formato de arquivo, trocar biblioteca de interface, apagar código do Synfig ou tudo que não dá para desfazer depois do merge espera aprovação.
 9. **Escreva em português para o estúdio e em inglês no código.** Comentários, nomes e mensagens de commit em inglês, como no Synfig. Textos de interface passam pelo sistema de tradução existente, com português e inglês.
 10. **Windows, Linux e macOS, sempre.** Uma tarefa só termina quando compila e passa nos testes da CI nos três sistemas. Caminhos de arquivo, chamadas de processo e bibliotecas novas têm que funcionar nos três; nada de atalho que só existe num sistema.
+11. **Leve em máquina antiga.** O Lullaby roda bem num Linux com 4 GB de RAM, processador antigo e GPU antiga ou nenhuma (decisão do estúdio, 2026-12-08). Todo cache tem limite, todo recurso de GPU tem caminho pela CPU e nenhuma opção de compilação exige processador novo. Referência medida em 2026-12-08, com a cena de acting importada, sem GPU, 2 núcleos e limite de 2 GB: 683 MB ao abrir, 920 MB depois de tocar, 566 MB para renderizar um quadro em 1080p. Antes da T6.5, o benchmark passa a medir também o pico de memória, e o cache do preview (até 640 MB) passa a se ajustar à RAM da máquina.
 
 ## Ordem de execução
 
@@ -89,6 +90,7 @@ As tarefas seguem a ordem da tabela. Cada fase termina num portão, e a fase seg
 | T6.8 | Deformadores completos | C++ | T5.6, T6.2 | 1 |
 | T6.9 | Controles dentro do rig | C++ e Python | T6.2, T6.3, T1.5 | 2 |
 | T6.10 | Saídas, cache e desempenho | C++ | T6.4 | 13 |
+| T6.11 | Tinta ligada às linhas | C++ | T5.7 | 10, 11 |
 | **Portão 6** | Um braço completo refeito, espelhado e animado em tempo igual ou menor que no Harmony |  |  |  |
 
 Dentro de uma fase, tarefas sem dependência entre si podem correr em paralelo, cada uma no seu branch.
@@ -575,6 +577,16 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Aceite:** dois personagens importados tocam a 24 fps no preview, e um comando renderiza personagem e sombra em sequências separadas.
 
+### T6.11 · Tinta ligada às linhas (guias 10 e 11)
+
+**Objetivo:** editar uma linha depois de pintar e a cor acompanhar, como no Harmony, onde a linha e a cor dividem a mesma borda.
+
+**Antes de começar:** ver se os vínculos que o `.sif` já tem bastam. Se for preciso guardar algo novo na cena, pedir aprovação.
+
+**Faz:** a área pintada pelo balde fica ligada às linhas que a fecham; mover pontos, animar ou trocar a forma das linhas atualiza a cor; se a área abrir, a última forma fica e o programa avisa; um comando desliga a tinta da linha. As pinturas antigas continuam como estão.
+
+**Aceite:** pintar um rosto feito com várias linhas, animar o queixo com keyframes e a cor acompanhar sem frestas no preview e no render final; desfazer funciona; o custo por quadro cabe na regra 11.
+
 **Portão 6:** refazer do zero um braço completo do Combinho, espelhar para o outro lado, controlar com um joystick e aplicar um blur animado, em tempo igual ou menor que no Harmony.
 
 ## Modelos e limites do plano Pro
@@ -630,6 +642,7 @@ O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara
 | T6.8 Deformadores completos | O, depois P | 1 + 5 | Geometria difícil, várias sessões |
 | T6.9 Controles dentro do rig | O, depois P | 1 + 3 | A forma do controle vai durar anos |
 | T6.10 Saídas, cache e desempenho | P | 3 | Cache no preview e render em lote |
+| T6.11 Tinta ligada às linhas | O, depois P | 1 + 2 | Pode mudar o que a cena guarda |
 | Revisão de cada portão | O | 1 por portão | Ler os PRs da fase com olhos novos |
 
 O Haiku pode cuidar de tarefas mecânicas dentro das sessões S (trocar strings no rebrand, traduzir textos de interface), pelo `/model haiku`. O Fable não entra no plano: no Pro ele é pago com créditos de uso à parte.
@@ -730,6 +743,7 @@ The full task list, order and acceptance criteria are in docs/PLAN.md. Always wo
 - Every task ships tests: pytest for plugins, the project test suite for C++. Test scenes live in tests/scenes/ and stay small.
 - Run bench/run.py before opening a PR. A regression above 10% on any measure blocks the PR unless explained and approved.
 - New render layers must be deterministic: the same frame renders identically on any machine, in any order.
+- Lullaby must run well on Linux with 4 GB of RAM, an older CPU and an older GPU or none. Every cache has a size limit, every GPU feature has a CPU path, and no build flag requires a newer CPU.
 
 ## Layout
 - synfig-core/: render engine, file IO, modules (layers, valuenodes, importers, targets) in synfig-core/src/modules.

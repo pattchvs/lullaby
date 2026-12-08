@@ -12,6 +12,7 @@
 #ifndef __SYNFIG_APP_NODEVIEWMODEL_H
 #define __SYNFIG_APP_NODEVIEWMODEL_H
 
+#include <list>
 #include <map>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include <synfig/lullaby_node_graph.h>
 #include <synfig/real.h>
 #include <synfig/string.h>
+#include <synfig/transformation.h>
 
 #include <synfigapp/canvasinterface.h>
 
@@ -218,6 +220,9 @@ public:
 	//! of a Node Graph layer, the closest first.
 	typedef std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > DeformerMap;
 	static DeformerMap find_deformers(const synfig::Layer::Handle& graph_layer, const synfig::String& type = "drawing");
+	//! Drawings that carry each Peg, deformer or drawing: those above it, up to the next Peg, the closest first.
+	//! The layer is not inside them, so its handles need their transformations too.
+	static DeformerMap find_parent_drawings(const synfig::Layer::Handle& graph_layer);
 	//! Rigid move of the end of a deformer, from the rest to the pose.
 	static synfig::Matrix get_tip_matrix(const synfig::Layer::Handle& deformer);
 
@@ -291,6 +296,21 @@ public:
 	synfig::Layer::Handle open_properties(const synfig::String& node_id);
 	synfig::Layer::Handle find_layer_for_node(const synfig::String& node_id) const;
 	std::vector<synfig::String> available_child_layers() const;
+
+	typedef std::list<synfig::Layer::Handle> LayerList;
+	enum Relation { RELATION_PARENT, RELATION_CHILD, RELATION_NEXT, RELATION_PREVIOUS };
+	//! Layers of the nodes next to the nodes of `layers`, such as the Peg of a drawing. Siblings go from left to right
+	//! in the Node View. With `skip_effects` only Pegs and drawings count. Empty when there is nothing there.
+	static LayerList find_related(const LayerList& layers, Relation relation, bool skip_effects = true);
+	//! Nodes of the active graph that own these layers, or hold them.
+	std::vector<synfig::String> nodes_of_layers(const LayerList& layers) const;
+
+	//! Move, turn or scale the selected Pegs and drawings with `dragged`, around its pivot. A selected child
+	//! only follows its parent. `now` is the new transformation of `dragged`. Returns false when nothing was
+	//! changed, because `dragged` is alone or the change is not one that all can follow.
+	static bool transform_together(
+		CanvasInterface& canvas_interface, const synfig::Layer::Handle& dragged, const synfig::Transformation& now,
+		const LayerList& selected, bool lock_animation = false );
 
 	//! When `layer` belongs to a Node Graph node, point that node at `new_desc`. Used by LayerSetDesc.
 	//! Returns the Node Graph layer and fills its new XML, or returns null when nothing is bound.

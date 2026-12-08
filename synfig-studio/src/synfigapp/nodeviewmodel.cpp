@@ -1166,6 +1166,7 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "effect",    "highlight",       _("Highlight"),            _("Effects"),     "Highlight" });
 	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"), _("Effects"),   "Transparency" });
 	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),      _("Effects"),     "ColourOverride" });
+	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),       _("Rigging"),     "SelectionLock" });
 	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
 	return cat;
 }
@@ -1581,19 +1582,25 @@ bool is_animated(const Layer::Handle& layer, const String& param)
 	return it != layer->dynamic_param_list().end() && !it->second->get_times().empty();
 }
 
-//! From the canvas of `layer` to the scene.
+//! From the parent of `layer` to the scene: the groups that hold it and what its node follows.
 Matrix scene_matrix(const Layer::Handle& layer)
 {
 	const NodeViewModel::DeformerMap followers =
 		NodeViewModel::find_deformers(NodeViewModel::find_graph_layer_of(layer), "peg");
+	const NodeViewModel::DeformerMap drawings =
+		NodeViewModel::find_parent_drawings(NodeViewModel::find_graph_layer_of(layer));
 	Matrix matrix;
-	for (Layer::Handle parent(layer->get_parent_paste_canvas_layer()); parent;
-	     parent = Layer::Handle(parent->get_parent_paste_canvas_layer())) {
-		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(parent))
+	for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer())) {
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(l);
+		if (pc && l != layer)
 			matrix = pc->get_summary_transformation().get_matrix()*matrix;
-		NodeViewModel::DeformerMap::const_iterator it = followers.find(parent);
+		NodeViewModel::DeformerMap::const_iterator it = followers.find(l);
 		if (it != followers.end() && !it->second.empty())
 			matrix = NodeViewModel::get_tip_matrix(it->second.front())*matrix;
+		it = drawings.find(l);
+		if (it != drawings.end())
+			for (const Layer::Handle& drawing : it->second)
+				matrix = Layer_PasteCanvas::Handle::cast_dynamic(drawing)->get_summary_transformation().get_matrix()*matrix;
 	}
 	return matrix;
 }
@@ -2837,4 +2844,224 @@ NodeViewModel::search_nodes(const String& query) const
 			return a.label < b.label;
 		});
 	return results;
+}
+
+namespace {
+
+//! The closest nodes above or below that have a layer, skipping the others.
+void find_next_nodes(
+	const LullabyNodeGraph& graph, const LayerIndex& index, const String& id, bool down, bool skip_effects,
+	std::set<String>& visited, std::vector<const LullabyGraphNode*>& found )
+{
+	std::vector<String> next;
+	if (down) {
+		for (const LullabyGraphLink& l : graph.outgoing_links(id, "transform"))
+			next.push_back(l.to);
+		if (!skip_effects)
+			for (const LullabyGraphLink& l : graph.outgoing_links(id, "image"))
+				next.push_back(l.to);
+	} else {
+		const String parent = transform_parent(graph, id);
+		if (!parent.empty())
+			next.push_back(parent);
+		else
+			for (const LullabyGraphLink& l : graph.incoming_links(id, "image"))
+				if (l.to_port == 0 && next.empty())
+					next.push_back(l.from);
+	}
+	for (const String& next_id : next) {
+		const LullabyGraphNode* n = graph.find_node(next_id);
+		if (!n || !visited.insert(next_id).second)
+			continue;
+		if (find_node_layer(index, *n) && (!skip_effects || n->type == "peg" || n->type == "drawing"))
+			found.push_back(n);
+		else
+			find_next_nodes(graph, index, next_id, down, skip_effects, visited, found);
+	}
+}
+
+std::vector<const LullabyGraphNode*> find_next_nodes(
+	const LullabyNodeGraph& graph, const LayerIndex& index, const String& id, bool down, bool skip_effects )
+{
+	std::set<String> visited { id };
+	std::vector<const LullabyGraphNode*> found;
+	find_next_nodes(graph, index, id, down, skip_effects, visited, found);
+	std::stable_sort(found.begin(), found.end(),
+		[](const LullabyGraphNode* a, const LullabyGraphNode* b) { return a->x < b->x; });
+	return found;
+}
+
+//! The first node that uses `layer`, or a layer that holds it.
+const LullabyGraphNode* find_node_of_layer(const LullabyNodeGraph& graph, const LayerIndex& index, const Layer::Handle& layer)
+{
+	for (Layer::Handle l = layer; l && l->get_name() != "lullaby_node_graph"; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+		for (const LullabyGraphNode& n : graph.nodes)
+			if (find_node_layer(index, n) == l)
+				return &n;
+	return nullptr;
+}
+
+bool is_inside(const Layer::Handle& layer, const Layer::Handle& parent)
+{
+	for (Layer::Handle l(layer->get_parent_paste_canvas_layer()); l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+		if (l == parent)
+			return true;
+	return false;
+}
+
+} // anonymous namespace
+
+NodeViewModel::DeformerMap
+NodeViewModel::find_parent_drawings(const Layer::Handle& graph_layer)
+{
+	DeformerMap result;
+	LullabyNodeGraph graph;
+	if (!graph_layer || !LullabyNodeGraph::parse_xml(graph_layer->get_param("graph_xml").get(String()), graph))
+		return result;
+	const LayerIndex index = index_layers_of(graph_layer);
+	std::set<Layer::Handle> done; // the handles of a clone are on the first node
+	for (const LullabyGraphNode& n : graph.nodes) {
+		Layer::Handle layer = uses_layer(n) ? find_node_layer(index, n) : Layer::Handle();
+		if (!layer || !done.insert(layer).second)
+			continue;
+		std::set<String> visited;
+		for (const LullabyGraphNode* up = graph.find_node(transform_parent(graph, n.id));
+		     up && up->type != "peg" && visited.insert(up->id).second;
+		     up = graph.find_node(transform_parent(graph, up->id)))
+			if (up->type == "drawing" && up->enabled)
+				if (Layer::Handle drawing = find_node_layer(index, *up))
+					if (Layer_PasteCanvas::Handle::cast_dynamic(drawing))
+						result[layer].push_back(drawing);
+	}
+	return result;
+}
+
+NodeViewModel::LayerList
+NodeViewModel::find_related(const LayerList& layers, Relation relation, bool skip_effects)
+{
+	LayerList result;
+	Layer::Handle graph_layer;
+	LullabyNodeGraph graph;
+	LayerIndex index;
+	for (const Layer::Handle& layer : layers) {
+		Layer::Handle owner = find_graph_layer_of(layer);
+		if (!owner || owner == layer)
+			continue;
+		if (owner != graph_layer) {
+			graph_layer = owner;
+			graph.clear();
+			if (!LullabyNodeGraph::parse_xml(owner->get_param("graph_xml").get(String()), graph))
+				graph.clear();
+			index = index_layers_of(owner);
+		}
+		const LullabyGraphNode* node = find_node_of_layer(graph, index, layer);
+		if (!node)
+			continue;
+
+		const LullabyGraphNode* target = nullptr;
+		const std::vector<const LullabyGraphNode*> parents = find_next_nodes(graph, index, node->id, false, skip_effects);
+		if (relation == RELATION_PARENT) {
+			target = parents.empty() ? nullptr : parents.front();
+		} else if (relation == RELATION_CHILD) {
+			const std::vector<const LullabyGraphNode*> children = find_next_nodes(graph, index, node->id, true, skip_effects);
+			target = children.empty() ? nullptr : children.front();
+		} else {
+			std::vector<const LullabyGraphNode*> siblings;
+			if (!parents.empty()) {
+				siblings = find_next_nodes(graph, index, parents.front()->id, true, skip_effects);
+			} else {
+				for (const LullabyGraphNode& n : graph.nodes)
+					if (uses_layer(n) && (!skip_effects || n.type != "deformer") && find_node_layer(index, n)
+					 && find_next_nodes(graph, index, n.id, false, skip_effects).empty())
+						siblings.push_back(&n);
+				std::stable_sort(siblings.begin(), siblings.end(),
+					[](const LullabyGraphNode* a, const LullabyGraphNode* b) { return a->x < b->x; });
+			}
+			const std::vector<const LullabyGraphNode*>::iterator it = std::find(siblings.begin(), siblings.end(), node);
+			if (it != siblings.end() && siblings.size() > 1) {
+				const size_t step = relation == RELATION_NEXT ? 1 : siblings.size() - 1;
+				target = siblings[(it - siblings.begin() + step) % siblings.size()];
+			}
+		}
+		Layer::Handle found = target ? find_node_layer(index, *target) : Layer::Handle();
+		if (found && std::find(result.begin(), result.end(), found) == result.end())
+			result.push_back(found);
+	}
+	return result;
+}
+
+std::vector<String>
+NodeViewModel::nodes_of_layers(const LayerList& layers) const
+{
+	std::vector<String> ids;
+	const LayerIndex index = index_layers_of(active_layer_);
+	for (const Layer::Handle& layer : layers)
+		if (find_graph_layer_of(layer) == active_layer_)
+			if (const LullabyGraphNode* n = find_node_of_layer(graph_, index, layer))
+				if (std::find(ids.begin(), ids.end(), n->id) == ids.end())
+					ids.push_back(n->id);
+	return ids;
+}
+
+bool
+NodeViewModel::transform_together(
+	CanvasInterface& canvas_interface, const Layer::Handle& dragged, const Transformation& now,
+	const LayerList& selected, bool lock_animation )
+{
+	Layer::Handle graph_layer = find_graph_layer_of(dragged);
+	if (!graph_layer || graph_layer == dragged)
+		return false;
+	const DeformerMap pegs = find_deformers(graph_layer, "peg");
+	const DeformerMap drawings = find_deformers(graph_layer);
+	auto can_move = [&](const Layer::Handle& layer) {
+		// A drawing under a deformer moves before it bends, so it cannot follow the others.
+		DeformerMap::const_iterator it = drawings.find(layer);
+		return pegs.count(layer) || (it != drawings.end() && it->second.empty() && Layer_PasteCanvas::Handle::cast_dynamic(layer));
+	};
+	LayerList top;
+	for (const Layer::Handle& layer : selected)
+		if (can_move(layer) && std::none_of(selected.begin(), selected.end(),
+				[&](const Layer::Handle& other) { return can_move(other) && is_inside(layer, other); }))
+			top.push_back(layer);
+	if (!can_move(dragged) || std::find(selected.begin(), selected.end(), dragged) == selected.end()
+	 || (top.size() == 1 && top.front() == dragged))
+		return false;
+
+	auto read = [&](const Layer::Handle& layer) {
+		return ValueDesc(layer, "transformation").get_value(canvas_interface.get_time()).get(Transformation());
+	};
+	// Inside a mirrored Peg, angles go the other way.
+	auto side = [](const Matrix& m) { return m.m00*m.m11 - m.m01*m.m10 < 0.0 ? -1.0 : 1.0; };
+
+	const Transformation before = read(dragged);
+	const Matrix dragged_matrix = scene_matrix(dragged);
+	if (!approximate_equal(Angle::rad(now.skew_angle).get(), Angle::rad(before.skew_angle).get())
+	 || approximate_zero(before.scale[0]) || approximate_zero(before.scale[1]))
+		return false;
+	const Real factor = now.scale[0]/before.scale[0];
+	if (std::fabs(factor - now.scale[1]/before.scale[1]) > 1e-4)
+		return false;
+	const Angle turn = (now.angle - before.angle)*side(dragged_matrix);
+	const Point from = dragged_matrix.get_transformed(before.offset);
+	const Matrix move = Matrix().set_translate(dragged_matrix.get_transformed(now.offset))
+		*Matrix().set_rotate(turn)*Matrix().set_scale(factor, factor)*Matrix().set_translate(-from);
+
+	std::vector<std::pair<Layer::Handle, Transformation> > changes;
+	for (const Layer::Handle& layer : top) {
+		const Matrix matrix = scene_matrix(layer);
+		if (!matrix.is_invertible())
+			return false;
+		Transformation t = read(layer);
+		t.offset = matrix.get_inverted().get_transformed(move.get_transformed(matrix.get_transformed(t.offset)));
+		t.angle += turn*side(matrix);
+		t.scale *= factor;
+		changes.push_back(std::make_pair(layer, layer == dragged ? now : t));
+	}
+	Action::PassiveGrouper group(canvas_interface.get_instance().get(), _("Transform Nodes"));
+	for (const std::pair<Layer::Handle, Transformation>& change : changes)
+		if (!canvas_interface.change_value(ValueDesc(change.first, "transformation"), change.second, lock_animation)) {
+			group.cancel();
+			return false;
+		}
+	return true;
 }
