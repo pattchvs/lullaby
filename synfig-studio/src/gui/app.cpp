@@ -103,6 +103,7 @@
 #include <gui/docks/dock_timetrack.h>
 #include <gui/docks/dock_timetrack2.h>
 #include <gui/docks/dock_toolbox.h>
+#include <gui/docks/dock_valuegraph.h>
 #include <gui/docks/dock_xsheet.h>
 
 #include <gui/instance.h>
@@ -267,6 +268,7 @@ static studio::Dock_SoundWave     *dock_soundwave;
 static studio::Dock_Timetrack_Old *dock_timetrack_old;
 static studio::Dock_Timetrack2    *dock_timetrack;
 static studio::Dock_Xsheet        *dock_xsheet;
+static studio::Dock_ValueGraph    *dock_value_graph;
        studio::Dock_Toolbox  *App::dock_toolbox = nullptr;
 
 static std::list< etl::handle< studio::Module > > module_list_;
@@ -1111,6 +1113,7 @@ DEFINE_ACTION("panel-pal_edit",        _("Palette Editor"))
 DEFINE_ACTION("panel-soundwave",       _("Sound"))
 DEFINE_ACTION("panel-timetrack",       _("Timetrack"))
 DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
+DEFINE_ACTION("panel-value_graph",     _("Value Graph"))
 DEFINE_ACTION("panel-python_console",  _("Python Console"))
 
 // actions in Help menu
@@ -1271,6 +1274,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-timetrack-old' />"
 "		<menuitem action='panel-timetrack' />"
 "		<menuitem action='panel-xsheet' />"
+"		<menuitem action='panel-value_graph' />"
 "		<menuitem action='panel-python_console' />"
 "		<menuitem action='panel-curves' />"
 "		<menuitem action='panel-groups' />"
@@ -1764,6 +1768,9 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Init Xsheet..."));
 		dock_xsheet = new studio::Dock_Xsheet();
 		dock_manager->register_dockable(*dock_xsheet);
+
+		dock_value_graph = new studio::Dock_ValueGraph();
+		dock_manager->register_dockable(*dock_value_graph);
 
 		studio_init_cb.task(_("Init Python Console..."));
 		dock_python_console = new studio::Dock_PythonConsole();

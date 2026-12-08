@@ -8273,3 +8273,63 @@ msgstr "Shift & Trace: nenhum quadro de referência da pele de cebola neste temp
 
 msgid "Shift & Trace  •  Frame %d (%s)  |  Offset: %.2f, %.2f  •  Rot: %.1f°  |  Drag: Move • Knob/Alt: Rotate • Shift: Pivot • R: Reset • Esc: Done"
 msgstr "Shift & Trace  •  Quadro %d (%s)  |  Desloc.: %.2f, %.2f  •  Rot.: %.1f°  |  Arrastar: Mover • Alça/Alt: Girar • Shift: Pivô • R: Resetar • Esc: Concluir"
+
+msgid "Value Graph"
+msgstr "Grafo de Valores"
+
+msgid "Convert / Swap Converter"
+msgstr "Converter / Trocar Conversor"
+
+msgid "Export Value..."
+msgstr "Exportar valor..."
+
+msgid "_Export"
+msgstr "_Exportar"
+
+msgid "Exported Value ID:"
+msgstr "ID do valor exportado:"
+
+msgid "No ValueNode connections in current scope.\nSelect a layer, enable 'All Params', or switch scope to 'Whole Canvas'."
+msgstr "Nenhuma ligação de ValueNode no escopo atual.\nSelecione uma camada, ative 'Todos os Parâm.' ou mude o escopo para 'Canvas Inteiro'."
+
+msgid "Wire selected — press Delete to disconnect, or right-click to swap converter."
+msgstr "Fio selecionado — pressione Delete para desconectar ou clique com o botão direito para trocar o conversor."
+
+msgid "%zu nodes, %zu links  •  Drag output → input to connect  •  Right-click port: Convert / Disconnect  •  F: Fit"
+msgstr "%zu nós, %zu ligações  •  Arraste saída → entrada para ligar  •  Botão direito na porta: Converter / Desconectar  •  F: Ajustar"
+
+msgid "All Params"
+msgstr "Todos os Parâm."
+
+msgid "Exports"
+msgstr "Exportados"
+
+msgid "Auto Layout"
+msgstr "Auto-organizar"
+
+msgid "Selected Layers"
+msgstr "Camadas selecionadas"
+
+msgid "Selected Param"
+msgstr "Parâmetro selecionado"
+
+msgid "Whole Canvas"
+msgstr "Canvas inteiro"
+
+msgid "Choose which ValueNodes to display"
+msgstr "Escolher quais ValueNodes exibir"
+
+msgid "Show unconnected layer parameters so they can be converted or wired"
+msgstr "Mostrar parâmetros não conectados da camada para converter ou ligar"
+
+msgid "Show canvas exported ValueNodes (Library)"
+msgstr "Mostrar ValueNodes exportados do canvas (Biblioteca)"
+
+msgid "Filter nodes..."
+msgstr "Filtrar nós..."
+
+msgid "Fit graph to panel (F)"
+msgstr "Ajustar grafo ao painel (F)"
+
+msgid "Re-run automatic layered DAG layout"
+msgstr "Reorganizar automaticamente o grafo em camadas"
