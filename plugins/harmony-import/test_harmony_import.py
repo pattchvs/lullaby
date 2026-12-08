@@ -4,6 +4,7 @@ import stat
 import struct
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import zlib
 
 import pytest
@@ -351,9 +352,12 @@ def test_importer_cli_writes_sif_and_companion_report(tmp_path):
 
 
 def _build_synthetic_otvg(fill_cid, stroke_cid, fill_rgba=(200, 120, 40, 255), stroke_rgba=(20, 20, 25, 255),
-                          with_hole=True, with_overlay_only=False):
+                          with_hole=True, with_overlay_only=False, harmony25=False):
     """Build a minimal valid OTVGfull binary .tvg with TPAL, ZLIB art layer, fill (+hole), and pencil stroke."""
     def _chunk(tag, payload):
+        if harmony25:
+            size = b"\x01" + bytes([len(payload)]) if len(payload) < 256 else b"\x03" + struct.pack("<H", len(payload))
+            return tag + size + payload
         return tag + struct.pack("<I", len(payload)) + payload
 
     def _tgco(cid_int):
@@ -405,6 +409,9 @@ def _build_synthetic_otvg(fill_cid, stroke_cid, fill_rgba=(200, 120, 40, 255), s
     art_payload = b"\x00\x01" + tgly_fill + tgly_pencil + _chunk(b"TGRV", struct.pack("<d", 0.288))
 
     def _sec(tag, raw, compress=False):
+        if harmony25:
+            data = struct.pack("<Q", len(raw)) + zlib.compress(raw) if compress else raw
+            return tag + (b"ZLIB" if compress else b"UNCO") + struct.pack("<Q", len(data)) + data
         if compress:
             comp = zlib.compress(raw)
             return tag + b"ZLIB" + struct.pack("<II", len(comp) + 4, len(raw)) + comp
@@ -419,7 +426,12 @@ def _build_synthetic_otvg(fill_cid, stroke_cid, fill_rgba=(200, 120, 40, 255), s
         + _sec(b"tOAA", art_payload if with_overlay_only else b"", compress=with_overlay_only)
         + _sec(b"TPAL", tpal, False)
     )
-    return b"OTVGfull" + struct.pack("<III", 0x03F1, 2, 1) + b"ENDT" + struct.pack("<I", 0) + b"UNCO" + struct.pack("<I", len(body)) + body
+    start = b"OTVGfull" + struct.pack("<III", 0x03F1, 2, 1) + b"ENDT" + struct.pack("<I", 0) + b"UNCO"
+    if harmony25:
+        index = b"TTOC" + struct.pack("<II", 0, 7) + b"".join(
+            tag + struct.pack("<Q", 0) for tag in (b"TVCI", b"CREA", b"tUAA", b"tCAA", b"tLAA", b"tOAA", b"TPAL"))
+        return start + struct.pack("<I", 0) + index + b"UNCO" + struct.pack("<Q", len(body)) + body + struct.pack("<I", 1) + b"SIGN"
+    return start + struct.pack("<I", len(body)) + body
 
 
 def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_path, monkeypatch):
@@ -769,6 +781,26 @@ def test_xstage_reconstructs_full_t45_effect_network(tmp_path):
     assert ("Matte", "HeroCut", "1", "image") in link_set
     assert ("ApplyMaster", "Composite", "0", "image") in link_set
     assert ("Composite", "Display", "0", "image") in link_set
+
+
+def test_harmony25_drawings_are_the_same_as_older_ones(tmp_path):
+    """Harmony 25 writes an index, 64-bit sections and short chunk sizes."""
+    layers = []
+    for new in (False, True):
+        path = tmp_path / f"drawing-{new}.tvg"
+        path.write_bytes(_build_synthetic_otvg(0x11, 0x22, harmony25=new))
+        scene = Scene.new(640, 360)
+        created, error = harmony_tvg.decode_otvg_native(path, scene, None, scene.view_box)
+        assert error is None and created == 3
+        layers.append([ET.tostring(layer) for layer in scene.element.iter("layer")])
+    assert layers[0] == layers[1]
+
+
+@pytest.mark.parametrize("kind, passes", [
+    ("CurveModule", True), ("DeformationCompositeModule", True), ("BendyBoneModule", True), ("PEG", False), ("COMPOSITE", False),
+])
+def test_deformers_hand_down_their_peg(kind, passes):
+    assert harmony_import._passes_transform(kind) == passes
 
 
 def test_harmony_effects_keep_their_animation(tmp_path):

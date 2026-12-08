@@ -708,6 +708,13 @@ int test_auto_patch_keeps_each_drawing_depth()
 	CHECK(s[45][80].get_g() > 0.9f && s[45][80].get_r() < 0.1f); // Near is not cut by the line of Arm
 	CHECK(s[45][92].get_r() > 0.9f && s[45][92].get_g() < 0.1f); // Hand stays over the patch of Arm
 	CHECK(s[45][100].get_g() > 0.9f);
+
+	// A patch is color, so extracting the Overlay from it gives nothing.
+	LullabyGraphNode overlay; overlay.id = overlay.name = "Overlay"; overlay.type = "art_layer"; overlay.art = "overlay";
+	g.nodes.push_back(overlay);
+	g.links = { {"Arm", 0, "Patch", 0, "image"}, {"Patch", 0, "Overlay", 0, "image"}, {"Overlay", 0, "Display", 0, "image"} };
+	ng->set_param("graph_xml", ValueBase(g.to_xml()));
+	CHECK(render_canvas_to_surface(root, 160, 90)[45][100].get_a() < 0.1f);
 	return 0;
 }
 

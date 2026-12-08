@@ -28,6 +28,17 @@ _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "DEFORMATIONUNIFORMSCALE", "DEFORMATIONWAVE", "DEFORMATIONFOLD", "DEFORMATIONROOT",
     "DEFORMATIONSCALE", "DEFORMATIONSWITCH",
 })
+
+
+def _passes_transform(module_type):
+    """Deformers hand down the Peg above them, also the ones that are not imported yet."""
+    kind = module_type.upper()
+    if kind.endswith("MODULE"):
+        kind = kind[:-len("MODULE")]
+    return (kind in _TRANSFORM_PASSTHROUGH_TYPES or kind + "MODULE" in _TRANSFORM_PASSTHROUGH_TYPES
+            or kind.startswith("DEFORMATION") or kind in ("BENDYBONE", "GAMEBONE", "ARTICULATION", "FREEFORMDEFORMATION"))
+
+
 _COMPOSITE_PASSTHROUGH_TYPES = frozenset({
     "CUTTER", "VISIBILITY", "FADE", "TRANSPARENCY", "GLOW", "BLUR", "BLUR_RADIAL",
     "BLUR_DIRECTIONAL", "COLOR_SCALE", "COLOUR_SCALE", "HUE_SATURATION", "TONE", "HIGHLIGHT",
@@ -1392,7 +1403,7 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             ctype = modules[cur]["type"]
             if ctype in ("PEG", "READ"):
                 found.append(cur)
-            elif ctype.upper() in _TRANSFORM_PASSTHROUGH_TYPES:
+            elif _passes_transform(ctype):
                 for nxt, _ in out_edges.get(cur, ()):
                     if nxt not in seen:
                         stack.append(nxt)
