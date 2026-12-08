@@ -8534,3 +8534,21 @@ msgstr "Tom / Sombra Cel (Tone)"
 
 msgid "Highlight"
 msgstr "Luz / Brilho Cel (Highlight)"
+
+msgid "Convert Stack to Node View"
+msgstr "Converter Pilha para Visualização de Nós"
+
+msgid "Flatten Node View to Stack"
+msgstr "Achatar Visualização de Nós para Pilha"
+
+msgid "Stack → Nodes"
+msgstr "Pilha → Nós"
+
+msgid "Nodes → Stack"
+msgstr "Nós → Pilha"
+
+msgid "Convert the current layer stack into a Node View graph (Ctrl+Z undoable)"
+msgstr "Converte a pilha de camadas atual em um grafo da Visualização de Nós (desfazível com Ctrl+Z)"
+
+msgid "Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"
+msgstr "Converte o Grafo de Nós ativo de volta em camadas clássicas em pilha (desfazível com Ctrl+Z)"

@@ -287,6 +287,8 @@ private:
 	Gtk::Box toolbar_;
 	Gtk::ComboBoxText layer_combo_;
 	Gtk::Button btn_new_graph_;
+	Gtk::Button btn_from_stack_;
+	Gtk::Button btn_to_stack_;
 	Gtk::Button btn_add_node_;
 	Gtk::Button btn_group_;
 	Gtk::Button btn_ungroup_;
@@ -494,6 +496,7 @@ private:
 
 		const bool has_layer = bool(model_.get_active_layer());
 		btn_add_node_.set_sensitive(has_layer);
+		btn_to_stack_.set_sensitive(has_layer);
 		btn_auto_layout_.set_sensitive(has_layer && !scene_.items.empty());
 		btn_fit_.set_sensitive(has_layer && !scene_.items.empty());
 		update_selection_buttons();
@@ -1359,6 +1362,8 @@ public:
 		updating_layer_combo_(false),
 		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 4),
 		btn_new_graph_(_("+ New Graph")),
+		btn_from_stack_(_("Stack → Nodes")),
+		btn_to_stack_(_("Nodes → Stack")),
 		btn_add_node_(_("+ Add Node")),
 		btn_group_(_("Group")),
 		btn_ungroup_(_("Ungroup")),
@@ -1393,6 +1398,8 @@ public:
 
 		layer_combo_.set_tooltip_text(_("Select Node Graph layer in this canvas"));
 		btn_new_graph_.set_tooltip_text(_("Create a new Harmony-style Node Graph layer"));
+		btn_from_stack_.set_tooltip_text(_("Convert the current layer stack into a Node View graph (Ctrl+Z undoable)"));
+		btn_to_stack_.set_tooltip_text(_("Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"));
 		btn_add_node_.set_tooltip_text(_("Insert a node (Enter)"));
 		btn_group_.set_tooltip_text(_("Group selected nodes (Ctrl+G)"));
 		btn_ungroup_.set_tooltip_text(_("Ungroup selected or current group (Ctrl+Shift+G)"));
@@ -1401,6 +1408,8 @@ public:
 
 		toolbar_.pack_start(layer_combo_, false, false, 0);
 		toolbar_.pack_start(btn_new_graph_, false, false, 0);
+		toolbar_.pack_start(btn_from_stack_, false, false, 0);
+		toolbar_.pack_start(btn_to_stack_, false, false, 0);
 		toolbar_.pack_start(btn_add_node_, false, false, 0);
 		toolbar_.pack_start(btn_group_, false, false, 0);
 		toolbar_.pack_start(btn_ungroup_, false, false, 0);
@@ -1480,6 +1489,22 @@ public:
 			if (created) {
 				refresh_layer_combo();
 				first_fit_done_ = false;
+				refresh_scene();
+			}
+		});
+		btn_from_stack_.signal_clicked().connect([this]() {
+			Layer::Handle converted = model_.convert_stack_to_node_graph(_("Node Graph"));
+			if (converted) {
+				refresh_layer_combo();
+				first_fit_done_ = false;
+				refresh_scene();
+			}
+		});
+		btn_to_stack_.signal_clicked().connect([this]() {
+			if (model_.flatten_node_graph_to_stack()) {
+				selected_items_.clear();
+				selected_wire_idx_ = -1;
+				refresh_layer_combo();
 				refresh_scene();
 			}
 		});

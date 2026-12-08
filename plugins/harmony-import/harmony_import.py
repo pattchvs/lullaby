@@ -18,6 +18,8 @@ _STRUCTURAL_TYPES = frozenset({
     "PEG", "READ", "COMPOSITE", "DISPLAY", "WRITE", "GROUP", "MULTIPORT_IN", "MULTIPORT_OUT",
     "CUTTER", "AUTOPATCHMODULE", "OVERLAY", "UNDERLAY", "LINE_ART", "COLOR_ART",
     "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
+    "GLOW", "SHADOW", "DROP_SHADOW", "TONE", "HIGHLIGHT",
+    "COLOR_OVERRIDE", "COLOUR_OVERRIDE", "APPLY_PEG_TRANSFORMATION",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -43,9 +45,11 @@ _ART_EXTRACTOR_NAME = {
 }
 _GRAPH_EFFECT_TYPES = frozenset({
     "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
+    "GLOW", "SHADOW", "DROP_SHADOW", "TONE", "HIGHLIGHT",
+    "COLOR_OVERRIDE", "COLOUR_OVERRIDE",
 })
 _GRAPH_IMAGE_SOURCE_TYPES = frozenset({
-    "READ", "COMPOSITE", "CUTTER", "AUTOPATCHMODULE",
+    "READ", "COMPOSITE", "CUTTER", "AUTOPATCHMODULE", "APPLY_PEG_TRANSFORMATION",
     "UNDERLAY", "COLOR_ART", "LINE_ART", "OVERLAY",
 }) | _GRAPH_EFFECT_TYPES
 _GRAPH_IMAGE_CONSUMER_TYPES = (_GRAPH_IMAGE_SOURCE_TYPES - {"READ"}) | {"DISPLAY"}
@@ -722,6 +726,40 @@ def _parse_module_pos(mod_el):
         return 0.0, 0.0
 
 
+def _parse_harmony_color(attrs_el, default_hex="#000000", default_alpha=None):
+    """Extract Harmony <color> or <colour> RGBA values into (#RRGGBB, alpha_0_1)."""
+    if attrs_el is None:
+        return default_hex, default_alpha
+    col_el = attrs_el.find("color")
+    if col_el is None:
+        col_el = attrs_el.find("colour")
+    if col_el is None:
+        return default_hex, default_alpha
+
+    def _chan(tag, default_v):
+        c = col_el.find(tag)
+        if c is None:
+            return default_v
+        try:
+            v = float(c.get("val", str(default_v)))
+            return max(0, min(255, round(v * 255.0) if v <= 1.0 and "." in c.get("val", "") else round(v)))
+        except ValueError:
+            return default_v
+
+    r = _chan("red", 0)
+    g = _chan("green", 0)
+    b = _chan("blue", 0)
+    a_el = col_el.find("alpha")
+    alpha = default_alpha
+    if a_el is not None:
+        try:
+            av = float(a_el.get("val", "255"))
+            alpha = max(0.0, min(1.0, av if av <= 1.0 and "." in a_el.get("val", "") else av / 255.0))
+        except ValueError:
+            pass
+    return f"#{r:02X}{g:02X}{b:02X}", alpha
+
+
 def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
                              find_transform_children, unit_scale_y):
     """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
@@ -790,6 +828,64 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             soft_el = el.find("attrs/softrender")
             if soft_el is not None and soft_el.get("val", "true").lower() == "false":
                 attrs["opacity"] = "0"
+        elif mtype_u == "GLOW":
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "glow"
+            attrs_el = el.find("attrs")
+            rad_val, _ = _attr_val_and_col(attrs_el, "radius", 8.0)
+            extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            int_val, _ = _attr_val_and_col(attrs_el, "intensity", 1.0)
+            extra_params.append(("intensity", f"{max(0.0, int_val):.6f}"))
+            use_src = attrs_el.find("useSourceColor") if attrs_el is not None else None
+            if use_src is not None and use_src.get("val", "false").lower() == "true":
+                extra_params.append(("color", "source"))
+            else:
+                hex_c, _ = _parse_harmony_color(attrs_el, "#FFFFFF")
+                extra_params.append(("color", hex_c))
+        elif mtype_u in ("SHADOW", "DROP_SHADOW"):
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "drop_shadow"
+            attrs_el = el.find("attrs")
+            rad_val, _ = _attr_val_and_col(attrs_el, "radius", 6.0)
+            extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            ox_val, _ = _attr_val_and_col(attrs_el, "offsetX", 0.15)
+            oy_val, _ = _attr_val_and_col(attrs_el, "offsetY", -0.15)
+            extra_params.append(("offset_x", f"{ox_val:.6f}"))
+            extra_params.append(("offset_y", f"{oy_val:.6f}"))
+            hex_c, alpha = _parse_harmony_color(attrs_el, "#000000", 0.55)
+            extra_params.append(("color", hex_c))
+            if alpha is not None:
+                attrs["opacity"] = f"{alpha:.6f}"
+        elif mtype_u in ("TONE", "HIGHLIGHT"):
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "tone" if mtype_u == "TONE" else "highlight"
+            attrs_el = el.find("attrs")
+            rad_val, _ = _attr_val_and_col(attrs_el, "radius", 4.0)
+            extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            inv_el = attrs_el.find("inverted") if attrs_el is not None else None
+            if inv_el is not None and inv_el.get("val", "false").lower() == "true":
+                attrs["inverted"] = "true"
+            def_hex = "#1A2440" if mtype_u == "TONE" else "#FFF8D8"
+            def_a = 0.45 if mtype_u == "TONE" else 0.55
+            hex_c, alpha = _parse_harmony_color(attrs_el, def_hex, def_a)
+            extra_params.append(("color", hex_c))
+            if alpha is not None:
+                attrs["opacity"] = f"{alpha:.6f}"
+        elif mtype_u in ("COLOR_OVERRIDE", "COLOUR_OVERRIDE"):
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "colour_override"
+            attrs_el = el.find("attrs")
+            rules = []
+            if attrs_el is not None:
+                for ov in attrs_el.findall(".//override"):
+                    src_c = ov.get("from", "").strip()
+                    dst_c = ov.get("to", "").strip()
+                    if src_c and dst_c:
+                        rules.append(f"{src_c}:{dst_c}")
+            if rules:
+                extra_params.append(("overrides", ";".join(rules)))
+        elif mtype_u == "APPLY_PEG_TRANSFORMATION":
+            attrs["type"] = "apply_peg"
         elif mtype_u == "DISPLAY":
             attrs["type"] = "display"
             display_ids.append(full_name)
@@ -841,23 +937,38 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
                         "to": child_id, "to_port": "0", "kind": "transform",
                     })
 
-    # 2. Image links (READ/Composite/Cutter/Auto-Patch/ArtLayer/Effect -> consumer ports).
+    # 2. Image links (READ/Composite/Cutter/Auto-Patch/ArtLayer/Effect/ApplyPeg -> consumer ports).
     nodes_with_img_in = set()
     for out_name, in_name, inport in links:
         if in_name not in graph_node_ids:
             continue
-        if modules[in_name]["type"].upper() not in _GRAPH_IMAGE_CONSUMER_TYPES:
-            continue
+        in_type_u = modules[in_name]["type"].upper()
+        if in_type_u == "APPLY_PEG_TRANSFORMATION":
+            # Harmony Apply-Peg-Transformation: inport 0 = Peg transform, inport 1 = Image
+            if inport == 0 and out_name in graph_node_ids and modules[out_name]["type"].upper() in ("PEG", "READ"):
+                key = (out_name, 0, in_name, 0, "transform")
+                if key not in seen_links:
+                    seen_links.add(key)
+                    xml.SubElement(graph_el, "link", {
+                        "from": out_name, "from_port": "0",
+                        "to": in_name, "to_port": "0", "kind": "transform",
+                    })
+                continue
+            target_port = 0
+        else:
+            if in_type_u not in _GRAPH_IMAGE_CONSUMER_TYPES:
+                continue
+            target_port = inport
         for src_id in _resolve_image_sources(out_name):
             if src_id == in_name:
                 continue
-            key = (src_id, 0, in_name, inport, "image")
+            key = (src_id, 0, in_name, target_port, "image")
             if key not in seen_links:
                 seen_links.add(key)
                 nodes_with_img_in.add(in_name)
                 xml.SubElement(graph_el, "link", {
                     "from": src_id, "from_port": "0",
-                    "to": in_name, "to_port": str(inport), "kind": "image",
+                    "to": in_name, "to_port": str(target_port), "kind": "image",
                 })
 
     # 3. Pick root output node (prefer root Display, else any wired Display, else root Composite).

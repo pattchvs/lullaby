@@ -248,10 +248,10 @@ def test_harmony21_three_columns_timing_pegs_palette_and_report(tmp_path, monkey
     assert [layer.name for layer in body_sw.canvas.children] == ["1", "2"]
     assert [layer.name for layer in mouth_sw.canvas.children] == ["A", "B"]
 
-    # Companion report lists truly untranslated nodes and skipped gradient swatch (CUTTER is now native!).
+    # Companion report lists truly untranslated nodes and skipped gradient swatch (CUTTER & GLOW are now native!).
     text = report_path.read_text(encoding="utf-8")
     assert "Curve_Arm (CurveModule)" in text
-    assert "RimGlow (GLOW)" in text
+    assert "RimGlow (GLOW)" not in text
     assert "EyeCutter (CUTTER)" not in text
     assert "HeadGrid_MC (MasterController)" in text
     assert "Linear swatch 'Highlight'" in text
@@ -622,3 +622,127 @@ def test_native_otvg_decoder_holes_real_plt_groups_deformers_cutter_and_tpl(tmp_
         errs = [line for line in (res.stdout + res.stderr).splitlines() if "error" in line.lower()]
         assert not errs, "\n".join(errs)
         assert png.stat().st_size > 200
+
+
+def test_xstage_reconstructs_full_t45_effect_network(tmp_path):
+    """T4.5: .xstage scenes with Pegs, Apply-Peg-Transformation, Cutter, Tone, Highlight,
+    Shadow, Glow, Colour-Override and Composite reconstruct the full Node View graph."""
+    import xml.etree.ElementTree as ET
+
+    folder = tmp_path / "HarmonyEffects"
+    folder.mkdir()
+    xstage = folder / "HarmonyEffects.xstage"
+    xstage.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium">
+  <elements>
+    <element id="1" elementName="Hero" elementFolder="Hero" pixmapFormat="2">
+      <drawings><dwg name="1"/></drawings>
+    </element>
+    <element id="2" elementName="Matte" elementFolder="Matte" pixmapFormat="2">
+      <drawings><dwg name="1"/></drawings>
+    </element>
+  </elements>
+  <options>
+    <metrics unitAspectRatioX="4" unitAspectRatioY="3" numberOfUnits="24"/>
+    <resolution name="HDTV" size="640,360"/>
+    <framerate val="24"/>
+  </options>
+  <scenes>
+    <scene name="Top" nbframes="12">
+      <columns>
+        <column type="0" name="ATV-Hero" elementId="1" displayOrder="1">
+          <elementSeq exposures="1-12" val="1" id="1"/>
+        </column>
+        <column type="0" name="ATV-Matte" elementId="2" displayOrder="2">
+          <elementSeq exposures="1-12" val="1" id="2"/>
+        </column>
+      </columns>
+      <rootgroup name="Top">
+        <nodeslist>
+          <module type="PEG" name="Master-P" pos="0,-300,0"/>
+          <module type="READ" name="Hero" pos="-100,-180,0">
+            <attrs><drawing><element col="ATV-Hero"/></drawing></attrs>
+          </module>
+          <module type="READ" name="Matte" pos="140,-180,0">
+            <attrs><drawing><element col="ATV-Matte"/></drawing></attrs>
+          </module>
+          <module type="COLOR_OVERRIDE" name="ColOv" pos="-100,-110,0">
+            <attrs>
+              <colorOverrides><override from="#FF0000" to="#00CCFF"/></colorOverrides>
+            </attrs>
+          </module>
+          <module type="TONE" name="CelTone" pos="-100,-40,0">
+            <attrs>
+              <radius val="4"/>
+              <color><red val="20"/><green val="30"/><blue val="60"/><alpha val="140"/></color>
+            </attrs>
+          </module>
+          <module type="HIGHLIGHT" name="CelHL" pos="-100,30,0">
+            <attrs>
+              <radius val="3"/>
+              <color><red val="255"/><green val="250"/><blue val="220"/><alpha val="160"/></color>
+            </attrs>
+          </module>
+          <module type="CUTTER" name="HeroCut" pos="-100,100,0">
+            <attrs><inverted val="true"/></attrs>
+          </module>
+          <module type="SHADOW" name="HeroShadow" pos="-100,170,0">
+            <attrs><radius val="5"/><offsetX val="0.2"/><offsetY val="-0.2"/></attrs>
+          </module>
+          <module type="GLOW" name="HeroGlow" pos="-100,240,0">
+            <attrs><radius val="6"/><intensity val="0.9"/><useSourceColor val="true"/></attrs>
+          </module>
+          <module type="APPLY_PEG_TRANSFORMATION" name="ApplyMaster" pos="-100,310,0"/>
+          <module type="COMPOSITE" name="Composite" pos="0,390,0">
+            <attrs><compositeMode val="compositePassthrough"/></attrs>
+          </module>
+          <module type="DISPLAY" name="Display" pos="0,460,0"/>
+        </nodeslist>
+        <linkedlist>
+          <link out="Hero" in="ColOv" inport="0"/>
+          <link out="ColOv" in="CelTone" inport="0"/>
+          <link out="Matte" in="CelTone" inport="1"/>
+          <link out="CelTone" in="CelHL" inport="0"/>
+          <link out="Matte" in="CelHL" inport="1"/>
+          <link out="CelHL" in="HeroCut" inport="0"/>
+          <link out="Matte" in="HeroCut" inport="1"/>
+          <link out="HeroCut" in="HeroShadow" inport="0"/>
+          <link out="HeroShadow" in="HeroGlow" inport="0"/>
+          <link out="Master-P" in="ApplyMaster" inport="0"/>
+          <link out="HeroGlow" in="ApplyMaster" inport="1"/>
+          <link out="ApplyMaster" in="Composite" inport="0"/>
+          <link out="Composite" in="Display" inport="0"/>
+        </linkedlist>
+      </rootgroup>
+    </scene>
+  </scenes>
+</project>
+""", encoding="utf-8")
+
+    scene, report = harmony_import.import_harmony_scene(xstage)
+    assert report.untranslated_nodes == []
+
+    ng = scene.find("Node Graph")
+    assert ng.type == "lullaby_node_graph"
+    graph_xml = ng.param("graph_xml").get()
+    root = ET.fromstring(graph_xml)
+
+    nodes_by_id = {el.get("id"): el for el in root.findall("node")}
+    assert nodes_by_id["ColOv"].get("effect_type") == "colour_override"
+    assert nodes_by_id["CelTone"].get("effect_type") == "tone"
+    assert nodes_by_id["CelHL"].get("effect_type") == "highlight"
+    assert nodes_by_id["HeroCut"].get("type") == "cutter"
+    assert nodes_by_id["HeroCut"].get("inverted") == "true"
+    assert nodes_by_id["HeroShadow"].get("effect_type") == "drop_shadow"
+    assert nodes_by_id["HeroGlow"].get("effect_type") == "glow"
+    assert nodes_by_id["ApplyMaster"].get("type") == "apply_peg"
+    assert nodes_by_id["Composite"].get("mode") == "passthrough"
+
+    link_set = {(l.get("from"), l.get("to"), l.get("to_port"), l.get("kind")) for l in root.findall("link")}
+    assert ("Master-P", "ApplyMaster", "0", "transform") in link_set
+    assert ("HeroGlow", "ApplyMaster", "0", "image") in link_set
+    assert ("Matte", "CelTone", "1", "image") in link_set
+    assert ("Matte", "HeroCut", "1", "image") in link_set
+    assert ("ApplyMaster", "Composite", "0", "image") in link_set
+    assert ("Composite", "Display", "0", "image") in link_set
+

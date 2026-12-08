@@ -24,6 +24,7 @@
 #include <sstream>
 
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/layers/layer_switch.h>
 #include <synfig/localization.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
@@ -283,6 +284,367 @@ NodeViewModel::create_node_graph_layer(const String& description)
 	canvas_interface_->change_value(ValueDesc(layer, "graph_xml"), ValueBase(starter.to_xml()));
 	set_active_layer(layer);
 	return layer;
+}
+
+Layer::Handle
+NodeViewModel::convert_stack_to_node_graph(const String& description)
+{
+	if (!canvas_interface_ || !canvas_interface_->get_canvas())
+		return Layer::Handle();
+
+	Canvas::Handle canvas = canvas_interface_->get_canvas();
+	std::vector<Layer::Handle> root_layers;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		if (*it)
+			root_layers.push_back(*it);
+	}
+	if (root_layers.empty())
+		return create_node_graph_layer(description);
+
+	// Already converted if single root layer is lullaby_node_graph
+	if (root_layers.size() == 1 && root_layers[0]->get_name() == "lullaby_node_graph") {
+		set_active_layer(root_layers[0]);
+		return root_layers[0];
+	}
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		_("Convert Stack to Node View") );
+
+	// Check single-root-group unwrap (e.g. character rig wrapped in one top-level Group like Sita):
+	// if it has children all using BLEND_COMPOSITE, expose all child limbs as individual Drawing nodes!
+	Layer_PasteCanvas::Handle unwrap_grp;
+	std::vector<Layer::Handle> layers_to_move = root_layers;
+	bool preserve_root_as_peg = false;
+
+	if (root_layers.size() == 1
+	 && root_layers[0]->get_name() != "lullaby_node_graph"
+	 && !etl::handle<Layer_Switch>::cast_dynamic(root_layers[0]))
+	{
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(root_layers[0]);
+		if (pc && pc->get_sub_canvas() && !pc->get_sub_canvas()->empty()
+		 && pc->get_blend_method() == Color::BLEND_COMPOSITE
+		 && std::fabs(pc->get_amount() - Real(1.0)) < 1e-5)
+		{
+			bool all_composite = true;
+			std::vector<Layer::Handle> kids;
+			Canvas::Handle sc = pc->get_sub_canvas();
+			for (Canvas::const_iterator it = sc->begin(); it != sc->end(); ++it) {
+				Layer::Handle ch = *it;
+				if (!ch)
+					continue;
+				if (etl::handle<Layer_Composite> lc = etl::handle<Layer_Composite>::cast_dynamic(ch)) {
+					if (lc->get_blend_method() != Color::BLEND_COMPOSITE)
+						all_composite = false;
+				}
+				kids.push_back(ch);
+			}
+			if (all_composite && !kids.empty()) {
+				unwrap_grp = pc;
+				layers_to_move = kids;
+				const Layer::DynamicParamList& dp = pc->dynamic_param_list();
+				if (dp.count("transformation") || dp.count("origin") || dp.count("z_depth"))
+					preserve_root_as_peg = true;
+			}
+		}
+	}
+
+	Layer::Handle glayer = canvas_interface_->add_layer_to("lullaby_node_graph", canvas, 0);
+	if (!glayer) {
+		group.cancel();
+		return Layer::Handle();
+	}
+
+	const String gdesc = description.empty() ? String("Node Graph") : description;
+	glayer->set_description(gdesc);
+	canvas_interface_->signal_layer_new_description()(glayer, gdesc);
+
+	Canvas::Handle sub_canvas = Canvas::create_inline(canvas);
+	if (!canvas_interface_->change_value(ValueDesc(glayer, "canvas"), ValueBase(sub_canvas))) {
+		group.cancel();
+		return Layer::Handle();
+	}
+
+	// Copy static root group transform onto the lullaby_node_graph Layer_PasteCanvas when unwrapping
+	if (unwrap_grp && !preserve_root_as_peg) {
+		canvas_interface_->change_value(ValueDesc(glayer, "origin"), unwrap_grp->get_param("origin"));
+		canvas_interface_->change_value(ValueDesc(glayer, "transformation"), unwrap_grp->get_param("transformation"));
+		canvas_interface_->change_value(ValueDesc(glayer, "z_depth"), unwrap_grp->get_param("z_depth"));
+		canvas_interface_->change_value(ValueDesc(glayer, "time_dilation"), unwrap_grp->get_param("time_dilation"));
+		canvas_interface_->change_value(ValueDesc(glayer, "time_offset"), unwrap_grp->get_param("time_offset"));
+	}
+
+	auto move_layer_to = [&](Layer::Handle lyr, Canvas::Handle dst_c, int idx) -> bool {
+		Action::Handle act = Action::create("LayerMove");
+		if (!act)
+			return false;
+		act->set_param("canvas", canvas);
+		act->set_param("canvas_interface", canvas_interface_);
+		act->set_param("layer", lyr);
+		act->set_param("dest_canvas", dst_c);
+		act->set_param("new_index", idx);
+		return canvas_interface_->get_instance()->perform_action(act);
+	};
+
+	for (size_t i = 0; i < layers_to_move.size(); ++i) {
+		if (!move_layer_to(layers_to_move[i], sub_canvas, static_cast<int>(i))) {
+			group.cancel();
+			return Layer::Handle();
+		}
+	}
+
+	String root_peg_desc;
+	if (unwrap_grp) {
+		if (preserve_root_as_peg) {
+			root_peg_desc = unwrap_grp->get_description().empty() ? String("RootPeg") : unwrap_grp->get_description();
+			if (!move_layer_to(unwrap_grp, sub_canvas, static_cast<int>(layers_to_move.size()))) {
+				group.cancel();
+				return Layer::Handle();
+			}
+		} else {
+			Action::Handle rm = Action::create("LayerRemove");
+			if (rm) {
+				rm->set_param("canvas", canvas);
+				rm->set_param("canvas_interface", canvas_interface_);
+				rm->set_param("layer", Layer::Handle(unwrap_grp));
+				canvas_interface_->get_instance()->perform_action(rm);
+			}
+		}
+	}
+
+	// Ensure every moved layer has a unique description so Node View bindings are 100% unambiguous
+	std::set<String> used_descs;
+	if (!root_peg_desc.empty())
+		used_descs.insert(root_peg_desc);
+
+	std::vector<String> unique_descs(layers_to_move.size());
+	for (size_t i = 0; i < layers_to_move.size(); ++i) {
+		String base = layers_to_move[i]->get_description();
+		if (base.empty())
+			base = layers_to_move[i]->get_name();
+		String cand = base;
+		int suffix = 2;
+		while (used_descs.count(cand))
+			cand = base + "_" + std::to_string(suffix++);
+		used_descs.insert(cand);
+		unique_descs[i] = cand;
+		if (layers_to_move[i]->get_description() != cand) {
+			Action::Handle sd = Action::create("LayerSetDesc");
+			if (sd) {
+				sd->set_param("canvas", sub_canvas);
+				sd->set_param("canvas_interface", canvas_interface_);
+				sd->set_param("layer", layers_to_move[i]);
+				sd->set_param("new_description", cand);
+				canvas_interface_->get_instance()->perform_action(sd);
+			} else {
+				layers_to_move[i]->set_description(cand);
+			}
+		}
+	}
+
+	// Build LullabyNodeGraph preserving exact back-to-front Synfig painter order
+	LullabyNodeGraph g;
+	String cur_comp_id = g.make_unique_id("Composite");
+	{
+		LullabyGraphNode comp;
+		comp.id = cur_comp_id;
+		comp.type = "composite";
+		comp.name = cur_comp_id;
+		comp.mode = "passthrough";
+		g.add_node(comp);
+	}
+
+	int cur_comp_inputs = 0;
+	for (int i = static_cast<int>(layers_to_move.size()) - 1; i >= 0; --i) {
+		Layer::Handle lyr = layers_to_move[static_cast<size_t>(i)];
+		const String& desc = unique_descs[static_cast<size_t>(i)];
+		const String lname = lyr->get_name();
+
+		if (lname == "blur" && cur_comp_inputs > 0) {
+			LullabyGraphNode blur_n;
+			blur_n.id = g.make_unique_id(desc);
+			blur_n.type = "effect";
+			blur_n.name = desc;
+			blur_n.effect_type = "blur";
+			blur_n.enabled = lyr->active();
+			const Vector sz = lyr->get_param("size").get(Vector());
+			const Real rad = 0.5 * (std::fabs(sz[0]) + std::fabs(sz[1]));
+			std::ostringstream oss;
+			oss << rad;
+			blur_n.params["radius"] = oss.str();
+			g.add_node(blur_n);
+			g.add_link({ cur_comp_id, 0, blur_n.id, 0, "image" });
+
+			String next_comp = g.make_unique_id("Composite");
+			LullabyGraphNode nc;
+			nc.id = next_comp;
+			nc.type = "composite";
+			nc.name = next_comp;
+			nc.mode = "passthrough";
+			g.add_node(nc);
+			g.add_link({ blur_n.id, 0, next_comp, -1, "image" });
+			cur_comp_id = next_comp;
+			cur_comp_inputs = 1;
+		} else if (lname == "translate" && cur_comp_inputs > 0) {
+			LullabyGraphNode peg_n;
+			peg_n.id = g.make_unique_id(desc);
+			peg_n.type = "peg";
+			peg_n.name = desc;
+			peg_n.layer = desc;
+			peg_n.enabled = lyr->active();
+			g.add_node(peg_n);
+
+			LullabyGraphNode apply_n;
+			apply_n.id = g.make_unique_id("ApplyPeg");
+			apply_n.type = "apply_peg";
+			apply_n.name = "Apply_" + desc;
+			apply_n.enabled = lyr->active();
+			g.add_node(apply_n);
+			g.add_link({ peg_n.id, 0, apply_n.id, 0, "transform" });
+			g.add_link({ cur_comp_id, 0, apply_n.id, 0, "image" });
+
+			String next_comp = g.make_unique_id("Composite");
+			LullabyGraphNode nc;
+			nc.id = next_comp;
+			nc.type = "composite";
+			nc.name = next_comp;
+			nc.mode = "passthrough";
+			g.add_node(nc);
+			g.add_link({ apply_n.id, 0, next_comp, -1, "image" });
+			cur_comp_id = next_comp;
+			cur_comp_inputs = 1;
+		} else {
+			LullabyGraphNode dn;
+			dn.id = g.make_unique_id(desc);
+			dn.type = "drawing";
+			dn.name = desc;
+			dn.layer = desc;
+			dn.enabled = lyr->active();
+			g.add_node(dn);
+			g.add_link({ dn.id, 0, cur_comp_id, -1, "image" });
+			++cur_comp_inputs;
+		}
+	}
+
+	String final_src = cur_comp_id;
+	if (preserve_root_as_peg && !root_peg_desc.empty()) {
+		LullabyGraphNode rpeg;
+		rpeg.id = g.make_unique_id(root_peg_desc);
+		rpeg.type = "peg";
+		rpeg.name = root_peg_desc;
+		rpeg.layer = root_peg_desc;
+		g.add_node(rpeg);
+
+		LullabyGraphNode rapply;
+		rapply.id = g.make_unique_id("RootApplyPeg");
+		rapply.type = "apply_peg";
+		rapply.name = "RootTransform";
+		g.add_node(rapply);
+		g.add_link({ rpeg.id, 0, rapply.id, 0, "transform" });
+		g.add_link({ final_src, 0, rapply.id, 0, "image" });
+		final_src = rapply.id;
+	}
+
+	LullabyGraphNode disp;
+	disp.id = g.make_unique_id("Display");
+	disp.type = "display";
+	disp.name = "Display";
+	g.add_node(disp);
+	g.add_link({ final_src, 0, disp.id, 0, "image" });
+	g.output_node_id = disp.id;
+
+	g.auto_layout("", true);
+
+	if (!canvas_interface_->change_value(ValueDesc(glayer, "graph_xml"), ValueBase(g.to_xml()))) {
+		group.cancel();
+		return Layer::Handle();
+	}
+
+	set_active_layer(glayer);
+	return glayer;
+}
+
+bool
+NodeViewModel::flatten_node_graph_to_stack()
+{
+	if (!canvas_interface_ || !active_layer_)
+		return false;
+
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
+	if (!pc || !pc->get_sub_canvas())
+		return false;
+
+	Canvas::Handle parent_canvas = active_layer_->get_canvas();
+	Canvas::Handle sub_canvas = pc->get_sub_canvas();
+	if (!parent_canvas)
+		return false;
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		_("Flatten Node View to Stack") );
+
+	// Determine front-to-back order using Composite port order if available, then append any remaining child layers
+	std::vector<Layer::Handle> ordered;
+	std::set<Layer::Handle> seen;
+	std::map<String, Layer::Handle> by_desc;
+	for (Canvas::const_iterator it = sub_canvas->begin(); it != sub_canvas->end(); ++it) {
+		if (*it && !(*it)->get_description().empty())
+			by_desc[(*it)->get_description()] = *it;
+	}
+
+	// Collect Composite inputs front-to-back (highest to_port first -> depth 0 in Synfig stack)
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		if (graph_.nodes[i].type != "composite")
+			continue;
+		const std::vector<LullabyGraphLink> inc = graph_.incoming_links(graph_.nodes[i].id, "image");
+		for (int k = static_cast<int>(inc.size()) - 1; k >= 0; --k) {
+			const LullabyGraphNode* src_n = graph_.find_node(inc[static_cast<size_t>(k)].from);
+			if (!src_n || src_n->layer.empty())
+				continue;
+			auto lit = by_desc.find(src_n->layer);
+			if (lit != by_desc.end() && !seen.count(lit->second)) {
+				seen.insert(lit->second);
+				ordered.push_back(lit->second);
+			}
+		}
+	}
+	for (Canvas::const_iterator it = sub_canvas->begin(); it != sub_canvas->end(); ++it) {
+		if (*it && !seen.count(*it)) {
+			seen.insert(*it);
+			ordered.push_back(*it);
+		}
+	}
+
+	const int base_depth = active_layer_->get_depth();
+	for (size_t i = 0; i < ordered.size(); ++i) {
+		Action::Handle mv = Action::create("LayerMove");
+		if (!mv) {
+			group.cancel();
+			return false;
+		}
+		mv->set_param("canvas", parent_canvas);
+		mv->set_param("canvas_interface", canvas_interface_);
+		mv->set_param("layer", ordered[i]);
+		mv->set_param("dest_canvas", parent_canvas);
+		mv->set_param("new_index", base_depth + static_cast<int>(i));
+		if (!canvas_interface_->get_instance()->perform_action(mv)) {
+			group.cancel();
+			return false;
+		}
+	}
+
+	Action::Handle rm = Action::create("LayerRemove");
+	if (rm) {
+		rm->set_param("canvas", parent_canvas);
+		rm->set_param("canvas_interface", canvas_interface_);
+		rm->set_param("layer", active_layer_);
+		canvas_interface_->get_instance()->perform_action(rm);
+	}
+
+	active_layer_.reset();
+	graph_.clear();
+	current_group_.clear();
+	return true;
 }
 
 bool

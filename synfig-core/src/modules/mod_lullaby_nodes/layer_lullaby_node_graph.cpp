@@ -783,8 +783,9 @@ struct GraphEvalContext
 						content_task = build_canvas_task(frame_canvas);
 				}
 
-				// Apply active_frame's own local transform if any.
-				if (content_task) {
+				// Apply active_frame's own local transform if it is a child inside a Switch
+				// (when active_frame == layer, eval_transform(node_id) already applies layer's transform once).
+				if (content_task && active_frame != layer) {
 					const Matrix frame_m = frame_pc->get_summary_transformation().get_matrix();
 					if (!frame_m.is_identity()) {
 						rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
@@ -931,8 +932,8 @@ struct GraphEvalContext
 					task = txf;
 				}
 				Real amount = node->opacity;
-				if (auto comp = etl::handle<Layer_Composite>::cast_dynamic(layer))
-					amount *= comp->get_amount();
+				if (auto pc_layer = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer))
+					amount *= pc_layer->get_amount();
 				if (amount < Real(1.0) - Real(1e-6))
 					task = blend_pair(rendering::Task::Handle(), task, Color::BLEND_COMPOSITE, amount);
 				CompositeItem item;
