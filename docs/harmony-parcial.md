@@ -12,14 +12,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 2. T7.2 · Painel de troca de desenhos (8)
 
-- [ ] **Animate lip-sync in Timeline, Library or Drawing Substitutions:** Pelo Xsheet e pelo plugin; sem as telas de Library e Drawing Substitutions
-- [ ] **Animate Lip-Sync manually (Timeline, Library, Drawing Substitutions):** Xsheet e Switch Group (T2.3); sem Substitutions view
-- [ ] **Drawing Substitutions view:** Editar a célula na Xsheet ou o menu da Switch Group; sem painel de miniaturas
-- [ ] **Layer Selection mode:** Menu do parâmetro da Switch Group; sem painel próprio
-- [ ] **Seleção do desenho exposto no quadro atual:** Switch Group com Active Layer Name editável no Params e células do Xsheet (T2.3); sem painel de miniaturas
-- [ ] **Parameters column drag to swap:** Parâmetro Layer Name no painel Params; sem arrastar para ciclar
-- [ ] **Previous / Next Drawing (substituição):** Editar a célula na Xsheet (T2.3); sem atalho de próximo e anterior
-- [ ] **Drawing Substitution: Create Key Exposure:** Troca de desenho por waypoint de Active Layer Name na Xsheet (T1.4, T2.3); sem a regra
+- [x] **Animate lip-sync in Timeline, Library or Drawing Substitutions:** painel Troca de desenhos, Xsheet e plugin de lip-sync
+- [x] **Animate Lip-Sync manually (Timeline, Library, Drawing Substitutions):** painel Troca de desenhos: avance o quadro e clique na boca
+- [x] **Drawing Substitutions view:** painel Troca de desenhos, com miniaturas
+- [x] **Layer Selection mode:** lista de peças no topo do painel, quando a seleção tem mais de uma
+- [x] **Seleção do desenho exposto no quadro atual:** clique na miniatura, controle deslizante ou nome
+- [x] **Parameters column drag to swap:** arraste o valor de Active Layer Name no painel Params
+- [x] **Previous / Next Drawing (substituição):** Ctrl+[ e Ctrl+]
+- [x] **Drawing Substitution: Create Key Exposure:** opção no painel
 
 ## 3. T7.3 · Pivô por desenho (4)
 

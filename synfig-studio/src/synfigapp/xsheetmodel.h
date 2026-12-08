@@ -119,6 +119,24 @@ public:
 	//! Add an empty drawing to a Switch column and expose it from `frame` on. Returns its name.
 	synfig::String add_drawing(int col_index, int frame);
 
+	//! Column of a layer, or of the nearest layer around it that has drawings. -1 if there is none.
+	int find_column(const synfig::Layer::Handle& layer) const;
+	//! Columns at any depth inside a layer, in the order of columns().
+	std::vector<int> find_columns_inside(const synfig::Layer::Handle& layer) const;
+	//! Drawings of a column by name, with 2 before 10.
+	std::vector<synfig::String> sorted_drawings(int col_index) const;
+
+	/*!	Show another drawing from `frame` to the end of its exposure.
+	**	Without `create_key`, a drawing equal to the one of the previous frame joins its exposure.
+	*/
+	bool swap_drawing(int col_index, int frame, const synfig::String& drawing, bool create_key);
+	//! Show the drawing `step` places after the one at `frame`, going around at the ends. Returns its name.
+	synfig::String step_drawing(int col_index, int frame, int step, bool create_key);
+	//! Copy the drawing at `frame` and expose the copy from there on. Returns its name.
+	synfig::String duplicate_drawing(int col_index, int frame);
+	//! Rename a drawing of a Switch column everywhere it is exposed.
+	bool rename_drawing(int col_index, const synfig::String& name, const synfig::String& new_name);
+
 	//! Clear an exposure key at (col_index, frame) so it reverts to holding the previous drawing.
 	bool clear_cell(int col_index, int frame);
 

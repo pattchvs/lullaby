@@ -31,12 +31,15 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <memory>
+
 #include <gui/timemodel.h>
 #include <gui/trees/layerparamtreestore.h>
 #include <gui/trees/layertreestore.h>
 #include <gui/trees/widget_stripedtreeview.h>
 #include <gui/widgets/widget_value.h>
 
+#include <synfigapp/action_system.h>
 #include <synfigapp/value_desc.h>
 
 
@@ -123,6 +126,12 @@ private:
 	Gtk::TreePath last_top_selected_path;
 
 	bool disable_single_click_for_param_editing;
+
+	// Drag over the name of a drawing
+	synfig::Layer::Handle drawing_drag_;
+	double drawing_drag_x_ = 0.0;
+	bool drawing_drag_moved_ = false;
+	std::unique_ptr<synfigapp::Action::PassiveGrouper> drawing_drag_group_; //!< one undo for the whole drag
 
 	/*
  -- ** -- P R I V A T E   M E T H O D S ---------------------------------------

@@ -107,6 +107,7 @@
 #include <gui/docks/dock_toolbox.h>
 #include <gui/docks/dock_nodeview.h>
 #include <gui/docks/dock_valuegraph.h>
+#include <gui/docks/dock_substitutions.h>
 #include <gui/docks/dock_xsheet.h>
 
 #include <gui/instance.h>
@@ -273,6 +274,7 @@ static studio::Dock_SoundWave     *dock_soundwave;
 static studio::Dock_Timetrack_Old *dock_timetrack_old;
 static studio::Dock_Timetrack2    *dock_timetrack;
 static studio::Dock_Xsheet        *dock_xsheet;
+static studio::Dock_Substitutions *dock_substitutions;
 static studio::Dock_NodeView      *dock_node_view;
 static studio::Dock_ValueGraph    *dock_value_graph;
        studio::Dock_Toolbox  *App::dock_toolbox = nullptr;
@@ -1082,6 +1084,8 @@ DEFINE_ACTION("pause", _("Pause"))
 
 DEFINE_ACTION("jump-next-keyframe", _("Seek to Next Keyframe"))
 DEFINE_ACTION("jump-prev-keyframe", _("Seek to previous Keyframe"))
+DEFINE_ACTION("swap-next-drawing",  _("Next Drawing"))
+DEFINE_ACTION("swap-prev-drawing",  _("Previous Drawing"))
 DEFINE_ACTION("seek-next-frame",    _("Seek to Next Frame"))
 DEFINE_ACTION("seek-prev-frame",    _("Seek to Previous Frame"))
 DEFINE_ACTION("seek-next-second",   _("Seek Forward"))
@@ -1125,6 +1129,7 @@ DEFINE_ACTION("panel-pal_edit",        _("Palette Editor"))
 DEFINE_ACTION("panel-soundwave",       _("Sound"))
 DEFINE_ACTION("panel-timetrack",       _("Timetrack"))
 DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
+DEFINE_ACTION("panel-substitutions",   _("Drawing Substitutions"))
 DEFINE_ACTION("panel-node_view",       _("Node View"))
 DEFINE_ACTION("panel-value_graph",     _("Value Graph"))
 DEFINE_ACTION("panel-python_console",  _("Python Console"))
@@ -1293,6 +1298,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-timetrack-old' />"
 "		<menuitem action='panel-timetrack' />"
 "		<menuitem action='panel-xsheet' />"
+"		<menuitem action='panel-substitutions' />"
 "		<menuitem action='panel-node_view' />"
 "		<menuitem action='panel-value_graph' />"
 "		<menuitem action='panel-python_console' />"
@@ -1340,6 +1346,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-view1'/>"
 "		<menuitem action='jump-prev-keyframe'/>"
 "		<menuitem action='jump-next-keyframe'/>"
+"		<menuitem action='swap-prev-drawing'/>"
+"		<menuitem action='swap-next-drawing'/>"
 "		<menuitem action='seek-prev-frame'/>"
 "		<menuitem action='seek-next-frame'/>"
 "		<menuitem action='seek-prev-second'/>"
@@ -1501,6 +1509,8 @@ App::get_default_accel_map()
 		{"<Control>underscore",     "<Actions>/canvasview/time-zoom-out"},
 		{"bracketleft",             "<Actions>/canvasview/jump-prev-keyframe"},
 		{"bracketright",            "<Actions>/canvasview/jump-next-keyframe"},
+		{"<Primary>bracketleft",    "<Actions>/canvasview/swap-prev-drawing"},
+		{"<Primary>bracketright",   "<Actions>/canvasview/swap-next-drawing"},
 		{"comma",                   "<Actions>/canvasview/seek-prev-frame"},
 		{"period",                  "<Actions>/canvasview/seek-next-frame"},
 		{"<Shift>less",             "<Actions>/canvasview/seek-prev-second"},
@@ -1796,6 +1806,9 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Init Xsheet..."));
 		dock_xsheet = new studio::Dock_Xsheet();
 		dock_manager->register_dockable(*dock_xsheet);
+
+		dock_substitutions = new studio::Dock_Substitutions();
+		dock_manager->register_dockable(*dock_substitutions);
 
 		dock_node_view = new studio::Dock_NodeView();
 		dock_manager->register_dockable(*dock_node_view);

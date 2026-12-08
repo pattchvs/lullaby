@@ -605,6 +605,191 @@ XsheetModel::add_drawing(int col_index, int frame)
 	return String();
 }
 
+int
+XsheetModel::find_column(const Layer::Handle& layer) const
+{
+	for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+		for (int i = 0; i < column_count(); ++i)
+			if (columns_[i].layer == l)
+				return i;
+	return -1;
+}
+
+std::vector<int>
+XsheetModel::find_columns_inside(const Layer::Handle& layer) const
+{
+	std::vector<int> found;
+	for (int i = 0; layer && i < column_count(); ++i)
+		for (Layer::Handle l = columns_[i].layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+			if (l == layer) {
+				found.push_back(i);
+				break;
+			}
+	return found;
+}
+
+std::vector<String>
+XsheetModel::sorted_drawings(int col_index) const
+{
+	std::vector<String> names;
+	if (col_index < 0 || col_index >= column_count())
+		return names;
+	names = columns_[col_index].available_drawings;
+	auto is_digit = [](char c) { return c >= '0' && c <= '9'; };
+	std::stable_sort(names.begin(), names.end(), [&](const String& a, const String& b) {
+		size_t i = 0, j = 0;
+		while (i < a.size() && j < b.size()) {
+			if (is_digit(a[i]) && is_digit(b[j])) {
+				while (i < a.size() && a[i] == '0') ++i;
+				while (j < b.size() && b[j] == '0') ++j;
+				size_t m = i, n = j;
+				while (m < a.size() && is_digit(a[m])) ++m;
+				while (n < b.size() && is_digit(b[n])) ++n;
+				if (m - i != n - j)
+					return m - i < n - j;
+				const int order = a.compare(i, m - i, b, j, n - j);
+				if (order)
+					return order < 0;
+				i = m;
+				j = n;
+			} else {
+				if (a[i] != b[j])
+					return (unsigned char)a[i] < (unsigned char)b[j];
+				++i;
+				++j;
+			}
+		}
+		return a.size() - i < b.size() - j;
+	});
+	return names;
+}
+
+bool
+XsheetModel::swap_drawing(int col_index, int frame, const String& drawing, bool create_key)
+{
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count())
+		return false;
+	const XsheetCell cell = cell_at(col_index, frame);
+	const bool joins = !create_key && frame > first_frame_ && cell_at(col_index, frame - 1).drawing == drawing;
+	if (!joins)
+		return (cell.is_key && cell.drawing == drawing) || (!create_key && cell.drawing == drawing)
+			|| set_cell(col_index, frame, drawing);
+	return !cell.is_key || clear_cell(col_index, frame);
+}
+
+String
+XsheetModel::step_drawing(int col_index, int frame, int step, bool create_key)
+{
+	const std::vector<String> names = sorted_drawings(col_index);
+	if (names.empty())
+		return String();
+	const int count = int(names.size());
+	const auto found = std::find(names.begin(), names.end(), cell_at(col_index, frame).drawing);
+	// From an empty cell, the first step shows the first or the last drawing.
+	const int current = found != names.end() ? int(found - names.begin()) : step > 0 ? -1 : 0;
+	const String& name = names[((current + step)%count + count)%count];
+	return swap_drawing(col_index, frame, name, create_key) ? name : String();
+}
+
+String
+XsheetModel::duplicate_drawing(int col_index, int frame)
+{
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count())
+		return String();
+	const Layer::Handle column_layer = columns_[col_index].layer;
+	const String source = cell_at(col_index, frame).drawing;
+	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(column_layer);
+	Canvas::Handle canvas = layer ? layer->get_sub_canvas() : Canvas::Handle();
+	if (!canvas || source.empty())
+		return String();
+	Layer::Handle original;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end() && !original; ++it)
+		if ((*it)->get_description() == source)
+			original = *it;
+	if (!original)
+		return String();
+
+	const std::vector<String>& names = columns_[col_index].available_drawings;
+	String name;
+	for (int i = 1; name.empty() || std::find(names.begin(), names.end(), name) != names.end(); ++i)
+		name = source + "_" + std::to_string(i);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Duplicate Drawing"));
+	Layer::Handle copy = original->clone(canvas, GUID());
+	copy->set_description(name);
+	copy->set_canvas(canvas);
+	if (canvas_interface_->layer_add_action(copy)) {
+		refresh();
+		for (int i = 0; i < column_count(); ++i)
+			if (columns_[i].layer == column_layer && set_cell(i, frame, name))
+				return name;
+	}
+	group.cancel();
+	return String();
+}
+
+bool
+XsheetModel::rename_drawing(int col_index, const String& name, const String& raw_name)
+{
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count())
+		return false;
+	const String new_name = trim_ws(raw_name);
+	const XsheetColumn column = columns_[col_index];
+	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(column.layer);
+	Canvas::Handle canvas = layer ? layer->get_sub_canvas() : Canvas::Handle();
+	const std::vector<String>& names = column.available_drawings;
+	if (!canvas || name.empty() || new_name.empty() || new_name == "-" || new_name == name
+	 || std::find(names.begin(), names.end(), new_name) != names.end())
+		return false;
+	const ValueNode_Animated::Handle anim = get_animated_param(layer, column.exposure_param);
+	if (!anim && layer->dynamic_param_list().count(column.exposure_param))
+		return false; // chosen by something that cannot be changed here
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawing"));
+	bool ok = false;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		if ((*it)->get_description() != name)
+			continue;
+		Action::Handle action = Action::create("LayerSetDesc");
+		action->set_param("canvas", canvas_interface_->get_canvas());
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", Layer::Handle(*it));
+		action->set_param("new_description", new_name);
+		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+		break;
+	}
+	if (ok && anim) {
+		const ValueNode_Animated::WaypointList waypoints = anim->waypoint_list();
+		for (const Waypoint& waypoint : waypoints) {
+			if (waypoint.is_static() ? waypoint.get_value().get(String()) != name : waypoint.get_value(waypoint.get_time()).get(String()) != name)
+				continue;
+			Waypoint updated(waypoint);
+			updated.set_value(ValueBase(new_name));
+			Action::Handle action = Action::create("WaypointSet");
+			action->set_param("canvas", canvas_interface_->get_canvas());
+			action->set_param("canvas_interface", canvas_interface_);
+			action->set_param("value_node", ValueNode::Handle(anim));
+			action->set_param("waypoint", updated);
+			ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action) && ok;
+		}
+	} else if (ok && eval_param_at(layer, column.exposure_param, Time(0)) == name) {
+		Action::Handle action = Action::create("LayerParamSet");
+		action->set_param("canvas", canvas_interface_->get_canvas());
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", column.layer);
+		action->set_param("param", column.exposure_param);
+		action->set_param("new_value", ValueBase(new_name));
+		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+	}
+	if (!ok) {
+		group.cancel();
+		return false;
+	}
+	refresh();
+	notify_column_changed(column.layer, column.exposure_param);
+	return true;
+}
+
 bool
 XsheetModel::clear_cell(int col_index, int frame)
 {

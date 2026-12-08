@@ -236,6 +236,36 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(model.cell_at(0, 5).is_key);
 	CHECK(model.cell_at(0, 5).drawing == "B");
 
+	// 6. Drawing Substitutions
+	CHECK(model.find_column((*sw_mouth->get_sub_canvas()->begin())) == 0);
+	CHECK(model.find_column(*canvas->rbegin()) == -1);
+	CHECK(model.find_columns_inside(*canvas->rbegin()) == std::vector<int>(1, 2));
+	CHECK(model.swap_drawing(0, 20, "A", true)); // C since frame 10
+	CHECK(model.cell_at(0, 20).is_key && model.cell_at(0, 24).drawing == "A" && model.cell_at(0, 19).drawing == "C");
+	CHECK(model.swap_drawing(0, 20, "C", true));
+	CHECK(model.cell_at(0, 20).is_key && model.cell_at(0, 20).drawing == "C");
+	CHECK(model.swap_drawing(0, 20, "C", false));
+	CHECK(!model.cell_at(0, 20).is_key && model.cell_at(0, 24).drawing == "C");
+	CHECK(model.step_drawing(0, 20, 1, true) == "X");
+	CHECK(model.step_drawing(0, 20, 1, true) == "A"); // around the end
+	CHECK(model.step_drawing(0, 20, -1, true) == "X");
+
+	CHECK(model.duplicate_drawing(0, 20) == "X_1");
+	CHECK(eval_switch_drawing_at(canvas, sw_mouth, model, 20) == "X_1");
+	CHECK(instance->undo());
+	model.refresh();
+	CHECK(model.columns()[0].available_drawings.size() == 4 && model.cell_at(0, 20).drawing == "X");
+
+	CHECK(!model.rename_drawing(0, "C", "A")); // in use
+	CHECK(model.rename_drawing(0, "C", "12"));
+	CHECK(eval_switch_drawing_at(canvas, sw_mouth, model, 10) == "12");
+	CHECK(instance->undo());
+	model.refresh();
+	CHECK(eval_switch_drawing_at(canvas, sw_mouth, model, 10) == "C");
+	CHECK(model.rename_drawing(2, "Glare", "10") && model.rename_drawing(2, "Blink", "9")); // not animated
+	CHECK(eval_switch_drawing_at(canvas, sw_villain_eyes, model, 0) == "10");
+	CHECK((model.sorted_drawings(2) == std::vector<String>{ "9", "10" }));
+
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;
 	return 0;
 }
