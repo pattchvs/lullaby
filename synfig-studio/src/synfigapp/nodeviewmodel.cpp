@@ -1,0 +1,943 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file synfigapp/nodeviewmodel.cpp
+**	\brief Undoable Harmony-style Node View model and group-scoped projection (T4.3).
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**	GPL-2.0-or-later
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifdef USING_PCH
+#	include "pch.h"
+#else
+#ifdef HAVE_CONFIG_H
+#	include <config.h>
+#endif
+
+#include "nodeviewmodel.h"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <sstream>
+
+#include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/localization.h>
+#include <synfigapp/action.h>
+#include <synfigapp/instance.h>
+#include <synfigapp/value_desc.h>
+
+#endif
+
+using namespace synfig;
+using namespace synfigapp;
+
+namespace {
+
+static void collect_node_graph_layers(const Canvas::Handle& canvas, std::vector<Layer::Handle>& out)
+{
+	if (!canvas)
+		return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer::Handle layer = *it;
+		if (!layer)
+			continue;
+		if (layer->get_name() == "lullaby_node_graph")
+			out.push_back(layer);
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+		if (pc && pc->get_sub_canvas())
+			collect_node_graph_layers(pc->get_sub_canvas(), out);
+	}
+}
+
+static bool is_inside_group(const String& node_group, const String& scope)
+{
+	if (scope.empty())
+		return true;
+	if (node_group == scope)
+		return true;
+	if (node_group.size() > scope.size()
+	 && node_group.compare(0, scope.size(), scope) == 0
+	 && node_group[scope.size()] == '/')
+		return true;
+	return false;
+}
+
+// Given `node_group` inside `scope`, returns the immediate child group path
+// (e.g. scope="" and node_group="Char/Arm" -> "Char";
+//  scope="Char" and node_group="Char/Arm/Hand" -> "Char/Arm").
+// Returns empty string if `node_group == scope`.
+static String immediate_child_group(const String& node_group, const String& scope)
+{
+	if (node_group == scope)
+		return String();
+	if (scope.empty()) {
+		const size_t slash = node_group.find('/');
+		return (slash == String::npos) ? node_group : node_group.substr(0, slash);
+	}
+	if (node_group.size() <= scope.size() + 1)
+		return String();
+	const size_t start = scope.size() + 1;
+	const size_t slash = node_group.find('/', start);
+	return (slash == String::npos) ? node_group : node_group.substr(0, slash);
+}
+
+static String group_leaf_name(const String& path)
+{
+	const size_t slash = path.rfind('/');
+	return (slash == String::npos) ? path : path.substr(slash + 1);
+}
+
+static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem& item, int connected_img_in)
+{
+	item.has_transform_in = false;
+	item.has_transform_out = false;
+	item.image_in_count = 0;
+	item.has_image_out = false;
+	item.width = 160.0;
+	item.height = 48.0;
+
+	if (n.type == "peg") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.sublabel = n.layer.empty() ? "Transform" : n.layer;
+	} else if (n.type == "drawing") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.has_image_out = true;
+		item.sublabel = n.layer.empty() ? "Drawing" : n.layer;
+	} else if (n.type == "composite") {
+		item.image_in_count = std::max(2, connected_img_in + 1);
+		item.has_image_out = true;
+		item.width = std::max(Real(180.0), Real(40.0 + item.image_in_count * 26.0));
+		item.height = 40.0;
+		item.sublabel = (n.mode == "bitmap") ? "Bitmap" : "Pass-Through";
+	} else if (n.type == "cutter") {
+		item.image_in_count = 2; // port 0 = image, port 1 = matte
+		item.has_image_out = true;
+		item.sublabel = n.inverted ? "Inverted Matte" : "Cut Out";
+	} else if (n.type == "effect") {
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.sublabel = n.effect_type.empty() ? "Effect" : n.effect_type;
+	} else if (n.type == "art_layer") {
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.sublabel = n.art.empty() ? "Line Art" : n.art;
+	} else if (n.type == "auto_patch") {
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.sublabel = "Auto-Patch";
+	} else if (n.type == "display") {
+		item.image_in_count = 1;
+		item.has_image_out = false;
+		item.width = 148.0;
+		item.height = 42.0;
+		item.sublabel = "Output";
+	} else {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.image_in_count = 1;
+		item.has_image_out = true;
+	}
+}
+
+static bool node_accepts_transform_out(const LullabyGraphNode& n)
+{
+	return n.type == "peg" || n.type == "drawing" || n.type == "group";
+}
+
+static bool node_accepts_transform_in(const LullabyGraphNode& n)
+{
+	return n.type == "peg" || n.type == "drawing" || n.type == "group";
+}
+
+static bool node_accepts_image_out(const LullabyGraphNode& n)
+{
+	return n.type != "peg" && n.type != "display";
+}
+
+static bool node_accepts_image_in(const LullabyGraphNode& n)
+{
+	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
+	    || n.type == "art_layer" || n.type == "auto_patch" || n.type == "display"
+	    || n.type == "group";
+}
+
+} // anonymous namespace
+
+const NodeViewItem*
+NodeViewScene::find_item(const String& id) const
+{
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (items[i].id == id)
+			return &items[i];
+	}
+	return nullptr;
+}
+
+NodeViewModel::NodeViewModel()
+{
+}
+
+NodeViewModel::NodeViewModel(etl::loose_handle<CanvasInterface> ci):
+	canvas_interface_(ci)
+{
+	std::vector<Layer::Handle> layers = find_node_graph_layers();
+	if (!layers.empty())
+		set_active_layer(layers.front());
+}
+
+void
+NodeViewModel::set_canvas_interface(etl::loose_handle<CanvasInterface> ci)
+{
+	canvas_interface_ = ci;
+	active_layer_.reset();
+	graph_.clear();
+	current_group_.clear();
+
+	std::vector<Layer::Handle> layers = find_node_graph_layers();
+	if (!layers.empty())
+		set_active_layer(layers.front());
+}
+
+std::vector<Layer::Handle>
+NodeViewModel::find_node_graph_layers() const
+{
+	std::vector<Layer::Handle> layers;
+	if (!canvas_interface_ || !canvas_interface_->get_canvas())
+		return layers;
+	collect_node_graph_layers(canvas_interface_->get_canvas(), layers);
+	return layers;
+}
+
+void
+NodeViewModel::set_active_layer(Layer::Handle layer)
+{
+	active_layer_ = layer;
+	current_group_.clear();
+	reload();
+}
+
+Layer::Handle
+NodeViewModel::create_node_graph_layer(const String& description)
+{
+	if (!canvas_interface_ || !canvas_interface_->get_canvas())
+		return Layer::Handle();
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		_("Create Node Graph") );
+
+	Layer::Handle layer = canvas_interface_->add_layer_to(
+		"lullaby_node_graph",
+		canvas_interface_->get_canvas(),
+		0 );
+	if (!layer) {
+		group.cancel();
+		return Layer::Handle();
+	}
+
+	if (!description.empty()) {
+		layer->set_description(description);
+		canvas_interface_->signal_layer_new_description()(layer, description);
+	}
+
+	// Build clean starter graph: Composite -> Display
+	LullabyNodeGraph starter;
+	LullabyGraphNode comp;
+	comp.id = "Composite";
+	comp.type = "composite";
+	comp.name = "Composite";
+	comp.mode = "passthrough";
+	comp.x = 0.0;
+	comp.y = 0.0;
+	starter.add_node(comp);
+
+	LullabyGraphNode disp;
+	disp.id = "Display";
+	disp.type = "display";
+	disp.name = "Display";
+	disp.x = 0.0;
+	disp.y = 110.0;
+	starter.add_node(disp);
+
+	LullabyGraphLink link;
+	link.from = "Composite";
+	link.from_port = 0;
+	link.to = "Display";
+	link.to_port = 0;
+	link.kind = "image";
+	starter.add_link(link);
+	starter.output_node_id = "Display";
+
+	canvas_interface_->change_value(ValueDesc(layer, "graph_xml"), ValueBase(starter.to_xml()));
+	set_active_layer(layer);
+	return layer;
+}
+
+bool
+NodeViewModel::reload()
+{
+	graph_.clear();
+	if (!active_layer_)
+		return false;
+
+	const ValueBase vb = active_layer_->get_param("graph_xml");
+	if (vb.get_type() != type_string)
+		return false;
+
+	const String xml = vb.get(String());
+	if (xml.empty())
+		return true;
+
+	LullabyNodeGraph parsed;
+	if (!LullabyNodeGraph::parse_xml(xml, parsed))
+		return false;
+
+	graph_ = parsed;
+
+	// If current_group_ no longer exists, step back to root
+	if (!current_group_.empty()) {
+		bool exists = false;
+		for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+			if (is_inside_group(graph_.nodes[i].group, current_group_)) {
+				exists = true;
+				break;
+			}
+		}
+		if (!exists)
+			current_group_.clear();
+	}
+	return true;
+}
+
+bool
+NodeViewModel::commit_graph(const LullabyNodeGraph& updated, const String& action_label)
+{
+	if (!canvas_interface_ || !active_layer_)
+		return false;
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		action_label );
+
+	const bool ok = canvas_interface_->change_value(
+		ValueDesc(active_layer_, "graph_xml"),
+		ValueBase(updated.to_xml()) );
+	if (ok)
+		graph_ = updated;
+	else
+		group.cancel();
+	return ok;
+}
+
+void
+NodeViewModel::set_current_group(const String& group_path)
+{
+	current_group_ = group_path;
+}
+
+bool
+NodeViewModel::enter_group(const String& group_path)
+{
+	if (group_path.empty()) {
+		current_group_.clear();
+		return true;
+	}
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		if (is_inside_group(graph_.nodes[i].group, group_path)) {
+			current_group_ = group_path;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool
+NodeViewModel::exit_group()
+{
+	if (current_group_.empty())
+		return false;
+	const size_t slash = current_group_.rfind('/');
+	if (slash == String::npos)
+		current_group_.clear();
+	else
+		current_group_ = current_group_.substr(0, slash);
+	return true;
+}
+
+std::vector<String>
+NodeViewModel::breadcrumbs() const
+{
+	std::vector<String> out;
+	out.push_back(String()); // Root
+	if (current_group_.empty())
+		return out;
+
+	size_t pos = 0;
+	while (pos < current_group_.size()) {
+		const size_t slash = current_group_.find('/', pos);
+		if (slash == String::npos) {
+			out.push_back(current_group_);
+			break;
+		}
+		out.push_back(current_group_.substr(0, slash));
+		pos = slash + 1;
+	}
+	return out;
+}
+
+NodeViewScene
+NodeViewModel::build_scene() const
+{
+	NodeViewScene scene;
+	scene.current_group = current_group_;
+
+	// Count incoming image links per node for Composite sizing
+	std::map<String, int> img_in_counts;
+	for (size_t i = 0; i < graph_.links.size(); ++i) {
+		if (graph_.links[i].kind == "image")
+			img_in_counts[graph_.links[i].to] += 1;
+	}
+
+	// Track which real node ID maps to which visible item ID in `current_group_`
+	std::map<String, String> node_to_visible;
+	std::map<String, std::vector<const LullabyGraphNode*> > child_groups;
+
+	Real min_y =  1e9;
+	Real max_y = -1e9;
+	Real sum_x = 0.0;
+	int visible_count = 0;
+
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if (!is_inside_group(n.group, current_group_))
+			continue;
+
+		const String child_g = immediate_child_group(n.group, current_group_);
+		if (child_g.empty()) {
+			NodeViewItem item;
+			item.id = n.id;
+			item.label = n.name.empty() ? n.id : n.name;
+			item.type = n.type;
+			item.x = n.x;
+			item.y = n.y;
+			item.enabled = n.enabled;
+			item.is_output = (!graph_.output_node_id.empty() && graph_.output_node_id == n.id);
+			const int inc = img_in_counts.count(n.id) ? img_in_counts[n.id] : 0;
+			configure_port_capabilities(n, item, inc);
+			scene.items.push_back(item);
+			node_to_visible[n.id] = n.id;
+
+			if (n.y < min_y) min_y = n.y;
+			if (n.y > max_y) max_y = n.y;
+			sum_x += n.x;
+			++visible_count;
+		} else {
+			child_groups[child_g].push_back(&n);
+			node_to_visible[n.id] = "__grp__:" + child_g;
+		}
+	}
+
+	// Build collapsed child group boxes positioned at the centroid of their members
+	for (auto it = child_groups.begin(); it != child_groups.end(); ++it) {
+		const String& gpath = it->first;
+		const std::vector<const LullabyGraphNode*>& members = it->second;
+		Real gx = 0.0, gy = 0.0;
+		for (size_t k = 0; k < members.size(); ++k) {
+			gx += members[k]->x;
+			gy += members[k]->y;
+		}
+		if (!members.empty()) {
+			gx /= static_cast<Real>(members.size());
+			gy /= static_cast<Real>(members.size());
+		}
+
+		NodeViewItem gitem;
+		gitem.id = "__grp__:" + gpath;
+		gitem.label = group_leaf_name(gpath);
+		gitem.type = "group";
+		gitem.group_path = gpath;
+		gitem.member_count = static_cast<int>(members.size());
+		gitem.sublabel = std::to_string(gitem.member_count) + " nodes";
+		gitem.x = gx;
+		gitem.y = gy;
+		gitem.width = 172.0;
+		gitem.height = 54.0;
+		gitem.enabled = true;
+		gitem.is_group_box = true;
+		gitem.has_transform_in = true;
+		gitem.has_transform_out = true;
+		gitem.image_in_count = 1;
+		gitem.has_image_out = true;
+		scene.items.push_back(gitem);
+
+		if (gy < min_y) min_y = gy;
+		if (gy > max_y) max_y = gy;
+		sum_x += gx;
+		++visible_count;
+	}
+
+	// When inside a group, synthesize Multi-Port-In (top) and Multi-Port-Out (bottom)
+	const bool in_subgroup = !current_group_.empty();
+	const Real center_x = (visible_count > 0) ? (sum_x / static_cast<Real>(visible_count)) : 0.0;
+	if (min_y > max_y) {
+		min_y = 0.0;
+		max_y = 0.0;
+	}
+
+	if (in_subgroup) {
+		NodeViewItem min_bar;
+		min_bar.id = "__multi_in__";
+		min_bar.label = "Multi-Port-In";
+		min_bar.type = "multi_in";
+		min_bar.sublabel = group_leaf_name(current_group_);
+		min_bar.x = center_x;
+		min_bar.y = min_y - 110.0;
+		min_bar.width = 210.0;
+		min_bar.height = 34.0;
+		min_bar.is_port_bar = true;
+		min_bar.has_transform_out = true;
+		min_bar.has_image_out = true;
+		scene.items.push_back(min_bar);
+
+		NodeViewItem mout_bar;
+		mout_bar.id = "__multi_out__";
+		mout_bar.label = "Multi-Port-Out";
+		mout_bar.type = "multi_out";
+		mout_bar.sublabel = group_leaf_name(current_group_);
+		mout_bar.x = center_x;
+		mout_bar.y = max_y + 110.0;
+		mout_bar.width = 210.0;
+		mout_bar.height = 34.0;
+		mout_bar.is_port_bar = true;
+		mout_bar.has_transform_in = true;
+		mout_bar.image_in_count = 1;
+		scene.items.push_back(mout_bar);
+	}
+
+	// Project links into visible wires
+	for (size_t i = 0; i < graph_.links.size(); ++i) {
+		const LullabyGraphLink& l = graph_.links[i];
+		const auto it_src = node_to_visible.find(l.from);
+		const auto it_dst = node_to_visible.find(l.to);
+		const bool src_in = (it_src != node_to_visible.end());
+		const bool dst_in = (it_dst != node_to_visible.end());
+
+		if (!src_in && !dst_in)
+			continue;
+
+		if (src_in && dst_in) {
+			// Skip internal links inside a single collapsed child group
+			if (it_src->second == it_dst->second)
+				continue;
+			NodeViewWire w;
+			w.src_item_id = it_src->second;
+			w.src_port = l.from_port;
+			w.dst_item_id = it_dst->second;
+			w.dst_port = (it_dst->second.compare(0, 8, "__grp__:") == 0) ? 0 : l.to_port;
+			w.kind = l.kind.empty() ? "image" : l.kind;
+			w.orig_link = l;
+			w.crosses_group_boundary = (it_src->second.compare(0, 8, "__grp__:") == 0)
+			                        || (it_dst->second.compare(0, 8, "__grp__:") == 0);
+			scene.wires.push_back(w);
+		} else if (!src_in && dst_in && in_subgroup) {
+			// Incoming wire from outside current group -> Multi-Port-In
+			NodeViewWire w;
+			w.src_item_id = "__multi_in__";
+			w.src_port = 0;
+			w.dst_item_id = it_dst->second;
+			w.dst_port = (it_dst->second.compare(0, 8, "__grp__:") == 0) ? 0 : l.to_port;
+			w.kind = l.kind.empty() ? "image" : l.kind;
+			w.orig_link = l;
+			w.crosses_group_boundary = true;
+			scene.wires.push_back(w);
+		} else if (src_in && !dst_in && in_subgroup) {
+			// Outgoing wire leaving current group -> Multi-Port-Out
+			NodeViewWire w;
+			w.src_item_id = it_src->second;
+			w.src_port = l.from_port;
+			w.dst_item_id = "__multi_out__";
+			w.dst_port = 0;
+			w.kind = l.kind.empty() ? "image" : l.kind;
+			w.orig_link = l;
+			w.crosses_group_boundary = true;
+			scene.wires.push_back(w);
+		}
+	}
+
+	return scene;
+}
+
+std::vector<NodeCatalogEntry>
+NodeViewModel::node_catalog()
+{
+	std::vector<NodeCatalogEntry> cat;
+	cat.push_back({ "peg",       "",                _("Peg"),                  _("Rigging"),     "Peg" });
+	cat.push_back({ "drawing",   "",                _("Drawing"),              _("Rigging"),     "Drawing" });
+	cat.push_back({ "composite", "",                _("Composite"),            _("Compositing"), "Composite" });
+	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),        _("Compositing"), "Cutter" });
+	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),   _("Rigging"),     "LineArt" });
+	cat.push_back({ "auto_patch","",                _("Auto-Patch"),           _("Rigging"),     "AutoPatch" });
+	cat.push_back({ "effect",    "blur",            _("Blur"),                 _("Effects"),     "Blur" });
+	cat.push_back({ "effect",    "glow",            _("Glow"),                 _("Effects"),     "Glow" });
+	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),          _("Effects"),     "DropShadow" });
+	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"), _("Effects"),   "Transparency" });
+	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),      _("Effects"),     "ColourOverride" });
+	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
+	return cat;
+}
+
+bool
+NodeViewModel::can_connect(const String& from_id, const String& to_id, const String& kind) const
+{
+	if (from_id.empty() || to_id.empty() || from_id == to_id)
+		return false;
+	const LullabyGraphNode* src = graph_.find_node(from_id);
+	const LullabyGraphNode* dst = graph_.find_node(to_id);
+	if (!src || !dst)
+		return false;
+
+	if (kind == "transform") {
+		if (!node_accepts_transform_out(*src) || !node_accepts_transform_in(*dst))
+			return false;
+	} else {
+		if (!node_accepts_image_out(*src) || !node_accepts_image_in(*dst))
+			return false;
+	}
+
+	// Test cycle rejection on a temporary copy
+	LullabyNodeGraph probe = graph_;
+	LullabyGraphLink link;
+	link.from = from_id;
+	link.from_port = 0;
+	link.to = to_id;
+	link.to_port = (dst->type == "composite") ? -1 : 0;
+	link.kind = kind.empty() ? "image" : kind;
+	return probe.add_link(link);
+}
+
+String
+NodeViewModel::add_node(
+	const String& type,
+	const String& name,
+	Real x,
+	Real y,
+	const String& effect_type,
+	const String& layer_desc )
+{
+	if (!active_layer_)
+		return String();
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode node;
+	const String base_name = name.empty() ? type : name;
+	node.id = updated.make_unique_id(base_name);
+	node.type = type;
+	node.name = node.id;
+	node.group = current_group_;
+	node.effect_type = effect_type;
+	node.layer = layer_desc;
+	node.x = x;
+	node.y = y;
+
+	if (type == "composite")
+		node.mode = "passthrough";
+	else if (type == "art_layer")
+		node.art = "line_art";
+	else if (type == "effect" && effect_type == "blur")
+		node.params["radius"] = "0.25";
+	else if (type == "effect" && effect_type == "glow") {
+		node.params["radius"] = "0.35";
+		node.params["intensity"] = "0.75";
+	} else if (type == "effect" && effect_type == "drop_shadow") {
+		node.params["offset_x"] = "0.15";
+		node.params["offset_y"] = "-0.15";
+		node.params["radius"] = "0.2";
+	}
+
+	if (!updated.add_node(node))
+		return String();
+
+	if (updated.output_node_id.empty() && (type == "display" || type == "composite"))
+		updated.output_node_id = node.id;
+
+	if (!commit_graph(updated, _("Add Node")))
+		return String();
+	return node.id;
+}
+
+bool
+NodeViewModel::remove_nodes(const std::vector<String>& node_ids)
+{
+	if (!active_layer_ || node_ids.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool removed_any = false;
+	for (size_t i = 0; i < node_ids.size(); ++i) {
+		if (updated.remove_node(node_ids[i]))
+			removed_any = true;
+	}
+	if (!removed_any)
+		return false;
+
+	return commit_graph(updated, _("Delete Node(s)"));
+}
+
+bool
+NodeViewModel::move_nodes(const std::map<String, Point>& new_positions)
+{
+	if (!active_layer_ || new_positions.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool moved_any = false;
+	for (auto it = new_positions.begin(); it != new_positions.end(); ++it) {
+		LullabyGraphNode* n = updated.find_node(it->first);
+		if (!n)
+			continue;
+		if (std::fabs(n->x - it->second[0]) > 1e-4 || std::fabs(n->y - it->second[1]) > 1e-4) {
+			n->x = it->second[0];
+			n->y = it->second[1];
+			moved_any = true;
+		}
+	}
+	if (!moved_any)
+		return false;
+
+	return commit_graph(updated, _("Move Node(s)"));
+}
+
+bool
+NodeViewModel::connect_ports(
+	const String& from_id,
+	int from_port,
+	const String& to_id,
+	int to_port,
+	const String& kind )
+{
+	if (!active_layer_)
+		return false;
+
+	const LullabyGraphNode* src = graph_.find_node(from_id);
+	const LullabyGraphNode* dst = graph_.find_node(to_id);
+	if (!src || !dst)
+		return false;
+
+	const String norm_kind = kind.empty() ? "image" : kind;
+	if (norm_kind == "transform") {
+		if (!node_accepts_transform_out(*src) || !node_accepts_transform_in(*dst))
+			return false;
+	} else {
+		if (!node_accepts_image_out(*src) || !node_accepts_image_in(*dst))
+			return false;
+	}
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphLink link;
+	link.from = from_id;
+	link.from_port = from_port;
+	link.to = to_id;
+	link.to_port = to_port;
+	link.kind = norm_kind;
+
+	if (!updated.add_link(link))
+		return false;
+
+	return commit_graph(updated, _("Connect Nodes"));
+}
+
+bool
+NodeViewModel::disconnect_link(const LullabyGraphLink& link)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	if (!updated.remove_link(link.from, link.from_port, link.to, link.to_port, link.kind))
+		return false;
+
+	return commit_graph(updated, _("Disconnect Wire"));
+}
+
+bool
+NodeViewModel::reorder_composite_input(
+	const String& composite_id,
+	int from_index,
+	int to_index )
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	if (!updated.reorder_composite_port(composite_id, from_index, to_index))
+		return false;
+
+	return commit_graph(updated, _("Reorder Composite Ports"));
+}
+
+bool
+NodeViewModel::toggle_node_enabled(const String& node_id)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n)
+		return false;
+	n->enabled = !n->enabled;
+	return commit_graph(updated, _("Toggle Node Enabled"));
+}
+
+bool
+NodeViewModel::toggle_composite_mode(const String& node_id)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "composite")
+		return false;
+	n->mode = (n->mode == "bitmap") ? "passthrough" : "bitmap";
+	return commit_graph(updated, _("Toggle Composite Mode"));
+}
+
+bool
+NodeViewModel::toggle_cutter_inverted(const String& node_id)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "cutter")
+		return false;
+	n->inverted = !n->inverted;
+	return commit_graph(updated, _("Toggle Cutter Inverted"));
+}
+
+bool
+NodeViewModel::set_output_node(const String& node_id)
+{
+	if (!active_layer_ || !graph_.find_node(node_id))
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	updated.output_node_id = node_id;
+	return commit_graph(updated, _("Set Graph Output"));
+}
+
+bool
+NodeViewModel::rename_node(const String& node_id, const String& new_name)
+{
+	if (!active_layer_ || new_name.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->name == new_name)
+		return false;
+	n->name = new_name;
+	return commit_graph(updated, _("Rename Node"));
+}
+
+bool
+NodeViewModel::bind_node_layer(const String& node_id, const String& layer_desc)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->layer == layer_desc)
+		return false;
+	n->layer = layer_desc;
+	return commit_graph(updated, _("Bind Node Layer"));
+}
+
+bool
+NodeViewModel::group_selection(const std::vector<String>& node_ids, const String& group_name)
+{
+	if (!active_layer_ || node_ids.empty())
+		return false;
+
+	const String clean_name = group_name.empty() ? "Group" : group_name;
+	const String full_path = current_group_.empty() ? clean_name : (current_group_ + "/" + clean_name);
+
+	LullabyNodeGraph updated = graph_;
+	if (!updated.group_nodes(node_ids, full_path))
+		return false;
+
+	return commit_graph(updated, _("Group Nodes"));
+}
+
+bool
+NodeViewModel::ungroup(const String& group_path)
+{
+	if (!active_layer_ || group_path.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	if (!updated.ungroup_nodes(group_path))
+		return false;
+
+	if (current_group_ == group_path)
+		exit_group();
+
+	return commit_graph(updated, _("Ungroup Nodes"));
+}
+
+bool
+NodeViewModel::auto_layout_current_group()
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	updated.auto_layout(current_group_, false);
+	return commit_graph(updated, _("Auto Layout Node View"));
+}
+
+Layer::Handle
+NodeViewModel::find_layer_for_node(const String& node_id) const
+{
+	if (!active_layer_)
+		return Layer::Handle();
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n)
+		return Layer::Handle();
+
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
+	if (!pc || !pc->get_sub_canvas())
+		return Layer::Handle();
+
+	const String target = n->layer.empty() ? n->name : n->layer;
+	Canvas::Handle sub = pc->get_sub_canvas();
+	for (Canvas::const_iterator it = sub->begin(); it != sub->end(); ++it) {
+		if (*it && (*it)->get_description() == target)
+			return *it;
+	}
+	return Layer::Handle();
+}
+
+std::vector<String>
+NodeViewModel::available_child_layers() const
+{
+	std::vector<String> out;
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(active_layer_);
+	if (!pc || !pc->get_sub_canvas())
+		return out;
+
+	Canvas::Handle sub = pc->get_sub_canvas();
+	for (Canvas::const_iterator it = sub->begin(); it != sub->end(); ++it) {
+		if (*it && !(*it)->get_description().empty())
+			out.push_back((*it)->get_description());
+	}
+	return out;
+}

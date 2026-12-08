@@ -39,6 +39,12 @@ target_link_libraries(test_app_valuegraph PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_valuegraph PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_valuegraph COMMAND test_app_valuegraph)
 
+add_executable(test_app_nodeview app_nodeview.cpp)
+target_link_libraries(test_app_nodeview PRIVATE synfigapp libsynfig)
+target_include_directories(test_app_nodeview PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_dependencies(test_app_nodeview mod_lullaby_nodes mod_geometry lyr_std)
+add_test(NAME test_app_nodeview COMMAND test_app_nodeview)
+
 add_executable(test_app_raster_anim app_raster_anim.cpp)
 target_link_libraries(test_app_raster_anim PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_raster_anim PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -47,7 +53,7 @@ add_test(NAME test_app_raster_anim COMMAND test_app_raster_anim)
 
 if (NOT WIN32)
 set_target_properties(
-        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_app_onion_shift_trace test_app_valuegraph test_app_raster_anim test_smach
+        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_app_onion_shift_trace test_app_valuegraph test_app_nodeview test_app_raster_anim test_smach
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )

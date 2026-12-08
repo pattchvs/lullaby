@@ -118,6 +118,36 @@ public:
 	//! Detect whether the graph contains any directed cycle in transform or image links.
 	bool has_cycle() const;
 
+	//! Generate a unique node ID starting from `base` (e.g. "Composite", "Composite_1", ...).
+	String make_unique_id(const String& base) const;
+
+	//! Add a node (fails if id is empty or already exists).
+	bool add_node(const LullabyGraphNode& node);
+
+	//! Remove a node and all links referencing it, compacting any affected composite ports.
+	bool remove_node(const String& node_id);
+
+	//! Add a link (rejects cycles and self-links; auto-appends composite port when to_port < 0).
+	bool add_link(const LullabyGraphLink& link);
+
+	//! Remove a specific link and compact composite ports if applicable.
+	bool remove_link(const String& from, int from_port, const String& to, int to_port, const String& kind);
+
+	//! Reorder an incoming image link on a composite node (from_index -> to_index in port order).
+	bool reorder_composite_port(const String& composite_id, int from_index, int to_index);
+
+	//! Return sorted unique non-empty group paths present in this graph.
+	std::vector<String> list_groups() const;
+
+	//! Move selected nodes into `group_path` (preserving relative sub-group nesting).
+	bool group_nodes(const std::vector<String>& node_ids, const String& group_path);
+
+	//! Ungroup all nodes inside `group_path` up one level to its parent group.
+	bool ungroup_nodes(const String& group_path);
+
+	//! Assign clean top-to-bottom layered coordinates to nodes in `scope_group` (or all nodes if `all_groups` is true).
+	void auto_layout(const String& scope_group = String(), bool all_groups = false);
+
 	//! Serialize this graph into canonical `<lullaby_graph version="1">...</lullaby_graph>` XML.
 	String to_xml() const;
 

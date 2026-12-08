@@ -1,0 +1,190 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file synfigapp/nodeviewmodel.h
+**	\brief Undoable Harmony-style Node View model and group-scoped projection (T4.3).
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**	GPL-2.0-or-later
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifndef __SYNFIG_APP_NODEVIEWMODEL_H
+#define __SYNFIG_APP_NODEVIEWMODEL_H
+
+#include <map>
+#include <vector>
+
+#include <synfig/handle.h>
+#include <synfig/canvas.h>
+#include <synfig/layer.h>
+#include <synfig/lullaby_node_graph.h>
+#include <synfig/real.h>
+#include <synfig/string.h>
+
+#include <synfigapp/canvasinterface.h>
+
+namespace synfigapp {
+
+struct NodeViewItem
+{
+	synfig::String id;           //!< Real node ID, group path (for group box), or "__multi_in__" / "__multi_out__"
+	synfig::String label;        //!< Display label
+	synfig::String type;         //!< "peg", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "group", "multi_in", "multi_out"
+	synfig::String sublabel;     //!< Secondary badge (e.g. "Pass-Through", "Bitmap", "Inverted", "Blur", "3 nodes")
+	synfig::String group_path;   //!< Full group path for group boxes
+	synfig::Real x;
+	synfig::Real y;
+	synfig::Real width;
+	synfig::Real height;
+	bool enabled;
+	bool is_group_box;
+	bool is_port_bar;
+	bool is_output;
+	bool has_transform_in;
+	bool has_transform_out;
+	int image_in_count;          //!< Number of visible image input slots (Composite: connected + 1 drop slot; Cutter: 2; others: 0 or 1)
+	bool has_image_out;
+	int member_count;            //!< For group boxes
+
+	NodeViewItem():
+		x(0.0), y(0.0), width(156.0), height(48.0),
+		enabled(true), is_group_box(false), is_port_bar(false), is_output(false),
+		has_transform_in(false), has_transform_out(false),
+		image_in_count(0), has_image_out(false), member_count(0)
+	{ }
+};
+
+struct NodeViewWire
+{
+	synfig::String src_item_id;  //!< Visible item ID (node ID, group box ID, or "__multi_in__")
+	int src_port;
+	synfig::String dst_item_id;  //!< Visible item ID (node ID, group box ID, or "__multi_out__")
+	int dst_port;
+	synfig::String kind;         //!< "transform" or "image"
+	synfig::LullabyGraphLink orig_link;
+	bool crosses_group_boundary;
+
+	NodeViewWire():
+		src_port(0), dst_port(0), crosses_group_boundary(false)
+	{ }
+};
+
+struct NodeViewScene
+{
+	synfig::String current_group;
+	std::vector<NodeViewItem> items;
+	std::vector<NodeViewWire> wires;
+
+	const NodeViewItem* find_item(const synfig::String& id) const;
+};
+
+struct NodeCatalogEntry
+{
+	synfig::String type;
+	synfig::String effect_type;
+	synfig::String label;
+	synfig::String category;
+	synfig::String default_name;
+};
+
+/*!	\class NodeViewModel
+**	\brief Headless controller/model for the Harmony-style Node View dock.
+**
+**	All graph mutations commit through CanvasInterface::change_value() inside
+**	an undoable Action::PassiveGrouper so Ctrl+Z / Ctrl+Y undo/redo and live
+**	Cobra canvas redraws stay 100% synchronized.
+*/
+class NodeViewModel
+{
+private:
+	etl::loose_handle<CanvasInterface> canvas_interface_;
+	synfig::Layer::Handle active_layer_;
+	synfig::LullabyNodeGraph graph_;
+	synfig::String current_group_;
+
+	bool commit_graph(const synfig::LullabyNodeGraph& updated, const synfig::String& action_label);
+
+public:
+	NodeViewModel();
+	explicit NodeViewModel(etl::loose_handle<CanvasInterface> ci);
+
+	void set_canvas_interface(etl::loose_handle<CanvasInterface> ci);
+	etl::loose_handle<CanvasInterface> get_canvas_interface() const { return canvas_interface_; }
+
+	//! Find all `lullaby_node_graph` layers in the active canvas tree.
+	std::vector<synfig::Layer::Handle> find_node_graph_layers() const;
+
+	//! Set or auto-select the active `lullaby_node_graph` layer and reload its XML.
+	void set_active_layer(synfig::Layer::Handle layer);
+	synfig::Layer::Handle get_active_layer() const { return active_layer_; }
+
+	//! Create a new `lullaby_node_graph` layer with a starter Composite -> Display network.
+	synfig::Layer::Handle create_node_graph_layer(const synfig::String& description = "Node Graph");
+
+	//! Reload `graph_` from the active layer's `graph_xml` parameter.
+	bool reload();
+
+	const synfig::LullabyNodeGraph& graph() const { return graph_; }
+
+	// Group navigation
+	const synfig::String& current_group() const { return current_group_; }
+	void set_current_group(const synfig::String& group_path);
+	bool enter_group(const synfig::String& group_path);
+	bool exit_group();
+	std::vector<synfig::String> breadcrumbs() const;
+
+	//! Build group-scoped visual projection (nodes, collapsed group boxes, Multi-Port-In/Out, wires).
+	NodeViewScene build_scene() const;
+
+	//! Return the catalog of Harmony-style node types for Quick Insert search.
+	static std::vector<NodeCatalogEntry> node_catalog();
+
+	//! Check if connecting `from_id` -> `to_id` with `kind` is structurally valid.
+	bool can_connect(const synfig::String& from_id, const synfig::String& to_id, const synfig::String& kind) const;
+
+	// Undoable graph editing operations (all commit via CanvasInterface::change_value)
+	synfig::String add_node(
+		const synfig::String& type,
+		const synfig::String& name,
+		synfig::Real x,
+		synfig::Real y,
+		const synfig::String& effect_type = synfig::String(),
+		const synfig::String& layer_desc = synfig::String() );
+
+	bool remove_nodes(const std::vector<synfig::String>& node_ids);
+	bool move_nodes(const std::map<synfig::String, synfig::Point>& new_positions);
+
+	bool connect_ports(
+		const synfig::String& from_id,
+		int from_port,
+		const synfig::String& to_id,
+		int to_port,
+		const synfig::String& kind );
+
+	bool disconnect_link(const synfig::LullabyGraphLink& link);
+
+	bool reorder_composite_input(
+		const synfig::String& composite_id,
+		int from_index,
+		int to_index );
+
+	bool toggle_node_enabled(const synfig::String& node_id);
+	bool toggle_composite_mode(const synfig::String& node_id);
+	bool toggle_cutter_inverted(const synfig::String& node_id);
+	bool set_output_node(const synfig::String& node_id);
+	bool rename_node(const synfig::String& node_id, const synfig::String& new_name);
+	bool bind_node_layer(const synfig::String& node_id, const synfig::String& layer_desc);
+
+	bool group_selection(const std::vector<synfig::String>& node_ids, const synfig::String& group_name);
+	bool ungroup(const synfig::String& group_path);
+	bool auto_layout_current_group();
+
+	// Studio selection sync helpers
+	synfig::Layer::Handle find_layer_for_node(const synfig::String& node_id) const;
+	std::vector<synfig::String> available_child_layers() const;
+};
+
+} // namespace synfigapp
+
+#endif
