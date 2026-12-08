@@ -59,6 +59,7 @@
 
 #include <gui/canvasview.h>
 #include <gui/localization.h>
+#include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
 #include <gui/trees/layerparamtreestore.h>
 #include <gui/trees/layertree.h>
@@ -935,7 +936,7 @@ protected:
 			factor = 1.0 / 1.12;
 		} else if (event->direction == GDK_SCROLL_SMOOTH) {
 			if (std::fabs(event->delta_y) > 1e-4)
-				factor = std::pow(1.12, -clamp_v(event->delta_y, -3.0, 3.0));
+				factor = std::pow(1.12, -clamp_v(smooth_scroll_steps(event->delta_y), -3.0, 3.0));
 		}
 		if (std::fabs(factor - 1.0) > 1e-4) {
 			double gx, gy;

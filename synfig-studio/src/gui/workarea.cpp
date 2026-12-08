@@ -51,6 +51,7 @@
 #include <gui/exception_guard.h>
 #include <gui/localization.h>
 #include <gui/macos_pinch.h>
+#include <gui/smoothscroll.h>
 #include <gui/workarearenderer/workarearenderer.h>
 #include <gui/workarearenderer/renderer_background.h>
 #include <gui/workarearenderer/renderer_bbox.h>
@@ -304,7 +305,9 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 #ifdef __APPLE__
 	// Native macOS trackpad pinch-to-zoom (GTK3 Quartz does not emit GDK_TOUCHPAD_PINCH)
 	register_macos_pinch_target(drawing_area, [this](double factor, double x, double y) {
-		zoom_at(zoom * static_cast<float>(factor), screen_to_comp_coords(synfig::Point(x, y)));
+		// The full factor is too fast to frame a drawing.
+		const double speed = 0.6;
+		zoom_at(zoom * static_cast<float>(std::pow(factor, speed)), screen_to_comp_coords(synfig::Point(x, y)));
 	});
 #endif
 
@@ -1874,7 +1877,7 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 				if (std::fabs(delta) < 1e-6)
 					delta = -event->scroll.delta_x;
 				if (std::fabs(delta) >= 1e-6) {
-					const double clamped = std::max(-4.0, std::min(4.0, delta));
+					const double clamped = std::max(-4.0, std::min(4.0, smooth_scroll_steps(delta)));
 					zoom_at(zoom * static_cast<float>(std::pow(zoom_factor, -clamped)), mouse_pos);
 				}
 				break;
@@ -1901,9 +1904,9 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 				break;
 			case GDK_SCROLL_SMOOTH:
 				if (std::fabs(event->scroll.delta_y) >= 1e-6)
-					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + event->scroll.delta_y * scroll_pixel * pw);
+					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + smooth_scroll_pixels(event->scroll.delta_y, scroll_pixel) * pw);
 				if (std::fabs(event->scroll.delta_x) >= 1e-6)
-					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - event->scroll.delta_x * scroll_pixel * ph);
+					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - smooth_scroll_pixels(event->scroll.delta_x, scroll_pixel) * ph);
 				break;
 			default:
 				break;
@@ -1926,9 +1929,9 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 				break;
 			case GDK_SCROLL_SMOOTH:
 				if (std::fabs(event->scroll.delta_x) >= 1e-6)
-					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + event->scroll.delta_x * scroll_pixel * pw);
+					get_scrollx_adjustment()->set_value(get_scrollx_adjustment()->get_value() + smooth_scroll_pixels(event->scroll.delta_x, scroll_pixel) * pw);
 				if (std::fabs(event->scroll.delta_y) >= 1e-6)
-					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - event->scroll.delta_y * scroll_pixel * ph);
+					get_scrolly_adjustment()->set_value(get_scrolly_adjustment()->get_value() - smooth_scroll_pixels(event->scroll.delta_y, scroll_pixel) * ph);
 				break;
 			default:
 				break;

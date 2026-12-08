@@ -62,6 +62,7 @@
 
 #include <gui/canvasview.h>
 #include <gui/localization.h>
+#include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/selectionmanager.h>
@@ -913,8 +914,8 @@ protected:
 	{
 		const bool horiz = (ev->state & Gdk::SHIFT_MASK) != 0;
 		if (ev->direction == GDK_SCROLL_SMOOTH) {
-			hadj_->set_value(clamp_val(hadj_->get_value() + ev->delta_x * COL_W * 0.5, hadj_->get_lower(), std::max(hadj_->get_lower(), hadj_->get_upper() - hadj_->get_page_size())));
-			vadj_->set_value(clamp_val(vadj_->get_value() + ev->delta_y * ROW_H * 2.0, vadj_->get_lower(), std::max(vadj_->get_lower(), vadj_->get_upper() - vadj_->get_page_size())));
+			hadj_->set_value(clamp_val(hadj_->get_value() + smooth_scroll_pixels(ev->delta_x, COL_W * 0.5), hadj_->get_lower(), std::max(hadj_->get_lower(), hadj_->get_upper() - hadj_->get_page_size())));
+			vadj_->set_value(clamp_val(vadj_->get_value() + smooth_scroll_pixels(ev->delta_y, ROW_H * 2.0), vadj_->get_lower(), std::max(vadj_->get_lower(), vadj_->get_upper() - vadj_->get_page_size())));
 			return true;
 		}
 
