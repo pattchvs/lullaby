@@ -8633,3 +8633,54 @@ msgstr "Não foi possível pintar aqui"
 
 msgid "Paint Area"
 msgstr "Pintar área"
+
+msgid "Copy (Ctrl+C, paste with Ctrl+V)"
+msgstr "Copiar (Ctrl+C, colar com Ctrl+V)"
+
+msgid "Duplicate (Ctrl+D)"
+msgstr "Duplicar (Ctrl+D)"
+
+msgid "Duplicate Mirrored (Ctrl+M)"
+msgstr "Duplicar espelhado (Ctrl+M)"
+
+msgid "New Composite for Selection (Ctrl+H)"
+msgstr "Novo Composite para a seleção (Ctrl+H)"
+
+msgid "Align in a Row"
+msgstr "Alinhar em linha"
+
+msgid "Align in a Column"
+msgstr "Alinhar em coluna"
+
+msgid "Delete Group (Del)"
+msgstr "Apagar grupo (Del)"
+
+msgid "Detach from Wires (Ctrl+Drag)"
+msgstr "Soltar dos fios (Ctrl+arrastar)"
+
+msgid "Paste as Clone (Ctrl+V)"
+msgstr "Colar como clone (Ctrl+V)"
+
+msgid "Cut Wires (Ctrl+Drag)"
+msgstr "Cortar fios (Ctrl+arrastar)"
+
+msgid "Nodes can only be pasted in the Node Graph they came from. Use Plug-Ins > Save as Template for other scenes."
+msgstr "Os nós só podem ser colados no Node Graph de onde vieram. Para outras cenas, salve um template pelo menu Plug-Ins."
+
+msgid "Paste Nodes"
+msgstr "Colar nós"
+
+msgid "Duplicate Nodes"
+msgstr "Duplicar nós"
+
+msgid "Duplicate Mirrored"
+msgstr "Duplicar espelhado"
+
+msgid "Insert Node"
+msgstr "Inserir nó"
+
+msgid "Detach Node"
+msgstr "Soltar nó"
+
+msgid "Add Composite"
+msgstr "Adicionar Composite"

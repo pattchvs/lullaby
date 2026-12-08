@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
 #include <vector>
@@ -439,6 +440,11 @@ private:
 	// Selection & Interaction State
 	std::set<String> selected_items_;
 	int selected_wire_idx_;
+	int drop_wire_idx_ = -1;           //!< Wire under the node being dragged
+	bool drag_detach_ = false;         //!< Alt+drag, as in Harmony, or Ctrl+drag, because some Linux desktops use Alt
+	bool cut_mode_ = false;            //!< The next drag cuts wires
+	std::vector<String> copied_items_; //!< Copied with Ctrl+C
+	Layer::Handle copied_from_;
 
 	enum DragMode {
 		DRAG_NONE,
@@ -447,7 +453,8 @@ private:
 		DRAG_NODES,
 		DRAG_WIRE,
 		DRAG_MARQUEE,
-		DRAG_MINIMAP
+		DRAG_MINIMAP,
+		DRAG_CUT
 	};
 	DragMode drag_mode_;
 	double drag_start_sx_;
@@ -629,7 +636,8 @@ private:
 		return true;
 	}
 
-	int hit_wire(double wx, double wy) const
+	//! Wire under a point. `insert_id` keeps only the wires that this node can go into.
+	int hit_wire(double wx, double wy, const String& insert_id = String()) const
 	{
 		const double tol = 8.0 / std::max(0.25, zoom_);
 		double best_d = tol;
@@ -645,12 +653,45 @@ private:
 			find_port_pos(*dst, false, w.kind, w.dst_port, x3, y3);
 			const double dy = wire_bezier_dy(y0, y3);
 			const double d = dist_to_cubic_bezier(wx, wy, x0, y0, x0, y0 + dy, x3, y3 - dy, x3, y3);
-			if (d < best_d) {
+			if (d < best_d && (insert_id.empty() || model_.can_insert(insert_id, w.orig_link))) {
 				best_d = d;
 				best_idx = static_cast<int>(i);
 			}
 		}
 		return best_idx;
+	}
+
+	//! Wires that the line of the cutter crosses.
+	std::vector<LullabyGraphLink> wires_across(double ax, double ay, double bx, double by) const
+	{
+		std::vector<LullabyGraphLink> links;
+		auto side = [](double x0, double y0, double x1, double y1, double x, double y) {
+			return (x1 - x0)*(y - y0) - (y1 - y0)*(x - x0) > 0.0;
+		};
+		for (const NodeViewWire& w : scene_.wires) {
+			const NodeViewItem* src = scene_.find_item(w.src_item_id);
+			const NodeViewItem* dst = scene_.find_item(w.dst_item_id);
+			if (!src || !dst)
+				continue;
+			double x0, y0, x3, y3;
+			find_port_pos(*src, true, w.kind, w.src_port, x0, y0);
+			find_port_pos(*dst, false, w.kind, w.dst_port, x3, y3);
+			const double dy = wire_bezier_dy(y0, y3);
+			double px = x0, py = y0;
+			for (int i = 1; i <= 32; ++i) {
+				const double t = i/32.0, u = 1.0 - t;
+				const double x = (u*u*u + 3.0*u*u*t)*x0 + (3.0*u*t*t + t*t*t)*x3;
+				const double y = u*u*u*y0 + 3.0*u*u*t*(y0 + dy) + 3.0*u*t*t*(y3 - dy) + t*t*t*y3;
+				if (side(ax, ay, bx, by, px, py) != side(ax, ay, bx, by, x, y)
+				 && side(px, py, x, y, ax, ay) != side(px, py, x, y, bx, by)) {
+					links.push_back(w.orig_link);
+					break;
+				}
+				px = x;
+				py = y;
+			}
+		}
+		return links;
 	}
 
 	void refresh_layer_combo()
@@ -957,10 +998,25 @@ private:
 		const NodeCatalogEntry e = filtered_catalog_[index];
 		if (!model_.get_active_layer() && !create_graph())
 			return;
-		const String new_id = model_.add_node(
-			e.type, e.default_name, pending_insert_wx_, pending_insert_wy_, e.effect_type, String(), selected_node_id() );
 		insert_popover_.popdown();
-		select_new_node(new_id);
+		add_catalog_node(e, pending_insert_wx_, pending_insert_wy_);
+	}
+
+	//! Goes into the selected wire when it fits there.
+	void add_catalog_node(const NodeCatalogEntry& e, double wx, double wy)
+	{
+		String id;
+		if (selected_wire_idx_ >= 0 && selected_wire_idx_ < static_cast<int>(scene_.wires.size())) {
+			const NodeViewWire& wire = scene_.wires[selected_wire_idx_];
+			const NodeViewItem* src = scene_.find_item(wire.src_item_id);
+			const NodeViewItem* dst = scene_.find_item(wire.dst_item_id);
+			if (src && dst)
+				id = model_.add_node_on_link(
+					e.type, e.default_name, 0.5*(src->x + dst->x), 0.5*(src->y + dst->y), e.effect_type, LullabyGraphLink(wire.orig_link) );
+		}
+		if (id.empty())
+			id = model_.add_node(e.type, e.default_name, wx, wy, e.effect_type, String(), selected_node_id());
+		select_new_node(id);
 	}
 
 	bool create_graph()
@@ -997,6 +1053,99 @@ private:
 		if (item && (item->x - 0.5*item->width < x0 || item->x + 0.5*item->width > x1
 		          || item->y - item->height < y0 || item->y + item->height > y1))
 			fit_view();
+	}
+
+	std::vector<String> selected_ids() const
+	{
+		return std::vector<String>(selected_items_.begin(), selected_items_.end());
+	}
+
+	void copy_items(const std::vector<String>& items, NodeViewModel::CopyMode mode)
+	{
+		const std::vector<String> copies = model_.copy_items(items, mode);
+		if (copies.empty())
+			return;
+		selected_items_ = std::set<String>(copies.begin(), copies.end());
+		selected_wire_idx_ = -1;
+		refresh_scene();
+		fit_view();
+		area_.grab_focus();
+	}
+
+	void action_copy()
+	{
+		if (selected_items_.empty())
+			return;
+		copied_items_ = selected_ids();
+		copied_from_ = model_.get_active_layer();
+	}
+
+	void action_paste()
+	{
+		if (copied_items_.empty())
+			return;
+		if (copied_from_ != model_.get_active_layer()) {
+			if (canvas_view_)
+				canvas_view_->get_ui_interface()->error(_("Nodes can only be pasted in the Node Graph they came from. Use Plug-Ins > Save as Template for other scenes."));
+			return;
+		}
+		copy_items(copied_items_, NodeViewModel::COPY_CLONE);
+	}
+
+	void action_composite()
+	{
+		select_new_node(model_.add_composite(selected_ids()));
+	}
+
+	//! Put the selected nodes in a row or in a column, without covering each other.
+	void action_align(bool row)
+	{
+		std::vector<const NodeViewItem*> items;
+		for (const String& id : selected_items_)
+			if (const NodeViewItem* item = scene_.find_item(id))
+				if (!item->is_port_bar)
+					items.push_back(item);
+		if (items.size() < 2)
+			return;
+		std::sort(items.begin(), items.end(), [row](const NodeViewItem* a, const NodeViewItem* b) {
+			return row ? a->x < b->x : a->y < b->y;
+		});
+		double line = 0.0;
+		for (const NodeViewItem* item : items)
+			line += (row ? item->y : item->x)/items.size();
+		std::map<String, Point> places;
+		double next = row ? items.front()->x : items.front()->y;
+		for (size_t i = 0; i < items.size(); ++i) {
+			const NodeViewItem& item = *items[i];
+			if (i > 0)
+				next = std::max(row ? item.x : item.y,
+					next + (row ? 0.5*(items[i - 1]->width + item.width) + 18.0 : 0.5*(items[i - 1]->height + item.height) + 26.0));
+			places[item.id] = row ? Point(next, line) : Point(line, next);
+		}
+		if (model_.move_nodes(places))
+			refresh_scene();
+	}
+
+	void add_menu_item(const String& label, const std::function<void()>& action)
+	{
+		Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(label));
+		item->signal_activate().connect(action);
+		active_menu_->append(*item);
+	}
+
+	//! Commands for all the selected nodes and group boxes.
+	void add_selection_menu()
+	{
+		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add_menu_item(_("Copy (Ctrl+C, paste with Ctrl+V)"), [this]() { action_copy(); });
+		add_menu_item(_("Duplicate (Ctrl+D)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); });
+		add_menu_item(_("Duplicate Mirrored (Ctrl+M)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); });
+		add_menu_item(_("New Composite for Selection (Ctrl+H)"), [this]() { action_composite(); });
+		if (selected_items_.size() > 1) {
+			add_menu_item(_("Align in a Row"), [this]() { action_align(true); });
+			add_menu_item(_("Align in a Column"), [this]() { action_align(false); });
+		}
+		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 	}
 
 	std::vector<String> selected_drawings() const
@@ -1105,12 +1254,7 @@ private:
 				refresh_scene();
 			return;
 		}
-		std::vector<String> ids;
-		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
-			const NodeViewItem* item = scene_.find_item(*it);
-			if (item && !item->is_group_box && !item->is_port_bar)
-				ids.push_back(item->id);
-		}
+		const std::vector<String> ids = model_.nodes_of_items(selected_ids());
 		if (!ids.empty() && model_.remove_nodes(ids)) {
 			selected_items_.clear();
 			refresh_scene();
@@ -1137,6 +1281,11 @@ private:
 		active_menu_ = new Gtk::Menu();
 
 		const NodeViewItem* item = hit_item(wx, wy);
+		if (item && !item->is_port_bar) {
+			click_select(item->id, false);
+			update_selection_buttons();
+			area_.queue_draw();
+		}
 		if (item && item->is_group_box) {
 			const String gpath = item->group_path;
 			Gtk::MenuItem* mi_enter = Gtk::manage(new Gtk::MenuItem(_("Enter Group")));
@@ -1157,6 +1306,8 @@ private:
 				}
 			});
 			active_menu_->append(*mi_ungroup);
+			add_selection_menu();
+			add_menu_item(_("Delete Group (Del)"), [this]() { action_delete_selected(); });
 		} else if (item && !item->is_port_bar) {
 			const String nid = item->id;
 			const String ntype = item->type;
@@ -1233,20 +1384,21 @@ private:
 			});
 			active_menu_->append(*mi_out);
 
-			active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+			if (selected_items_.size() == 1) {
+				const Point place(item->x, item->y);
+				add_menu_item(_("Detach from Wires (Ctrl+Drag)"), [this, nid, place]() {
+					if (model_.rewire_node(nid, place))
+						refresh_scene();
+				});
+			}
+			add_selection_menu();
 
 			Gtk::MenuItem* mi_grp = Gtk::manage(new Gtk::MenuItem(_("Group Selected (Ctrl+G)")));
 			mi_grp->signal_activate().connect([this]() { action_group_selected(); });
 			active_menu_->append(*mi_grp);
 
 			Gtk::MenuItem* mi_del = Gtk::manage(new Gtk::MenuItem(_("Delete Node (Del)")));
-			mi_del->signal_activate().connect([this, nid]() {
-				std::vector<String> ids(1, nid);
-				if (model_.remove_nodes(ids)) {
-					selected_items_.erase(nid);
-					refresh_scene();
-				}
-			});
+			mi_del->signal_activate().connect([this]() { action_delete_selected(); });
 			active_menu_->append(*mi_del);
 		} else {
 			const int widx = hit_wire(wx, wy);
@@ -1286,12 +1438,17 @@ private:
 					const NodeCatalogEntry entry = cat[i];
 					Gtk::MenuItem* mi = Gtk::manage(new Gtk::MenuItem(_("Add ") + entry.label));
 					mi->signal_activate().connect([this, entry, wx, wy]() {
-						select_new_node(model_.add_node(
-							entry.type, entry.default_name, wx, wy, entry.effect_type, String(), selected_node_id() ));
+						add_catalog_node(entry, wx, wy);
 					});
 					active_menu_->append(*mi);
 				}
 				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				if (!copied_items_.empty())
+					add_menu_item(_("Paste as Clone (Ctrl+V)"), [this]() { action_paste(); });
+				add_menu_item(_("Cut Wires (Ctrl+Drag)"), [this]() {
+					cut_mode_ = true;
+					set_canvas_cursor("crosshair");
+				});
 				Gtk::MenuItem* mi_layout = Gtk::manage(new Gtk::MenuItem(_("Auto Layout")));
 				mi_layout->signal_activate().connect([this]() {
 					if (model_.auto_layout_current_group()) {
@@ -1428,7 +1585,7 @@ private:
 		for (int pass = 0; pass < 2; ++pass) {
 			for (size_t i = 0; i < scene_.wires.size(); ++i) {
 				const NodeViewWire& wire = scene_.wires[i];
-				const bool is_sel = (static_cast<int>(i) == selected_wire_idx_);
+				const bool is_sel = (static_cast<int>(i) == selected_wire_idx_ || static_cast<int>(i) == drop_wire_idx_);
 				const bool is_attached = !selected_items_.empty()
 					&& (selected_items_.count(wire.src_item_id) || selected_items_.count(wire.dst_item_id));
 				const bool is_hi = (is_sel || is_attached);
@@ -1717,6 +1874,14 @@ private:
 			}
 		}
 
+		if (drag_mode_ == DRAG_CUT) {
+			cr->set_source_rgb(0.95, 0.35, 0.35);
+			cr->set_line_width(1.6);
+			cr->move_to(drag_start_sx_, drag_start_sy_);
+			cr->line_to(drag_cur_sx_, drag_cur_sy_);
+			cr->stroke();
+		}
+
 		// Marquee selection box (screen coordinates)
 		if (drag_mode_ == DRAG_MARQUEE) {
 			const double mx0 = std::min(drag_start_sx_, drag_cur_sx_);
@@ -1744,6 +1909,23 @@ private:
 			selected_items_.clear();
 			selected_items_.insert(id);
 		}
+	}
+
+	bool is_loose(const String& node_id) const
+	{
+		for (const LullabyGraphLink& l : model_.graph().links)
+			if (l.from == node_id || l.to == node_id)
+				return false;
+		return true;
+	}
+
+	void start_cut(GdkEventButton* ev)
+	{
+		cut_mode_ = false;
+		drag_mode_ = DRAG_CUT;
+		drag_start_sx_ = drag_cur_sx_ = ev->x;
+		drag_start_sy_ = drag_cur_sy_ = ev->y;
+		set_canvas_cursor("crosshair");
 	}
 
 	bool on_button_press(GdkEventButton* ev)
@@ -1800,6 +1982,11 @@ private:
 			}
 		}
 
+		if (cut_mode_) {
+			start_cut(ev);
+			return true;
+		}
+
 		// Double-click a Group box to enter it
 		if (ev->type == GDK_2BUTTON_PRESS) {
 			if (const NodeViewItem* it = hit_item(wx, wy)) {
@@ -1847,6 +2034,8 @@ private:
 				if (!it->is_group_box)
 					sync_studio_layer_selection(it->id);
 				drag_mode_ = DRAG_NODES;
+				drag_detach_ = (ev->state & (GDK_MOD1_MASK | GDK_CONTROL_MASK | GDK_META_MASK)) != 0 && selected_items_.size() == 1 && !it->is_group_box;
+				drop_wire_idx_ = -1;
 				drag_start_sx_ = ev->x;
 				drag_start_sy_ = ev->y;
 				drag_node_origins_.clear();
@@ -1859,6 +2048,12 @@ private:
 			}
 			update_selection_buttons();
 			area_.queue_draw();
+			return true;
+		}
+
+		// Ctrl+drag from an empty place cuts the wires it crosses
+		if ((ev->state & (GDK_CONTROL_MASK | GDK_META_MASK)) != 0) {
+			start_cut(ev);
 			return true;
 		}
 
@@ -1917,10 +2112,19 @@ private:
 					scene_.items[i].y = it->second[1] + dy;
 				}
 			}
+			// A loose node, or one dragged with Ctrl or Alt, goes into the wire it is dropped on.
+			drop_wire_idx_ = -1;
+			if (drag_node_origins_.size() == 1 && std::hypot(ev->x - drag_start_sx_, ev->y - drag_start_sy_) >= 3.0) {
+				const String& id = drag_node_origins_.begin()->first;
+				const NodeViewItem* item = scene_.find_item(id);
+				const LullabyGraphNode* node = model_.graph().find_node(id);
+				if (item && node && (drag_detach_ || is_loose(id)))
+					drop_wire_idx_ = hit_wire(item->x, item->y, id);
+			}
 			area_.queue_draw();
 			return true;
 		}
-		if (drag_mode_ == DRAG_WIRE || drag_mode_ == DRAG_MARQUEE) {
+		if (drag_mode_ == DRAG_WIRE || drag_mode_ == DRAG_MARQUEE || drag_mode_ == DRAG_CUT) {
 			area_.queue_draw();
 			return true;
 		}
@@ -1944,10 +2148,32 @@ private:
 				if (drag_node_origins_.count(scene_.items[i].id))
 					moved[scene_.items[i].id] = Point(scene_.items[i].x, scene_.items[i].y);
 			}
+			const bool dragged = std::hypot(ev->x - drag_start_sx_, ev->y - drag_start_sy_) >= 3.0;
+			const int drop = drop_wire_idx_;
 			drag_mode_ = DRAG_NONE;
 			drag_node_origins_.clear();
-			if (model_.move_nodes(moved))
+			drop_wire_idx_ = -1;
+			bool changed = false;
+			if (dragged && moved.size() == 1 && drop >= 0) {
+				const LullabyGraphLink link = scene_.wires[drop].orig_link;
+				changed = model_.rewire_node(moved.begin()->first, moved.begin()->second, &link);
+			} else if (dragged && moved.size() == 1 && drag_detach_) {
+				changed = model_.rewire_node(moved.begin()->first, moved.begin()->second);
+			}
+			if (changed || model_.move_nodes(moved))
 				refresh_scene();
+			return true;
+		}
+		if (drag_mode_ == DRAG_CUT) {
+			double ax, ay, bx, by;
+			screen_to_world(drag_start_sx_, drag_start_sy_, ax, ay);
+			screen_to_world(ev->x, ev->y, bx, by);
+			drag_mode_ = DRAG_NONE;
+			set_canvas_cursor(nullptr);
+			selected_wire_idx_ = -1;
+			if (model_.disconnect_links(wires_across(ax, ay, bx, by)))
+				refresh_scene();
+			area_.queue_draw();
 			return true;
 		}
 
@@ -1963,7 +2189,26 @@ private:
 			} else if (hit_port(wx, wy, target) && target.is_output != drag_port_.is_output && target.kind == drag_port_.kind) {
 				const PortHit& src_p = drag_port_.is_output ? drag_port_ : target;
 				const PortHit& dst_p = drag_port_.is_output ? target : drag_port_;
-				if (model_.connect_ports(src_p.item_id, src_p.port_index, dst_p.item_id, dst_p.port_index, src_p.kind))
+				// From or to one of several selected nodes, the wire goes for all of them.
+				std::vector<LullabyGraphLink> links;
+				const LullabyGraphNode* dst = model_.graph().find_node(dst_p.item_id);
+				if (selected_items_.size() > 1 && src_p.kind == "image" && dst && dst->type == "composite"
+				 && selected_items_.count(src_p.item_id) && !selected_items_.count(dst_p.item_id)) {
+					std::vector<const NodeViewItem*> sources;
+					for (const String& id : selected_items_)
+						if (const NodeViewItem* it = scene_.find_item(id))
+							sources.push_back(it);
+					std::sort(sources.begin(), sources.end(), [](const NodeViewItem* a, const NodeViewItem* b) { return a->x < b->x; });
+					for (const NodeViewItem* it : sources)
+						links.push_back(LullabyGraphLink(it->id, 0, dst_p.item_id, -1, "image"));
+				} else if (selected_items_.size() > 1 && src_p.kind == "transform"
+				        && selected_items_.count(dst_p.item_id) && !selected_items_.count(src_p.item_id)) {
+					for (const String& id : selected_items_)
+						links.push_back(LullabyGraphLink(src_p.item_id, 0, id, 0, "transform"));
+				}
+				if (links.empty()
+				  ? model_.connect_ports(src_p.item_id, src_p.port_index, dst_p.item_id, dst_p.port_index, src_p.kind)
+				  : model_.connect_links(links))
 					refresh_scene();
 			}
 			drag_mode_ = DRAG_NONE;
@@ -2089,6 +2334,21 @@ private:
 			double wx, wy;
 			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
 			open_quick_insert(wx, wy, btn_add_node_);
+			return true;
+		}
+		if (accel && !shift) {
+			switch (gdk_keyval_to_lower(ev->keyval)) {
+			case GDK_KEY_c: action_copy(); return true;
+			case GDK_KEY_v: action_paste(); return true;
+			case GDK_KEY_d: copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); return true;
+			case GDK_KEY_m: copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); return true;
+			case GDK_KEY_h: action_composite(); return true;
+			default: break;
+			}
+		}
+		if (ev->keyval == GDK_KEY_Escape && cut_mode_) {
+			cut_mode_ = false;
+			set_canvas_cursor(nullptr);
 			return true;
 		}
 		if (accel && (ev->keyval == GDK_KEY_g || ev->keyval == GDK_KEY_G)) {
