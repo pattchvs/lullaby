@@ -904,9 +904,37 @@ def _parse_harmony_color(attrs_el, default_hex="#000000", default_alpha=None):
     return f"#{r:02X}{g:02X}{b:02X}", alpha
 
 
+def _effect_layer_params(scene, attrs, values, animated, attrs_el, curve_cols):
+    """Parameters of the lullaby_node_params layer of an effect node."""
+    effect = attrs["effect_type"]
+    params = {"effect": nodes.constant(effect, "string")}
+    for name, (path, default, factor, offset) in animated.items():
+        val, col = _attr_val_and_col(attrs_el, path, default)
+        params[name] = _curve_to_node(scene, "real", val, col, curve_cols, factor, offset)
+    if effect in ("drop_shadow", "tone", "highlight"):
+        default = {"drop_shadow": (0.15, -0.15, 0.55), "tone": (-0.16, 0.16, 0.45), "highlight": (0.16, -0.16, 0.55)}[effect]
+        offset = {}
+        for axis, path, fallback in (("x", "offsetX", default[0]), ("y", "offsetY", default[1])):
+            val = float(values.get(f"offset_{axis}", fallback))
+            col = _attr_val_and_col(attrs_el, path)[1] if f"offset_{axis}" in values else None
+            offset[axis] = _curve_to_node(scene, "real", val, col, curve_cols)
+        params["displacement"] = nodes.composite("vector", **offset)
+        opacity = float(attrs.get("opacity", 1.0))
+        params["opacity"] = nodes.constant(opacity if opacity < 0.999 else default[2], "real")
+        params["inverted"] = nodes.constant(attrs.get("inverted") == "true", "bool")
+    color = values.get("color")
+    if color == "source":
+        params["use_source_color"] = nodes.constant(True, "bool")
+    elif color:
+        params["color"] = nodes.constant(
+            tuple(int(color[i:i + 2], 16) / 255.0 for i in (1, 3, 5)) + (1.0,), "color")
+    return params
+
+
 def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
                              find_transform_children, unit_scale_y,
-                             group_positions=None, backdrops=None, deformer_of=None):
+                             group_positions=None, backdrops=None, deformer_of=None,
+                             scene=None, curve_cols=None, effect_layers=None):
     """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
     deformer_of = deformer_of or {}
     deformer_ids = set(deformer_of.values())
@@ -914,6 +942,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
     graph_node_ids = set()
     display_ids = []
     composite_ids = []
+    layer_names = set(layer_desc_by_id.values())
 
     for full_name, mod in modules.items():
         mtype_u = mod["type"].upper()
@@ -924,6 +953,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
 
         attrs = {"id": full_name, "name": mod["name"]}
         extra_params = []
+        animated = {}  # parameter -> (Harmony attribute, default, scale, offset)
 
         if mtype_u == "PEG":
             attrs["type"] = "peg"
@@ -966,11 +996,13 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs["effect_type"] = "blur"
             rad_val, _ = _attr_val_and_col(el.find("attrs"), "radius", 0.0)
             extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            animated["radius"] = ("radius", rad_val, unit_scale_y * 0.25, 0.0)
         elif mtype_u in ("TRANSPARENCY", "FADE"):
             attrs["type"] = "effect"
             attrs["effect_type"] = "transparency"
             tr_val, _ = _attr_val_and_col(el.find("attrs"), "transparency", 50.0)
             opacity = max(0.0, min(1.0, 1.0 - tr_val / 100.0))
+            animated["opacity"] = ("transparency", tr_val, -0.01, 1.0)
             if opacity < 0.999999:
                 attrs["opacity"] = f"{opacity:.6f}"
         elif mtype_u == "VISIBILITY":
@@ -985,8 +1017,10 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs_el = el.find("attrs")
             rad_val, _ = _attr_val_and_col(attrs_el, "radius", 8.0)
             extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            animated["radius"] = ("radius", rad_val, unit_scale_y * 0.25, 0.0)
             int_val, _ = _attr_val_and_col(attrs_el, "intensity", 1.0)
             extra_params.append(("intensity", f"{max(0.0, int_val):.6f}"))
+            animated["intensity"] = ("intensity", int_val, 1.0, 0.0)
             use_src = attrs_el.find("useSourceColor") if attrs_el is not None else None
             if use_src is not None and use_src.get("val", "false").lower() == "true":
                 extra_params.append(("color", "source"))
@@ -999,6 +1033,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs_el = el.find("attrs")
             rad_val, _ = _attr_val_and_col(attrs_el, "radius", 6.0)
             extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            animated["radius"] = ("radius", rad_val, unit_scale_y * 0.25, 0.0)
             ox_val, _ = _attr_val_and_col(attrs_el, "offsetX", 0.15)
             oy_val, _ = _attr_val_and_col(attrs_el, "offsetY", -0.15)
             extra_params.append(("offset_x", f"{ox_val:.6f}"))
@@ -1013,6 +1048,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs_el = el.find("attrs")
             rad_val, _ = _attr_val_and_col(attrs_el, "radius", 4.0)
             extra_params.append(("radius", f"{max(0.0, rad_val * unit_scale_y * 0.25):.6f}"))
+            animated["radius"] = ("radius", rad_val, unit_scale_y * 0.25, 0.0)
             inv_el = attrs_el.find("inverted") if attrs_el is not None else None
             if inv_el is not None and inv_el.get("val", "false").lower() == "true":
                 attrs["inverted"] = "true"
@@ -1049,6 +1085,16 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs["enabled"] = "false"
         attrs["x"] = f"{x:g}"
         attrs["y"] = f"{y:g}"
+
+        if effect_layers is not None and attrs["type"] == "effect" and attrs["effect_type"] != "visibility":
+            # The layer holds the animation. The values in the graph are for older versions.
+            desc = full_name
+            while desc in layer_names:
+                desc += "_FX"
+            layer_names.add(desc)
+            attrs["layer"] = desc
+            effect_layers.append((desc, _effect_layer_params(
+                scene, attrs, dict(extra_params), animated, el.find("attrs"), curve_cols)))
 
         node_el = xml.SubElement(graph_el, "node", attrs)
         for k, v in extra_params:
@@ -1433,14 +1479,20 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
     used_drawing_cols = set()
     has_graph_nodes = any(m["type"] in ("PEG", "READ") for m in modules.values())
     if has_graph_nodes:
+        effect_layers = []
         graph_xml = _build_lullaby_graph_xml(
             modules, links, in_edges, out_edges, layer_desc_by_id,
             _find_transform_children, unit_scale_y,
             group_positions=group_positions,
             backdrops=backdrops,
             deformer_of=deformer_of,
+            scene=scene, curve_cols=curve_cols, effect_layers=effect_layers,
         )
         root_target_canvas = scene.add_node_graph("Node Graph", graph_xml).canvas
+        for desc, params in effect_layers:
+            layer = root_target_canvas.add_layer("lullaby_node_params", desc)
+            for param, value in params.items():
+                layer.set(param, value)
     else:
         root_target_canvas = scene
 

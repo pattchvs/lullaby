@@ -1,6 +1,7 @@
 add_library(mod_lullaby_nodes MODULE
         "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_lullaby_node_graph.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/layer_lullaby_node_params.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/curve_deformation.cpp"
 )
 

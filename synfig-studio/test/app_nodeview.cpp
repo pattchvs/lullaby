@@ -34,6 +34,11 @@
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
+#include <synfig/filesystemnative.h>
+#include <synfig/loadcanvas.h>
+#include <synfig/savecanvas.h>
+#include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_const.h>
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/paintbucket.h>
 #include <synfigapp/value_desc.h>
@@ -51,11 +56,11 @@ static int g_failures = 0;
 	} \
 } while (0)
 
-static std::vector<Color> render_canvas(const Canvas::Handle& canvas, int w, int h)
+static std::vector<Color> render_canvas(const Canvas::Handle& canvas, int w, int h, const Time& time = Time(0.0))
 {
 	RendDesc rd = canvas->rend_desc();
 	rd.set_wh(w, h);
-	canvas->set_time(Time(0.0));
+	canvas->set_time(time);
 
 	rendering::Task::Handle task = canvas->build_rendering_task(ContextParams());
 	std::vector<Color> pixels(static_cast<size_t>(w) * h, Color(0, 0, 0, 0));
@@ -579,6 +584,113 @@ static void test_rewire_nodes()
 	CHECK(model.remove_nodes({ middle }) && inputs(a, "transform") == "Top ", "removing a Peg keeps the chain");
 }
 
+//! T6.2: effects keep their parameters in a layer, where they can be animated.
+static void test_node_properties()
+{
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_tl(Point(-3.0, 3.0));
+	canvas->rend_desc().set_br(Point(3.0, -3.0));
+	canvas->add_value_node(ValueNode_Const::create(Color(0.2f, 0.6f, 0.1f, 1.0f)), "leaf");
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	etl::handle<CanvasInterface> ci = instance->find_canvas_interface(canvas);
+	NodeViewModel model(ci);
+	Layer::Handle graph_layer = model.create_node_graph_layer("Rig");
+	ArtLayers::set_current(ArtLayers::AUTO);
+	const String drawing = model.add_node("drawing", "Box", 0.0, 0.0);
+	Layer::Handle box_drawing = model.find_layer_for_node(drawing);
+	Layer::Handle box = ci->add_drawn_layer("rectangle", box_drawing->get_canvas(), box_drawing->get_depth());
+	for (const char* param : { "point1", "point2", "color" })
+		box->disconnect_dynamic_param(param);
+	box->set_param("point1", ValueBase(Point(-1.0, -1.0)));
+	box->set_param("point2", ValueBase(Point(1.0, 1.0)));
+	box->set_param("color", ValueBase(Color(1, 0, 0, 1)));
+	const int W = 62, H = 62; // with 60, a shadow at 0.15 is half a pixel away and rounding decides where it goes
+	const LullabyNodeGraph plain = model.graph();
+	const LullabyGraphLink wire = plain.outgoing_links(drawing, "image").front();
+
+	// Nodes of older scenes, without a layer, look the same after they get one.
+	struct Old { String type, effect; std::map<String, String> params; Real opacity; bool inverted; };
+	const std::vector<Old> olds = {
+		{ "effect", "blur", {}, 1.0, false },
+		{ "effect", "blur", { { "radius", "0.3" } }, 1.0, false },
+		{ "effect", "opacity", {}, 0.4, false },
+		{ "effect", "glow", {}, 1.0, false },
+		{ "effect", "glow", { { "color", "#40FF20" }, { "intensity", "0.5" }, { "glow_only", "true" } }, 1.0, false },
+		{ "effect", "drop_shadow", {}, 1.0, false },
+		{ "effect", "drop_shadow", { { "color", "leaf" }, { "offset_x", "0.6" }, { "shadow_only", "1" } }, 0.8, false },
+		{ "effect", "tone", {}, 1.0, false },
+		{ "effect", "highlight", { { "opacity", "0.9" } }, 1.0, true },
+		{ "effect", "colour_override", { { "overrides", "#FF0000:#00FF00" } }, 1.0, false },
+		{ "cutter", "", {}, 1.0, true },
+	};
+	for (const Old& old : olds) {
+		LullabyNodeGraph g = plain;
+		LullabyGraphNode n;
+		n.id = n.name = "Old";
+		n.type = old.type;
+		n.effect_type = old.effect;
+		n.params = old.params;
+		n.opacity = old.opacity;
+		n.inverted = old.inverted;
+		g.add_node(n);
+		g.remove_link(wire.from, wire.from_port, wire.to, wire.to_port, wire.kind);
+		g.add_link({ drawing, 0, "Old", 0, "image" });
+		g.add_link({ "Old", 0, wire.to, 0, "image" });
+		graph_layer->set_param("graph_xml", ValueBase(g.to_xml()));
+		model.reload();
+		const std::vector<Color> before = render_canvas(canvas, W, H);
+		Layer::Handle layer = model.open_properties("Old");
+		CHECK(layer && layer == model.open_properties("Old") && layer == model.find_layer_for_node("Old"), "one layer per node: " + old.effect);
+		const std::vector<Color> after = render_canvas(canvas, W, H);
+		auto difference = [&before](const std::vector<Color>& image) {
+			Real most = 0.0;
+			for (size_t i = 0; i < before.size(); ++i)
+				most = std::max(most, Real(std::max(
+					std::fabs(before[i].get_a() - image[i].get_a()), std::fabs(before[i].get_g()*before[i].get_a() - image[i].get_g()*image[i].get_a()))));
+			return most;
+		};
+		CHECK(difference(after) < 1e-5, "same look with the layer: " + old.type + " " + old.effect);
+		{
+			const String file = "test_node_properties_tmp.sif";
+			String errors, warnings;
+			const FileSystem::Identifier identifier = FileSystemNative::instance()->get_identifier(file);
+			CHECK(save_canvas(identifier, canvas, false), "save the scene");
+			Canvas::Handle loaded = open_canvas_as(identifier, file, errors, warnings);
+			CHECK(loaded && errors.empty() && warnings.empty(), "open the scene: " + errors + warnings);
+			if (loaded) {
+				loaded->rend_desc() = canvas->rend_desc(); // the file does not keep which sizes are linked
+				CHECK(difference(render_canvas(loaded, W, H)) < 1e-3, "same look after saving: " + old.type + " " + old.effect);
+			}
+			FileSystemNative::instance()->file_remove(file);
+		}
+		CHECK(instance->undo() && model.reload() && !model.find_layer_for_node("Old"), "undo the properties");
+	}
+	graph_layer->set_param("graph_xml", ValueBase(plain.to_xml()));
+	model.reload();
+
+	// New effects have the layer from the start. It can be animated, disabled, copied and removed.
+	const String fade = model.add_node_on_link("effect", "Fade", 0.0, 50.0, "opacity", wire);
+	Layer::Handle layer = model.find_layer_for_node(fade);
+	CHECK(layer && layer->get_name() == "lullaby_node_params", "a new effect has its layer");
+	ValueNode_Animated::Handle keys = ValueNode_Animated::create(type_real);
+	keys->new_waypoint(Time(0.0), ValueBase(Real(1.0)));
+	keys->new_waypoint(Time(1.0), ValueBase(Real(0.0)));
+	for (Waypoint& w : keys->editable_waypoint_list()) {
+		w.set_before(INTERPOLATION_LINEAR);
+		w.set_after(INTERPOLATION_LINEAR);
+	}
+	layer->connect_dynamic_param("opacity", ValueNode::LooseHandle(keys));
+	auto alpha = [&](Real time) { return render_canvas(canvas, W, H, Time(time))[(H/2)*W + W/2].get_a(); };
+	CHECK(std::fabs(alpha(0.0) - 1.0) < 0.01 && std::fabs(alpha(0.25) - 0.75) < 0.01 && alpha(1.0) < 0.01, "the keyframes drive the opacity");
+	CHECK(model.copy_items({ fade }, NodeViewModel::COPY_DUPLICATE).size() == 1 && model.find_layer_for_node(fade + "_1")
+	      && model.find_layer_for_node(fade + "_1") != layer, "a duplicated effect has its own layer");
+	CHECK(instance->undo() && model.reload(), "undo the copy");
+	layer->set_param("enabled", ValueBase(false));
+	CHECK(std::fabs(alpha(1.0) - 1.0) < 0.01, "a disabled effect lets the image through");
+	const int layers = layer->get_canvas()->size();
+	CHECK(model.remove_nodes({ fade }) && Layer_PasteCanvas::Handle::cast_dynamic(graph_layer)->get_sub_canvas()->size() == layers - 1, "the layer goes with the node");
+}
+
 //! T5.4: the lines of two pieces disappear where they meet, in any pose.
 static void test_quick_joint()
 {
@@ -647,6 +759,7 @@ int main(int /*argc*/, const char* argv[])
 	test_drawing_tools_use_art_layers();
 	test_create_deformer();
 	test_quick_joint();
+	test_node_properties();
 	test_copy_nodes();
 	test_rewire_nodes();
 	test_paint_bucket();

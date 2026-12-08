@@ -162,6 +162,46 @@ static bool param_bool(const LullabyGraphNode& node, const String& key, bool fal
 	return v == "1" || v == "true" || v == "TRUE" || v == "yes";
 }
 
+//! Parameters of a node: from its `lullaby_node_params` layer, which can be animated, else from the graph.
+struct NodeValues
+{
+	const LullabyGraphNode& node;
+	Layer::Handle layer;
+
+	Real real(const String& key, Real fallback) const
+	{
+		if (!layer)
+			return param_real(node, key, fallback);
+		if (key == "offset_x" || key == "offset_y")
+			return layer->get_param("displacement").get(Vector())[key == "offset_x" ? 0 : 1];
+		return layer->get_param(key).get(Real());
+	}
+
+	bool flag(const String& key, bool fallback) const
+	{
+		return layer ? layer->get_param(key).get(bool()) : param_bool(node, key, fallback);
+	}
+
+	bool inverted() const
+		{ return layer ? layer->get_param("inverted").get(bool()) : node.inverted; }
+
+	bool enabled() const
+		{ return node.enabled && (!layer || (layer->active() && layer->get_param("enabled").get(bool()))); }
+
+	//! False when the node has no color of its own.
+	bool color(const Canvas::ConstHandle& root, Color& out) const
+	{
+		if (layer) {
+			if (layer->get_param("use_source_color").get(bool()))
+				return false;
+			out = layer->get_param("color").get(Color());
+			return true;
+		}
+		std::map<String, String>::const_iterator it = node.params.find("color");
+		return it != node.params.end() && it->second != "source" && resolve_color_or_palette(root, it->second, out);
+	}
+};
+
 class TaskNodeColorizeAlpha : public rendering::TaskPixelProcessor
 {
 public:
@@ -617,6 +657,17 @@ struct GraphEvalContext
 		return Layer::Handle();
 	}
 
+	NodeValues values_of(const LullabyGraphNode& node) const
+	{
+		Layer::Handle layer;
+		if ((node.type == "effect" || node.type == "cutter") && !node.layer.empty()) {
+			auto it = layers_by_desc.find(node.layer);
+			if (it != layers_by_desc.end() && it->second->get_name() == "lullaby_node_params")
+				layer = it->second;
+		}
+		return NodeValues{ node, layer };
+	}
+
 	TransformResult eval_transform(const String& node_id)
 	{
 		auto cached = transform_cache.find(node_id);
@@ -981,7 +1032,8 @@ struct GraphEvalContext
 		const LullabyGraphNode* node = graph.find_node(node_id);
 		if (!node)
 			return {};
-		if (!node->enabled) {
+		const NodeValues values = values_of(*node);
+		if (!values.enabled()) {
 			// In Harmony, disabling a Cutter or Effect bypasses it (passes port 0 through);
 			// disabling a Drawing or Composite hides its output.
 			if (node->type == "cutter" || node->type == "effect") {
@@ -1098,10 +1150,10 @@ struct GraphEvalContext
 				if (!matte_task) {
 					// Inverted cutter with empty matte -> nothing passes through;
 					// Normal cutter with empty matte -> image passes through untouched.
-					if (!node->inverted)
+					if (!values.inverted())
 						cut_task = img_task;
 				} else {
-					const Color::BlendMethod method = node->inverted
+					const Color::BlendMethod method = values.inverted()
 						? Color::BLEND_ALPHA
 						: Color::BLEND_ALPHA_OVER;
 					cut_task = blend_pair(img_task, matte_task, method, 1.0);
@@ -1180,7 +1232,7 @@ struct GraphEvalContext
 				rendering::Task::Handle matte_task = flatten_items(matte_items);
 				if (flat) {
 					if (node->effect_type == "blur") {
-						const Real radius = std::max(Real(0.0), param_real(*node, "radius", 0.05));
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.05));
 						if (radius > Real(1e-5)) {
 							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
 							blur->blur.size = Vector(radius, radius);
@@ -1189,21 +1241,18 @@ struct GraphEvalContext
 							flat = blur;
 						}
 					} else if (node->effect_type == "glow") {
-						const Real radius = std::max(Real(0.0), param_real(*node, "radius", 0.25));
-						const Real intensity = std::max(Real(0.0), param_real(*node, "intensity", 0.8));
-						const bool glow_only = param_bool(*node, "glow_only", false);
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.25));
+						const Real intensity = std::max(Real(0.0), values.real("intensity", 0.8));
+						const bool glow_only = values.flag("glow_only", false);
 
 						rendering::Task::Handle halo = clone_task(flat);
-						auto cit = node->params.find("color");
-						if (cit != node->params.end() && !cit->second.empty() && cit->second != "source") {
-							Color glow_col;
-							if (resolve_color_or_palette(root_canvas, cit->second, glow_col)) {
-								TaskNodeColorizeAlpha::Handle col(new TaskNodeColorizeAlpha());
-								col->tint = glow_col;
-								col->alpha_scale = 1.0f;
-								col->sub_task() = halo;
-								halo = col;
-							}
+						Color glow_col;
+						if (values.color(root_canvas, glow_col)) {
+							TaskNodeColorizeAlpha::Handle col(new TaskNodeColorizeAlpha());
+							col->tint = glow_col;
+							col->alpha_scale = 1.0f;
+							col->sub_task() = halo;
+							halo = col;
 						}
 						if (radius > Real(1e-5)) {
 							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
@@ -1226,15 +1275,13 @@ struct GraphEvalContext
 							flat = blend_pair(with_outer, halo, Color::BLEND_ADD, intensity * 0.5);
 						}
 					} else if (node->effect_type == "drop_shadow" || node->effect_type == "shadow") {
-						const Real ox = param_real(*node, "offset_x", 0.15);
-						const Real oy = param_real(*node, "offset_y", -0.15);
-						const Real radius = std::max(Real(0.0), param_real(*node, "radius", 0.18));
-						const Real sh_opacity = std::max(Real(0.0), std::min(Real(1.0), param_real(*node, "opacity", node->opacity < 0.999 ? node->opacity : Real(0.55))));
-						const bool shadow_only = param_bool(*node, "shadow_only", false);
+						const Real ox = values.real("offset_x", 0.15);
+						const Real oy = values.real("offset_y", -0.15);
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.18));
+						const Real sh_opacity = std::max(Real(0.0), std::min(Real(1.0), values.real("opacity", node->opacity < 0.999 ? node->opacity : Real(0.55))));
+						const bool shadow_only = values.flag("shadow_only", false);
 						Color sh_col(0.0f, 0.0f, 0.0f, 1.0f);
-						auto cit = node->params.find("color");
-						if (cit != node->params.end())
-							resolve_color_or_palette(root_canvas, cit->second, sh_col);
+						values.color(root_canvas, sh_col);
 
 						rendering::Task::Handle shadow_src = matte_task ? matte_task : clone_task(flat);
 						TaskNodeColorizeAlpha::Handle col(new TaskNodeColorizeAlpha());
@@ -1261,22 +1308,20 @@ struct GraphEvalContext
 							: blend_pair(shadow_task, flat, Color::BLEND_COMPOSITE, 1.0);
 					} else if (node->effect_type == "tone" || node->effect_type == "highlight") {
 						const bool is_hl = (node->effect_type == "highlight");
-						const Real radius = std::max(Real(0.0), param_real(*node, "radius", 0.05));
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.05));
 						const Real eff_opacity = std::max(Real(0.0), std::min(Real(1.0),
-							param_real(*node, "opacity", node->opacity < 0.999 ? node->opacity : (is_hl ? Real(0.55) : Real(0.45)))));
+							values.real("opacity", node->opacity < 0.999 ? node->opacity : (is_hl ? Real(0.55) : Real(0.45)))));
 						Color eff_col = is_hl
 							? Color(1.0f, 0.97f, 0.85f, 1.0f)
 							: Color(0.10f, 0.14f, 0.25f, 1.0f);
-						auto cit = node->params.find("color");
-						if (cit != node->params.end())
-							resolve_color_or_palette(root_canvas, cit->second, eff_col);
+						values.color(root_canvas, eff_col);
 
-						bool invert_matte = node->inverted;
+						bool invert_matte = values.inverted();
 						rendering::Task::Handle m = matte_task;
 						if (!m) {
 							// Self-offset directional cel-shading rim when no external matte is wired
-							const Real ox = param_real(*node, "offset_x", is_hl ? 0.16 : -0.16);
-							const Real oy = param_real(*node, "offset_y", is_hl ? -0.16 : 0.16);
+							const Real ox = values.real("offset_x", is_hl ? 0.16 : -0.16);
+							const Real oy = values.real("offset_y", is_hl ? -0.16 : 0.16);
 							rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
 							txf->transformation->matrix = Matrix().set_translate(ox, oy);
 							txf->sub_task() = clone_task(flat);
@@ -1306,7 +1351,7 @@ struct GraphEvalContext
 							: Color::BLEND_COMPOSITE;
 						flat = blend_pair(flat, masked, comp_mode, eff_opacity);
 					} else if (node->effect_type == "colour_override" || node->effect_type == "color_override") {
-						const float tol = static_cast<float>(std::max(Real(0.001), param_real(*node, "tolerance", 0.08)));
+						const float tol = static_cast<float>(std::max(Real(0.001), values.real("tolerance", 0.08)));
 						std::vector<ColorOverrideRule> rules;
 
 						auto parse_list = [&](const String& spec) {
@@ -1349,10 +1394,11 @@ struct GraphEvalContext
 							flat = cov;
 						}
 					} else if (node->effect_type == "opacity" || node->effect_type == "transparency" || node->effect_type == "fade") {
-						if (node->opacity <= Real(1e-6))
+						const Real opacity = values.layer ? values.real("opacity", 1.0) : node->opacity;
+						if (opacity <= Real(1e-6))
 							flat = rendering::Task::Handle();
-						else if (node->opacity < Real(1.0) - Real(1e-6))
-							flat = blend_pair(rendering::Task::Handle(), flat, Color::BLEND_COMPOSITE, node->opacity);
+						else if (opacity < Real(1.0) - Real(1e-6))
+							flat = blend_pair(rendering::Task::Handle(), flat, Color::BLEND_COMPOSITE, opacity);
 					}
 					if (flat) {
 						CompositeItem item;

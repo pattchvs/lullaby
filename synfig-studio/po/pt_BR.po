@@ -8684,3 +8684,9 @@ msgstr "Soltar nó"
 
 msgid "Add Composite"
 msgstr "Adicionar Composite"
+
+msgid "Properties (Double-Click)"
+msgstr "Propriedades (duplo clique)"
+
+msgid "Node Properties"
+msgstr "Propriedades do nó"
