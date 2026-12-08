@@ -312,8 +312,11 @@ struct CompositeItem
 {
 	rendering::Task::Handle task;
 	Real z_depth;
+	Real amount;
 	std::vector<int> port_path;
 	size_t stable_order;
+
+	CompositeItem(): z_depth(0.0), amount(1.0), stable_order(0) {}
 };
 
 // Preview/WorkArea Drawing Sprite Cache (Harmony-style texture cache for cutout rigs):
@@ -533,6 +536,7 @@ struct GraphEvalContext
 			CompositeItem copy;
 			copy.task = clone_task(item.task);
 			copy.z_depth = item.z_depth;
+			copy.amount = item.amount;
 			copy.port_path = item.port_path;
 			copy.stable_order = item.stable_order;
 			out.push_back(copy);
@@ -580,10 +584,14 @@ struct GraphEvalContext
 		for (const auto& item : items) {
 			if (!item.task)
 				continue;
-			if (!acc)
-				acc = item.task;
-			else
-				acc = blend_pair(acc, item.task, Color::BLEND_COMPOSITE, 1.0);
+			if (!acc) {
+				if (item.amount < Real(1.0) - Real(1e-6))
+					acc = blend_pair(rendering::Task::Handle(), item.task, Color::BLEND_COMPOSITE, item.amount);
+				else
+					acc = item.task;
+			} else {
+				acc = blend_pair(acc, item.task, Color::BLEND_COMPOSITE, item.amount);
+			}
 		}
 		return acc;
 	}
@@ -932,13 +940,18 @@ struct GraphEvalContext
 					task = txf;
 				}
 				Real amount = node->opacity;
-				if (auto pc_layer = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer))
+				if (auto pc_layer = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
 					amount *= pc_layer->get_amount();
-				if (amount < Real(1.0) - Real(1e-6))
-					task = blend_pair(rendering::Task::Handle(), task, Color::BLEND_COMPOSITE, amount);
+				} else if (auto tb = rendering::TaskBlend::Handle::cast_dynamic(task)) {
+					if (!tb->sub_task_a() && tb->blend_method == Color::BLEND_COMPOSITE && tb->sub_task_b()) {
+						amount *= tb->amount;
+						task = tb->sub_task_b();
+					}
+				}
 				CompositeItem item;
 				item.task = task;
 				item.z_depth = tr.z_depth;
+				item.amount = amount;
 				item.stable_order = next_order++;
 				result.push_back(item);
 			}

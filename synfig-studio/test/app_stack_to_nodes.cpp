@@ -182,6 +182,24 @@ int main(int /*argc*/, const char* argv[])
 
 		const std::vector<Color> img_after = render_at_time(canvas, Time(0.0), W, H);
 		const double diff_conv = max_pixel_diff(img_before, img_after);
+		std::cout << "Stack->NodeView test1 max pixel diff: " << diff_conv << std::endl;
+		if (diff_conv >= 1e-4) {
+			for (size_t i = 0; i < img_before.size(); ++i) {
+				double d = std::max(
+					std::max(std::fabs(img_before[i].get_r() - img_after[i].get_r()),
+					         std::fabs(img_before[i].get_g() - img_after[i].get_g())),
+					std::max(std::fabs(img_before[i].get_b() - img_after[i].get_b()),
+					         std::fabs(img_before[i].get_a() - img_after[i].get_a())));
+				if (d >= 1e-4) {
+					std::cerr << "First mismatch at (" << (i % W) << "," << (i / W) << "): before=("
+					          << img_before[i].get_r() << "," << img_before[i].get_g() << ","
+					          << img_before[i].get_b() << "," << img_before[i].get_a() << ") after=("
+					          << img_after[i].get_r() << "," << img_after[i].get_g() << ","
+					          << img_after[i].get_b() << "," << img_after[i].get_a() << ")" << std::endl;
+					break;
+				}
+			}
+		}
 		CHECK(diff_conv < 1e-4, "Stack -> Node View renders pixel-identically (diff < 1e-4)");
 
 		// Reverse: Flatten Node View -> Stack

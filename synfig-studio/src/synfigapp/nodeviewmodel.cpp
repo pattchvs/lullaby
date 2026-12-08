@@ -358,6 +358,8 @@ NodeViewModel::convert_stack_to_node_graph(const String& description)
 	const String gdesc = description.empty() ? String("Node Graph") : description;
 	glayer->set_description(gdesc);
 	canvas_interface_->signal_layer_new_description()(glayer, gdesc);
+	canvas_interface_->change_value(ValueDesc(glayer, "blend_method"), ValueBase(int(Color::BLEND_COMPOSITE)));
+	canvas_interface_->change_value(ValueDesc(glayer, "amount"), ValueBase(Real(1.0)));
 
 	Canvas::Handle sub_canvas = Canvas::create_inline(canvas);
 	if (!canvas_interface_->change_value(ValueDesc(glayer, "canvas"), ValueBase(sub_canvas))) {
