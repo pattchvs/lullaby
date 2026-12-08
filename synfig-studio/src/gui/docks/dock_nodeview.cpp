@@ -91,6 +91,7 @@ static void composite_trapezoid(const Cairo::RefPtr<Cairo::Context>& cr, double 
 static void item_accent_color(const String& type, double& r, double& g, double& b)
 {
 	if (type == "peg")            { r = 0.32; g = 0.72; b = 0.53; } // Harmony green
+	else if (type == "apply_peg") { r = 0.25; g = 0.68; b = 0.62; } // Peg-apply teal
 	else if (type == "drawing")   { r = 0.45; g = 0.65; b = 0.70; } // Lullaby blue #73A7B3
 	else if (type == "composite") { r = 0.29; g = 0.52; b = 0.68; } // Deep blue
 	else if (type == "cutter")    { r = 0.90; g = 0.59; b = 0.77; } // Lullaby pink #E596C4
@@ -125,8 +126,8 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 	if (item.image_in_count > 0) {
 		const double x_start = item.has_transform_in ? (left + 48.0) : (left + 20.0);
 		const double x_end = left + item.width - 20.0;
-		if (item.type == "cutter") {
-			// Harmony Cutter convention: Matte (port 1) on left, Image (port 0) on right
+		if (item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) {
+			// Harmony Matte convention: Matte (port 1) on left, Image (port 0) on right
 			PortHit p_matte;
 			p_matte.item_id = item.id;
 			p_matte.port_index = 1;
@@ -1044,7 +1045,8 @@ private:
 				const PortHit& p = ports[k];
 				if (p.kind == "transform")
 					cr->set_source_rgb(0.32, 0.80, 0.55);
-				else if (it.type == "cutter" && !p.is_output && p.port_index == 1)
+				else if ((it.type == "cutter" || (it.type == "effect" && it.image_in_count == 2))
+				      && !p.is_output && p.port_index == 1)
 					cr->set_source_rgb(0.90, 0.59, 0.77); // Matte port in Lullaby pink
 				else
 					cr->set_source_rgb(0.45, 0.74, 0.95);
