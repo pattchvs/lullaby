@@ -42,6 +42,7 @@
 #include <cmath>
 
 #include <glibmm/convert.h>
+#include <glibmm/markup.h>
 #include <glibmm/uriutils.h>
 
 #include <gtkmm/eventbox.h>
@@ -1329,7 +1330,7 @@ CanvasView::create_top_toolbar()
 		grid->attach(*sep, 0, row++, 2, 1);
 
 		Gtk::Label *st_header = Gtk::manage(new Gtk::Label());
-		st_header->set_markup(strprintf("<b>%s</b>", _("Shift & Trace")));
+		st_header->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Shift & Trace")).c_str()));
 		st_header->set_halign(Gtk::ALIGN_START);
 		grid->attach(*st_header, 0, row++, 2, 1);
 

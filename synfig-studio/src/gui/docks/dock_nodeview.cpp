@@ -527,6 +527,10 @@ private:
 			std::vector<PortHit> ports;
 			get_item_ports(scene_.items[i], ports);
 			for (size_t k = 0; k < ports.size(); ++k) {
+				// The middle of a node always belongs to the node, also when zoomed out.
+				const NodeViewItem& item = scene_.items[i];
+				if (!item.is_port_bar && std::fabs(wx - item.x) < item.width*0.5 && std::fabs(wy - item.y) < item.height*0.25)
+					continue;
 				if (std::hypot(wx - ports[k].wx, wy - ports[k].wy) <= hit_r) {
 					out = ports[k];
 					return true;
@@ -1724,6 +1728,18 @@ private:
 		return true;
 	}
 
+	void click_select(const String& id, bool toggle)
+	{
+		selected_wire_idx_ = -1;
+		if (toggle) {
+			if (!selected_items_.erase(id))
+				selected_items_.insert(id);
+		} else if (!selected_items_.count(id)) {
+			selected_items_.clear();
+			selected_items_.insert(id);
+		}
+	}
+
 	bool on_button_press(GdkEventButton* ev)
 	{
 		area_.grab_focus();
@@ -1798,6 +1814,8 @@ private:
 			if (owner && !owner->is_group_box && !owner->is_port_bar) {
 				drag_mode_ = DRAG_WIRE;
 				drag_port_ = ph;
+				drag_start_sx_ = ev->x;
+				drag_start_sy_ = ev->y;
 				drag_cur_sx_ = ev->x;
 				drag_cur_sy_ = ev->y;
 				area_.queue_draw();
@@ -1817,17 +1835,7 @@ private:
 				}
 			}
 
-			const bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
-			selected_wire_idx_ = -1;
-			if (shift) {
-				if (selected_items_.count(it->id))
-					selected_items_.erase(it->id);
-				else
-					selected_items_.insert(it->id);
-			} else if (!selected_items_.count(it->id)) {
-				selected_items_.clear();
-				selected_items_.insert(it->id);
-			}
+			click_select(it->id, (ev->state & GDK_SHIFT_MASK) != 0);
 
 			if (!it->is_port_bar) {
 				if (!it->is_group_box)
@@ -1941,7 +1949,12 @@ private:
 			double wx, wy;
 			screen_to_world(ev->x, ev->y, wx, wy);
 			PortHit target;
-			if (hit_port(wx, wy, target) && target.is_output != drag_port_.is_output && target.kind == drag_port_.kind) {
+			if (std::hypot(ev->x - drag_start_sx_, ev->y - drag_start_sy_) < 3.0) {
+				// A click without a drag selects the node.
+				click_select(drag_port_.item_id, (ev->state & GDK_SHIFT_MASK) != 0);
+				sync_studio_layer_selection(drag_port_.item_id);
+				update_selection_buttons();
+			} else if (hit_port(wx, wy, target) && target.is_output != drag_port_.is_output && target.kind == drag_port_.kind) {
 				const PortHit& src_p = drag_port_.is_output ? drag_port_ : target;
 				const PortHit& dst_p = drag_port_.is_output ? target : drag_port_;
 				if (model_.connect_ports(src_p.item_id, src_p.port_index, dst_p.item_id, dst_p.port_index, src_p.kind))
