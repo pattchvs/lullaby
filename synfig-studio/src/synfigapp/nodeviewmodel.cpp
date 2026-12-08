@@ -118,8 +118,15 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.image_in_count = 2; // port 0 = image, port 1 = matte
 		item.has_image_out = true;
 		item.sublabel = n.inverted ? "Inverted Matte" : "Cut Out";
-	} else if (n.type == "effect") {
+	} else if (n.type == "apply_peg") {
+		item.has_transform_in = true;
 		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.sublabel = "Apply Peg";
+	} else if (n.type == "effect") {
+		const bool has_matte = (n.effect_type == "tone" || n.effect_type == "highlight"
+		                     || n.effect_type == "drop_shadow" || n.effect_type == "shadow");
+		item.image_in_count = has_matte ? 2 : 1;
 		item.has_image_out = true;
 		item.sublabel = n.effect_type.empty() ? "Effect" : n.effect_type;
 	} else if (n.type == "art_layer") {
@@ -151,7 +158,7 @@ static bool node_accepts_transform_out(const LullabyGraphNode& n)
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return n.type == "peg" || n.type == "drawing" || n.type == "group";
+	return n.type == "peg" || n.type == "drawing" || n.type == "apply_peg" || n.type == "group";
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
@@ -162,8 +169,8 @@ static bool node_accepts_image_out(const LullabyGraphNode& n)
 static bool node_accepts_image_in(const LullabyGraphNode& n)
 {
 	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
-	    || n.type == "art_layer" || n.type == "auto_patch" || n.type == "display"
-	    || n.type == "group";
+	    || n.type == "apply_peg" || n.type == "art_layer" || n.type == "auto_patch"
+	    || n.type == "display" || n.type == "group";
 }
 
 } // anonymous namespace
@@ -577,6 +584,7 @@ NodeViewModel::node_catalog()
 {
 	std::vector<NodeCatalogEntry> cat;
 	cat.push_back({ "peg",       "",                _("Peg"),                  _("Rigging"),     "Peg" });
+	cat.push_back({ "apply_peg", "",                _("Apply-Peg-Transformation"), _("Rigging"), "ApplyPeg" });
 	cat.push_back({ "drawing",   "",                _("Drawing"),              _("Rigging"),     "Drawing" });
 	cat.push_back({ "composite", "",                _("Composite"),            _("Compositing"), "Composite" });
 	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),        _("Compositing"), "Cutter" });
@@ -585,6 +593,8 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "effect",    "blur",            _("Blur"),                 _("Effects"),     "Blur" });
 	cat.push_back({ "effect",    "glow",            _("Glow"),                 _("Effects"),     "Glow" });
 	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),          _("Effects"),     "DropShadow" });
+	cat.push_back({ "effect",    "tone",            _("Tone"),                 _("Effects"),     "Tone" });
+	cat.push_back({ "effect",    "highlight",       _("Highlight"),            _("Effects"),     "Highlight" });
 	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"), _("Effects"),   "Transparency" });
 	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),      _("Effects"),     "ColourOverride" });
 	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
@@ -656,7 +666,21 @@ NodeViewModel::add_node(
 	} else if (type == "effect" && effect_type == "drop_shadow") {
 		node.params["offset_x"] = "0.15";
 		node.params["offset_y"] = "-0.15";
-		node.params["radius"] = "0.2";
+		node.params["radius"] = "0.18";
+		node.params["color"] = "#000000";
+		node.opacity = 0.55;
+	} else if (type == "effect" && effect_type == "tone") {
+		node.params["color"] = "#1A2440";
+		node.params["radius"] = "0.06";
+		node.params["offset_x"] = "-0.16";
+		node.params["offset_y"] = "0.16";
+		node.opacity = 0.45;
+	} else if (type == "effect" && effect_type == "highlight") {
+		node.params["color"] = "#FFF8D8";
+		node.params["radius"] = "0.05";
+		node.params["offset_x"] = "0.16";
+		node.params["offset_y"] = "-0.16";
+		node.opacity = 0.55;
 	}
 
 	if (!updated.add_node(node))

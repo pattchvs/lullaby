@@ -8525,3 +8525,12 @@ msgstr "Efeitos"
 
 msgid "Output"
 msgstr "Saída"
+
+msgid "Apply-Peg-Transformation"
+msgstr "Aplicar Transformação de Peg"
+
+msgid "Tone"
+msgstr "Tom / Sombra Cel (Tone)"
+
+msgid "Highlight"
+msgstr "Luz / Brilho Cel (Highlight)"
