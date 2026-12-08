@@ -91,6 +91,7 @@ static const std::map<std::string, std::pair<const char*, const char*>> known_ic
 
 	// ToolBox Tools
 	{"normal", {"tool_normal_icon", N_("Transform Tool")}},
+	{"deformer", {"layer_distortion_curvewarp_icon", N_("Deformer Tool")}},
 	{"polygon", {"tool_polyline_icon", N_("Polygon Tool")}},
 	{"bline", {"tool_spline_icon", N_("Spline Tool")}},
 	{"bone", {"tool_skeleton_icon", N_("Skeleton Tool")}},
@@ -232,6 +233,7 @@ static const std::map<std::string, std::string> layer_icon_names = {
 	{"radial_blur",   "layer_blur_radial_icon"},
 	// Distortion Layers
 	{"curve_warp",           "layer_distortion_curvewarp_icon"},
+	{"lullaby_curve_deform", "layer_distortion_curvewarp_icon"},
 	{"inside_out",           "layer_distortion_insideout_icon"},
 	{"noise_distort",        "layer_distortion_noise_icon"},
 	{"skeleton_deformation", "layer_distortion_skeletondeformation_icon"},
