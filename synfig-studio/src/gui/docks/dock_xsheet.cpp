@@ -44,12 +44,16 @@
 #include <gtkmm/adjustment.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/checkmenuitem.h>
 #include <gtkmm/clipboard.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/dialog.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/entrycompletion.h>
 #include <gtkmm/grid.h>
+#include <gtkmm/label.h>
 #include <gtkmm/liststore.h>
 #include <gtkmm/menu.h>
 #include <gtkmm/menuitem.h>
@@ -57,15 +61,21 @@
 #include <gtkmm/scrollbar.h>
 #include <gtkmm/searchentry.h>
 #include <gtkmm/separatormenuitem.h>
+#include <gtkmm/spinbutton.h>
 #include <gtkmm/stylecontext.h>
 #include <pangomm/layout.h>
 
+#include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/localization.h>
 #include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
+#include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/instance.h>
+#include <synfigapp/main.h>
 #include <synfigapp/selectionmanager.h>
+#include <synfigapp/settings.h>
 #include <synfigapp/xsheetmodel.h>
 
 #endif
@@ -81,6 +91,7 @@ constexpr int FRAME_COL_W = 54;
 constexpr int COL_W = 96;
 constexpr int ROW_H = 22;
 constexpr int HANDLE_SIZE = 7;
+constexpr int PAD_W = 11; // strip at the left of the selection, to drag the cells
 
 template <typename T>
 inline T clamp_val(T v, T lo, T hi)
@@ -110,6 +121,76 @@ struct CompletionColumns : public Gtk::TreeModel::ColumnRecord
 {
 	Gtk::TreeModelColumn<Glib::ustring> name;
 	CompletionColumns() { add(name); }
+};
+
+//! A small window with a column of fields.
+class CellDialog : public Gtk::Dialog
+{
+	Gtk::Grid grid_;
+	int row_ = 0;
+
+public:
+	explicit CellDialog(const char* title): Gtk::Dialog(title, *App::main_window, true)
+	{
+		add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+		add_button(_("_OK"), Gtk::RESPONSE_OK);
+		set_default_response(Gtk::RESPONSE_OK);
+		set_resizable(false);
+		grid_.set_border_width(12);
+		grid_.set_row_spacing(6);
+		grid_.set_column_spacing(12);
+		get_content_area()->pack_start(grid_);
+	}
+
+	void add_field(const char* text, Gtk::Widget& widget)
+	{
+		Gtk::Label* label = Gtk::manage(new Gtk::Label(text));
+		label->set_halign(Gtk::ALIGN_START);
+		widget.set_hexpand();
+		grid_.attach(*label, 0, row_, 1, 1);
+		grid_.attach(widget, 1, row_++, 1, 1);
+	}
+
+	Gtk::Entry& add_entry(const char* text, const String& value)
+	{
+		Gtk::Entry* entry = Gtk::manage(new Gtk::Entry());
+		entry->set_text(value);
+		entry->set_activates_default();
+		add_field(text, *entry);
+		return *entry;
+	}
+
+	Gtk::SpinButton& add_number(const char* text, int value, int lower, int upper)
+	{
+		Gtk::SpinButton* spin = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(value, lower, upper, 1, 10, 0)));
+		spin->set_activates_default();
+		add_field(text, *spin);
+		return *spin;
+	}
+
+	Gtk::ComboBoxText& add_choice(const char* text, const std::vector<String>& names, int active)
+	{
+		Gtk::ComboBoxText* combo = Gtk::manage(new Gtk::ComboBoxText());
+		for (const String& name : names)
+			combo->append(name);
+		combo->set_active(active);
+		add_field(text, *combo);
+		return *combo;
+	}
+
+	Gtk::CheckButton& add_check(const char* text, bool value)
+	{
+		Gtk::CheckButton* check = Gtk::manage(new Gtk::CheckButton(text));
+		check->set_active(value);
+		grid_.attach(*check, 0, row_++, 2, 1);
+		return *check;
+	}
+
+	bool ask()
+	{
+		show_all_children();
+		return run() == Gtk::RESPONSE_OK;
+	}
 };
 
 class XsheetGridWidget : public Gtk::DrawingArea
@@ -154,6 +235,7 @@ public:
 		completion_->set_text_column(completion_cols_.name);
 		completion_->set_inline_completion(true);
 		completion_->set_popup_completion(true);
+		completion_->set_inline_selection(true);
 		completion_->set_minimum_key_length(0);
 
 		inline_entry_.set_completion(completion_);
@@ -212,83 +294,200 @@ public:
 		f1 = std::max(anchor_frame_, cursor_frame_);
 	}
 
-	void apply_drawing_to_selection(const String& drawing)
+	XsheetBlock get_block() const
 	{
-		if (!has_selection())
-			return;
-		int vc0, vc1, f0, f1;
-		get_selection_bounds(vc0, vc1, f0, f1);
-		if (vc0 == vc1 && f0 == f1) {
-			model_.set_cell(visible_cols_[vc0], f0, drawing);
-		} else {
-			// Apply per visible column (respects active column filter!).
-			for (int vc = vc0; vc <= vc1; ++vc)
-				model_.fill_block(visible_cols_[vc], visible_cols_[vc], f0, f1, drawing);
+		XsheetBlock block;
+		if (has_selection()) {
+			int vc0, vc1;
+			get_selection_bounds(vc0, vc1, block.frame0, block.frame1);
+			block.columns.assign(visible_cols_.begin() + vc0, visible_cols_.begin() + vc1 + 1);
 		}
-		queue_draw();
+		return block;
 	}
 
-	void extend_selection_hold_by(int delta_frames)
+	//! One of the cell commands of the model, on the selected cells.
+	void edit(const std::function<bool(const XsheetBlock&)>& command)
 	{
-		if (!has_selection() || delta_frames <= 0)
+		const XsheetBlock block = get_block();
+		if (block.columns.empty())
 			return;
-		int vc0, vc1, f0, f1;
-		get_selection_bounds(vc0, vc1, f0, f1);
-		const int target_frame = f1 + delta_frames;
-		for (int vc = vc0; vc <= vc1; ++vc)
-			model_.extend_hold(visible_cols_[vc], f0, target_frame);
-		cursor_frame_ = target_frame;
-		anchor_frame_ = f0;
+		command(block);
+		clamp_selection();
 		update_adjustments();
 		queue_draw();
 		signal_selection_changed.emit();
 	}
+
+	void set_insert_mode(bool x) { insert_mode_ = x; }
+	bool get_insert_mode() const { return insert_mode_; }
+	//! Frames of each typed drawing. 0: until the next exposure.
+	void set_hold(int x) { hold_ = x; }
+
+	void apply_drawing_to_selection(const String& drawing)
+	{
+		edit([&](const XsheetBlock& block) {
+			if (block.columns.size() == 1 && block.frame0 == block.frame1 && !insert_mode_ && !hold_)
+				return model_.set_cell(block.columns.front(), block.frame0, drawing);
+			XsheetBlock filled(block);
+			if (block.frame0 == block.frame1 && hold_)
+				filled.frame1 = std::min(model_.last_frame(), block.frame0 + hold_ - 1);
+			XsheetFill options;
+			options.insert = insert_mode_;
+			return model_.fill(filled, drawing, options);
+		});
+	}
+
+	void change_exposure(int delta) { edit([&](const XsheetBlock& block) { return model_.change_exposure(block, delta); }); }
 
 	void extend_selection_hold_to_playhead()
 	{
-		if (!has_selection() || !canvas_view_ || !canvas_view_->time_model())
+		if (!canvas_view_ || !canvas_view_->time_model())
 			return;
 		const int playhead = model_.frame_of_time(canvas_view_->time_model()->get_time());
-		int vc0, vc1, f0, f1;
-		get_selection_bounds(vc0, vc1, f0, f1);
-		if (playhead <= f0)
-			return;
-		for (int vc = vc0; vc <= vc1; ++vc)
-			model_.extend_hold(visible_cols_[vc], f0, playhead);
-		cursor_frame_ = playhead;
-		anchor_frame_ = f0;
-		update_adjustments();
-		queue_draw();
-		signal_selection_changed.emit();
+		edit([&](const XsheetBlock& block) { return model_.extend_exposure(block, playhead, insert_mode_); });
 	}
 
 	void clear_selection()
 	{
+		edit([&](const XsheetBlock& block) {
+			if (insert_mode_)
+				return model_.clear_and_pull(block);
+			Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Clear Xsheet Exposure"));
+			bool changed = false;
+			for (int column : block.columns)
+				changed = model_.clear_block(column, column, block.frame0, block.frame1) || changed;
+			return changed;
+		});
+	}
+
+	void cut_selection()
+	{
+		copy_selection();
+		edit([&](const XsheetBlock& block) { return insert_mode_ ? model_.clear_and_pull(block) : model_.fill(block, "-", XsheetFill()); });
+	}
+
+	void ask_fill()
+	{
 		if (!has_selection())
 			return;
-		int vc0, vc1, f0, f1;
-		get_selection_bounds(vc0, vc1, f0, f1);
-		if (vc0 == vc1) {
-			model_.clear_block(visible_cols_[vc0], visible_cols_[vc0], f0, f1);
-		} else {
-			// If visible columns are contiguous in the model, clear in one single undo step;
-			// otherwise clear each selected visible column.
-			bool contiguous = true;
-			for (int vc = vc0 + 1; vc <= vc1; ++vc) {
-				if (visible_cols_[vc] != visible_cols_[vc - 1] + 1) {
-					contiguous = false;
-					break;
-				}
-			}
-			if (contiguous) {
-				model_.clear_block(visible_cols_[vc0], visible_cols_[vc1], f0, f1);
-			} else {
-				for (int vc = vc0; vc <= vc1; ++vc)
-					model_.clear_block(visible_cols_[vc], visible_cols_[vc], f0, f1);
-			}
-		}
+		CellDialog dialog(_("Fill Selection"));
+		Gtk::Entry& value = dialog.add_entry(_("Drawing:"), model_.cell_at(get_block().columns.front(), get_block().frame0).drawing);
+		Gtk::CheckButton& key_after = dialog.add_check(_("Add Key Exposure After"), false);
+		if (!dialog.ask())
+			return;
+		XsheetFill options;
+		options.key_after = key_after.get_active();
+		options.insert = insert_mode_;
+		edit([&](const XsheetBlock& block) { return model_.fill(block, value.get_text().raw(), options); });
+	}
+
+	void ask_sequence()
+	{
+		if (!has_selection())
+			return;
+		const String current = model_.cell_at(get_block().columns.front(), get_block().frame0).drawing;
+		CellDialog dialog(_("Sequence Fill"));
+		Gtk::Entry& start = dialog.add_entry(_("Starting Value:"), current.empty() ? "1" : current);
+		start.set_tooltip_text(_("A number, or the name of a drawing to go on from there in the order of the list"));
+		Gtk::SpinButton& increment = dialog.add_number(_("Increment:"), 1, -999, 999);
+		Gtk::SpinButton& hold = dialog.add_number(_("Hold:"), std::max(1, hold_), 1, 999);
+		Gtk::SpinButton& cycle = dialog.add_number(_("Drawings per Cycle:"), 0, 0, 999);
+		cycle.set_tooltip_text(_("The sequence starts again after this number of drawings. 0 for no cycle"));
+		Gtk::SpinButton& end = dialog.add_number(_("End Frame:"), get_block().frame1, get_block().frame0, model_.last_frame());
+		Gtk::SpinButton& padding = dialog.add_number(_("Digits:"), 1, 1, 6);
+		Gtk::CheckButton& create = dialog.add_check(_("Create Missing Drawings"), false);
+		Gtk::CheckButton& key_after = dialog.add_check(_("Add Key Exposure After"), false);
+		if (!dialog.ask())
+			return;
+		XsheetSequence options;
+		options.start = start.get_text().raw();
+		options.increment = increment.get_value_as_int();
+		options.hold = hold.get_value_as_int();
+		options.cycle = cycle.get_value_as_int();
+		options.padding = padding.get_value_as_int();
+		options.create_missing = create.get_active();
+		options.key_after = key_after.get_active();
+		options.insert = insert_mode_;
+		edit([&](XsheetBlock block) {
+			block.frame1 = end.get_value_as_int();
+			return model_.fill_sequence(block, options);
+		});
+	}
+
+	void ask_random()
+	{
+		const std::vector<String> names = model_.sorted_drawings(active_model_column());
+		if (names.empty())
+			return;
+		CellDialog dialog(_("Fill Cells Randomly"));
+		Gtk::ComboBoxText& first = dialog.add_choice(_("First Drawing:"), names, 0);
+		Gtk::ComboBoxText& last = dialog.add_choice(_("Last Drawing:"), names, int(names.size()) - 1);
+		Gtk::SpinButton& hold = dialog.add_number(_("Hold:"), std::max(1, hold_), 1, 999);
+		Gtk::CheckButton& key_after = dialog.add_check(_("Add Key Exposure After"), false);
+		if (!dialog.ask())
+			return;
+		XsheetFill options;
+		options.hold = hold.get_value_as_int();
+		options.key_after = key_after.get_active();
+		options.insert = insert_mode_;
+		// Other columns have other drawings, so with several columns the whole list means all of each one.
+		const bool all = first.get_active_row_number() == 0 && last.get_active_row_number() == int(names.size()) - 1;
+		edit([&](const XsheetBlock& block) {
+			return model_.fill_random(block, all ? String() : first.get_active_text().raw(), all ? String() : last.get_active_text().raw(), options); });
+	}
+
+	void ask_extend()
+	{
+		if (!has_selection())
+			return;
+		CellDialog dialog(_("Extend Exposure"));
+		Gtk::SpinButton& to = dialog.add_number(_("Extend to Frame:"), model_.last_frame(), get_block().frame0, 99999);
+		Gtk::CheckButton& insert = dialog.add_check(_("Push the next cells"), insert_mode_);
+		if (dialog.ask())
+			edit([&](const XsheetBlock& block) { return model_.extend_exposure(block, to.get_value_as_int(), insert.get_active()); });
+	}
+
+	void ask_exposure()
+	{
+		CellDialog dialog(_("Set Exposure"));
+		Gtk::SpinButton& length = dialog.add_number(_("Frames:"), 2, 1, 999);
+		if (dialog.ask())
+			edit([&](const XsheetBlock& block) { return model_.set_exposure(block, length.get_value_as_int()); });
+	}
+
+	void ask_rename()
+	{
+		if (!has_selection())
+			return;
+		const String name = model_.cell_at(active_model_column(), get_block().frame0).drawing;
+		if (name.empty())
+			return;
+		CellDialog dialog(_("Rename Drawing"));
+		Gtk::Entry& entry = dialog.add_entry(_("New Name:"), name);
+		if (dialog.ask() && !model_.rename_drawing(active_model_column(), name, entry.get_text().raw()) && entry.get_text().raw() != name)
+			canvas_view_->get_ui_interface()->warning(_("This name cannot be used."));
 		queue_draw();
 	}
+
+	void ask_prefix()
+	{
+		CellDialog dialog(_("Rename Drawings with Prefix"));
+		Gtk::Entry& entry = dialog.add_entry(_("Prefix to Add:"), String());
+		if (dialog.ask())
+			edit([&](const XsheetBlock& block) { return model_.prefix_drawings(block, entry.get_text().raw()); });
+	}
+
+	void rename_by_frame()
+	{
+		edit([&](const XsheetBlock& block) {
+			const bool ok = model_.rename_drawings_by_frame(block);
+			if (!ok)
+				canvas_view_->get_ui_interface()->warning(_("Another drawing of the column already has one of these numbers."));
+			return ok;
+		});
+	}
+
+	void new_drawing() { edit([&](const XsheetBlock& block) { return !model_.add_drawing(active_model_column(), block.frame0).empty(); }); }
 
 	void copy_selection()
 	{
@@ -337,6 +536,15 @@ public:
 		}
 		if (clip.empty())
 			return;
+
+		Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Paste Xsheet Cells"));
+		if (insert_mode_) {
+			XsheetBlock block;
+			block.columns.assign(visible_cols_.begin() + vc0, visible_cols_.begin() + std::min(int(visible_cols_.size()), vc0 + clip.cols));
+			block.frame0 = f0;
+			block.frame1 = f0 + clip.rows - 1;
+			model_.insert_blank(block);
+		}
 
 		// Check if destination visible columns are contiguous; if so, paste in a single Undo step.
 		const int max_cols = std::min(clip.cols, static_cast<int>(visible_cols_.size()) - vc0);
@@ -622,6 +830,31 @@ protected:
 			cr->rectangle(hx, hy, HANDLE_SIZE, HANDLE_SIZE);
 			cr->fill();
 
+			// Dotted strip to drag the cells
+			if (gestural_drag_) {
+				cr->set_source_rgba(blue_r, blue_g, blue_b, 0.55);
+				cr->rectangle(sel_x, sel_y, PAD_W, sel_h);
+				cr->fill();
+				cr->set_source_rgb(0x1F / 255.0, 0x3A / 255.0, 0x42 / 255.0);
+				for (double y = sel_y + 5.0; y < sel_y + sel_h - 3.0; y += 4.0)
+					for (double x = sel_x + 3.0; x < sel_x + PAD_W - 2.0; x += 4.0)
+						cr->rectangle(x, y, 1.5, 1.5);
+				cr->fill();
+			}
+			if (dragging_cells_) {
+				cr->set_source_rgb(pink_r, pink_g, pink_b);
+				cr->set_line_width(2.0);
+				const double top = HEADER_H + (drop_frame_ - first_f) * ROW_H - sy + 0.5;
+				const double left = FRAME_COL_W + drop_vcol_ * COL_W - sx + 0.5;
+				if (drop_insert_) {
+					cr->move_to(left, top);
+					cr->line_to(left + sel_w, top);
+				} else {
+					cr->rectangle(left, top, sel_w, sel_h);
+				}
+				cr->stroke();
+			}
+
 			// Live drag-to-extend-hold preview box
 			if (dragging_hold_ && hold_drag_to_frame_ > f1) {
 				const double ext_y = HEADER_H + (f1 + 1 - first_f) * ROW_H - sy + 0.5;
@@ -827,6 +1060,14 @@ protected:
 			return true;
 		}
 
+		if (hit_drag_pad(x, y)) {
+			dragging_cells_ = true;
+			grab_vcol_ = vcol;
+			grab_frame_ = frame;
+			update_drop(ev->x, ev->y, ev->state);
+			return true;
+		}
+
 		// Shift-click extends rectangular selection; normal click starts new selection.
 		if (ev->state & Gdk::SHIFT_MASK && has_selection()) {
 			cursor_vcol_ = vcol;
@@ -857,6 +1098,11 @@ protected:
 			return true;
 		}
 
+		if (dragging_cells_) {
+			update_drop(ev->x, ev->y, ev->state);
+			return true;
+		}
+
 		if (dragging_select_) {
 			const int vcol = clamp_val(
 				static_cast<int>((ev->x - FRAME_COL_W + sx) / COL_W),
@@ -877,6 +1123,8 @@ protected:
 		if (auto win = get_window()) {
 			if (hit_hold_handle(ev->x, ev->y)) {
 				win->set_cursor(Gdk::Cursor::create(get_display(), "ns-resize"));
+			} else if (hit_drag_pad(ev->x, ev->y)) {
+				win->set_cursor(Gdk::Cursor::create(get_display(), "grab"));
 			} else {
 				win->set_cursor();
 			}
@@ -891,14 +1139,41 @@ protected:
 
 		if (dragging_hold_) {
 			dragging_hold_ = false;
-			if (has_selection()) {
-				int vc0, vc1, f0, f1;
-				get_selection_bounds(vc0, vc1, f0, f1);
-				if (hold_drag_to_frame_ > f1) {
-					for (int vc = vc0; vc <= vc1; ++vc)
-						model_.extend_hold(visible_cols_[vc], f0, hold_drag_to_frame_);
-					anchor_frame_ = f0;
-					cursor_frame_ = hold_drag_to_frame_;
+			const int to = hold_drag_to_frame_;
+			const bool sequence = (ev->state & Gdk::SHIFT_MASK) != 0;
+			if (has_selection() && to > get_block().frame1) {
+				edit([&](XsheetBlock block) {
+					if (!sequence)
+						return model_.extend_exposure(block, to, insert_mode_);
+					XsheetSequence options;
+					options.start = model_.cell_at(block.columns.front(), block.frame0).drawing;
+					block.frame1 = to;
+					return model_.fill_sequence(block, options);
+				});
+				anchor_frame_ = std::min(anchor_frame_, cursor_frame_);
+				cursor_frame_ = to;
+				signal_selection_changed.emit();
+			}
+			queue_draw();
+			return true;
+		}
+
+		if (dragging_cells_) {
+			update_drop(ev->x, ev->y, ev->state);
+			dragging_cells_ = false;
+			const XsheetBlock block = get_block();
+			const int vc0 = std::min(anchor_vcol_, cursor_vcol_);
+			if (drop_vcol_ != vc0 || drop_frame_ != block.frame0) {
+				std::vector<int> columns;
+				for (int i = 0; i < int(block.columns.size()); ++i)
+					columns.push_back(drop_vcol_ + i < int(visible_cols_.size()) ? visible_cols_[drop_vcol_ + i] : -1);
+				if (model_.move_cells(block, columns, drop_frame_, drop_insert_, is_primary_accel(ev->state))) {
+					anchor_vcol_ = drop_vcol_;
+					cursor_vcol_ = drop_vcol_ + int(block.columns.size()) - 1;
+					anchor_frame_ = drop_frame_;
+					cursor_frame_ = drop_frame_ + block.frame1 - block.frame0;
+					clamp_selection();
+					update_adjustments();
 					signal_selection_changed.emit();
 				}
 			}
@@ -950,6 +1225,26 @@ protected:
 			paste_at_selection();
 			return true;
 		}
+		const guint key = gdk_keyval_to_lower(ev->keyval);
+		const bool alt = (ev->state & Gdk::MOD1_MASK) != 0;
+		if (accel && has_selection()) {
+			if (key == GDK_KEY_x) { cut_selection(); return true; }
+			if (key == GDK_KEY_t) { ask_fill(); return true; }
+			if (key == GDK_KEY_m) { ask_sequence(); return true; }
+			if (key == GDK_KEY_d) { ask_rename(); return true; }
+			if (key == GDK_KEY_bracketleft || key == GDK_KEY_bracketright) {
+				edit([&](const XsheetBlock& block) { return model_.step_block(block, key == GDK_KEY_bracketright ? 1 : -1); });
+				return true;
+			}
+			if (key == GDK_KEY_Delete || key == GDK_KEY_BackSpace) {
+				edit([&](const XsheetBlock& block) { return model_.clear_and_pull(block); });
+				return true;
+			}
+		}
+		if (alt && shift && has_selection()) {
+			if (key == GDK_KEY_r) { new_drawing(); return true; }
+			if (key == GDK_KEY_d) { edit([&](const XsheetBlock& block) { return model_.duplicate_drawings(block, false); }); return true; }
+		}
 
 		if (!has_selection()) {
 			anchor_vcol_ = cursor_vcol_ = 0;
@@ -980,15 +1275,37 @@ protected:
 			return true;
 		}
 
+		if (ev->keyval == GDK_KEY_F5) {
+			ask_extend();
+			return true;
+		}
+		if (shift && !accel && !alt && key == GDK_KEY_j) {
+			edit([&](const XsheetBlock& block) { return model_.insert_blank(block); });
+			return true;
+		}
+		if (ev->keyval == GDK_KEY_Insert) {
+			insert_mode_ = !insert_mode_;
+			signal_selection_changed.emit();
+			return true;
+		}
+		if (shift && ev->keyval == GDK_KEY_Delete) {
+			edit([&](const XsheetBlock& block) { return model_.fill(block, "-", XsheetFill()); });
+			return true;
+		}
+
 		// Delete / BackSpace -> clear exposure key(s)
 		if (ev->keyval == GDK_KEY_Delete || ev->keyval == GDK_KEY_BackSpace) {
 			clear_selection();
 			return true;
 		}
 
-		// '+' / '=' -> extend hold by 1 frame (classic Harmony shortcut!)
+		// As in Harmony, the next cells move.
 		if (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_KP_Add || ev->keyval == GDK_KEY_equal) {
-			extend_selection_hold_by(1);
+			change_exposure(1);
+			return true;
+		}
+		if (ev->keyval == GDK_KEY_minus || ev->keyval == GDK_KEY_KP_Subtract) {
+			change_exposure(-1);
 			return true;
 		}
 
@@ -1027,6 +1344,14 @@ private:
 	bool dragging_select_;
 	bool dragging_hold_;
 	int hold_drag_to_frame_;
+
+	bool insert_mode_ = false;
+	int hold_ = 0;
+	bool gestural_drag_ = synfigapp::Main::settings().get_value("xsheet.gestural_drag", true);
+	bool dragging_cells_ = false;
+	int grab_vcol_ = 0, grab_frame_ = 0;
+	int drop_vcol_ = 0, drop_frame_ = 0;
+	bool drop_insert_ = false;
 
 	XsheetClipboard clipboard_;
 
@@ -1142,6 +1467,30 @@ private:
 		return x >= hx - 3 && x <= hx + HANDLE_SIZE + 4 && y >= hy - 3 && y <= hy + HANDLE_SIZE + 4;
 	}
 
+	bool hit_drag_pad(double x, double y) const
+	{
+		if (!gestural_drag_ || !has_selection())
+			return false;
+		int vc0, vc1, f0, f1;
+		get_selection_bounds(vc0, vc1, f0, f1);
+		const double left = FRAME_COL_W + vc0 * COL_W - hadj_->get_value();
+		const double top = HEADER_H - vadj_->get_value();
+		return x >= std::max<double>(left, FRAME_COL_W) && x < left + PAD_W && y >= HEADER_H
+			&& y >= top + (f0 - model_.first_frame()) * ROW_H && y < top + (f1 + 1 - model_.first_frame()) * ROW_H;
+	}
+
+	void update_drop(double x, double y, guint state)
+	{
+		int vc0, vc1, f0, f1;
+		get_selection_bounds(vc0, vc1, f0, f1);
+		const int vcol = int(std::floor((x - FRAME_COL_W + hadj_->get_value()) / COL_W));
+		const int frame = model_.first_frame() + int(std::floor((y - HEADER_H + vadj_->get_value()) / ROW_H));
+		drop_vcol_ = clamp_val(vc0 + vcol - grab_vcol_, 0, int(visible_cols_.size()) - 1);
+		drop_frame_ = clamp_val(f0 + frame - grab_frame_, model_.first_frame(), model_.last_frame());
+		drop_insert_ = insert_mode_ != ((state & Gdk::SHIFT_MASK) != 0);
+		queue_draw();
+	}
+
 	void commit_inline_edit()
 	{
 		if (!inline_editing_)
@@ -1156,11 +1505,13 @@ private:
 				// Empty submission clears key if one exists, reverting to hold.
 				model_.clear_cell(mcol, edit_frame_);
 			} else {
-				model_.set_cell(mcol, edit_frame_, val);
+				anchor_vcol_ = cursor_vcol_ = edit_vcol_;
+				anchor_frame_ = cursor_frame_ = edit_frame_;
+				apply_drawing_to_selection(val);
 			}
 			// Advance cursor one row down like a spreadsheet / Harmony Xsheet!
 			if (edit_frame_ < model_.last_frame()) {
-				anchor_frame_ = cursor_frame_ = edit_frame_ + 1;
+				anchor_frame_ = cursor_frame_ = std::min(model_.last_frame(), edit_frame_ + std::max(1, hold_));
 				ensure_cell_visible(cursor_vcol_, cursor_frame_);
 				scrub_to_frame(cursor_frame_);
 			}
@@ -1174,6 +1525,11 @@ private:
 	{
 		if (ev->keyval == GDK_KEY_Escape) {
 			cancel_inline_edit();
+			return true;
+		}
+		// One Enter is enough, even with the suggestions open.
+		if (ev->keyval == GDK_KEY_Return || ev->keyval == GDK_KEY_KP_Enter) {
+			commit_inline_edit();
 			return true;
 		}
 		if (ev->keyval == GDK_KEY_Tab) {
@@ -1231,16 +1587,6 @@ private:
 		}
 
 		{
-			auto* new_item = Gtk::manage(new Gtk::MenuItem(_("New Drawing")));
-			new_item->signal_activate().connect([this, mcol, frame]() {
-				const String name = model_.add_drawing(mcol, frame);
-				if (!name.empty())
-					queue_draw();
-			});
-			context_menu_.append(*new_item);
-		}
-
-		{
 			auto* blank_item = Gtk::manage(new Gtk::MenuItem(_("Set Blank (-)")));
 			blank_item->signal_activate().connect([this]() {
 				apply_drawing_to_selection("-");
@@ -1257,26 +1603,83 @@ private:
 			});
 			context_menu_.append(*edit_item);
 
-			auto* ext1 = Gtk::manage(new Gtk::MenuItem(_("Extend Hold (+1 frame)")));
-			ext1->signal_activate().connect([this]() { extend_selection_hold_by(1); });
-			context_menu_.append(*ext1);
+		}
 
-			auto* ext2 = Gtk::manage(new Gtk::MenuItem(_("Extend Hold (+2 frames)")));
-			ext2->signal_activate().connect([this]() { extend_selection_hold_by(2); });
-			context_menu_.append(*ext2);
-
-			auto* ext_cur = Gtk::manage(new Gtk::MenuItem(_("Extend Hold to Playhead")));
-			ext_cur->signal_activate().connect([this]() { extend_selection_hold_to_playhead(); });
-			context_menu_.append(*ext_cur);
-
-			auto* clear_item = Gtk::manage(new Gtk::MenuItem(_("Clear Exposure Key")));
-			clear_item->signal_activate().connect([this]() { clear_selection(); });
-			context_menu_.append(*clear_item);
+		auto add = [](Gtk::Menu& menu, const char* text, const std::function<void()>& command) {
+			auto* item = Gtk::manage(new Gtk::MenuItem(text));
+			item->signal_activate().connect(command);
+			menu.append(*item);
+		};
+		auto add_menu = [this](const char* text) -> Gtk::Menu& {
+			auto* item = Gtk::manage(new Gtk::MenuItem(text));
+			auto* menu = Gtk::manage(new Gtk::Menu());
+			item->set_submenu(*menu);
+			context_menu_.append(*item);
+			return *menu;
+		};
+		// The command of the model runs on the cells selected when the item is clicked.
+		auto add_edit = [&](Gtk::Menu& menu, const char* text, const std::function<bool(const XsheetBlock&)>& command) {
+			add(menu, text, [this, command]() { edit(command); });
+		};
+		{
+			Gtk::Menu& menu = add_menu(_("Exposure"));
+			add(menu, _("Increase Exposure (+)"), [this]() { change_exposure(1); });
+			add(menu, _("Decrease Exposure (-)"), [this]() { change_exposure(-1); });
+			for (int i = 1; i <= 3; ++i)
+				add_edit(menu, strprintf(_("Set Exposure to %d"), i).c_str(), [this, i](const XsheetBlock& block) { return model_.set_exposure(block, i); });
+			add(menu, _("Set Exposure..."), [this]() { ask_exposure(); });
+			add(menu, _("Extend Exposure... (F5)"), [this]() { ask_extend(); });
+			add(menu, _("Extend Hold to Playhead"), [this]() { extend_selection_hold_to_playhead(); });
+			menu.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+			add_edit(menu, _("Insert Blank Cells (Shift+J)"), [this](const XsheetBlock& block) { return model_.insert_blank(block); });
+			add_edit(menu, _("Clear Exposure"), [this](const XsheetBlock& block) { return model_.clear_exposures(block); });
+			add_edit(menu, _("Clear Exposure and Pull (Ctrl+Delete)"), [this](const XsheetBlock& block) { return model_.clear_and_pull(block); });
+			add(menu, _("Clear Exposure Key"), [this]() { clear_selection(); });
+			menu.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+			add_edit(menu, _("Add Key Exposure"), [this](const XsheetBlock& block) { return model_.add_keys(block); });
+			add_edit(menu, _("Remove Key Exposure"), [this](const XsheetBlock& block) { return model_.remove_keys(block); });
+		}
+		{
+			Gtk::Menu& menu = add_menu(_("Fill"));
+			add(menu, _("Fill Selection... (Ctrl+T)"), [this]() { ask_fill(); });
+			add(menu, _("Sequence Fill... (Ctrl+M)"), [this]() { ask_sequence(); });
+			add(menu, _("Fill Cells Randomly..."), [this]() { ask_random(); });
+			add_edit(menu, _("Fill Empty Cells"), [this](const XsheetBlock& block) { return model_.fill_empty(block); });
+		}
+		{
+			Gtk::Menu& menu = add_menu(_("Drawings"));
+			add(menu, _("New Drawing (Alt+Shift+R)"), [this]() { new_drawing(); });
+			add_edit(menu, _("Duplicate Drawings (Alt+Shift+D)"), [this](const XsheetBlock& block) { return model_.duplicate_drawings(block, false); });
+			add_edit(menu, _("Duplicate Drawings and Add Keyframe"), [this](const XsheetBlock& block) { return model_.duplicate_drawings(block, true); });
+			add(menu, _("Rename Drawing... (Ctrl+D)"), [this]() { ask_rename(); });
+			add(menu, _("Rename Drawings with Prefix..."), [this]() { ask_prefix(); });
+			add(menu, _("Rename Drawings by Frame"), [this]() { rename_by_frame(); });
+			add_edit(menu, _("Delete Drawings"), [this](const XsheetBlock& block) { return model_.delete_drawings(block); });
+		}
+		{
+			Gtk::Menu& menu = add_menu(_("Options"));
+			auto add_option = [&menu](const char* text, bool value, const std::function<void(bool)>& set) {
+				auto* item = Gtk::manage(new Gtk::CheckMenuItem(text));
+				item->set_active(value);
+				item->signal_toggled().connect([item, set]() { set(item->get_active()); });
+				menu.append(*item);
+			};
+			add_option(_("Drag Cells"), gestural_drag_, [this](bool x) {
+				gestural_drag_ = x;
+				synfigapp::Main::settings().set_value("xsheet.gestural_drag", x);
+				queue_draw();
+			});
+			add_option(_("New Drawings Fill the Blank Cells Before Them"), XsheetModel::extend_previous_drawing, [](bool x) {
+				XsheetModel::extend_previous_drawing = x;
+				synfigapp::Main::settings().set_value("xsheet.extend_previous_drawing", x);
+			});
 		}
 
 		context_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 
 		{
+			add(context_menu_, _("Cut"), [this]() { cut_selection(); });
+
 			auto* copy_item = Gtk::manage(new Gtk::MenuItem(_("Copy")));
 			copy_item->signal_activate().connect([this]() { copy_selection(); });
 			context_menu_.append(*copy_item);
@@ -1325,9 +1728,24 @@ public:
 		drawing_combo_.set_tooltip_text(_("Set drawing on selected Xsheet cell(s)"));
 		drawing_combo_.signal_changed().connect(sigc::mem_fun(*this, &XsheetPanelWidget::on_drawing_combo_changed));
 
-		btn_extend_.set_label(_("+Hold"));
-		btn_extend_.set_tooltip_text(_("Extend hold by 1 frame (+)"));
-		btn_extend_.signal_clicked().connect([this]() { grid_widget_.extend_selection_hold_by(1); });
+		btn_extend_.set_label("+");
+		btn_extend_.set_tooltip_text(_("Increase Exposure (+)"));
+		btn_extend_.signal_clicked().connect([this]() { grid_widget_.change_exposure(1); });
+		btn_reduce_.set_label("\u2212");
+		btn_reduce_.set_tooltip_text(_("Decrease Exposure (-)"));
+		btn_reduce_.signal_clicked().connect([this]() { grid_widget_.change_exposure(-1); });
+
+		hold_combo_.set_tooltip_text(_("Frames of each drawing that you type"));
+		hold_combo_.append(_("Hold: auto"));
+		for (int i = 1; i <= 6; ++i)
+			hold_combo_.append(strprintf(_("Hold: %d"), i));
+		hold_combo_.set_active(0);
+		hold_combo_.signal_changed().connect([this]() { grid_widget_.set_hold(std::max(0, hold_combo_.get_active_row_number())); });
+
+		btn_insert_.set_label(_("Insert"));
+		btn_insert_.set_tooltip_text(_("Typed, pasted and filled cells push the next ones, and deleted cells pull them (Insert key)"));
+		btn_insert_.signal_toggled().connect([this]() { grid_widget_.set_insert_mode(btn_insert_.get_active()); });
+		grid_widget_.signal_selection_changed.connect([this]() { btn_insert_.set_active(grid_widget_.get_insert_mode()); });
 
 		btn_clear_.set_label(_("Clear"));
 		btn_clear_.set_tooltip_text(_("Clear selected exposure key(s) (Delete)"));
@@ -1343,7 +1761,10 @@ public:
 
 		toolbar_.pack_start(filter_entry_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(drawing_combo_, Gtk::PACK_SHRINK);
+		toolbar_.pack_start(btn_reduce_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_extend_, Gtk::PACK_SHRINK);
+		toolbar_.pack_start(hold_combo_, Gtk::PACK_SHRINK);
+		toolbar_.pack_start(btn_insert_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_clear_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_copy_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_paste_, Gtk::PACK_SHRINK);
@@ -1387,6 +1808,9 @@ private:
 	Gtk::SearchEntry filter_entry_;
 	Gtk::ComboBoxText drawing_combo_;
 	Gtk::Button btn_extend_;
+	Gtk::Button btn_reduce_;
+	Gtk::ComboBoxText hold_combo_;
+	Gtk::ToggleButton btn_insert_;
 	Gtk::Button btn_clear_;
 	Gtk::Button btn_copy_;
 	Gtk::Button btn_paste_;
@@ -1505,6 +1929,7 @@ Dock_Xsheet::Dock_Xsheet():
 	set_name("xsheet_panel");
 	set_use_scrolled(false);
 	get_style_context()->add_class("synfigstudio-efficient-workspace");
+	XsheetModel::extend_previous_drawing = synfigapp::Main::settings().get_value("xsheet.extend_previous_drawing", false);
 }
 
 Dock_Xsheet::~Dock_Xsheet() = default;

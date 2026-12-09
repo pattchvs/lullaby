@@ -26,6 +26,8 @@
 #ifndef __SYNFIG_APP_XSHEETMODEL_H
 #define __SYNFIG_APP_XSHEETMODEL_H
 
+#include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -55,6 +57,33 @@ struct XsheetCell
 {
 	synfig::String drawing;
 	bool is_key = false; // Explicit waypoint at this frame (or start of static switch)
+};
+
+//! A column from the first frame on.
+typedef std::vector<XsheetCell> XsheetCells;
+
+//! Selected cells.
+struct XsheetBlock
+{
+	std::vector<int> columns;
+	int frame0 = 0;
+	int frame1 = 0;
+};
+
+struct XsheetFill
+{
+	int hold = 1;             //!< frames of each drawing
+	bool key_after = false;   //!< the cell after the block starts an exposure, even if it has the same drawing
+	bool insert = false;      //!< push the cells down instead of replacing them
+};
+
+struct XsheetSequence : XsheetFill
+{
+	synfig::String start = "1"; //!< a number, or a drawing to go on from in the order of sorted_drawings()
+	int increment = 1;
+	int cycle = 0;              //!< drawings before it starts again, 0 for no cycle
+	int padding = 0;            //!< digits of the numbers
+	bool create_missing = false;
 };
 
 struct XsheetClipboardCell
@@ -137,6 +166,50 @@ public:
 	//! Rename a drawing of a Switch column everywhere it is exposed.
 	bool rename_drawing(int col_index, const synfig::String& name, const synfig::String& new_name);
 
+	/*! \name Cell commands
+	**	Each one is a single undo step and returns false if it changed nothing.
+	**	Cells pushed after the end of the scene stay there. When cells are pulled, the last drawing holds to the end.
+	*/
+	//!@{
+	XsheetCells read_cells(int col_index) const;
+	bool write_cells(const std::map<int, XsheetCells>& columns, const synfig::String& name);
+
+	bool insert_blank(const XsheetBlock& block);
+	bool clear_and_pull(const XsheetBlock& block);
+	//! Make blank the whole exposures that touch the block.
+	bool clear_exposures(const XsheetBlock& block);
+	//! Every exposure that touches the block gets longer or shorter, and the next ones move.
+	bool change_exposure(const XsheetBlock& block, int delta);
+	bool set_exposure(const XsheetBlock& block, int length);
+	//! Hold the first drawing of the block until a frame, over the next cells or pushing them.
+	bool extend_exposure(const XsheetBlock& block, int to_frame, bool insert);
+	bool fill(const XsheetBlock& block, const synfig::String& drawing, const XsheetFill& options);
+	bool fill_sequence(const XsheetBlock& block, const XsheetSequence& options);
+	//! Drawings between two, in the order of sorted_drawings(). Empty names are the first and the last one.
+	bool fill_random(const XsheetBlock& block, const synfig::String& first, const synfig::String& last, const XsheetFill& options);
+	//! Blank cells get the drawing before them.
+	bool fill_empty(const XsheetBlock& block);
+	bool add_keys(const XsheetBlock& block);
+	//! Join exposures of the same drawing.
+	bool remove_keys(const XsheetBlock& block);
+	//! Put the cells in other columns and frames. `columns` has one for each column of the block, or -1.
+	bool move_cells(const XsheetBlock& block, const std::vector<int>& columns, int to_frame, bool insert, bool copy);
+	//! Show the next or previous drawing in all cells of the block. A single cell changes to the end of its exposure.
+	bool step_block(const XsheetBlock& block, int step);
+	//! Frame where another exposure starts, or -1.
+	int find_exposure(int col_index, int frame, int step) const;
+
+	//! The commands below are for Switch columns.
+	bool delete_drawings(const XsheetBlock& block);
+	bool duplicate_drawings(const XsheetBlock& block, bool add_pose_keys);
+	bool prefix_drawings(const XsheetBlock& block, const synfig::String& prefix);
+	//! Each drawing gets the number of the first frame of the block where it is.
+	bool rename_drawings_by_frame(const XsheetBlock& block);
+	//!@}
+
+	//! When a drawing is created in a blank cell, the drawing before it fills the blank cells between them.
+	static bool extend_previous_drawing;
+
 	//! Clear an exposure key at (col_index, frame) so it reverts to holding the previous drawing.
 	bool clear_cell(int col_index, int frame);
 
@@ -186,6 +259,13 @@ private:
 		const synfig::ValueNode_Animated::Handle& anim,
 		int frame,
 		bool allow_blank_fallback);
+
+	typedef std::function<void(XsheetCells& cells, int first, int last, int col_index)> CellEdit;
+	typedef std::function<bool(int col_index, int step, synfig::String& drawing)> Filler;
+	bool edit_block(const XsheetBlock& block, const synfig::String& name, const CellEdit& edit);
+	bool fill_block_with(const XsheetBlock& block, const XsheetFill& options, const Filler& filler, const synfig::String& name);
+	bool create_drawing(int col_index, const synfig::String& name);
+	void fill_gap_before(int col_index, int frame);
 
 	void notify_column_changed(const synfig::Layer::Handle& layer, const synfig::String& param_name);
 };

@@ -9048,3 +9048,212 @@ msgstr "O pivô não pode mudar: a transformação está ligada a outra coisa."
 
 msgid "What turns around the pivots of the drawings"
 msgstr "O que gira em volta dos pivôs dos desenhos"
+
+msgid "_OK"
+msgstr "_OK"
+
+msgid "Fill Selection"
+msgstr "Preencher seleção"
+
+msgid "Drawing:"
+msgstr "Desenho:"
+
+msgid "Add Key Exposure After"
+msgstr "Adicionar exposição-chave depois"
+
+msgid "Sequence Fill"
+msgstr "Preencher em sequência"
+
+msgid "Starting Value:"
+msgstr "Valor inicial:"
+
+msgid "A number, or the name of a drawing to go on from there in the order of the list"
+msgstr "Um número, ou o nome de um desenho para continuar dali na ordem da lista"
+
+msgid "Increment:"
+msgstr "Incremento:"
+
+msgid "Hold:"
+msgstr "Segurar:"
+
+msgid "Drawings per Cycle:"
+msgstr "Desenhos por ciclo:"
+
+msgid "The sequence starts again after this number of drawings. 0 for no cycle"
+msgstr "A sequência recomeça depois deste número de desenhos. 0 para não repetir"
+
+msgid "End Frame:"
+msgstr "Quadro final:"
+
+msgid "Digits:"
+msgstr "Dígitos:"
+
+msgid "Create Missing Drawings"
+msgstr "Criar os desenhos que faltam"
+
+msgid "Fill Cells Randomly"
+msgstr "Preencher aleatoriamente"
+
+msgid "First Drawing:"
+msgstr "Primeiro desenho:"
+
+msgid "Last Drawing:"
+msgstr "Último desenho:"
+
+msgid "Extend Exposure"
+msgstr "Estender exposição"
+
+msgid "Extend to Frame:"
+msgstr "Estender até o quadro:"
+
+msgid "Push the next cells"
+msgstr "Empurrar as próximas células"
+
+msgid "Set Exposure"
+msgstr "Definir exposição"
+
+msgid "Frames:"
+msgstr "Quadros:"
+
+msgid "New Name:"
+msgstr "Novo nome:"
+
+msgid "This name cannot be used."
+msgstr "Este nome não pode ser usado."
+
+msgid "Rename Drawings with Prefix"
+msgstr "Renomear desenhos com prefixo"
+
+msgid "Prefix to Add:"
+msgstr "Prefixo a adicionar:"
+
+msgid "Another drawing of the column already has one of these numbers."
+msgstr "Outro desenho da coluna já tem um destes números."
+
+msgid "Exposure"
+msgstr "Exposição"
+
+msgid "Increase Exposure (+)"
+msgstr "Aumentar exposição (+)"
+
+msgid "Decrease Exposure (-)"
+msgstr "Diminuir exposição (-)"
+
+#, c-format
+msgid "Set Exposure to %d"
+msgstr "Definir exposição como %d"
+
+msgid "Set Exposure..."
+msgstr "Definir exposição..."
+
+msgid "Extend Exposure... (F5)"
+msgstr "Estender exposição... (F5)"
+
+msgid "Insert Blank Cells (Shift+J)"
+msgstr "Inserir células em branco (Shift+J)"
+
+msgid "Clear Exposure"
+msgstr "Limpar exposição"
+
+msgid "Clear Exposure and Pull (Ctrl+Delete)"
+msgstr "Limpar exposição e puxar (Ctrl+Delete)"
+
+msgid "Add Key Exposure"
+msgstr "Adicionar exposição-chave"
+
+msgid "Remove Key Exposure"
+msgstr "Remover exposição-chave"
+
+msgid "Fill"
+msgstr "Preencher"
+
+msgid "Fill Selection... (Ctrl+T)"
+msgstr "Preencher seleção... (Ctrl+T)"
+
+msgid "Sequence Fill... (Ctrl+M)"
+msgstr "Preencher em sequência... (Ctrl+M)"
+
+msgid "Fill Cells Randomly..."
+msgstr "Preencher aleatoriamente..."
+
+msgid "Fill Empty Cells"
+msgstr "Preencher células vazias"
+
+msgid "Drawings"
+msgstr "Desenhos"
+
+msgid "New Drawing (Alt+Shift+R)"
+msgstr "Novo desenho (Alt+Shift+R)"
+
+msgid "Duplicate Drawings (Alt+Shift+D)"
+msgstr "Duplicar desenhos (Alt+Shift+D)"
+
+msgid "Duplicate Drawings and Add Keyframe"
+msgstr "Duplicar desenhos e adicionar keyframe"
+
+msgid "Rename Drawing... (Ctrl+D)"
+msgstr "Renomear desenho... (Ctrl+D)"
+
+msgid "Rename Drawings with Prefix..."
+msgstr "Renomear desenhos com prefixo..."
+
+msgid "Rename Drawings by Frame"
+msgstr "Renomear desenhos pelo quadro"
+
+msgid "Delete Drawings"
+msgstr "Apagar desenhos"
+
+msgid "Drag Cells"
+msgstr "Arrastar células"
+
+msgid "New Drawings Fill the Blank Cells Before Them"
+msgstr "Desenhos novos preenchem as células vazias antes deles"
+
+msgid "Cut"
+msgstr "Recortar"
+
+msgid "Frames of each drawing that you type"
+msgstr "Quadros de cada desenho que você digita"
+
+msgid "Hold: auto"
+msgstr "Segurar: auto"
+
+#, c-format
+msgid "Hold: %d"
+msgstr "Segurar: %d"
+
+msgid "Insert"
+msgstr "Inserir"
+
+msgid "Typed, pasted and filled cells push the next ones, and deleted cells pull them (Insert key)"
+msgstr "Células digitadas, coladas e preenchidas empurram as próximas, e as apagadas puxam (tecla Insert)"
+
+msgid "Insert Blank Cells"
+msgstr "Inserir células em branco"
+
+msgid "Clear Exposure and Pull"
+msgstr "Limpar exposição e puxar"
+
+msgid "Increase Exposure"
+msgstr "Aumentar exposição"
+
+msgid "Decrease Exposure"
+msgstr "Diminuir exposição"
+
+msgid "Copy Cells"
+msgstr "Copiar células"
+
+msgid "Move Cells"
+msgstr "Mover células"
+
+msgid "Duplicate Drawings"
+msgstr "Duplicar desenhos"
+
+msgid "Rename Drawings"
+msgstr "Renomear desenhos"
+
+msgid "Seek to Next Exposure"
+msgstr "Ir para a próxima exposição"
+
+msgid "Seek to Previous Exposure"
+msgstr "Ir para a exposição anterior"

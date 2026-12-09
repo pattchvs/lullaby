@@ -530,11 +530,11 @@ Dock_Substitutions::get_create_key()
 	return synfigapp::Main::settings().get_value(kCreateKey, true);
 }
 
-void
-Dock_Substitutions::step_selected(CanvasView& canvas_view, int step)
+namespace {
+
+//! Columns of the selected pieces. Warns when there is none.
+std::vector<int> find_selected_columns(CanvasView& canvas_view, const XsheetModel& model)
 {
-	XsheetModel model(canvas_view.canvas_interface());
-	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
 	std::vector<int> columns;
 	for (const Layer::Handle& layer : canvas_view.get_selection_manager()->get_selected_layers()) {
 		// A Peg with one piece stands for it. A whole character does not.
@@ -549,10 +549,52 @@ Dock_Substitutions::step_selected(CanvasView& canvas_view, int step)
 		columns.push_back(model.find_column(panel->get_piece()));
 	std::sort(columns.begin(), columns.end());
 	columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
-	if (columns.empty()) {
+	if (columns.empty())
 		canvas_view.get_ui_interface()->warning(_("Select a piece with drawings"));
-		return;
+	return columns;
+}
+
+} // anonymous namespace
+
+void
+Dock_Substitutions::new_drawing_selected(CanvasView& canvas_view, bool duplicate)
+{
+	XsheetModel model(canvas_view.canvas_interface());
+	XsheetBlock block;
+	block.frame0 = block.frame1 = model.frame_of_time(canvas_view.canvas_interface()->get_time());
+	block.columns = find_selected_columns(canvas_view, model);
+	Action::PassiveGrouper group(canvas_view.get_instance().get(), duplicate ? _("Duplicate Drawing") : _("New Drawing"));
+	if (duplicate)
+		model.duplicate_drawings(block, false);
+	else
+		for (int column : block.columns)
+			model.add_drawing(column, block.frame0);
+}
+
+void
+Dock_Substitutions::seek_exposure(CanvasView& canvas_view, int step)
+{
+	XsheetModel model(canvas_view.canvas_interface());
+	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
+	// With several pieces, the nearest change.
+	int best = -1;
+	for (int column : find_selected_columns(canvas_view, model)) {
+		const int found = model.find_exposure(column, frame, step);
+		if (found >= 0 && (best < 0 || (step > 0 ? found < best : found > best)))
+			best = found;
 	}
+	if (best >= 0)
+		canvas_view.set_time(model.time_of_frame(best));
+}
+
+void
+Dock_Substitutions::step_selected(CanvasView& canvas_view, int step)
+{
+	XsheetModel model(canvas_view.canvas_interface());
+	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
+	const std::vector<int> columns = find_selected_columns(canvas_view, model);
+	if (columns.empty())
+		return;
 	Action::PassiveGrouper group(canvas_view.get_instance().get(), _("Swap Drawing"));
 	String text;
 	for (int column : columns)
