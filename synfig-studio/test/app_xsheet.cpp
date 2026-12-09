@@ -472,7 +472,13 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(undo() && m.synced_columns(0).size() == 1);
 
 		// Add, rename and delete, without a Node Graph
-		CHECK(!m.columns()[0].in_graph && !m.set_column_color({ 0 }, "#112233"));
+		CHECK(!m.columns()[0].in_graph && m.set_column_color({ 0 }, "#112233") && m.columns()[0].color == "#112233");
+		// The color and the hidden columns follow the name.
+		m.set_hidden({ "Front" });
+		CHECK(m.rename_column(0, "Face") && m.columns()[0].color == "#112233" && m.get_hidden() == std::set<String>{ "Face" });
+		CHECK(undo() && m.columns()[0].name == "Front" && m.columns()[0].color == "#112233" && m.get_hidden() == std::set<String>{ "Front" });
+		CHECK(undo() && m.get_hidden().empty());
+		CHECK(undo() && m.columns()[0].color.empty());
 		CHECK(m.add_column("Hat", 0, false, false) && m.column_count() == 3);
 		int hat = 0;
 		while (m.columns()[hat].name != "Hat")
@@ -499,6 +505,74 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(m.remove_columns({ index }) && m.column_count() == 2 && undo() && m.column_count() == 3);
 		nodes.reload();
 		CHECK(nodes.nodes_using_layers({ arm }).size() == 1);
+	}
+
+	// 9. Annotations, sounds and functions
+	{
+		Canvas::Handle scene = Canvas::create();
+		scene->set_id("XsheetTypes");
+		scene->rend_desc().set_frame_rate(24.0f);
+		scene->rend_desc().set_time_start(Time(0));
+		scene->rend_desc().set_time_end(Time(11.0/24.0));
+		const Layer::Handle face = make_switch(scene, "Face", { "1", "2" }, "1");
+		scene->push_back(face);
+		Layer::Handle voice = Layer::create("sound");
+		voice->set_description("voice");
+		scene->push_back(voice);
+		ValueNode_Animated::Handle amount = ValueNode_Animated::create(type_real);
+		amount->new_waypoint(Time(0), ValueBase(Real(0.0)));
+		amount->new_waypoint(Time(10.0/24.0), ValueBase(Real(1.0)));
+		face->connect_dynamic_param("amount", ValueNode::LooseHandle(amount));
+		auto types_instance = Instance::create(scene, FileSystemNative::instance());
+		XsheetModel m(types_instance->find_canvas_interface(scene));
+		auto undo = [&]() { const bool ok = types_instance->undo(); m.refresh(); return ok; };
+		CHECK(m.column_count() == 1);
+		m.set_extra_columns(true);
+		m.set_function_layers({ face });
+		m.refresh();
+		CHECK(m.column_count() == 3 && m.columns()[1].kind == XsheetColumn::SOUND && m.columns()[2].kind == XsheetColumn::FUNCTION);
+
+		const String text = "olha\tpara \\ c\xC3\xA1\n\"<&>\"";
+		CHECK(m.add_note_column("Acting") && m.column_count() == 4 && m.columns()[1].kind == XsheetColumn::ANNOTATION);
+		CHECK(m.set_cell(1, 5, text) && m.cell_at(1, 5).drawing == text && m.cell_at(1, 6).drawing.empty());
+		CHECK(m.clear_cell(1, 5) && m.cell_at(1, 5).drawing.empty() && undo() && m.cell_at(1, 5).drawing == text);
+		CHECK(m.rename_column(1, "Notes") && m.columns()[1].name == "Notes");
+
+		CHECK(m.cell_at(3, 0).drawing == "0" && m.cell_at(3, 0).is_key && !m.cell_at(3, 5).is_key);
+		CHECK(m.set_cell(3, 5, "0,25") && m.cell_at(3, 5).drawing == "0.25" && m.cell_at(3, 5).is_key && !m.set_cell(3, 5, "x"));
+		CHECK(m.clear_cell(3, 5) && !m.cell_at(3, 5).is_key);
+
+		// Commands for drawings leave the other columns alone.
+		XsheetBlock all;
+		all.columns = { 0, 1, 2, 3 };
+		all.frame0 = 2;
+		all.frame1 = 4;
+		CHECK(m.fill(all, "2", XsheetFill()) && m.cell_at(0, 3).drawing == "2" && m.cell_at(1, 5).drawing == text && !m.cell_at(3, 2).is_key);
+		CHECK(m.insert_blank(all) && m.cell_at(1, 5).drawing == text);
+		CHECK(!m.sync_column(1, 0) && !m.sync_column(0, 2) && !m.move_cells(all, { 0, 1, 2, 3 }, 6, false, false));
+
+		// The file keeps the annotations.
+		{
+			const String file = "xsheet_notes.sif";
+			const FileSystem::Identifier identifier = FileSystemNative::instance()->get_identifier(file);
+			String errors, warnings;
+			CHECK(save_canvas(identifier, scene, false));
+			const Canvas::Handle loaded = open_canvas_as(identifier, file, errors, warnings);
+			std::remove(file.c_str());
+			CHECK(loaded && errors.empty());
+			auto loaded_instance = Instance::create(loaded, FileSystemNative::instance());
+			XsheetModel other(loaded_instance->find_canvas_interface(loaded));
+			other.set_extra_columns(true);
+			other.refresh();
+			CHECK(other.columns()[1].name == "Notes" && other.cell_at(1, 5).drawing == text);
+		}
+
+		CHECK(m.remove_columns({ 1, 2 }) && m.column_count() == 2 && undo() && m.column_count() == 4 && m.cell_at(1, 5).drawing == text);
+		CHECK(m.add_bitmap_column("Paint") && m.columns()[0].kind == XsheetColumn::BITMAP && undo());
+
+		// A new column in front of another, and not of everything
+		CHECK(m.add_column("Hat", 0, true, false) && m.columns()[0].name == "Hat" && m.add_column("Ear", 1, true, false, true));
+		CHECK(m.columns()[0].name == "Hat" && m.columns()[1].name == "Ear" && m.columns()[2].name == "Face");
 	}
 
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;

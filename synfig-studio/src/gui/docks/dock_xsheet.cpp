@@ -36,6 +36,8 @@
 #include <cctype>
 #include <cmath>
 #include <string>
+#include <climits>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -44,6 +46,7 @@
 #include <glibmm/main.h>
 #include <gtkmm/adjustment.h>
 #include <gtkmm/box.h>
+#include <glibmm/convert.h>
 #include <gtkmm/button.h>
 #include <gtkmm/colorchooserdialog.h>
 #include <gtkmm/checkbutton.h>
@@ -70,10 +73,14 @@
 #include <pangomm/layout.h>
 
 #include <gui/app.h>
+#ifndef WITHOUT_MLT
+#	include <Mlt.h>
+#endif
 #include <gui/canvasview.h>
 #include <gui/localization.h>
 #include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
+#include <synfig/canvasfilenaming.h>
 #include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
@@ -126,6 +133,36 @@ struct CompletionColumns : public Gtk::TreeModel::ColumnRecord
 	Gtk::TreeModelColumn<Glib::ustring> name;
 	CompletionColumns() { add(name); }
 };
+
+//! Loudness of a sound file, from 0 to 1, for each 1/25 of a second.
+std::vector<float> load_loudness(const String& filename)
+{
+	std::vector<float> peaks;
+#ifndef WITHOUT_MLT
+	Mlt::Profile profile;
+	profile.set_frame_rate(25, 1);
+	for (const char* loader : { "avformat:", "vorbis:" }) {
+		Mlt::Producer track(profile, (loader + filename).c_str());
+		if (!track.get_producer() || track.get_length() <= 0 || track.get_length() == INT_MAX)
+			continue;
+		const int length = std::min(track.get_length(), 25*3600);
+		for (int i = 0; i < length; ++i) {
+			std::unique_ptr<Mlt::Frame> frame(track.get_frame(0));
+			if (!frame)
+				break;
+			mlt_audio_format format = mlt_audio_s16;
+			int frequency = 22050, channels = 1, samples = frequency/25;
+			const int16_t* buffer = static_cast<const int16_t*>(frame->get_audio(format, frequency, channels, samples));
+			int peak = 0;
+			for (int j = 0; buffer && format == mlt_audio_s16 && j < samples*channels; ++j)
+				peak = std::max(peak, std::abs(int(buffer[j])));
+			peaks.push_back(peak/32768.0f);
+		}
+		break;
+	}
+#endif
+	return peaks;
+}
 
 //! A small window with a column of fields.
 class CellDialog : public Gtk::Dialog
@@ -206,6 +243,7 @@ class XsheetGridWidget : public Gtk::DrawingArea
 public:
 	sigc::signal<void> signal_selection_changed;
 	sigc::signal<void> signal_clear_filter;
+	sigc::signal<void> signal_kinds_changed;
 
 	XsheetGridWidget(XsheetModel& model, etl::loose_handle<CanvasView> canvas_view):
 		model_(model),
@@ -337,6 +375,10 @@ public:
 
 	void apply_drawing_to_selection(const String& drawing)
 	{
+		if (is_text_column()) {
+			edit([&](const XsheetBlock& block) { return model_.set_cell(active_model_column(), block.frame0, drawing); });
+			return;
+		}
 		edit([&](const XsheetBlock& block) {
 			if (block.columns.size() == 1 && block.frame0 == block.frame1 && !insert_mode_ && !hold_)
 				return model_.set_cell(block.columns.front(), block.frame0, drawing);
@@ -362,7 +404,7 @@ public:
 	void clear_selection()
 	{
 		edit([&](const XsheetBlock& block) {
-			if (insert_mode_)
+			if (insert_mode_ && !is_text_column())
 				return model_.clear_and_pull(block);
 			Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Clear Xsheet Exposure"));
 			bool changed = false;
@@ -375,6 +417,10 @@ public:
 	void cut_selection()
 	{
 		copy_selection();
+		if (is_text_column()) {
+			clear_selection();
+			return;
+		}
 		edit([&](const XsheetBlock& block) { return insert_mode_ ? model_.clear_and_pull(block) : model_.fill(block, "-", XsheetFill()); });
 	}
 
@@ -525,26 +571,131 @@ public:
 		return feet_ && frame >= 0 ? strprintf("%d+%02d", frame/16, frame%16) : std::to_string(frame);
 	}
 
+	static const char* kind_name(XsheetColumn::Kind kind)
+	{
+		switch (kind) {
+		case XsheetColumn::DRAWING: return _("Drawing");
+		case XsheetColumn::BITMAP: return _("Bitmap");
+		case XsheetColumn::ANNOTATION: return _("Annotation");
+		case XsheetColumn::SOUND: return _("Sound");
+		default: return _("Function");
+		}
+	}
+
+	void show_kind(XsheetColumn::Kind kind, bool show)
+	{
+		kinds_ = show ? kinds_ | 1 << kind : kinds_ & ~(1 << kind);
+		synfigapp::Main::settings().set_value("xsheet.kinds", kinds_);
+		sync_after_model_refresh();
+		signal_kinds_changed.emit();
+	}
+	bool shows_kind(XsheetColumn::Kind kind) const { return kinds_ & 1 << kind; }
+
 	void ask_add_column(bool synced)
 	{
 		CellDialog dialog(synced ? _("Add Synced Column") : _("Add Column"));
 		Gtk::Entry& name = dialog.add_entry(_("Name:"), _("Drawing"));
-		Gtk::CheckButton* whole = synced ? nullptr : &dialog.add_check(_("Extend Exposure for Scene Duration"), true);
+		Gtk::ComboBoxText* type = nullptr;
+		Gtk::CheckButton* whole = nullptr;
+		if (!synced) {
+			type = &dialog.add_choice(_("Type:"), {
+				kind_name(XsheetColumn::DRAWING), kind_name(XsheetColumn::BITMAP), kind_name(XsheetColumn::ANNOTATION), kind_name(XsheetColumn::SOUND) }, 0);
+			whole = &dialog.add_check(_("Extend Exposure for Scene Duration"), true);
+		}
+		Gtk::CheckButton& in_front = dialog.add_check(_("In front of the selected column, not of everything"), new_in_front_);
+		// The name follows the type until it is edited.
+		if (type)
+			type->signal_changed().connect([&]() {
+				const XsheetColumn::Kind kind = XsheetColumn::Kind(type->get_active_row_number());
+				whole->set_sensitive(kind == XsheetColumn::DRAWING);
+				in_front.set_sensitive(kind == XsheetColumn::DRAWING);
+				name.set_sensitive(kind != XsheetColumn::SOUND);
+				for (int i = 0; i <= XsheetColumn::SOUND; ++i)
+					if (name.get_text() == kind_name(XsheetColumn::Kind(i))) {
+						name.set_text(kind_name(kind));
+						break;
+					}
+			});
 		if (!dialog.ask())
 			return;
-		const Layer::Handle layer = model_.add_column(name.get_text().raw(), active_model_column(), !whole || whole->get_active(), synced);
-		if (!layer)
+		const XsheetColumn::Kind kind = type ? XsheetColumn::Kind(type->get_active_row_number()) : XsheetColumn::DRAWING;
+		dialog.hide();
+
+		std::set<String> old;
+		for (const XsheetColumn& column : model_.columns())
+			old.insert(column.id);
+		bool ok = false;
+		if (kind == XsheetColumn::DRAWING) {
+			new_in_front_ = in_front.get_active();
+			synfigapp::Main::settings().set_value("xsheet.new_in_front_of_selected", new_in_front_);
+			ok = bool(model_.add_column(name.get_text().raw(), active_model_column(), !whole || whole->get_active(), synced, new_in_front_));
+		} else if (kind == XsheetColumn::BITMAP) {
+			ok = bool(model_.add_bitmap_column(name.get_text().raw()));
+		} else if (kind == XsheetColumn::ANNOTATION) {
+			ok = model_.add_note_column(name.get_text().raw());
+		} else {
+			synfig::filesystem::Path filename("*.*");
+			String errors, warnings;
+			if (!App::dialog_open_file_audio(_("Please choose an audio file"), filename, ANIMATION_DIR_PREFERENCE))
+				return;
+			ok = bool(model_.get_canvas_interface()->import(filename, errors, warnings));
+			if (!errors.empty())
+				canvas_view_->get_ui_interface()->error(errors);
+			model_.refresh();
+		}
+		if (!ok)
 			return;
 		filter_.clear(); // it could hide the new column
 		signal_clear_filter.emit();
+		if (!shows_kind(kind))
+			show_kind(kind, true);
 		rebuild_visible_columns();
 		for (int i = 0; i < int(visible_cols_.size()); ++i)
-			if (model_.columns()[visible_cols_[i]].layer == layer) {
+			if (!old.count(model_.columns()[visible_cols_[i]].id)) {
 				anchor_vcol_ = cursor_vcol_ = i;
 				anchor_frame_ = cursor_frame_ = model_.first_frame();
+				break;
 			}
 		sync_after_model_refresh();
 		ensure_cell_visible(cursor_vcol_, cursor_frame_);
+	}
+
+	//! Bars of a sound, one for each visible frame.
+	void draw_sound(const Cairo::RefPtr<Cairo::Context>& cr, const XsheetColumn& column, int x, int row0, int row1)
+	{
+		const Canvas::Handle canvas = model_.get_canvas_interface()->get_canvas();
+		String filename = CanvasFileNaming::make_full_filename(canvas->get_file_name(), column.source->get_param("filename").get(String()));
+		if (!canvas->get_file_system() || filename.empty())
+			return;
+		try {
+			filename = Glib::filename_from_uri(canvas->get_file_system()->get_real_uri(filename));
+		} catch (const Glib::Error&) {
+			return;
+		}
+		auto found = loudness_.find(filename);
+		if (found == loudness_.end())
+			found = loudness_.insert(std::make_pair(filename, load_loudness(filename))).first;
+		const std::vector<float>& peaks = found->second;
+		const Time delay = column.source->get_param("delay").get(Time());
+		for (int r = row0; r <= row1; ++r) {
+			const double from = double(model_.time_of_frame(model_.first_frame() + r) - delay)*25.0;
+			const double to = from + 25.0/model_.fps();
+			float peak = 0.0f;
+			for (int i = int(std::floor(from)); i < to; ++i)
+				if (i >= 0 && i < int(peaks.size()))
+					peak = std::max(peak, peaks[i]);
+			const double w = std::max(1.0, peak*(col_w_ - 8.0));
+			cr->rectangle(x + (col_w_ - w)*0.5, HEADER_H + r * row_h_ - vadj_->get_value() + 0.5, w, row_h_ - 1.0);
+		}
+		cr->set_source_rgba(0x73 / 255.0, 0xA7 / 255.0, 0xB3 / 255.0, 0.8);
+		cr->fill();
+	}
+
+	//! The active column has text or values, not drawings.
+	bool is_text_column() const
+	{
+		const int column = active_model_column();
+		return column >= 0 && !model_.columns()[column].layer;
 	}
 
 	void ask_properties()
@@ -554,7 +705,7 @@ public:
 			return;
 		const XsheetColumn info = model_.columns()[column];
 		CellDialog dialog(_("Column Properties"));
-		Gtk::Entry& name = dialog.add_entry(_("Name:"), info.layer->get_description());
+		Gtk::Entry& name = dialog.add_entry(_("Name:"), info.kind == XsheetColumn::DRAWING || info.kind == XsheetColumn::BITMAP ? info.layer->get_description() : info.name);
 		auto add_text = [&dialog](const char* title, const String& text) {
 			Gtk::Label* label = Gtk::manage(new Gtk::Label(text));
 			label->set_halign(Gtk::ALIGN_START);
@@ -563,9 +714,10 @@ public:
 			label->set_max_width_chars(50);
 			dialog.add_field(title, *label);
 		};
-		add_text(_("Type:"), info.is_raster_anim ? _("Bitmap") : _("Drawing"));
+		add_text(_("Type:"), kind_name(info.kind));
 		add_text(_("Path:"), info.path);
-		add_text(_("Drawings:"), std::to_string(info.available_drawings.size()));
+		if (info.layer)
+			add_text(_("Drawings:"), std::to_string(info.available_drawings.size()));
 		String synced;
 		for (int other : model_.synced_columns(column))
 			synced += (synced.empty() ? "" : ", ") + model_.columns()[other].name;
@@ -581,7 +733,7 @@ public:
 		std::vector<int> parents;
 		std::vector<String> names;
 		for (int i = 0; i < model_.column_count(); ++i)
-			if (!model_.columns()[i].is_raster_anim && std::find(children.begin(), children.end(), i) == children.end()) {
+			if (model_.columns()[i].kind == XsheetColumn::DRAWING && std::find(children.begin(), children.end(), i) == children.end()) {
 				parents.push_back(i);
 				names.push_back(model_.columns()[i].name);
 			}
@@ -621,21 +773,24 @@ public:
 	void hide_columns(bool others)
 	{
 		const std::vector<int> selected = get_block().columns;
+		std::set<String> hidden = model_.get_hidden();
 		for (int i = 0; i < model_.column_count(); ++i)
 			if ((std::find(selected.begin(), selected.end(), i) == selected.end()) == others)
-				hidden_.insert(model_.columns()[i].layer->get_guid());
+				hidden.insert(model_.columns()[i].id);
+		model_.set_hidden(hidden);
 		sync_after_model_refresh();
 	}
 
 	void ask_hidden()
 	{
 		CellDialog dialog(_("Show or Hide Columns"));
+		const std::set<String> old = model_.get_hidden();
 		Gtk::ScrolledWindow scroll;
 		Gtk::Box list(Gtk::ORIENTATION_VERTICAL);
 		std::vector<Gtk::CheckButton*> checks;
 		for (const XsheetColumn& column : model_.columns()) {
 			checks.push_back(Gtk::manage(new Gtk::CheckButton(column.name)));
-			checks.back()->set_active(!hidden_.count(column.layer->get_guid()));
+			checks.back()->set_active(!old.count(column.id));
 			list.pack_start(*checks.back(), Gtk::PACK_SHRINK);
 		}
 		scroll.add(list);
@@ -643,10 +798,11 @@ public:
 		dialog.add_field("", scroll);
 		if (!dialog.ask())
 			return;
-		hidden_.clear();
+		std::set<String> hidden;
 		for (size_t i = 0; i < checks.size(); ++i)
 			if (!checks[i]->get_active())
-				hidden_.insert(model_.columns()[i].layer->get_guid());
+				hidden.insert(model_.columns()[i].id);
+		model_.set_hidden(hidden);
 		sync_after_model_refresh();
 	}
 
@@ -697,10 +853,11 @@ public:
 				for (int c = col0; c < col1; ++c) {
 					const XsheetCell cell = model_.cell_at(visible_cols_[c], model_.first_frame() + r);
 					const double x = margin_w + (c - col0)*cell_w;
+					const bool is_text = !model_.columns()[visible_cols_[c]].layer;
 					if (cell.drawing.empty()) {
-						if (empty_x_ || cell.is_key)
+						if (!is_text && (empty_x_ || cell.is_key))
 							text("X", x + cell_w*0.5 - 3.0, y, 12.0, "Sans 7");
-					} else if (cell.is_key || held_value_ || r == row0) {
+					} else if (cell.is_key || held_value_ || is_text || r == row0) {
 						text(cell.drawing, x + 3.0, y, cell_w - 5.0, cell.is_key ? "Sans Bold 7" : "Sans 7");
 					} else {
 						cr->set_line_width(0.6);
@@ -744,31 +901,45 @@ public:
 		auto separator = [this]() { context_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem())); };
 		const std::vector<int> selected = get_block().columns;
 		const bool any = !selected.empty();
-		bool synced = false, drawings = any, in_graph = any;
+		bool synced = false, drawings = any, colored = any, functions = false;
 		for (int column : selected) {
 			synced = synced || !model_.synced_columns(column).empty();
-			drawings = drawings && !model_.columns()[column].is_raster_anim;
-			in_graph = in_graph && model_.columns()[column].in_graph;
+			drawings = drawings && model_.columns()[column].kind == XsheetColumn::DRAWING;
+			colored = colored && model_.columns()[column].layer;
+			functions = functions || model_.columns()[column].function;
 		}
 
 		add(context_menu_, _("Add Column..."), true, [this]() { ask_add_column(false); });
 		add(context_menu_, _("Add Synced Column..."), drawings, [this]() { ask_add_column(true); });
 		add(context_menu_, _("Column Properties..."), any, [this]() { ask_properties(); });
-		add(context_menu_, _("Delete Columns"), any, [this]() {
+		add(context_menu_, _("Delete Columns"), any && !functions, [this]() {
 			edit_columns([this](const std::vector<int>& columns) { return model_.remove_columns(columns); }); });
 		separator();
 		add(context_menu_, _("Sync Layers With..."), drawings && int(selected.size()) < model_.column_count(), [this]() { ask_sync(); });
 		add(context_menu_, _("Unsync Layers"), synced, [this]() {
 			edit_columns([this](const std::vector<int>& columns) { return model_.unsync_columns(columns); }); });
 		separator();
-		add(context_menu_, _("Change Column Color..."), in_graph, [this]() { ask_color(); });
-		add(context_menu_, _("Default Column Color"), in_graph, [this]() {
+		add(context_menu_, _("Change Column Color..."), colored, [this]() { ask_color(); });
+		add(context_menu_, _("Default Column Color"), colored, [this]() {
 			edit_columns([this](const std::vector<int>& columns) { return model_.set_column_color(columns, String()); }); });
 		separator();
 		add(context_menu_, _("Hide Columns"), any, [this]() { hide_columns(false); });
 		add(context_menu_, _("Hide Other Columns"), any, [this]() { hide_columns(true); });
 		add(context_menu_, _("Show or Hide Columns..."), model_.column_count() > 0, [this]() { ask_hidden(); });
-		add(context_menu_, _("Show All Columns"), !hidden_.empty(), [this]() { hidden_.clear(); sync_after_model_refresh(); });
+		{
+			auto* item = Gtk::manage(new Gtk::MenuItem(_("Column Types")));
+			auto* menu = Gtk::manage(new Gtk::Menu());
+			item->set_submenu(*menu);
+			context_menu_.append(*item);
+			for (int i = XsheetColumn::DRAWING; i <= XsheetColumn::FUNCTION; ++i) {
+				const XsheetColumn::Kind kind = XsheetColumn::Kind(i);
+				auto* option = Gtk::manage(new Gtk::CheckMenuItem(kind == XsheetColumn::FUNCTION ? _("Functions of the Selected Layer") : kind_name(kind)));
+				option->set_active(shows_kind(kind));
+				option->signal_toggled().connect([this, option, kind]() { show_kind(kind, option->get_active()); });
+				menu->append(*option);
+			}
+		}
+		add(context_menu_, _("Show All Columns"), !model_.get_hidden().empty(), [this]() { model_.set_hidden(std::set<String>()); sync_after_model_refresh(); });
 		separator();
 		{
 			auto* item = Gtk::manage(new Gtk::MenuItem(_("View")));
@@ -1112,6 +1283,11 @@ protected:
 		for (int vc = col_start; vc <= col_end; ++vc) {
 			const int model_col = visible_cols_[vc];
 			const int cell_x = FRAME_COL_W + vc * col_w_ - sx;
+			const bool is_text = !model_.columns()[model_col].layer;
+			if (model_.columns()[model_col].kind == XsheetColumn::SOUND) {
+				draw_sound(cr, model_.columns()[model_col], cell_x, row_start, row_end);
+				continue;
+			}
 			for (int r = row_start; r <= row_end; ++r) {
 				const int frame = first_f + r;
 				const int cell_y = HEADER_H + r * row_h_ - sy;
@@ -1129,9 +1305,9 @@ protected:
 						draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, true, false, 0.96);
 					}
 				} else if (cell.drawing.empty()) {
-					if (empty_x_)
+					if (empty_x_ && !is_text)
 						draw_text("X", cell_x + 6, cell_y, col_w_ - 10, false, true, 0.30);
-				} else if (held_value_) {
+				} else if (held_value_ || is_text) {
 					draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, false, false, 0.50);
 				} else {
 					// Classic Harmony vertical hold line
@@ -1660,7 +1836,7 @@ protected:
 			ask_extend();
 			return true;
 		}
-		if (shift && !accel && !alt && key == GDK_KEY_j) {
+		if (shift && !accel && !alt && key == GDK_KEY_j && !is_text_column()) {
 			edit([&](const XsheetBlock& block) { return model_.insert_blank(block); });
 			return true;
 		}
@@ -1681,11 +1857,13 @@ protected:
 		}
 
 		// As in Harmony, the next cells move.
-		if (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_KP_Add || ev->keyval == GDK_KEY_equal) {
+		if (is_text_column()) {
+			// They are typed here.
+		} else if (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_KP_Add || ev->keyval == GDK_KEY_equal) {
 			change_exposure(1);
 			return true;
 		}
-		if (ev->keyval == GDK_KEY_minus || ev->keyval == GDK_KEY_KP_Subtract) {
+		else if (ev->keyval == GDK_KEY_minus || ev->keyval == GDK_KEY_KP_Subtract) {
 			change_exposure(-1);
 			return true;
 		}
@@ -1716,6 +1894,7 @@ private:
 	Glib::RefPtr<Gtk::Adjustment> vadj_;
 	String filter_;
 	std::vector<int> visible_cols_;
+	std::vector<String> visible_ids_;
 
 	int anchor_vcol_;
 	int anchor_frame_;
@@ -1736,7 +1915,10 @@ private:
 	bool empty_x_ = synfigapp::Main::settings().get_value("xsheet.empty_x", false);
 	bool feet_ = synfigapp::Main::settings().get_value("xsheet.feet", false);
 	bool held_value_ = synfigapp::Main::settings().get_value("xsheet.held_value", false);
-	std::set<GUID> hidden_; // layers of the hidden columns
+	int kinds_ = synfigapp::Main::settings().get_value("xsheet.kinds",
+		1 << XsheetColumn::DRAWING | 1 << XsheetColumn::BITMAP | 1 << XsheetColumn::ANNOTATION);
+	bool new_in_front_ = synfigapp::Main::settings().get_value("xsheet.new_in_front_of_selected", false);
+	std::map<String, std::vector<float> > loudness_; // by file
 	bool gestural_drag_ = synfigapp::Main::settings().get_value("xsheet.gestural_drag", true);
 	bool dragging_cells_ = false;
 	int grab_vcol_ = 0, grab_frame_ = 0;
@@ -1757,16 +1939,34 @@ private:
 
 	void rebuild_visible_columns()
 	{
+		const std::vector<String> old_ids(std::move(visible_ids_));
+		visible_ids_.clear();
 		visible_cols_.clear();
+		const std::set<String> hidden = model_.get_hidden();
 		const auto& cols = model_.columns();
-		for (int i = 0; i < static_cast<int>(cols.size()); ++i) {
-			if (cols[i].layer && hidden_.count(cols[i].layer->get_guid()))
-				continue;
-			if (filter_.empty()
-			 || to_lower_ascii(cols[i].name).find(filter_) != String::npos
-			 || to_lower_ascii(cols[i].path).find(filter_) != String::npos) {
+		// Text and sound stay at the left, also when the filter looks for a piece.
+		for (int i = 0; i < int(cols.size()); ++i)
+			if (!cols[i].layer && shows_kind(cols[i].kind) && !hidden.count(cols[i].id))
 				visible_cols_.push_back(i);
-			}
+		for (int i = 0; i < int(cols.size()); ++i)
+			if (cols[i].layer && shows_kind(cols[i].kind) && !hidden.count(cols[i].id)
+			 && (filter_.empty()
+			  || to_lower_ascii(cols[i].name).find(filter_) != String::npos
+			  || to_lower_ascii(cols[i].path).find(filter_) != String::npos))
+				visible_cols_.push_back(i);
+
+		// The selection stays on the same columns.
+		for (int column : visible_cols_)
+			visible_ids_.push_back(cols[column].id);
+		auto find_again = [&](int vcol) {
+			const auto found = vcol >= 0 && vcol < int(old_ids.size())
+				? std::find(visible_ids_.begin(), visible_ids_.end(), old_ids[vcol]) : visible_ids_.end();
+			return found == visible_ids_.end() ? -1 : int(found - visible_ids_.begin());
+		};
+		const int anchor = find_again(anchor_vcol_), cursor = find_again(cursor_vcol_);
+		if (anchor >= 0 && cursor >= 0) {
+			anchor_vcol_ = anchor;
+			cursor_vcol_ = cursor;
 		}
 	}
 
@@ -2184,6 +2384,10 @@ public:
 
 		grid_widget_.signal_clear_filter.connect([this]() { filter_entry_.set_text(""); });
 
+		model_.set_extra_columns(true);
+		model_.refresh();
+		grid_widget_.signal_kinds_changed.connect(sigc::mem_fun(*this, &XsheetPanelWidget::update_functions));
+
 		connect_canvas_signals();
 		grid_widget_.sync_after_model_refresh();
 		sync_drawing_combo();
@@ -2226,6 +2430,7 @@ private:
 	bool updating_combo_;
 	bool refresh_queued_;
 	bool full_rescan_pending_ = false;
+	std::vector<Layer::Handle> function_layers_;
 
 	void connect_canvas_signals()
 	{
@@ -2242,6 +2447,8 @@ private:
 		if (!ci)
 			return;
 
+		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect(sigc::mem_fun(*this, &XsheetPanelWidget::update_functions)));
+
 		auto queue_full = [this]() { schedule_refresh(true); };
 		auto queue_redraw = [this]() { schedule_refresh(false); };
 
@@ -2251,12 +2458,30 @@ private:
 		connections_.push_back(ci->signal_layer_new_description().connect(sigc::hide(sigc::hide(queue_full))));
 		connections_.push_back(ci->signal_rend_desc_changed().connect(queue_full));
 		connections_.push_back(ci->signal_layer_param_changed().connect([this](Layer::Handle, String param) {
-			schedule_refresh(param == "graph_xml"); // the colors are there
+			// The colors are in the graph.
+			schedule_refresh(param == "graph_xml" || grid_widget_.shows_kind(XsheetColumn::FUNCTION));
 		}));
 		connections_.push_back(ci->signal_value_node_replaced().connect(sigc::hide(sigc::hide(queue_redraw))));
 		if (auto canvas = ci->get_canvas()) {
 			connections_.push_back(canvas->signal_changed().connect(queue_redraw));
+			connections_.push_back(canvas->signal_meta_data_changed().connect([this](String key) {
+				if (key.compare(0, 14, "lullaby_xsheet") == 0)
+					schedule_refresh(true);
+			}));
 		}
+	}
+
+	void update_functions()
+	{
+		std::vector<Layer::Handle> layers;
+		if (grid_widget_.shows_kind(XsheetColumn::FUNCTION))
+			for (const Layer::Handle& layer : canvas_view_->get_selection_manager()->get_selected_layers())
+				layers.push_back(layer);
+		if (layers == function_layers_)
+			return;
+		function_layers_ = layers;
+		model_.set_function_layers(layers);
+		schedule_refresh(true);
 	}
 
 	void schedule_refresh(bool full_rescan)

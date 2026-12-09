@@ -9377,3 +9377,24 @@ msgstr "Colunas"
 
 msgid "Commands for the selected columns, also with a right click on their names"
 msgstr "Comandos das colunas selecionadas, também com o botão direito no nome delas"
+
+msgid "Annotation"
+msgstr "Anotação"
+
+msgid "Column Types"
+msgstr "Tipos de coluna"
+
+msgid "Function"
+msgstr "Função"
+
+msgid "Functions of the Selected Layer"
+msgstr "Funções da camada selecionada"
+
+msgid "In front of the selected column, not of everything"
+msgstr "Na frente da coluna selecionada, não de tudo"
+
+msgid "Edit Annotation"
+msgstr "Editar anotação"
+
+msgid "Rename Column"
+msgstr "Renomear coluna"
