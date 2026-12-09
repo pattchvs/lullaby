@@ -1602,6 +1602,10 @@ CanvasView::init_menus()
 
 		{"swap-next-drawing", "go-next",     N_("Next Drawing"),     "", [this]() { Dock_Substitutions::step_selected(*this, 1); } },
 		{"swap-prev-drawing", "go-previous", N_("Previous Drawing"), "", [this]() { Dock_Substitutions::step_selected(*this, -1); } },
+		{"new-drawing",       "document-new", N_("New Drawing"),       "", [this]() { Dock_Substitutions::new_drawing_selected(*this, false); } },
+		{"duplicate-drawing", "edit-copy",    N_("Duplicate Drawing"), "", [this]() { Dock_Substitutions::new_drawing_selected(*this, true); } },
+		{"seek-next-exposure", "go-next",     N_("Seek to Next Exposure"),     "", [this]() { Dock_Substitutions::seek_exposure(*this, 1); } },
+		{"seek-prev-exposure", "go-previous", N_("Seek to Previous Exposure"), "", [this]() { Dock_Substitutions::seek_exposure(*this, -1); } },
 
 		{"jump-next-keyframe", "animate_seek_next_keyframe_icon", N_("Seek to Next Keyframe"),      "", sigc::mem_fun(*canvas_interface(), &CanvasInterface::jump_to_next_keyframe) },
 		{"jump-prev-keyframe", "animate_seek_prev_keyframe_icon", N_("Seek to Previous Keyframe") , "", sigc::mem_fun(*canvas_interface(), &CanvasInterface::jump_to_prev_keyframe) },

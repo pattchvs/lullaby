@@ -1087,6 +1087,10 @@ DEFINE_ACTION("jump-next-keyframe", _("Seek to Next Keyframe"))
 DEFINE_ACTION("jump-prev-keyframe", _("Seek to previous Keyframe"))
 DEFINE_ACTION("swap-next-drawing",  _("Next Drawing"))
 DEFINE_ACTION("swap-prev-drawing",  _("Previous Drawing"))
+DEFINE_ACTION("new-drawing",        _("New Drawing"))
+DEFINE_ACTION("duplicate-drawing",  _("Duplicate Drawing"))
+DEFINE_ACTION("seek-next-exposure", _("Seek to Next Exposure"))
+DEFINE_ACTION("seek-prev-exposure", _("Seek to Previous Exposure"))
 DEFINE_ACTION("seek-next-frame",    _("Seek to Next Frame"))
 DEFINE_ACTION("seek-prev-frame",    _("Seek to Previous Frame"))
 DEFINE_ACTION("seek-next-second",   _("Seek Forward"))
@@ -1349,6 +1353,10 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='jump-next-keyframe'/>"
 "		<menuitem action='swap-prev-drawing'/>"
 "		<menuitem action='swap-next-drawing'/>"
+"		<menuitem action='new-drawing'/>"
+"		<menuitem action='duplicate-drawing'/>"
+"		<menuitem action='seek-prev-exposure'/>"
+"		<menuitem action='seek-next-exposure'/>"
 "		<menuitem action='seek-prev-frame'/>"
 "		<menuitem action='seek-next-frame'/>"
 "		<menuitem action='seek-prev-second'/>"
@@ -1513,6 +1521,10 @@ App::get_default_accel_map()
 		{"bracketright",            "<Actions>/canvasview/jump-next-keyframe"},
 		{"<Primary>bracketleft",    "<Actions>/canvasview/swap-prev-drawing"},
 		{"<Primary>bracketright",   "<Actions>/canvasview/swap-next-drawing"},
+		{"<Mod1><Shift>r",          "<Actions>/canvasview/new-drawing"},
+		{"<Mod1><Shift>d",          "<Actions>/canvasview/duplicate-drawing"},
+		{"<Mod1>comma",             "<Actions>/canvasview/seek-prev-exposure"},
+		{"<Mod1>period",            "<Actions>/canvasview/seek-next-exposure"},
 		{"comma",                   "<Actions>/canvasview/seek-prev-frame"},
 		{"period",                  "<Actions>/canvasview/seek-next-frame"},
 		{"<Shift>less",             "<Actions>/canvasview/seek-prev-second"},

@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <random>
 #include <set>
 #include <sstream>
 #include <unordered_map>
@@ -44,6 +45,7 @@
 #include <synfig/layers/layer_switch.h>
 #include <synfig/renddesc.h>
 #include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_composite.h>
 #include <synfig/valuenodes/valuenode_const.h>
 
 #include "action.h"
@@ -566,6 +568,701 @@ XsheetModel::set_cell(int col_index, int frame, const String& raw_drawing)
 	return true;
 }
 
+bool XsheetModel::extend_previous_drawing = false;
+
+XsheetCells
+XsheetModel::read_cells(int col_index) const
+{
+	XsheetCells cells;
+	if (col_index < 0 || col_index >= column_count())
+		return cells;
+	const XsheetColumn& column = columns_[col_index];
+	cells.resize(std::max(1, frame_count()));
+	const ValueNode_Animated::Handle anim = get_animated_param(column.layer, column.exposure_param);
+	if (!anim || anim->waypoint_list().empty()) {
+		for (XsheetCell& cell : cells)
+			cell.drawing = eval_param_at(column.layer, column.exposure_param, time_of_frame(first_frame_));
+	} else {
+		std::map<int, String> keys;
+		for (const Waypoint& waypoint : anim->waypoint_list())
+			keys[frame_of_time(waypoint.get_time())] = waypoint.get_value(waypoint.get_time()).get(String());
+		String drawing = keys.begin()->second;
+		std::map<int, String>::const_iterator next = keys.begin();
+		for (int i = 0; i < int(cells.size()); ++i) {
+			for (; next != keys.end() && next->first <= first_frame_ + i; ++next) {
+				drawing = next->second;
+				cells[i].is_key = next->first == first_frame_ + i;
+			}
+			cells[i].drawing = drawing;
+		}
+	}
+	cells.front().is_key = true;
+	return cells;
+}
+
+bool
+XsheetModel::write_cells(const std::map<int, XsheetCells>& columns, const String& name)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), name);
+	bool changed = false;
+	for (const auto& item : columns) {
+		if (item.first < 0 || item.first >= column_count() || item.second.empty())
+			continue;
+		const XsheetColumn column = columns_[item.first];
+		const XsheetCells old = read_cells(item.first);
+		std::vector<int> set, remove;
+		for (int i = 0; i < int(std::max(old.size(), item.second.size())); ++i) {
+			const bool was_key = i < int(old.size()) && old[i].is_key;
+			const bool is_key = i < int(item.second.size()) && (i == 0 || item.second[i].is_key);
+			if (is_key && !(was_key && old[i].drawing == item.second[i].drawing))
+				set.push_back(i);
+			else if (!is_key && was_key)
+				remove.push_back(i);
+		}
+		if (set.empty() && remove.empty())
+			continue;
+		const ValueNode_Animated::Handle anim = ensure_animated_param(column.layer, column.exposure_param, first_frame_);
+		bool ok = bool(anim);
+		for (int i : set)
+			ok = ok && set_waypoint_at_frame(anim, first_frame_ + i, item.second[i].drawing);
+		for (int i : remove)
+			ok = ok && remove_waypoint_at_frame(anim, first_frame_ + i, false);
+		if (!ok) {
+			group.cancel();
+			return false;
+		}
+		notify_column_changed(column.layer, column.exposure_param);
+		changed = true;
+	}
+	if (changed)
+		refresh();
+	return changed;
+}
+
+namespace {
+
+//! A cell with another drawing than the one before it starts an exposure.
+void mark_change(XsheetCells& cells, int i)
+{
+	if (i > 0 && i < int(cells.size()) && cells[i].drawing != cells[i - 1].drawing)
+		cells[i].is_key = true;
+}
+
+int exposure_start(const XsheetCells& cells, int i)
+{
+	while (i > 0 && !cells[i].is_key)
+		--i;
+	return i;
+}
+
+int exposure_end(const XsheetCells& cells, int i)
+{
+	while (i + 1 < int(cells.size()) && !cells[i + 1].is_key)
+		++i;
+	return i;
+}
+
+void insert_cells(XsheetCells& cells, int i, int count, const XsheetCell& cell)
+{
+	cells.insert(cells.begin() + i, count, cell);
+	mark_change(cells, i + count);
+}
+
+void erase_cells(XsheetCells& cells, int first, int last)
+{
+	const String drawing = cells.back().drawing;
+	cells.erase(cells.begin() + first, cells.begin() + last + 1);
+	if (cells.empty()) {
+		cells.resize(1);
+		cells.front().drawing = drawing;
+	}
+	mark_change(cells, first);
+}
+
+//! First cells of the exposures that touch a range, from the last to the first.
+std::vector<int> exposures_in(const XsheetCells& cells, int first, int last)
+{
+	std::vector<int> starts;
+	for (int i = last; i >= first; i = starts.back() - 1)
+		starts.push_back(exposure_start(cells, i));
+	return starts;
+}
+
+void resize_exposure(XsheetCells& cells, int start, int length)
+{
+	const int end = exposure_end(cells, start);
+	const int old = end - start + 1;
+	XsheetCell hold;
+	hold.drawing = cells[start].drawing;
+	// The last drawing already holds to the end.
+	if (end + 1 == int(cells.size()) && length > 0)
+		return;
+	if (length > old)
+		insert_cells(cells, end + 1, length - old, hold);
+	else if (length < old)
+		erase_cells(cells, start + std::max(0, length), end);
+}
+
+//! The number of a name such as "12", or -1.
+int number_of(const String& name)
+{
+	return !name.empty() && name.size() < 7 && name.find_first_not_of("0123456789") == String::npos ? std::stoi(name) : -1;
+}
+
+} // anonymous namespace
+
+bool
+XsheetModel::edit_block(const XsheetBlock& block, const String& name, const CellEdit& edit)
+{
+	std::map<int, XsheetCells> columns;
+	for (int column : block.columns) {
+		XsheetCells cells = read_cells(column);
+		const int first = block.frame0 - first_frame_;
+		const int last = std::min(block.frame1 - first_frame_, int(cells.size()) - 1);
+		if (cells.empty() || first < 0 || first > last)
+			continue;
+		const size_t size = cells.size();
+		edit(cells, first, last, column);
+		// Do not make the scene longer only to hold the last drawing.
+		while (cells.size() > size && !cells.back().is_key)
+			cells.pop_back();
+		columns[column] = cells;
+	}
+	return write_cells(columns, name);
+}
+
+bool
+XsheetModel::insert_blank(const XsheetBlock& block)
+{
+	return edit_block(block, _("Insert Blank Cells"), [](XsheetCells& cells, int first, int last, int) {
+		XsheetCell blank;
+		insert_cells(cells, first, last - first + 1, blank);
+		mark_change(cells, first);
+	});
+}
+
+bool
+XsheetModel::clear_and_pull(const XsheetBlock& block)
+{
+	return edit_block(block, _("Clear Exposure and Pull"), [](XsheetCells& cells, int first, int last, int) {
+		erase_cells(cells, first, last);
+	});
+}
+
+bool
+XsheetModel::clear_exposures(const XsheetBlock& block)
+{
+	return edit_block(block, _("Clear Exposure"), [](XsheetCells& cells, int first, int last, int) {
+		const int end = exposure_end(cells, last);
+		for (int i = exposure_start(cells, first); i <= end; ++i) {
+			cells[i].drawing.clear();
+			cells[i].is_key = i > 0 && !cells[i - 1].drawing.empty();
+		}
+	});
+}
+
+bool
+XsheetModel::change_exposure(const XsheetBlock& block, int delta)
+{
+	return edit_block(block, delta > 0 ? _("Increase Exposure") : _("Decrease Exposure"), [delta](XsheetCells& cells, int first, int last, int) {
+		for (int start : exposures_in(cells, first, last))
+			resize_exposure(cells, start, exposure_end(cells, start) - start + 1 + delta);
+	});
+}
+
+bool
+XsheetModel::set_exposure(const XsheetBlock& block, int length)
+{
+	return length > 0 && edit_block(block, _("Set Exposure"), [length](XsheetCells& cells, int first, int last, int) {
+		for (int start : exposures_in(cells, first, last))
+			resize_exposure(cells, start, length);
+	});
+}
+
+bool
+XsheetModel::extend_exposure(const XsheetBlock& block, int to_frame, bool insert)
+{
+	const int to = to_frame - first_frame_;
+	return edit_block(block, _("Extend Exposure"), [to, insert](XsheetCells& cells, int first, int, int) {
+		XsheetCell hold;
+		hold.drawing = cells[first].drawing;
+		if (insert) {
+			const int end = exposure_end(cells, first);
+			if (to > end && end + 1 < int(cells.size()))
+				insert_cells(cells, end + 1, to - end, hold);
+			return;
+		}
+		for (int i = first + 1; i <= to && i < int(cells.size()); ++i)
+			cells[i] = hold;
+		mark_change(cells, to + 1);
+	});
+}
+
+bool
+XsheetModel::fill_block_with(const XsheetBlock& block, const XsheetFill& options, const Filler& filler, const String& name)
+{
+	return edit_block(block, name, [&](XsheetCells& cells, int first, int last, int column) {
+		if (options.insert)
+			insert_cells(cells, first, last - first + 1, XsheetCell());
+		const int hold = std::max(1, options.hold);
+		XsheetCell cell;
+		int end = last;
+		for (int i = first; i <= last; ++i) {
+			const String before = cell.drawing;
+			if ((i - first)%hold == 0 && !filler(column, (i - first)/hold, cell.drawing)) {
+				end = i - 1;
+				break;
+			}
+			cell.is_key = i == first || cell.drawing != before;
+			cells[i] = cell;
+		}
+		if (end < first)
+			return;
+		mark_change(cells, end + 1);
+		if (options.key_after && end + 1 < int(cells.size()))
+			cells[end + 1].is_key = true;
+	});
+}
+
+bool
+XsheetModel::fill(const XsheetBlock& block, const String& raw_drawing, const XsheetFill& options)
+{
+	return fill_block_with(block, options, [&](int column, int, String& drawing) {
+		drawing = normalize_drawing_input(column, raw_drawing);
+		return true;
+	}, _("Fill Selection"));
+}
+
+bool
+XsheetModel::fill_sequence(const XsheetBlock& block, const XsheetSequence& options)
+{
+	if (!canvas_interface_)
+		return false;
+	auto get_name = [&](int column, int step, String& drawing) {
+		if (options.cycle > 0)
+			step %= options.cycle;
+		const int start = number_of(options.start);
+		if (start >= 0) {
+			const int number = start + step*options.increment;
+			if (number < 0)
+				return false;
+			drawing = std::to_string(number);
+			if (int(drawing.size()) < options.padding)
+				drawing.insert(0, options.padding - drawing.size(), '0');
+			return true;
+		}
+		const std::vector<String> names = sorted_drawings(column);
+		const std::vector<String>::const_iterator it = std::find(names.begin(), names.end(), options.start);
+		const int index = int(it - names.begin()) + step*options.increment;
+		if (it == names.end() || index < 0 || index >= int(names.size()))
+			return false;
+		drawing = names[index];
+		return true;
+	};
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Sequence Fill"));
+	if (options.create_missing) {
+		const int steps = (block.frame1 - block.frame0)/std::max(1, options.hold) + 1;
+		for (int column : block.columns) {
+			std::set<String> missing;
+			String drawing;
+			for (int step = 0; step < steps && get_name(column, step, drawing); ++step)
+				missing.insert(drawing);
+			for (const String& name : columns_[column].available_drawings)
+				missing.erase(name);
+			if (columns_[column].is_raster_anim)
+				continue;
+			for (const String& name : missing)
+				if (!create_drawing(column, name)) {
+					group.cancel();
+					return false;
+				}
+		}
+		refresh();
+	}
+	return fill_block_with(block, options, get_name, _("Sequence Fill"));
+}
+
+bool
+XsheetModel::fill_random(const XsheetBlock& block, const String& first, const String& last, const XsheetFill& options)
+{
+	std::mt19937 random((std::random_device())());
+	std::map<int, std::vector<String> > choices;
+	for (int column : block.columns) {
+		const std::vector<String> names = sorted_drawings(column);
+		std::vector<String>::const_iterator a = first.empty() ? names.begin() : std::find(names.begin(), names.end(), first);
+		std::vector<String>::const_iterator b = last.empty() ? names.end() : std::find(names.begin(), names.end(), last);
+		if (!last.empty() && b != names.end())
+			++b;
+		if (a < b)
+			choices[column].assign(a, b);
+	}
+	return fill_block_with(block, options, [&](int column, int, String& drawing) {
+		const std::vector<String>& names = choices[column];
+		if (names.empty())
+			return false;
+		// The same drawing twice would look like a longer hold.
+		const std::vector<String>::const_iterator current = std::find(names.begin(), names.end(), drawing);
+		const bool skip = current != names.end() && names.size() > 1;
+		size_t i = std::uniform_int_distribution<size_t>(0, names.size() - (skip ? 2 : 1))(random);
+		if (skip && i >= size_t(current - names.begin()))
+			++i;
+		drawing = names[i];
+		return true;
+	}, _("Fill Cells Randomly"));
+}
+
+bool
+XsheetModel::fill_empty(const XsheetBlock& block)
+{
+	return edit_block(block, _("Fill Empty Cells"), [](XsheetCells& cells, int first, int last, int) {
+		for (int i = std::max(1, first); i <= last; ++i)
+			if (cells[i].drawing.empty() && !cells[i - 1].drawing.empty()) {
+				cells[i].drawing = cells[i - 1].drawing;
+				cells[i].is_key = false;
+			}
+		mark_change(cells, last + 1);
+	});
+}
+
+bool
+XsheetModel::add_keys(const XsheetBlock& block)
+{
+	return edit_block(block, _("Add Key Exposure"), [](XsheetCells& cells, int first, int last, int) {
+		for (int i = first; i <= last; ++i)
+			cells[i].is_key = true;
+	});
+}
+
+bool
+XsheetModel::remove_keys(const XsheetBlock& block)
+{
+	return edit_block(block, _("Remove Key Exposure"), [](XsheetCells& cells, int first, int last, int) {
+		for (int i = std::max(1, first); i <= last; ++i)
+			cells[i].is_key = cells[i].drawing != cells[i - 1].drawing;
+	});
+}
+
+bool
+XsheetModel::move_cells(const XsheetBlock& block, const std::vector<int>& columns, int to_frame, bool insert, bool copy)
+{
+	const int first = block.frame0 - first_frame_;
+	const int count = block.frame1 - block.frame0 + 1;
+	const int to = std::max(0, to_frame - first_frame_);
+	if (first < 0 || count < 1 || block.frame1 > last_frame_ || (!copy && to == first && columns == block.columns))
+		return false;
+	std::map<int, XsheetCells> edited, taken;
+	for (int column : block.columns) {
+		XsheetCells& cells = edited[column] = read_cells(column);
+		if (cells.empty())
+			return false;
+		taken[column].assign(cells.begin() + first, cells.begin() + first + count);
+		taken[column].front().is_key = true;
+		if (copy)
+			continue;
+		if (insert) {
+			erase_cells(cells, first, first + count - 1);
+		} else {
+			for (int i = first; i < first + count; ++i)
+				cells[i] = XsheetCell();
+			mark_change(cells, first);
+			mark_change(cells, first + count);
+		}
+	}
+	for (size_t c = 0; c < block.columns.size() && c < columns.size(); ++c) {
+		if (columns[c] < 0 || columns[c] >= column_count())
+			continue;
+		if (!edited.count(columns[c]))
+			edited[columns[c]] = read_cells(columns[c]);
+		XsheetCells& cells = edited[columns[c]];
+		const XsheetCells& block_cells = taken[block.columns[c]];
+		const size_t size = std::max(cells.size(), size_t(frame_count()));
+		XsheetCell hold;
+		hold.drawing = cells.back().drawing;
+		if (int(cells.size()) < to + (insert ? 0 : count))
+			cells.resize(to + (insert ? 0 : count), hold);
+		if (insert)
+			cells.insert(cells.begin() + to, block_cells.begin(), block_cells.end());
+		else
+			std::copy(block_cells.begin(), block_cells.end(), cells.begin() + to);
+		mark_change(cells, to + count);
+		while (cells.size() > size && !cells.back().is_key)
+			cells.pop_back();
+	}
+	return write_cells(edited, copy ? _("Copy Cells") : _("Move Cells"));
+}
+
+bool
+XsheetModel::step_block(const XsheetBlock& block, int step)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Swap Drawing"));
+	bool changed = false;
+	for (int column : block.columns) {
+		const std::vector<String> names = sorted_drawings(column);
+		if (names.empty())
+			continue;
+		const int count = int(names.size());
+		const std::vector<String>::const_iterator found = std::find(names.begin(), names.end(), cell_at(column, block.frame0).drawing);
+		const int current = found != names.end() ? int(found - names.begin()) : step > 0 ? -1 : 0;
+		XsheetBlock one(block);
+		one.columns.assign(1, column);
+		if (block.frame0 == block.frame1) {
+			const XsheetCells cells = read_cells(column);
+			one.frame1 = first_frame_ + exposure_end(cells, std::max(0, std::min(int(cells.size()) - 1, block.frame0 - first_frame_)));
+		}
+		changed = fill(one, names[((current + step)%count + count)%count], XsheetFill()) || changed;
+	}
+	return changed;
+}
+
+int
+XsheetModel::find_exposure(int col_index, int frame, int step) const
+{
+	const XsheetCells cells = read_cells(col_index);
+	int i = frame - first_frame_;
+	if (i < 0 || i >= int(cells.size()) || !step)
+		return -1;
+	if (step < 0) {
+		// From the middle of an exposure, go to its start first.
+		i = exposure_start(cells, i);
+		if (i == frame - first_frame_)
+			i = i > 0 ? exposure_start(cells, i - 1) : -1;
+	} else {
+		i = exposure_end(cells, i) + 1;
+		if (i >= int(cells.size()))
+			i = -1;
+	}
+	return i < 0 ? -1 : first_frame_ + i;
+}
+
+bool
+XsheetModel::delete_drawings(const XsheetBlock& block)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Drawings"));
+	bool changed = false;
+	for (int column : block.columns) {
+		if (column < 0 || column >= column_count())
+			continue;
+		etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(columns_[column].layer);
+		if (!layer || !layer->get_sub_canvas())
+			continue;
+		XsheetCells cells = read_cells(column);
+		std::set<String> names;
+		for (int i = std::max(0, block.frame0 - first_frame_); i <= block.frame1 - first_frame_ && i < int(cells.size()); ++i)
+			names.insert(cells[i].drawing);
+		names.erase(String());
+		std::vector<Layer::Handle> drawings;
+		for (Canvas::const_iterator it = layer->get_sub_canvas()->begin(); it != layer->get_sub_canvas()->end(); ++it)
+			if (names.count((*it)->get_description()))
+				drawings.push_back(*it);
+		if (drawings.empty())
+			continue;
+		// First the cells: a Switch that loses its drawing would show another one.
+		for (int i = 0; i < int(cells.size()); ++i)
+			if (names.count(cells[i].drawing)) {
+				cells[i].drawing.clear();
+				cells[i].is_key = i == 0 || !cells[i - 1].drawing.empty();
+			}
+		std::map<int, XsheetCells> edited;
+		edited[column] = cells;
+		write_cells(edited, _("Delete Drawings"));
+		for (const Layer::Handle& drawing : drawings) {
+			Action::Handle action = Action::create("LayerRemove");
+			action->set_param("canvas", drawing->get_canvas());
+			action->set_param("canvas_interface", canvas_interface_);
+			action->set_param("layer", drawing);
+			if (!action->is_ready() || !canvas_interface_->get_instance()->perform_action(action)) {
+				group.cancel();
+				refresh();
+				return false;
+			}
+		}
+		Pivots::Map pivots = Pivots::get_drawing_pivots(Layer::Handle(layer));
+		size_t removed = 0;
+		for (const String& name : names)
+			removed += pivots.erase(name);
+		if (removed)
+			Pivots::set_drawing_pivots(*canvas_interface_, Layer::Handle(layer), pivots, Pivots::get_use(Layer::Handle(layer)));
+		changed = true;
+	}
+	refresh();
+	return changed;
+}
+
+namespace {
+
+//! A waypoint in everything that is animated in a node, with the value it already has.
+void add_waypoints(CanvasInterface& ci, const ValueNode::Handle& node, const Time& time)
+{
+	if (ValueNode_Animated::Handle anim = ValueNode_Animated::Handle::cast_dynamic(node)) {
+		for (const Waypoint& waypoint : anim->waypoint_list())
+			if (waypoint.get_time().is_equal(time))
+				return;
+		Action::Handle action = Action::create("WaypointAdd");
+		action->set_param("canvas", ci.get_canvas());
+		action->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+		action->set_param("value_node", node);
+		action->set_param("waypoint", anim->new_waypoint_at_time(time));
+		if (action->is_ready())
+			ci.get_instance()->perform_action(action);
+	} else if (LinkableValueNode::Handle linkable = LinkableValueNode::Handle::cast_dynamic(node)) {
+		for (int i = 0; i < linkable->link_count(); ++i)
+			if (linkable->get_link(i)->get_type() != type_string)
+				add_waypoints(ci, linkable->get_link(i), time);
+	}
+}
+
+void add_pose_key(CanvasInterface& ci, const Layer::Handle& layer, const Time& time)
+{
+	if (!layer || layer->get_param("transformation").get_type() != type_transformation)
+		return;
+	const Layer::DynamicParamList::const_iterator it = layer->dynamic_param_list().find("transformation");
+	if (it != layer->dynamic_param_list().end()) {
+		add_waypoints(ci, it->second, time);
+		return;
+	}
+	ValueNode_Composite::Handle composite = ValueNode_Composite::create(layer->get_param("transformation"));
+	for (int i = 0; i < composite->link_count(); ++i) {
+		const ValueBase value = (*composite->get_link(i))(time);
+		ValueNode_Animated::Handle anim = ValueNode_Animated::create(value.get_type());
+		anim->new_waypoint(time, value);
+		composite->set_link(i, anim);
+	}
+	Action::Handle action = Action::create("LayerParamConnect");
+	action->set_param("canvas", ci.get_canvas());
+	action->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+	action->set_param("layer", layer);
+	action->set_param("param", String("transformation"));
+	action->set_param("value_node", ValueNode::Handle(composite));
+	if (action->is_ready())
+		ci.get_instance()->perform_action(action);
+}
+
+} // anonymous namespace
+
+bool
+XsheetModel::duplicate_drawings(const XsheetBlock& block, bool add_pose_keys)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Duplicate Drawings"));
+	bool changed = false;
+	for (int column : block.columns) {
+		std::map<String, String> copies;
+		for (int frame = block.frame0; frame <= block.frame1; ++frame) {
+			const XsheetCell cell = cell_at(column, frame);
+			if ((frame != block.frame0 && !cell.is_key) || cell.drawing.empty())
+				continue;
+			if (copies.count(cell.drawing)) {
+				set_cell(column, frame, copies[cell.drawing]);
+				continue;
+			}
+			const String copy = duplicate_drawing(column, frame);
+			if (copy.empty())
+				break;
+			copies[cell.drawing] = copy;
+			changed = true;
+		}
+		if (add_pose_keys && !copies.empty()) {
+			add_pose_key(*canvas_interface_, columns_[column].layer, time_of_frame(block.frame0));
+			add_pose_key(*canvas_interface_, Pivots::get_peg(columns_[column].layer), time_of_frame(block.frame0));
+		}
+	}
+	return changed;
+}
+
+bool
+XsheetModel::prefix_drawings(const XsheetBlock& block, const String& prefix)
+{
+	if (!canvas_interface_ || trim_ws(prefix).empty())
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawings"));
+	bool changed = false;
+	for (int column : block.columns) {
+		std::set<String> names;
+		for (int frame = block.frame0; frame <= block.frame1; ++frame)
+			names.insert(cell_at(column, frame).drawing);
+		for (const String& name : names)
+			changed = rename_drawing(column, name, prefix + name) || changed;
+	}
+	return changed;
+}
+
+bool
+XsheetModel::rename_drawings_by_frame(const XsheetBlock& block)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawings"));
+	for (int column : block.columns) {
+		if (column < 0 || column >= column_count())
+			continue;
+		std::map<String, int> frames;
+		for (int frame = block.frame0; frame <= block.frame1; ++frame)
+			frames.insert(std::make_pair(cell_at(column, frame).drawing, frame));
+		frames.erase(String());
+		// A drawing out of the block may already have one of the numbers.
+		for (const String& name : columns_[column].available_drawings)
+			for (const auto& item : frames)
+				if (name == std::to_string(item.second) && !frames.count(name)) {
+					group.cancel();
+					return false;
+				}
+		// In two steps, because the drawings may exchange their names.
+		for (int step = 0; step < 2; ++step)
+			for (const auto& item : frames) {
+				const String number = std::to_string(item.second), temporary = "~" + number;
+				if (item.first != number && !rename_drawing(column, step ? temporary : item.first, step ? number : temporary)) {
+					group.cancel();
+					refresh();
+					return false;
+				}
+			}
+	}
+	return true;
+}
+
+bool
+XsheetModel::create_drawing(int col_index, const String& name)
+{
+	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(columns_[col_index].layer);
+	Canvas::Handle canvas = layer ? layer->get_sub_canvas() : Canvas::Handle();
+	if (!canvas)
+		return false;
+	// The same structure as the drawings already there.
+	bool has_art_layers = canvas->empty();
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer_PasteCanvas::Handle exposure = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+		has_art_layers = has_art_layers || (exposure && ArtLayers::is_exposure(exposure->get_sub_canvas()));
+	}
+	Layer::Handle exposure = canvas_interface_->layer_create("group", canvas);
+	exposure->set_description(name);
+	if (has_art_layers)
+		ArtLayers::fill_exposure(exposure);
+	return canvas_interface_->layer_add_action(exposure);
+}
+
+void
+XsheetModel::fill_gap_before(int col_index, int frame)
+{
+	if (!extend_previous_drawing || !cell_at(col_index, frame).drawing.empty())
+		return;
+	XsheetBlock gap;
+	gap.columns.assign(1, col_index);
+	gap.frame1 = frame - 1;
+	for (gap.frame0 = frame; gap.frame0 > first_frame_ && cell_at(col_index, gap.frame0 - 1).drawing.empty();)
+		--gap.frame0;
+	// After the last drawing only: a blank start of the scene stays blank.
+	if (gap.frame0 > first_frame_ && gap.frame0 < frame)
+		fill_empty(gap);
+}
+
 String
 XsheetModel::add_drawing(int col_index, int frame)
 {
@@ -577,24 +1274,14 @@ XsheetModel::add_drawing(int col_index, int frame)
 	if (!canvas)
 		return String();
 
-	// Next number, and the same structure as the drawings already there.
 	int number = 1;
-	bool has_art_layers = canvas->empty();
-	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
-		const String desc = (*it)->get_description();
-		if (!desc.empty() && desc.size() < 7 && desc.find_first_not_of("0123456789") == String::npos)
-			number = std::max(number, std::stoi(desc) + 1);
-		Layer_PasteCanvas::Handle exposure = Layer_PasteCanvas::Handle::cast_dynamic(*it);
-		has_art_layers = has_art_layers || (exposure && ArtLayers::is_exposure(exposure->get_sub_canvas()));
-	}
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it)
+		number = std::max(number, number_of((*it)->get_description()) + 1);
 	const String name = std::to_string(number);
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("New Drawing"));
-	Layer::Handle exposure = canvas_interface_->layer_create("group", canvas);
-	exposure->set_description(name);
-	if (has_art_layers)
-		ArtLayers::fill_exposure(exposure);
-	if (!canvas_interface_->layer_add_action(exposure)) {
+	fill_gap_before(col_index, frame);
+	if (!create_drawing(col_index, name)) {
 		group.cancel();
 		return String();
 	}
@@ -1168,6 +1855,8 @@ XsheetModel::prepare_raster_frame_for_paint(
 			layer->set_param("drawing", ValueBase(String()));
 			model.set_cell(col_index, model.first_frame(), String());
 		}
+		Action::PassiveGrouper group(canvas_interface->get_instance().get(), _("Set Xsheet Exposure"));
+		model.fill_gap_before(col_index, frame);
 		model.set_cell(col_index, frame, new_cel);
 	}
 

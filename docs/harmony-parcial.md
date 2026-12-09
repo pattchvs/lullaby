@@ -31,43 +31,43 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 ## 4. T8.1 · Xsheet e exposições (56)
 
 - [ ] **Optimize Drawings (Unused Drawings tab):** Plugin Limpar cena (T1.9) remove imagens importadas e valores sem uso, depois de mostrar a lista
-- [ ] **Create Drawing:** Nó Drawing nasce com uma exposição (T5.1); sem criar desenho numa célula da Xsheet
-- [ ] **Create Empty Drawing:** Pintar em quadro vazio da camada raster cria o desenho (T3.1)
-- [ ] **New empty drawing (Alt+Shift+R):** Drawing nasce com uma exposição (T5.1); atalho para novo desenho vazio não confirmado
+- [x] **Create Drawing:** Alt+Shift+R, ou menu Desenhos na Xsheet
+- [x] **Create Empty Drawing:** Alt+Shift+R na célula, vale até a próxima exposição
+- [x] **New empty drawing (Alt+Shift+R):** Alt+Shift+R, na Xsheet ou com a peça selecionada
 - [ ] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
 - [ ] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
 - [ ] **Column Properties dialog:** Renomear nó ou camada vale; não há pastas de elementos
 - [ ] **Select Colour dialog (cor de camada e de coluna):** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
-- [ ] **Sequence Fill dialog:** Xsheet preenche bloco com um desenho e estende hold (T2.3); sem sequência numerada por incremento
+- [x] **Sequence Fill dialog:** Ctrl+M na Xsheet
 - [ ] **Fill Selection dialog:** Xsheet preenche bloco com um desenho (T2.3); sem diálogo nem chave extra depois
 - [ ] **Fill Empty Cells:** Xsheet faz hold e fill de bloco (T2.3); sem comando que preenche só as vazias
 - [ ] **Hold Exposure (3, 4, 5 células):** Xsheet estende hold por arraste ou atalho (T2.3)
-- [ ] **Increase / Decrease Exposure:** Painel Xsheet estende o hold (T2.3), pelo teclado com + ou arrastando
-- [ ] **Clear Exposure / Clear Exposure and Pull:** Xsheet apaga célula com Delete (T2.3); sem a variante que puxa as seguintes
+- [x] **Increase / Decrease Exposure:** + e − na Xsheet; as próximas células andam
+- [x] **Clear Exposure / Clear Exposure and Pull:** menu Exposição; puxar é Ctrl+Delete
 - [ ] **Fill Selection, Sequence Fill, Fill Cells Randomly:** Só preenchimento de bloco com um desenho (T2.3), ver os diálogos
-- [ ] **Cut / Copy cells from Xsheet:** Copiar e colar blocos no painel Xsheet (T2.3)
+- [x] **Cut / Copy cells from Xsheet:** Ctrl+X, Ctrl+C e Ctrl+V
 - [ ] **Change Track Colour / Default Track Colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
 - [ ] **Collapse / Expand / Collapse All / Expand All:** Árvore de camadas e grupos do Synfig expande e recolhe; sem comandos em massa
-- [ ] **Gestural Drag Mode:** Painel Xsheet arrasta para estender hold (T2.3); sem mover célula entre colunas
+- [x] **Gestural Drag Mode:** arraste pela faixa à esquerda da seleção; liga e desliga em Opções
 - [ ] **Delete Columns:** Apagar o Switch Group; sem apagar pastas de elementos
 - [ ] **Fill range with same drawing, sequence, cycle or random:** Estender hold e colar blocos na Xsheet; sem sequência nem aleatório
-- [ ] **Increase and Decrease Exposure:** Estender hold na Xsheet preservando o que vem depois; sem puxar ao diminuir
-- [ ] **Delete Selected Drawings:** Apagar a camada filha da Switch Group; desfaz com Ctrl+Z
-- [ ] **Move cells by dragging (copy, insert):** Copiar e colar blocos na Xsheet; sem arrastar para mover nem inserir
+- [x] **Increase and Decrease Exposure:** + e −, empurrando e puxando
+- [x] **Delete Selected Drawings:** menu Desenhos na Xsheet, com Ctrl+Z
+- [x] **Move cells by dragging (copy, insert):** arraste; Ctrl copia e Shift insere
 - [ ] **Rippling and overwriting exposure in Timeline:** Hold arrastável preserva o que vem depois; sem escolher sobrescrever
 - [ ] **Clone layers and columns (drawings only):** Duplicar camada; desenhos ligados entre cópias não confirmado
-- [ ] **Duplicate Drawings:** Duplicar a camada filha da Switch Group; sem keyframe junto
+- [x] **Duplicate Drawings:** Alt+Shift+D
 - [ ] **Extend Exposure of Previous Drawing preference:** Na camada raster o quadro anterior fica em hold (T3.1); sem opção geral
-- [ ] **Insert Blank Cell:** Exposição em branco na Xsheet; sem inserir empurrando as seguintes
+- [x] **Insert Blank Cell:** Shift+J
 - [ ] **Print Xsheet:** Exportar CSV da Xsheet (T1.4) e imprimir em outro programa
 - [ ] **Show/Hide Thumbnails (e opacidade da camada na Timeline):** Miniaturas no painel Camadas e parâmetro de opacidade; sem miniaturas por exposição na timeline
 - [ ] **Drawing Exposure (blocos de exposição por desenho):** Painel Xsheet mostra exposições em células (T2.3); sem blocos na timeline gráfica
 - [ ] **Column Header (menu de botão direito, caminho da pasta de desenhos):** Cabeçalho com nome do Switch Group; sem menu de coluna completo
-- [ ] **Increase/Decrease Exposure e Overwrite/Insert Modes:** Estender hold por teclado (T2.3); sem modo Insert
+- [x] **Increase/Decrease Exposure e Overwrite/Insert Modes:** botão Inserir ou tecla Insert
 - [ ] **Key Exposures: Add Key Exposure:** Cada waypoint constante do Switch já delimita a troca; sem comando para marcar o mesmo desenho (não confirmado)
 - [ ] **Remove Key Exposure:** Apagar o waypoint do Switch no Xsheet ou na linha do tempo
 - [ ] **Extend Exposure:** Xsheet estende pela alça no canto da célula; sem janela com número de quadros
-- [ ] **Swap multiple drawings at once:** Xsheet edita blocos de células; sem as duas regras de substituição do Harmony
+- [x] **Swap multiple drawings at once:** Ctrl+[ e Ctrl+] na seleção: uma célula troca até o fim da exposição, um bloco troca só o bloco
 - [ ] **Rename Drawing / Rename Drawing with Prefix:** Renomear camadas filhas do Switch; sem prefixo em lote
 - [ ] **Keyframe with drawing duplication:** Duplicar o desenho no Switch e criar waypoint de exposição na Xsheet; sem comando único
 - [ ] **Extend Exposure for Scene Duration:** Drawing nasce com uma exposição; não preenche a duração toda automaticamente
@@ -85,7 +85,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado
 - [ ] **Extend Exposure of Previous Drawing:** Camada raster (T3.1) mantém o quadro anterior em hold até o próximo
 - [ ] **Xsheet zoom levels:** Painel Xsheet (T2.3); não confirmado
-- [ ] **Gestural Drag default:** Xsheet arrasta para estender o hold (T2.3)
+- [x] **Gestural Drag default:** a opção fica salva entre sessões
 
 ## 5. T8.2 · Timeline, keyframes e curvas (62)
 

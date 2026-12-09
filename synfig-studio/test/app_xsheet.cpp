@@ -266,6 +266,148 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(eval_switch_drawing_at(canvas, sw_villain_eyes, model, 0) == "10");
 	CHECK((model.sorted_drawings(2) == std::vector<String>{ "9", "10" }));
 
+	// 7. Cell commands. A column is written as a row of one-letter drawings, with a capital letter at each key.
+	{
+		Canvas::Handle cells = Canvas::create();
+		cells->rend_desc().set_frame_rate(24.0f);
+		cells->rend_desc().set_time_start(Time(0.0));
+		cells->rend_desc().set_time_end(Time(11.0/24.0)); // frames 0..11
+		const std::vector<String> names = { "A", "B", "C", "1", "2", "10" };
+		etl::handle<Layer_Switch> one = make_switch(cells, "One", names, "A"), two = make_switch(cells, "Two", names, "A");
+		cells->push_back(wrap_in_group(cells, "One-P", one));
+		cells->push_back(two);
+		auto cells_instance = Instance::create(cells, nullptr);
+		XsheetModel m(cells_instance->find_canvas_interface(cells));
+		CHECK(m.column_count() == 2);
+
+		auto text = [&](int column) {
+			String row;
+			for (const XsheetCell& cell : m.read_cells(column)) {
+				const char c = cell.drawing.empty() ? '_' : cell.drawing[0];
+				row += cell.is_key ? (c == '_' ? '-' : c) : char(std::tolower(c));
+			}
+			return row;
+		};
+		auto block = [](int first, int last, std::vector<int> columns = { 0 }) {
+			XsheetBlock b;
+			b.columns = columns;
+			b.frame0 = first;
+			b.frame1 = last;
+			return b;
+		};
+		// Each command starts from AaBbbCcccccc, changes it in one undo step and gives `expected`.
+		CHECK(m.set_cell(0, 2, "B") && m.set_cell(0, 5, "C"));
+		const String start = "AaBbbCcccccc";
+		CHECK(text(0) == start);
+		auto check = [&](bool result, const String& expected) {
+			const String got = text(0);
+			const bool undone = !result || cells_instance->undo();
+			m.refresh();
+			if (!result || got != expected || !undone || text(0) != start) {
+				std::cerr << "expected " << expected << ", got " << got << ", after undo " << text(0) << std::endl;
+				return false;
+			}
+			return true;
+		};
+		CHECK(check(m.insert_blank(block(3, 4)), "AaB-_BbCcccc"));
+		CHECK(check(m.clear_and_pull(block(1, 3)), "ABCccccccccc"));
+		CHECK(check(m.clear_exposures(block(3, 3)), "Aa-__Ccccccc"));
+		CHECK(check(m.change_exposure(block(0, 2), 1), "AaaBbbbCcccc"));
+		CHECK(check(m.change_exposure(block(3, 3), -1), "AaBbCccccccc"));
+		CHECK(check(m.set_exposure(block(0, 4), 1), "ABCccccccccc"));
+		CHECK(check(m.extend_exposure(block(0, 0), 3, false), "AaaaBCcccccc"));
+		CHECK(check(m.extend_exposure(block(0, 0), 3, true), "AaaaBbbCcccc"));
+		CHECK(check(m.add_keys(block(8, 8)), "AaBbbCccCccc"));
+		CHECK(!m.remove_keys(block(0, 11)));
+		CHECK(check(m.step_block(block(3, 3), 1), "AaBCcCcccccc"));
+		CHECK(check(m.step_block(block(2, 3), 1), "AaCcBCcccccc"));
+
+		XsheetFill options;
+		options.key_after = true;
+		CHECK(check(m.fill(block(6, 7), "C", options), "AaBbbCCcCccc"));
+		options.insert = true;
+		CHECK(check(m.fill(block(1, 2), "B", options), "ABbABbbCcccc"));
+
+		XsheetSequence sequence;
+		sequence.hold = 2;
+		CHECK(check(m.fill_sequence(block(0, 3), sequence), "1122BCcccccc"));
+		sequence.start = "A";
+		sequence.hold = 1;
+		sequence.cycle = 2;
+		CHECK(check(m.fill_sequence(block(0, 4), sequence), "ABABACcccccc"));
+		sequence.start = "C";
+		sequence.cycle = 0;
+		sequence.increment = -1;
+		CHECK(check(m.fill_sequence(block(0, 2), sequence), "CBABbCcccccc"));
+		sequence.start = "7";
+		sequence.increment = 1;
+		sequence.padding = 2;
+		sequence.create_missing = true;
+		CHECK(m.fill_sequence(block(0, 1), sequence));
+		CHECK(m.cell_at(0, 1).drawing == "08" && m.columns()[0].available_drawings.size() == 8);
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(text(0) == start && m.columns()[0].available_drawings.size() == 6);
+
+		CHECK(m.fill_random(block(0, 11), "A", "C", XsheetFill()));
+		for (int frame = 1; frame < 12; ++frame) {
+			const String drawing = m.cell_at(0, frame).drawing;
+			CHECK((drawing == "A" || drawing == "B" || drawing == "C") && drawing != m.cell_at(0, frame - 1).drawing);
+		}
+		CHECK(cells_instance->undo());
+		m.refresh();
+
+		// Drag cells
+		CHECK(check(m.move_cells(block(2, 3), { 0 }, 7, false, false), "Aa-_BCcBbCcc"));
+		CHECK(check(m.move_cells(block(2, 3), { 0 }, 7, false, true), "AaBbbCcBbCcc"));
+		CHECK(check(m.move_cells(block(2, 4), { 0 }, 0, true, false), "BbbAaCcccccc"));
+		CHECK(check(m.move_cells(block(2, 4), { 1 }, 4, true, false), "AaCccccccccc"));
+		CHECK(m.move_cells(block(2, 4), { 1 }, 4, true, true) && text(1) == "AaaaBbbAaaaa");
+		CHECK(cells_instance->undo());
+		m.refresh();
+
+		// Cells pushed after the end of the scene are kept.
+		CHECK(m.insert_blank(block(0, 9)) && m.last_frame() == 15 && m.cell_at(0, 15).drawing == "C");
+		CHECK(m.clear_and_pull(block(0, 9)) && m.last_frame() == 11 && text(0) == start);
+		CHECK(cells_instance->undo() && cells_instance->undo());
+		m.refresh();
+
+		CHECK(m.find_exposure(0, 3, 1) == 5 && m.find_exposure(0, 3, -1) == 2 && m.find_exposure(0, 2, -1) == 0);
+		CHECK(m.find_exposure(0, 6, 1) == -1 && m.find_exposure(0, 0, -1) == -1);
+
+		// Blank cells, and a drawing created after them
+		CHECK(m.set_cell(0, 3, "-") && text(0) == "AaB-_Ccccccc");
+		CHECK(m.fill_empty(block(0, 11)) && text(0) == start && cells_instance->undo());
+		m.refresh();
+		XsheetModel::extend_previous_drawing = true;
+		CHECK(!m.add_drawing(0, 4).empty() && text(0) == "AaBb1Ccccccc" && cells_instance->undo());
+		XsheetModel::extend_previous_drawing = false;
+		m.refresh();
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(text(0) == start);
+
+		// Drawings
+		CHECK(m.delete_drawings(block(2, 2)) && text(0) == "Aa-__Ccccccc" && m.columns()[0].available_drawings.size() == 5);
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(text(0) == start && m.columns()[0].available_drawings.size() == 6);
+		CHECK(m.prefix_drawings(block(0, 3), "x_") && m.cell_at(0, 0).drawing == "x_A" && m.cell_at(0, 2).drawing == "x_B" && m.cell_at(0, 5).drawing == "C");
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(!m.rename_drawings_by_frame(block(2, 10)) || m.cell_at(0, 2).drawing == "2");
+		m.refresh();
+		CHECK(text(0) == start); // there is another drawing 2
+		CHECK(m.rename_drawings_by_frame(block(3, 11)) && m.cell_at(0, 2).drawing == "3" && m.cell_at(0, 5).drawing == "5");
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(m.duplicate_drawings(block(2, 5), true) && m.cell_at(0, 2).drawing == "B_1" && m.cell_at(0, 5).drawing == "C_1");
+		CHECK(one->dynamic_param_list().count("transformation") && Layer::Handle(one->get_parent_paste_canvas_layer())->dynamic_param_list().count("transformation"));
+		CHECK(cells_instance->undo());
+		m.refresh();
+		CHECK(text(0) == start && !one->dynamic_param_list().count("transformation"));
+	}
+
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;
 	return 0;
 }

@@ -29,6 +29,10 @@ public:
 	static bool get_create_key();
 	//! Show the next (1) or previous (-1) drawing of the selected pieces at the current frame.
 	static void step_selected(CanvasView& canvas_view, int step);
+	//! New or duplicated drawing at the current frame of the selected pieces.
+	static void new_drawing_selected(CanvasView& canvas_view, bool duplicate);
+	//! Go to the previous or next exposure of the selected pieces.
+	static void seek_exposure(CanvasView& canvas_view, int step);
 };
 
 } // namespace studio
