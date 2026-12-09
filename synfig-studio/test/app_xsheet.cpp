@@ -673,6 +673,41 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(undo() && Layer_PasteCanvas::Handle::cast_dynamic(clone)->get_sub_canvas() == shared);
 	}
 
+	// 11. Timeline: ends of exposures, and drawings that are not used
+	{
+		Canvas::Handle scene = Canvas::create();
+		scene->set_id("XsheetTimeline");
+		scene->rend_desc().set_frame_rate(24.0f);
+		scene->rend_desc().set_time_start(Time(0));
+		scene->rend_desc().set_time_end(Time(11.0/24.0));
+		scene->push_back(make_switch(scene, "Face", { "1", "2", "3", "4", "5" }, "1"));
+		auto timeline_instance = Instance::create(scene, FileSystemNative::instance());
+		XsheetModel m(timeline_instance->find_canvas_interface(scene));
+		auto undo = [&]() { const bool ok = timeline_instance->undo(); m.refresh(); return ok; };
+		auto text = [&]() {
+			String all;
+			for (const XsheetCell& cell : m.read_cells(0))
+				all += cell.drawing;
+			return all;
+		};
+		CHECK(m.set_cell(0, 3, "2") && m.set_cell(0, 6, "3") && text() == "111222333333");
+		// The same drawing again is not an undo step.
+		CHECK(m.set_cell(0, 6, "3") && undo() && text() == "111222222222" && m.set_cell(0, 6, "3"));
+		CHECK(m.move_exposure_end(0, 1, 4, true) && text() == "111112223333" && undo());
+		CHECK(m.move_exposure_end(0, 1, 0, true) && text() == "122233333333" && undo());
+		CHECK(m.move_exposure_end(0, 1, 4, false) && text() == "111112333333" && undo());
+		CHECK(m.move_exposure_end(0, 1, 7, false) && text() == "111111113333" && undo());
+		CHECK(m.move_exposure_end(0, 1, 0, false) && text() == "122222333333" && undo());
+		CHECK(m.move_exposure_end(0, 4, 11, false) && text() == "111222222222" && undo() && text() == "111222333333");
+		CHECK(!m.move_exposure_end(0, 8, 9, true) && !m.move_exposure_end(0, 1, 2, false));
+
+		CHECK(m.find_unused_drawings().size() == 2);
+		CHECK(m.clone_column(0, "Copy", false) && m.set_cell(0, 2, "5") && m.find_unused_drawings().size() == 1 && m.find_unused_drawings()[0].second == "4");
+		CHECK(m.delete_unused_drawings(m.find_unused_drawings()) && m.columns()[1].available_drawings.size() == 4 && m.find_unused_drawings().empty());
+		CHECK(undo() && m.columns()[1].available_drawings.size() == 5);
+		CHECK(!m.delete_unused_drawings({ XsheetModel::Drawing(m.columns()[0].layer, "1") }));
+	}
+
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;
 	return 0;
 }

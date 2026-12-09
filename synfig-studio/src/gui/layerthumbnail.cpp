@@ -22,7 +22,9 @@
 #include <cstdint>
 
 #include <synfig/canvasbase.h>
+#include <synfig/canvas.h>
 #include <synfig/context.h>
+#include <synfig/layers/layer_switch.h>
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/software/surfacesw.h>
 #include <synfig/surface.h>
@@ -73,4 +75,32 @@ studio::render_layer_thumbnail(const Layer::Handle& layer, int w, int h)
 	}
 	image->mark_dirty();
 	return image;
+}
+
+Cairo::RefPtr<Cairo::ImageSurface>
+studio::render_drawing_thumbnail(const Layer::Handle& column_layer, const String& name, const Time& time, int w, int h)
+{
+	Layer::Handle drawing;
+	if (etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(column_layer)) {
+		const Canvas::Handle canvas = layer->get_sub_canvas();
+		if (canvas)
+			for (Canvas::const_iterator it = canvas->begin(); it != canvas->end() && !drawing; ++it)
+				if ((*it)->get_description() == name)
+					drawing = *it;
+	} else if (column_layer) {
+		// The same layer with another cel.
+		drawing = column_layer->clone(column_layer->get_canvas(), GUID());
+		drawing->disconnect_dynamic_param("drawing");
+		drawing->set_param("drawing", ValueBase(name));
+	}
+	if (!drawing)
+		return Cairo::RefPtr<Cairo::ImageSurface>();
+	// A drawing that is not exposed has not been told the time, so its values may be old.
+	CanvasBase queue;
+	queue.push_back(drawing);
+	queue.push_back(Layer::Handle());
+	IndependentContext context(queue.begin());
+	context.set_time(time);
+	context.load_resources(time);
+	return render_layer_thumbnail(drawing, w, h);
 }

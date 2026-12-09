@@ -207,31 +207,9 @@ class SubstitutionsPanel : public Gtk::Box
 		queue_refresh(false);
 	}
 
-	//! A drawing that is not exposed has not been told the time, so its values may be old.
 	Cairo::RefPtr<Cairo::ImageSurface> render(const String& name)
 	{
-		Layer::Handle drawing;
-		if (etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(piece_)) {
-			Canvas::Handle canvas = layer->get_sub_canvas();
-			for (Canvas::const_iterator it = canvas->begin(); canvas && it != canvas->end() && !drawing; ++it)
-				if ((*it)->get_description() == name)
-					drawing = *it;
-		} else if (piece_) {
-			// The same layer with another cel.
-			drawing = piece_->clone(piece_->get_canvas(), GUID());
-			drawing->disconnect_dynamic_param("drawing");
-			drawing->set_param("drawing", ValueBase(name));
-		}
-		if (!drawing)
-			return Cairo::RefPtr<Cairo::ImageSurface>();
-		CanvasBase queue;
-		queue.push_back(drawing);
-		queue.push_back(Layer::Handle());
-		const Time time = canvas_view_->canvas_interface()->get_time();
-		IndependentContext context(queue.begin());
-		context.set_time(time);
-		context.load_resources(time);
-		return render_layer_thumbnail(drawing, kThumbW, kThumbH);
+		return render_drawing_thumbnail(piece_, name, canvas_view_->canvas_interface()->get_time(), kThumbW, kThumbH);
 	}
 
 	void queue_thumbs()

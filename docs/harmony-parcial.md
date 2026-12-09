@@ -30,14 +30,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 4. T8.1 · Xsheet e exposições (56)
 
-- [ ] **Optimize Drawings (Unused Drawings tab):** Plugin Limpar cena (T1.9) remove imagens importadas e valores sem uso, depois de mostrar a lista
+- [x] **Optimize Drawings (Unused Drawings tab):** Botão Desenhos sem uso na Linha do tempo: lista, escolha e um só desfazer
 - [x] **Create Drawing:** Alt+Shift+R, ou menu Desenhos na Xsheet
 - [x] **Create Empty Drawing:** Alt+Shift+R na célula, vale até a próxima exposição
 - [x] **New empty drawing (Alt+Shift+R):** Alt+Shift+R, na Xsheet ou com a peça selecionada
 - [x] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
 - [x] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
 - [x] **Column Properties dialog:** duplo clique no nome da coluna
-- [ ] **Select Colour dialog (cor de camada e de coluna):** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
+- [x] **Select Colour dialog (cor de camada e de coluna):** Cor da camada no nó, na Xsheet e na Linha do tempo
 - [x] **Sequence Fill dialog:** Ctrl+M na Xsheet
 - [x] **Fill Selection dialog:** Ctrl+T
 - [x] **Fill Empty Cells:** menu Preencher
@@ -46,22 +46,22 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Clear Exposure / Clear Exposure and Pull:** menu Exposição; puxar é Ctrl+Delete
 - [x] **Fill Selection, Sequence Fill, Fill Cells Randomly:** menu Preencher, Ctrl+T e Ctrl+M
 - [x] **Cut / Copy cells from Xsheet:** Ctrl+X, Ctrl+C e Ctrl+V
-- [ ] **Change Track Colour / Default Track Colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
-- [ ] **Collapse / Expand / Collapse All / Expand All:** Árvore de camadas e grupos do Synfig expande e recolhe; sem comandos em massa
+- [x] **Change Track Colour / Default Track Colour:** Menu da camada na Linha do tempo
+- [x] **Collapse / Expand / Collapse All / Expand All:** Menu e botões da Linha do tempo
 - [x] **Gestural Drag Mode:** arraste pela faixa à esquerda da seleção; liga e desliga em Opções
 - [x] **Delete Columns:** botão direito no nome da coluna, com Ctrl+Z
 - [x] **Fill range with same drawing, sequence, cycle or random:** menu Preencher
 - [x] **Increase and Decrease Exposure:** + e −, empurrando e puxando
 - [x] **Delete Selected Drawings:** menu Desenhos na Xsheet, com Ctrl+Z
 - [x] **Move cells by dragging (copy, insert):** arraste; Ctrl copia e Shift insere
-- [ ] **Rippling and overwriting exposure in Timeline:** Hold arrastável preserva o que vem depois; sem escolher sobrescrever
+- [x] **Rippling and overwriting exposure in Timeline:** Arrastar o fim do desenho: lado esquerdo (amarelo) empurra, lado direito (azul) sobrescreve
 - [x] **Clone layers and columns (drawings only):** Duplicar camada; desenhos ligados entre cópias não confirmado
 - [x] **Duplicate Drawings:** Alt+Shift+D
 - [x] **Extend Exposure of Previous Drawing preference:** menu Opções da célula
 - [x] **Insert Blank Cell:** Shift+J
 - [x] **Print Xsheet:** imprime ou salva em PDF as colunas visíveis
-- [ ] **Show/Hide Thumbnails (e opacidade da camada na Timeline):** Miniaturas no painel Camadas e parâmetro de opacidade; sem miniaturas por exposição na timeline
-- [ ] **Drawing Exposure (blocos de exposição por desenho):** Painel Xsheet mostra exposições em células (T2.3); sem blocos na timeline gráfica
+- [x] **Show/Hide Thumbnails (e opacidade da camada na Timeline):** Miniaturas por camada ou em todas, e opacidade editável na Linha do tempo
+- [x] **Drawing Exposure (blocos de exposição por desenho):** Blocos com o nome do desenho na Linha do tempo
 - [x] **Column Header (menu de botão direito, caminho da pasta de desenhos):** menu no nome da coluna; o caminho fica em Propriedades
 - [x] **Increase/Decrease Exposure e Overwrite/Insert Modes:** botão Inserir ou tecla Insert
 - [x] **Key Exposures: Add Key Exposure:** menu Exposição
@@ -76,10 +76,10 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Sync layers (Add Synced Drawing Layer):** menu da coluna, com ícone de corrente nas ligadas
 - [x] **Sync two or multiple layers:** selecione as colunas e use Sincronizar camadas com
 - [x] **Unsync layer:** menu da coluna
-- [ ] **Navigate drawings, layers and frames (F, G, H, J, comma, period):** Quadro anterior e próximo funcionam, e setas navegam na Xsheet; falta desenho anterior e próximo
+- [x] **Navigate drawings, layers and frames (F, G, H, J, comma, period):** Alt+vírgula e Alt+ponto (desenho), vírgula e ponto (quadro), Alt+setas (nó), setas na Linha do tempo (camada e quadro)
 - [x] **Advanced column types (Timing, 3D Path, 3D Rotation, Bezier, Ease, Expression, Annotation):** Valores exportados e conversores do Synfig fazem papel parecido; sem colunas na Xsheet
 - [x] **Xsheet column display options (empty cells, row units, held exposure style):** menu Colunas, Exibir
-- [ ] **Column Editor (Advanced Element Mode):** Params mostra os parâmetros do Switch Group; sem editor de coluna
+- [x] **Column Editor (Advanced Element Mode):** Duplo clique no nome da coluna: nome, tipo, caminho, desenhos e ativar a camada
 - [x] **Advanced Add Column dialog (Create New / Reuse Existing Folder / Use Existing Element):** Clone do Node View reusa desenhos (T6.1); sem diálogo e sem pastas de elemento
 - [x] **Xsheet column filtering (drawing, sound, annotation, 3D path, function):** Painel Xsheet (T2.3) lista Switch Groups; sem filtros por tipo
 - [x] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado

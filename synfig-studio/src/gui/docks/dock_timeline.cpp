@@ -1,0 +1,1015 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file docks/dock_timeline.cpp
+**	\brief Timeline panel: layers, exposures and keyframes
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifdef USING_PCH
+#	include "pch.h"
+#else
+#ifdef HAVE_CONFIG_H
+#	include <config.h>
+#endif
+
+#include "dock_timeline.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
+#include <vector>
+
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/colorchooserdialog.h>
+#include <gtkmm/dialog.h>
+#include <gtkmm/drawingarea.h>
+#include <gtkmm/grid.h>
+#include <gtkmm/label.h>
+#include <gtkmm/menu.h>
+#include <gtkmm/menuitem.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/scale.h>
+#include <gtkmm/scrollbar.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/separatormenuitem.h>
+#include <gtkmm/spinbutton.h>
+#include <gtkmm/togglebutton.h>
+
+#include <gui/app.h>
+#include <gui/canvasview.h>
+#include <gui/layerthumbnail.h>
+#include <gui/localization.h>
+#include <gui/timemodel.h>
+
+#include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/layers/layer_switch.h>
+
+#include <synfigapp/action.h>
+#include <synfigapp/canvasinterface.h>
+#include <synfigapp/instance.h>
+#include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/selectionmanager.h>
+#include <synfigapp/settings.h>
+#include <synfigapp/xsheetmodel.h>
+
+#endif
+
+using namespace synfig;
+using namespace synfigapp;
+using namespace studio;
+
+namespace {
+
+const int kHeaderH = 22, kIndent = 8;
+const int kRowH = 24, kThumbRowH = 52;
+const int kThumbW = 64, kThumbH = 42;
+const int kEdge = 5;              // pixels at each side of the end of an exposure
+const double kMinEdgeZoom = 8.0;  // pixels of a frame; under it the ends are too close to grab
+const size_t kMaxThumbs = 300;    // 4 bytes a pixel, so about 3 MB
+const char* const kDefaultColor = "#73A7B3";
+
+class TimelinePanel : public Gtk::Box
+{
+	struct Row {
+		Layer::Handle layer;
+		int depth;
+		bool is_group;
+		bool is_open;
+		int column; //!< in the model, or -1
+	};
+
+	struct Thumb {
+		Cairo::RefPtr<Cairo::ImageSurface> image;
+		bool dirty;
+	};
+
+	struct Edge {
+		int row = -1;
+		int start = 0;
+		int end = 0;
+		bool ripple = false;
+	};
+
+	etl::loose_handle<CanvasView> canvas_view_;
+	XsheetModel model_;
+	std::vector<Row> rows_;
+	std::map<GUID, bool> open_;      //!< groups that were opened or closed here
+	std::set<GUID> with_thumbs_;
+	std::map<Layer::Handle, String> colors_;
+	std::map<std::pair<GUID, String>, Thumb> thumbs_;
+
+	double zoom_ = synfigapp::Main::settings().get_value("timeline.zoom", 12.0); //!< pixels of a frame
+	int names_w_ = synfigapp::Main::settings().get_value("timeline.names_width", 260);
+	bool resizing_names_ = false, resize_cursor_ = false;
+	Edge edge_;          //!< under the pointer, or being dragged
+	int drag_end_ = -1;  //!< new last frame while an edge is dragged
+	bool scrubbing_ = false;
+	bool rescan_ = true;
+
+	Gtk::Box toolbar_;
+	Gtk::Button open_all_, close_all_, unused_;
+	Gtk::ToggleButton all_thumbs_;
+	Gtk::DrawingArea area_;
+	Gtk::Grid grid_;
+	Glib::RefPtr<Gtk::Adjustment> hadj_, vadj_;
+	Gtk::Scrollbar hscroll_, vscroll_;
+	Gtk::Menu menu_;
+	Gtk::Popover opacity_popover_;
+	Gtk::SpinButton opacity_spin_;
+	Layer::Handle opacity_layer_;
+
+	sigc::connection conn_refresh_, conn_thumbs_;
+	std::vector<sigc::connection> connections_;
+
+	CanvasInterface& ci() const { return *canvas_view_->canvas_interface(); }
+	int frame_now() const { return model_.frame_of_time(ci().get_time()); }
+	bool has_thumbs(const Row& row) const { return row.column >= 0 && with_thumbs_.count(row.layer->get_guid()); }
+	int height_of(const Row& row) const { return has_thumbs(row) ? kThumbRowH : kRowH; }
+	double x_of(int frame) const { return names_w_ + (frame - model_.first_frame())*zoom_ - hadj_->get_value(); }
+	int frame_at(double x) const
+	{
+		const int frame = model_.first_frame() + int(std::floor((x - names_w_ + hadj_->get_value())/zoom_));
+		return std::max(model_.first_frame(), std::min(model_.last_frame(), frame));
+	}
+
+	int row_at(double y, double* top = nullptr) const
+	{
+		double row_y = kHeaderH - vadj_->get_value();
+		for (int i = 0; y >= kHeaderH && i < int(rows_.size()); ++i) {
+			const int h = height_of(rows_[i]);
+			if (y >= row_y && y < row_y + h) {
+				if (top)
+					*top = row_y;
+				return i;
+			}
+			row_y += h;
+		}
+		return -1;
+	}
+
+	void queue_refresh(bool rescan)
+	{
+		rescan_ = rescan_ || rescan;
+		if (!get_mapped() || conn_refresh_.connected())
+			return;
+		conn_refresh_ = Glib::signal_idle().connect([this]() { refresh(); return false; });
+	}
+
+	void refresh()
+	{
+		if (rescan_) {
+			rescan_ = false;
+			model_.refresh();
+			colors_.clear();
+			NodeViewModel nodes(canvas_view_->canvas_interface());
+			for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
+				nodes.set_active_layer(graph);
+				const std::map<Layer::Handle, String> colors = nodes.get_layer_colors();
+				colors_.insert(colors.begin(), colors.end());
+			}
+			update_rows();
+		}
+		queue_thumbs();
+		area_.queue_draw();
+	}
+
+	void update_rows()
+	{
+		std::map<Layer::Handle, int> columns;
+		std::set<Layer::Handle> around; // groups with drawing layers inside start open
+		for (int i = 0; i < model_.column_count(); ++i) {
+			const Layer::Handle layer = model_.columns()[i].layer;
+			if (!layer)
+				continue; // notes of the Xsheet
+			columns[layer] = i;
+			for (Layer::Handle l(layer->get_parent_paste_canvas_layer()); l && around.insert(l).second;)
+				l = Layer::Handle(l->get_parent_paste_canvas_layer());
+		}
+		rows_.clear();
+		add_rows(ci().get_canvas(), 0, columns, around);
+		if (drag_end_ < 0)
+			edge_ = Edge();
+		update_scroll();
+	}
+
+	void add_rows(const Canvas::Handle& canvas, int depth, const std::map<Layer::Handle, int>& columns, const std::set<Layer::Handle>& around)
+	{
+		for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+			const Layer::Handle layer = *it;
+			const std::map<Layer::Handle, int>::const_iterator column = columns.find(layer);
+			const Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+			Row row;
+			row.layer = layer;
+			row.depth = depth;
+			row.column = column == columns.end() ? -1 : column->second;
+			row.is_group = row.column < 0 && group && group->get_sub_canvas() && group->get_sub_canvas()->is_inline() && !group->get_sub_canvas()->empty();
+			const std::map<GUID, bool>::const_iterator open = open_.find(layer->get_guid());
+			row.is_open = row.is_group && (open == open_.end() ? around.count(layer) > 0 : open->second);
+			rows_.push_back(row);
+			if (row.is_open)
+				add_rows(group->get_sub_canvas(), depth + 1, columns, around);
+		}
+	}
+
+	void update_scroll()
+	{
+		double height = 0.0;
+		for (const Row& row : rows_)
+			height += height_of(row);
+		const double page_w = std::max(1, area_.get_allocated_width() - names_w_), page_h = std::max(1, area_.get_allocated_height() - kHeaderH);
+		const double width = (model_.frame_count() + 1)*zoom_;
+		hadj_->configure(std::min(hadj_->get_value(), std::max(0.0, width - page_w)), 0.0, std::max(width, page_w), zoom_*4, page_w*0.9, page_w);
+		vadj_->configure(std::min(vadj_->get_value(), std::max(0.0, height - page_h)), 0.0, std::max(height, page_h), kRowH, page_h*0.9, page_h);
+		area_.queue_draw();
+	}
+
+	//! Open or close a group. Null for all of them.
+	void set_open(const Layer::Handle& layer, bool open, bool inside)
+	{
+		std::vector<Canvas::Handle> queue;
+		auto add = [&](const Layer::Handle& l) {
+			const Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(l);
+			if (!group || etl::handle<Layer_Switch>::cast_dynamic(l))
+				return;
+			open_[l->get_guid()] = open;
+			if (inside && group->get_sub_canvas() && group->get_sub_canvas()->is_inline())
+				queue.push_back(group->get_sub_canvas());
+		};
+		if (layer)
+			add(layer);
+		else
+			queue.push_back(ci().get_canvas());
+		while (!queue.empty()) {
+			const Canvas::Handle canvas = queue.back();
+			queue.pop_back();
+			for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it)
+				add(*it);
+		}
+		update_rows();
+		queue_thumbs();
+	}
+
+	std::vector<Layer::Handle> selected_layers() const
+	{
+		const SelectionManager::LayerList list = canvas_view_->get_selection_manager()->get_selected_layers();
+		return std::vector<Layer::Handle>(list.begin(), list.end());
+	}
+
+	void set_thumbs(const std::vector<Layer::Handle>& layers, bool show)
+	{
+		for (const Layer::Handle& layer : layers)
+			if (show)
+				with_thumbs_.insert(layer->get_guid());
+			else
+				with_thumbs_.erase(layer->get_guid());
+		update_scroll();
+		queue_thumbs();
+	}
+
+	void set_zoom(double zoom, double x)
+	{
+		zoom = std::max(2.0, std::min(80.0, zoom));
+		const double frame = (x - names_w_ + hadj_->get_value())/zoom_;
+		zoom_ = zoom;
+		synfigapp::Main::settings().set_value("timeline.zoom", zoom_);
+		update_scroll();
+		hadj_->set_value(frame*zoom_ - (x - names_w_));
+		queue_thumbs();
+	}
+
+	// Thumbnails
+
+	//! Clones have the same drawings, so they share the images.
+	std::pair<GUID, String> thumb_key(const Row& row, const String& drawing) const
+	{
+		const etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(row.layer);
+		return std::make_pair(layer && layer->get_sub_canvas() ? layer->get_sub_canvas()->get_guid() : row.layer->get_guid(), drawing);
+	}
+
+	void queue_thumbs()
+	{
+		if (get_mapped() && !with_thumbs_.empty() && !conn_thumbs_.connected())
+			conn_thumbs_ = Glib::signal_timeout().connect([this]() { return draw_next_thumb(); }, 20, Glib::PRIORITY_LOW);
+	}
+
+	//! One at a time, and only those in view.
+	bool draw_next_thumb()
+	{
+		if (!get_mapped() || canvas_view_->is_playing() || drag_end_ >= 0)
+			return false;
+		double y = kHeaderH - vadj_->get_value();
+		for (const Row& row : rows_) {
+			const int h = height_of(row);
+			if (has_thumbs(row) && row.column < model_.column_count() && y + h > kHeaderH && y < area_.get_allocated_height()) {
+				const XsheetCells cells = model_.read_cells(row.column);
+				const int first = frame_at(names_w_) - model_.first_frame(), last = frame_at(area_.get_allocated_width()) - model_.first_frame();
+				std::set<String> names;
+				for (int i = first; i <= last && i < int(cells.size()); ++i)
+					if (!cells[i].drawing.empty())
+						names.insert(cells[i].drawing);
+				for (const String& name : names) {
+					const std::pair<GUID, String> key = thumb_key(row, name);
+					const auto found = thumbs_.find(key);
+					if (found != thumbs_.end() && !found->second.dirty)
+						continue;
+					if (found == thumbs_.end() && thumbs_.size() >= kMaxThumbs)
+						thumbs_.clear();
+					thumbs_[key] = { render_drawing_thumbnail(row.layer, name, ci().get_time(), kThumbW, kThumbH), false };
+					area_.queue_draw();
+					return true;
+				}
+			}
+			y += h;
+		}
+		return false;
+	}
+
+	void on_layer_changed(const Layer::Handle& layer, const String& param)
+	{
+		queue_refresh(param == "graph_xml");
+		if (thumbs_.empty() || param == "layer_name" || param == "drawing")
+			return;
+		for (auto& thumb : thumbs_) {
+			if (thumb.second.dirty)
+				continue;
+			for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+				if (thumb.first.first == l->get_guid()
+				 || (l->get_canvas() && thumb.first.first == l->get_canvas()->get_guid() && thumb.first.second == l->get_description())) {
+					thumb.second.dirty = true;
+					break;
+				}
+		}
+		queue_thumbs();
+	}
+
+	// Drawing
+
+	static void set_color(const Cairo::RefPtr<Cairo::Context>& cr, const Gdk::RGBA& c, double alpha)
+	{
+		cr->set_source_rgba(c.get_red(), c.get_green(), c.get_blue(), alpha);
+	}
+
+	void draw_text(const Cairo::RefPtr<Cairo::Context>& cr, const String& text, double x, double y, double w, double h, bool right = false)
+	{
+		if (w < 6.0 || text.empty())
+			return;
+		Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(text);
+		layout->set_width(int(w*Pango::SCALE));
+		layout->set_ellipsize(Pango::ELLIPSIZE_END);
+		if (right)
+			layout->set_alignment(Pango::ALIGN_RIGHT);
+		int text_w, text_h;
+		layout->get_pixel_size(text_w, text_h);
+		cr->move_to(x, y + (h - text_h)*0.5);
+		layout->show_in_cairo_context(cr);
+	}
+
+	String color_of(const Row& row) const
+	{
+		if (row.column >= 0 && row.column < model_.column_count())
+			return model_.columns()[row.column].color;
+		const std::map<Layer::Handle, String>::const_iterator found = colors_.find(row.layer);
+		return found == colors_.end() ? String() : found->second;
+	}
+
+	void draw_exposures(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, int index, double y, int h, const Gdk::RGBA& color, const Gdk::RGBA& text, double width)
+	{
+		const XsheetCells cells = model_.read_cells(row.column);
+		const int first_frame = model_.first_frame();
+		const int last = frame_at(width) - first_frame;
+		int start = frame_at(names_w_) - first_frame;
+		while (start > 0 && start < int(cells.size()) && !cells[start].is_key)
+			--start;
+		while (start <= last && start < int(cells.size())) {
+			int end = start;
+			while (end + 1 < int(cells.size()) && !cells[end + 1].is_key)
+				++end;
+			const String& drawing = cells[start].drawing;
+			if (!drawing.empty()) {
+				const double x = x_of(first_frame + start), w = (end - start + 1)*zoom_;
+				set_color(cr, color, 0.45);
+				cr->rectangle(x + 0.5, y + 2.0, std::max(1.0, w - 1.0), h - 4.0);
+				cr->fill();
+				set_color(cr, color, 1.0);
+				cr->rectangle(x + 0.5, y + 2.0, 2.0, h - 4.0);
+				cr->fill();
+				double text_x = x + 5.0;
+				if (has_thumbs(row)) {
+					const auto found = thumbs_.find(thumb_key(row, drawing));
+					if (found != thumbs_.end() && found->second.image) {
+						cr->save();
+						cr->rectangle(x + 3.0, y + 2.0, std::max(1.0, w - 4.0), h - 4.0);
+						cr->clip();
+						cr->set_source(found->second.image, x + 3.0, y + (h - kThumbH)*0.5);
+						cr->paint();
+						cr->restore();
+						text_x += kThumbW;
+					}
+				}
+				set_color(cr, text, 1.0);
+				text_x = std::max(text_x, names_w_ + 3.0); // the start may be out of view
+				draw_text(cr, drawing, text_x, y, x + w - text_x - 2.0, h);
+			}
+			if (edge_.row == index && edge_.start == first_frame + start) {
+				// Yellow moves the next drawings, as in Harmony. Blue covers them.
+				const double x = x_of((drag_end_ >= 0 ? drag_end_ : edge_.end) + 1);
+				if (edge_.ripple)
+					cr->set_source_rgb(1.0, 0.85, 0.2);
+				else
+					cr->set_source_rgb(0.3, 0.6, 1.0);
+				cr->rectangle(edge_.ripple ? x - 3.0 : x, y + 1.0, 3.0, h - 2.0);
+				cr->fill();
+			}
+			start = end + 1;
+		}
+	}
+
+	void draw_keys(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& text, double width)
+	{
+		std::set<int> frames;
+		for (const auto& param : row.layer->dynamic_param_list()) {
+			if (param.first == "layer_name" || param.first == "drawing" || param.first == "canvas")
+				continue;
+			for (const TimePoint& point : param.second->get_times())
+				frames.insert(model_.frame_of_time(point.get_time()));
+		}
+		const double size = row.column >= 0 ? 2.5 : 4.0;
+		const double center = row.column >= 0 ? y + h - 5.0 : y + h*0.5;
+		set_color(cr, text, row.column >= 0 ? 0.7 : 0.9);
+		for (int frame : frames) {
+			const double x = x_of(frame) + zoom_*0.5;
+			if (x < names_w_ - size || x > width + size)
+				continue;
+			cr->move_to(x - size, center);
+			cr->line_to(x, center - size);
+			cr->line_to(x + size, center);
+			cr->line_to(x, center + size);
+			cr->close_path();
+		}
+		cr->fill();
+	}
+
+	bool on_area_draw(const Cairo::RefPtr<Cairo::Context>& cr)
+	{
+		const double width = area_.get_allocated_width(), height = area_.get_allocated_height();
+		const Glib::RefPtr<Gtk::StyleContext> style = area_.get_style_context();
+		const Gdk::RGBA text = style->get_color(area_.get_state_flags());
+		style->render_background(cr, 0, 0, width, height);
+		cr->set_line_width(1.0);
+
+		const std::vector<Layer::Handle> selected = selected_layers();
+		const int step = zoom_ >= 24.0 ? 1 : zoom_ >= 6.0 ? 5 : 10;
+
+		cr->save();
+		cr->rectangle(0, kHeaderH, width, height - kHeaderH);
+		cr->clip();
+		double y = kHeaderH - vadj_->get_value();
+		for (int i = 0; i < int(rows_.size()) && y < height; ++i) {
+			const Row& row = rows_[i];
+			const int h = height_of(row);
+			if (y + h > kHeaderH && (row.column < 0 || row.column < model_.column_count())) {
+				const String color_name = color_of(row);
+				const Gdk::RGBA color(color_name.empty() ? kDefaultColor : color_name);
+				if (std::find(selected.begin(), selected.end(), row.layer) != selected.end()) {
+					set_color(cr, Gdk::RGBA(kDefaultColor), 0.25);
+					cr->rectangle(0, y, width, h);
+					cr->fill();
+				}
+				cr->save();
+				cr->rectangle(names_w_, y, width - names_w_, h);
+				cr->clip();
+				if (row.column >= 0)
+					draw_exposures(cr, row, i, y, h, color, text, width);
+				draw_keys(cr, row, y, h, text, width);
+				cr->restore();
+
+				const double x = 4.0 + row.depth*kIndent;
+				const double alpha = row.layer->active() ? 1.0 : 0.4;
+				if (!color_name.empty()) {
+					set_color(cr, color, 0.8);
+					cr->rectangle(0, y + 1.0, 3.0, h - 2.0);
+					cr->fill();
+				}
+				set_color(cr, text, alpha);
+				if (row.is_group) {
+					const double cy = y + h*0.5;
+					if (row.is_open) {
+						cr->move_to(x + 2.0, cy - 2.5);
+						cr->line_to(x + 10.0, cy - 2.5);
+						cr->line_to(x + 6.0, cy + 3.5);
+					} else {
+						cr->move_to(x + 3.5, cy - 4.0);
+						cr->line_to(x + 9.5, cy);
+						cr->line_to(x + 3.5, cy + 4.0);
+					}
+					cr->fill();
+				}
+				// A dot that turns the layer on and off
+				cr->arc(x + 20.0, y + h*0.5, 3.5, 0.0, 2.0*M_PI);
+				if (row.layer->active())
+					cr->fill();
+				else
+					cr->stroke();
+				draw_text(cr, row.layer->get_non_empty_description(), x + 28.0, y, names_w_ - 46.0 - x - 28.0, h);
+				const ValueBase amount = row.layer->get_param("amount");
+				if (amount.get_type() == type_real)
+					draw_text(cr, strprintf("%d%%", int(std::round(amount.get(Real())*100.0))), names_w_ - 44.0, y, 40.0, h, true);
+			}
+			set_color(cr, text, 0.12);
+			cr->move_to(0, y + h - 0.5);
+			cr->line_to(width, y + h - 0.5);
+			cr->stroke();
+			y += h;
+		}
+		cr->restore();
+
+		// Header and current frame
+		cr->save();
+		cr->rectangle(names_w_, 0, width - names_w_, height);
+		cr->clip();
+		const int now = frame_now();
+		cr->set_source_rgba(0xE5/255.0, 0x96/255.0, 0xC4/255.0, 0.25);
+		cr->rectangle(x_of(now), kHeaderH, zoom_, height - kHeaderH);
+		cr->fill();
+		cr->set_source_rgb(0xE5/255.0, 0x96/255.0, 0xC4/255.0);
+		cr->rectangle(x_of(now), 0, std::max(2.0, zoom_), kHeaderH);
+		cr->fill();
+		for (int frame = frame_at(names_w_); frame <= frame_at(width); ++frame) {
+			const double x = std::floor(x_of(frame)) + 0.5;
+			const bool major = frame%step == 0;
+			if (!major && zoom_ < 6.0)
+				continue;
+			set_color(cr, text, major ? 0.5 : 0.2);
+			cr->move_to(x, kHeaderH - (major ? 8.0 : 4.0));
+			cr->line_to(x, kHeaderH);
+			cr->stroke();
+			if (major) {
+				set_color(cr, text, 0.9);
+				draw_text(cr, std::to_string(frame), x + 2.0, 0, 40.0, kHeaderH - 6.0);
+			}
+		}
+		cr->restore();
+		set_color(cr, text, 0.3);
+		cr->move_to(names_w_ - 0.5, 0);
+		cr->line_to(names_w_ - 0.5, height);
+		cr->move_to(0, kHeaderH - 0.5);
+		cr->line_to(width, kHeaderH - 0.5);
+		cr->stroke();
+		return true;
+	}
+
+	// Mouse
+
+	Edge find_edge(double x, double y) const
+	{
+		Edge edge;
+		const int index = x > names_w_ && zoom_ >= kMinEdgeZoom ? row_at(y) : -1;
+		if (index < 0 || rows_[index].column < 0 || rows_[index].column >= model_.column_count())
+			return edge;
+		const XsheetCells cells = model_.read_cells(rows_[index].column);
+		const double place = (x - names_w_ + hadj_->get_value())/zoom_;
+		const int next = int(std::round(place)); // first frame after the end
+		if (std::fabs(place - next)*zoom_ > std::min<double>(kEdge, zoom_*0.35) || next < 1 || next >= int(cells.size()) || !cells[next].is_key)
+			return edge;
+		int start = next - 1;
+		while (start > 0 && !cells[start].is_key)
+			--start;
+		edge.row = index;
+		edge.start = model_.first_frame() + start;
+		edge.end = model_.first_frame() + next - 1;
+		edge.ripple = place < next;
+		return edge;
+	}
+
+	void go_to(double x) { canvas_view_->time_model()->set_time(model_.time_of_frame(frame_at(x))); }
+
+	void select(const Layer::Handle& layer, bool add)
+	{
+		if (!add)
+			canvas_view_->get_selection_manager()->clear_selected_layers();
+		canvas_view_->get_selection_manager()->set_selected_layer(layer);
+	}
+
+	bool on_area_press(GdkEventButton* event)
+	{
+		area_.grab_focus();
+		if (event->type != GDK_BUTTON_PRESS || canvas_view_->is_playing())
+			return true;
+		if (event->button == 1 && std::fabs(event->x - names_w_) < 4.0) {
+			resizing_names_ = true;
+			return true;
+		}
+		if (event->y < kHeaderH) {
+			scrubbing_ = event->button == 1 && event->x > names_w_;
+			if (scrubbing_)
+				go_to(event->x);
+			return true;
+		}
+		double top = 0.0;
+		const int index = row_at(event->y, &top);
+		if (index < 0)
+			return true;
+		const Row row = rows_[index];
+		if (event->button == 3) {
+			const std::vector<Layer::Handle> selected = selected_layers();
+			if (std::find(selected.begin(), selected.end(), row.layer) == selected.end())
+				select(row.layer, false);
+			show_menu(row, event);
+			return true;
+		}
+		if (event->button != 1)
+			return true;
+		if (event->x < names_w_) {
+			const double x = event->x - 4.0 - row.depth*kIndent;
+			if (x < 13.0) {
+				if (row.is_group)
+					set_open(row.layer, !row.is_open, false);
+			} else if (x < 27.0) {
+				Action::Handle action = Action::create("LayerActivate");
+				action->set_param("canvas", Canvas::Handle(row.layer->get_canvas()));
+				action->set_param("canvas_interface", canvas_view_->canvas_interface());
+				action->set_param("layer", row.layer);
+				action->set_param("new_status", !row.layer->active());
+				if (action->is_ready())
+					ci().get_instance()->perform_action(action);
+			} else if (event->x > names_w_ - 44.0 && row.layer->get_param("amount").get_type() == type_real) {
+				opacity_layer_ = row.layer;
+				opacity_spin_.set_value(row.layer->get_param("amount").get(Real())*100.0);
+				opacity_popover_.set_pointing_to(Gdk::Rectangle(names_w_ - 44, int(top), 40, height_of(row)));
+				opacity_popover_.popup();
+				opacity_spin_.grab_focus();
+			} else {
+				select(row.layer, event->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK));
+			}
+			return true;
+		}
+		edge_ = find_edge(event->x, event->y);
+		if (edge_.row >= 0) {
+			drag_end_ = edge_.end;
+		} else {
+			select(row.layer, event->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK));
+			go_to(event->x);
+			scrubbing_ = true;
+		}
+		area_.queue_draw();
+		return true;
+	}
+
+	bool on_area_motion(GdkEventMotion* event)
+	{
+		if (resizing_names_) {
+			names_w_ = std::max(120, std::min(area_.get_allocated_width() - 80, int(event->x)));
+			update_scroll();
+		} else if (drag_end_ >= 0) {
+			const int next = model_.first_frame() + int(std::round((event->x - names_w_ + hadj_->get_value())/zoom_));
+			drag_end_ = std::max(edge_.start, std::min(model_.last_frame(), next - 1));
+			area_.queue_draw();
+		} else if (scrubbing_) {
+			go_to(event->x);
+		} else {
+			const Edge edge = find_edge(event->x, event->y);
+			const bool resize = edge.row >= 0 || std::fabs(event->x - names_w_) < 4.0;
+			if (resize != resize_cursor_) {
+				resize_cursor_ = resize;
+				area_.get_window()->set_cursor(resize ? Gdk::Cursor::create(area_.get_display(), "ew-resize") : Glib::RefPtr<Gdk::Cursor>());
+			}
+			if (edge.row != edge_.row || edge.start != edge_.start || edge.ripple != edge_.ripple) {
+				edge_ = edge;
+				area_.queue_draw();
+			}
+		}
+		return true;
+	}
+
+	bool on_area_release(GdkEventButton* event)
+	{
+		if (event->button != 1)
+			return true;
+		scrubbing_ = false;
+		if (resizing_names_) {
+			resizing_names_ = false;
+			synfigapp::Main::settings().set_value("timeline.names_width", names_w_);
+		}
+		if (drag_end_ >= 0) {
+			const int end = drag_end_;
+			const Edge edge = edge_;
+			drag_end_ = -1;
+			edge_ = Edge();
+			if (end != edge.end && edge.row < int(rows_.size()) && rows_[edge.row].column >= 0)
+				model_.move_exposure_end(rows_[edge.row].column, edge.start, end, edge.ripple);
+			queue_refresh(false);
+			area_.queue_draw();
+		}
+		return true;
+	}
+
+	bool on_area_scroll(GdkEventScroll* event)
+	{
+		double dx = 0.0, dy = 0.0;
+		switch (event->direction) {
+		case GDK_SCROLL_UP: dy = -1.0; break;
+		case GDK_SCROLL_DOWN: dy = 1.0; break;
+		case GDK_SCROLL_LEFT: dx = -1.0; break;
+		case GDK_SCROLL_RIGHT: dx = 1.0; break;
+		default: dx = event->delta_x; dy = event->delta_y; break;
+		}
+		if (event->state & GDK_CONTROL_MASK) {
+			set_zoom(zoom_*std::pow(1.15, -dy), std::max<double>(names_w_, event->x));
+			return true;
+		}
+		if (event->state & GDK_SHIFT_MASK)
+			std::swap(dx, dy);
+		hadj_->set_value(hadj_->get_value() + dx*48.0);
+		vadj_->set_value(vadj_->get_value() + dy*kRowH*2.0);
+		return true;
+	}
+
+	//! Up and Down go to another layer, Left and Right to another frame.
+	bool on_area_key(GdkEventKey* event)
+	{
+		if ((event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SHIFT_MASK)) || canvas_view_->is_playing())
+			return false;
+		const int down = event->keyval == GDK_KEY_Down ? 1 : event->keyval == GDK_KEY_Up ? -1 : 0;
+		const int right = event->keyval == GDK_KEY_Right ? 1 : event->keyval == GDK_KEY_Left ? -1 : 0;
+		if (right) {
+			const int frame = std::max(model_.first_frame(), std::min(model_.last_frame(), frame_now() + right));
+			canvas_view_->time_model()->set_time(model_.time_of_frame(frame));
+			return true;
+		}
+		if (!down || rows_.empty())
+			return false;
+		const std::vector<Layer::Handle> selected = selected_layers();
+		int index = -1;
+		for (int i = 0; i < int(rows_.size()) && index < 0; ++i)
+			if (std::find(selected.begin(), selected.end(), rows_[i].layer) != selected.end())
+				index = i;
+		index = index < 0 ? 0 : std::max(0, std::min(int(rows_.size()) - 1, index + down));
+		double top = 0.0;
+		for (int i = 0; i < index; ++i)
+			top += height_of(rows_[i]);
+		vadj_->clamp_page(top, top + height_of(rows_[index]));
+		select(rows_[index].layer, false);
+		return true;
+	}
+
+	// Commands
+
+	void set_track_color(const String& color)
+	{
+		const std::vector<Layer::Handle> layers = selected_layers();
+		Action::PassiveGrouper group(ci().get_instance().get(), _("Change Track Color"));
+		std::vector<int> columns;
+		std::vector<Layer::Handle> others;
+		for (const Layer::Handle& layer : layers) {
+			int column = -1;
+			for (int i = 0; i < model_.column_count(); ++i)
+				if (model_.columns()[i].layer == layer)
+					column = i;
+			if (column >= 0)
+				columns.push_back(column);
+			else
+				others.push_back(layer);
+		}
+		if (!columns.empty())
+			model_.set_column_color(columns, color);
+		NodeViewModel nodes(canvas_view_->canvas_interface());
+		for (const Layer::Handle& graph : others.empty() ? std::vector<Layer::Handle>() : nodes.find_node_graph_layers()) {
+			nodes.set_active_layer(graph);
+			nodes.set_node_colors(nodes.nodes_using_layers(others), color);
+		}
+		queue_refresh(true);
+	}
+
+	void ask_color(const String& current)
+	{
+		Gtk::ColorChooserDialog dialog(_("Color"), *App::main_window);
+		dialog.set_use_alpha(false);
+		dialog.set_rgba(Gdk::RGBA(current.empty() ? kDefaultColor : current));
+		if (dialog.run() != Gtk::RESPONSE_OK)
+			return;
+		const Gdk::RGBA c = dialog.get_rgba();
+		set_track_color(strprintf("#%02X%02X%02X", int(std::round(c.get_red()*255)), int(std::round(c.get_green()*255)), int(std::round(c.get_blue()*255))));
+	}
+
+	void ask_unused()
+	{
+		model_.refresh();
+		const std::vector<XsheetModel::Drawing> drawings = model_.find_unused_drawings();
+		Gtk::Dialog dialog(_("Unused Drawings"), *App::main_window, true);
+		dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+		Gtk::Button* remove = dialog.add_button(_("Delete Selected"), Gtk::RESPONSE_OK);
+		dialog.set_default_size(360, 420);
+		dialog.get_content_area()->set_border_width(12);
+		dialog.get_content_area()->set_spacing(8);
+		Gtk::Label label(drawings.empty()
+			? _("Every drawing is used in some frame.")
+			: _("No frame shows these drawings. Rigs often keep them to use later, so choose only what can go."));
+		label.set_line_wrap(true);
+		label.set_xalign(0.0);
+		dialog.get_content_area()->pack_start(label, Gtk::PACK_SHRINK);
+		Gtk::CheckButton all(_("Select All"));
+		Gtk::Box list(Gtk::ORIENTATION_VERTICAL, 2);
+		Gtk::ScrolledWindow scroll;
+		std::vector<Gtk::CheckButton*> checks;
+		auto update = [&]() {
+			bool any = false;
+			for (Gtk::CheckButton* check : checks)
+				any = any || check->get_active();
+			remove->set_sensitive(any);
+		};
+		for (const XsheetModel::Drawing& drawing : drawings) {
+			checks.push_back(Gtk::manage(new Gtk::CheckButton(drawing.first->get_non_empty_description() + ": " + drawing.second)));
+			checks.back()->signal_toggled().connect(update);
+			list.pack_start(*checks.back(), Gtk::PACK_SHRINK);
+		}
+		all.signal_toggled().connect([&]() {
+			for (Gtk::CheckButton* check : checks)
+				check->set_active(all.get_active());
+		});
+		if (!drawings.empty()) {
+			dialog.get_content_area()->pack_start(all, Gtk::PACK_SHRINK);
+			scroll.add(list);
+			dialog.get_content_area()->pack_start(scroll, Gtk::PACK_EXPAND_WIDGET);
+		}
+		update();
+		dialog.show_all_children();
+		if (dialog.run() != Gtk::RESPONSE_OK)
+			return;
+		std::vector<XsheetModel::Drawing> chosen;
+		for (size_t i = 0; i < checks.size(); ++i)
+			if (checks[i]->get_active())
+				chosen.push_back(drawings[i]);
+		model_.delete_unused_drawings(chosen);
+		queue_refresh(true);
+	}
+
+	void show_menu(const Row& row, GdkEventButton* event)
+	{
+		for (Gtk::Widget* child : menu_.get_children())
+			menu_.remove(*child);
+		auto add = [this](const char* text, bool sensitive, const std::function<void()>& run) {
+			Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(text));
+			item->set_sensitive(sensitive);
+			item->signal_activate().connect(run);
+			menu_.append(*item);
+		};
+		const Layer::Handle layer = row.layer;
+		const String color = color_of(row);
+		const bool thumbs = has_thumbs(row);
+		const bool colored = row.column >= 0 || colors_.count(layer) || NodeViewModel::find_graph_layer_of(layer);
+		add(_("Change Track Color..."), colored, [this, color]() { ask_color(color); });
+		add(_("Default Track Color"), colored, [this]() { set_track_color(String()); });
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(thumbs ? _("Hide Thumbnails") : _("Show Thumbnails"), row.column >= 0, [this, thumbs]() { set_thumbs(selected_layers(), !thumbs); });
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(_("Expand"), row.is_group, [this, layer]() { set_open(layer, true, true); });
+		add(_("Collapse"), row.is_group, [this, layer]() { set_open(layer, false, true); });
+		add(_("Expand All"), true, [this]() { set_open(Layer::Handle(), true, true); });
+		add(_("Collapse All"), true, [this]() { set_open(Layer::Handle(), false, true); });
+		menu_.show_all();
+		menu_.popup(event->button, event->time);
+	}
+
+public:
+	explicit TimelinePanel(etl::loose_handle<CanvasView> canvas_view):
+		Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2),
+		canvas_view_(canvas_view),
+		model_(etl::loose_handle<CanvasInterface>(canvas_view->canvas_interface())),
+		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 4),
+		hadj_(Gtk::Adjustment::create(0, 0, 1)),
+		vadj_(Gtk::Adjustment::create(0, 0, 1)),
+		hscroll_(hadj_, Gtk::ORIENTATION_HORIZONTAL),
+		vscroll_(vadj_, Gtk::ORIENTATION_VERTICAL),
+		opacity_popover_(area_),
+		opacity_spin_(Gtk::Adjustment::create(100, 0, 100, 1, 10, 0))
+	{
+		open_all_.set_label(_("Expand All"));
+		open_all_.signal_clicked().connect([this]() { set_open(Layer::Handle(), true, true); });
+		close_all_.set_label(_("Collapse All"));
+		close_all_.signal_clicked().connect([this]() { set_open(Layer::Handle(), false, true); });
+		all_thumbs_.set_label(_("Thumbnails"));
+		all_thumbs_.set_tooltip_text(_("Show thumbnails in all drawing layers. For one layer, use its menu."));
+		all_thumbs_.signal_toggled().connect([this]() {
+			std::vector<Layer::Handle> layers;
+			for (const XsheetColumn& column : model_.columns())
+				if (column.layer)
+					layers.push_back(column.layer);
+			set_thumbs(layers, all_thumbs_.get_active());
+		});
+		unused_.set_label(_("Unused Drawings..."));
+		unused_.signal_clicked().connect([this]() { ask_unused(); });
+		toolbar_.set_margin_start(4);
+		toolbar_.set_margin_top(2);
+		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ &open_all_, &close_all_, &all_thumbs_, &unused_ })
+			toolbar_.pack_start(*widget, Gtk::PACK_SHRINK);
+		pack_start(toolbar_, Gtk::PACK_SHRINK);
+
+		area_.set_can_focus();
+		area_.set_hexpand();
+		area_.set_vexpand();
+		area_.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::POINTER_MOTION_MASK | Gdk::KEY_PRESS_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
+		area_.signal_draw().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_draw));
+		area_.signal_button_press_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_press));
+		area_.signal_button_release_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_release));
+		area_.signal_motion_notify_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_motion));
+		area_.signal_key_press_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_key), false);
+		area_.signal_scroll_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_scroll));
+		area_.signal_size_allocate().connect([this](Gtk::Allocation&) { update_scroll(); });
+		auto scrolled = [this]() { area_.queue_draw(); queue_thumbs(); };
+		hadj_->signal_value_changed().connect(scrolled);
+		vadj_->signal_value_changed().connect(scrolled);
+		grid_.attach(area_, 0, 0, 1, 1);
+		grid_.attach(vscroll_, 1, 0, 1, 1);
+		grid_.attach(hscroll_, 0, 1, 1, 1);
+		pack_start(grid_, Gtk::PACK_EXPAND_WIDGET);
+
+		opacity_spin_.show();
+		opacity_spin_.signal_activate().connect([this]() { opacity_popover_.popdown(); });
+		opacity_popover_.add(opacity_spin_);
+		opacity_popover_.signal_closed().connect([this]() {
+			const Layer::Handle layer = opacity_layer_;
+			opacity_layer_.reset();
+			opacity_spin_.update();
+			const Real amount = opacity_spin_.get_value()/100.0;
+			if (layer && std::fabs(layer->get_param("amount").get(Real()) - amount) > 0.004)
+				ci().change_value(ValueDesc(layer, "amount"), ValueBase(amount));
+		});
+
+		signal_map().connect([this]() { queue_refresh(true); });
+		const etl::handle<CanvasInterface> interface = canvas_view_->canvas_interface();
+		auto full = [this]() { queue_refresh(true); };
+		auto redraw = [this]() { queue_refresh(false); };
+		connections_.push_back(canvas_view_->time_model()->signal_time_changed().connect([this]() { area_.queue_draw(); }));
+		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect([this]() { area_.queue_draw(); }));
+		connections_.push_back(interface->signal_layer_inserted().connect(sigc::hide(sigc::hide(full))));
+		connections_.push_back(interface->signal_layer_removed().connect(sigc::hide(full)));
+		connections_.push_back(interface->signal_layer_moved().connect(sigc::hide(sigc::hide(sigc::hide(full)))));
+		connections_.push_back(interface->signal_layer_new_description().connect(sigc::hide(sigc::hide(full))));
+		connections_.push_back(interface->signal_rend_desc_changed().connect(full));
+		connections_.push_back(interface->signal_layer_param_changed().connect(sigc::mem_fun(*this, &TimelinePanel::on_layer_changed)));
+		connections_.push_back(interface->get_canvas()->signal_changed().connect(redraw));
+		connections_.push_back(interface->get_canvas()->signal_meta_data_changed().connect([this](String key) {
+			if (key.compare(0, 14, "lullaby_xsheet") == 0)
+				queue_refresh(true);
+		}));
+		show_all_children();
+	}
+
+	~TimelinePanel() override
+	{
+		conn_refresh_.disconnect();
+		conn_thumbs_.disconnect();
+		for (sigc::connection& connection : connections_)
+			connection.disconnect();
+	}
+};
+
+} // namespace
+
+Dock_Timeline::Dock_Timeline():
+	Dock_CanvasSpecific("timeline", _("Timeline"), "time_track_icon")
+{
+	set_name("timeline_panel");
+	set_use_scrolled(false);
+	get_style_context()->add_class("synfigstudio-efficient-workspace");
+}
+
+Dock_Timeline::~Dock_Timeline() = default;
+
+void
+Dock_Timeline::init_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view)
+{
+	canvas_view->set_ext_widget(get_name(), new TimelinePanel(canvas_view));
+}
+
+void
+Dock_Timeline::changed_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view)
+{
+	if (canvas_view)
+		if (Gtk::Widget* panel = canvas_view->get_ext_widget(get_name())) {
+			panel->show();
+			add(*panel);
+		}
+}
