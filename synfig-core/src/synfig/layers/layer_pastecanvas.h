@@ -142,6 +142,8 @@ public:
 	//! Gets the canvas parameter. It is called sub_canvas to avoid confusion
 	//! with the get_canvas from the Layer class.
 	Canvas::Handle get_sub_canvas()const { return sub_canvas; }
+	//! True if the canvas parameter belongs to another layer. \see Layer_LullabyDrawingClone
+	virtual bool is_sub_canvas_shared()const { return false; }
 	//! Sets the canvas parameter.
 	//! \see get_sub_canvas()
 	void set_sub_canvas(Canvas::Handle x);

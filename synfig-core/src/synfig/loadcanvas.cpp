@@ -67,6 +67,7 @@
 #include "segment.h"
 
 #include "layers/layer_group.h"
+#include "layers/layer_lullaby_drawing_clone.h"
 
 #include "valuenodes/valuenode_add.h"
 #include "valuenodes/valuenode_animated.h"
@@ -3574,6 +3575,7 @@ CanvasParser::parse_from_file_as(const FileSystem::Identifier &identifier,const 
 				Canvas::Handle canvas(parse_canvas(parser.get_document()->get_root_node(),0,false,identifier,as));
 				if (!canvas) return canvas;
 				register_canvas_in_map(canvas, as);
+				Layer_LullabyDrawingClone::update_all();
 
 				return canvas;
 			}

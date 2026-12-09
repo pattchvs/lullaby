@@ -49,6 +49,7 @@
 #include "loadcanvas.h"
 
 #include "layers/layer_pastecanvas.h"
+#include "layers/layer_lullaby_drawing_clone.h"
 #include "rendering/common/task/taskpixelprocessor.h"
 
 #endif
@@ -899,6 +900,8 @@ Canvas::insert(iterator iter,Layer::Handle x)
 		return;
 		//throw runtime_error("Canvas Insertion Failed");
 	}*/
+
+	Layer_LullabyDrawingClone::unlink_cycles(x.get(), this);
 
 	x->set_canvas(this);
 

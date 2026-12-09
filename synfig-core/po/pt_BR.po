@@ -5671,3 +5671,12 @@ msgstr "Nome do desenho exposto"
 
 msgid "X, Y and name of each drawing. Use the Pivot Tool to change them"
 msgstr "X, Y e nome de cada desenho. Use a ferramenta Pivô para mudar"
+
+msgid "Drawing Clone"
+msgstr "Clone de desenho"
+
+msgid "Original Layer"
+msgstr "Camada original"
+
+msgid "Layer with the drawings"
+msgstr "Camada com os desenhos"

@@ -440,7 +440,7 @@ LayerTree::select_layer(synfig::Layer::Handle layer)
 		// do not auto expand when selecting a group layer to avoid "opening" it on selection
 		// but open its parents: a row inside a closed group cannot be selected
 		Gtk::TreePath expand_path(path);
-		if (layer->get_name() != "group" && layer->get_name() != "switch")
+		if (layer->get_name() != "group" && layer->get_name() != "switch" && layer->get_name() != "lullaby_drawing_clone")
 			layer_tree_view().expand_to_path(path);
 		else if (expand_path.size() > 1 && expand_path.up())
 			layer_tree_view().expand_to_path(expand_path);

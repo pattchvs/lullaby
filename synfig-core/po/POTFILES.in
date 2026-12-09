@@ -235,6 +235,8 @@ src/synfig/layers/layer_mime.cpp
 src/synfig/layers/layer_mime.h
 src/synfig/layers/layer_motionblur.cpp
 src/synfig/layers/layer_motionblur.h
+src/synfig/layers/layer_lullaby_drawing_clone.cpp
+src/synfig/layers/layer_lullaby_drawing_clone.h
 src/synfig/layers/layer_pastecanvas.cpp
 src/synfig/layers/layer_pastecanvas.h
 src/synfig/layers/layer_polygon.cpp

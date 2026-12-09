@@ -328,6 +328,11 @@ public:
 	//! Color of nodes and group boxes ("#RRGGBB"). Empty goes back to the color of the type.
 	bool set_color(const std::vector<synfig::String>& item_ids, const synfig::String& color);
 
+	/*!	Add a new layer and its node beside another node, with the same Peg, and in front of it.
+	**	Both get a name that is not used yet. Returns the id of the node.
+	*/
+	synfig::String add_node_like(const synfig::String& node_id, const synfig::Layer::Handle& layer, const synfig::String& name);
+
 	//! Nodes of the whole graph that use one of these layers. Clones share a layer.
 	std::vector<synfig::String> nodes_using_layers(const std::vector<synfig::Layer::Handle>& layers) const;
 	//! Color of the node of each layer that has one.

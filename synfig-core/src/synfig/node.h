@@ -170,7 +170,7 @@ private:
 	bool deleting_;
 
 	//! Mutex for parent_set protection
-	mutable std::mutex parent_set_mutex_;
+	mutable std::recursive_mutex parent_set_mutex_; // recursive: handlers of signal_changed() may look at the parents
 
 	//! A set of pointers to parent nodes
 	std::set<Node*> parent_set;

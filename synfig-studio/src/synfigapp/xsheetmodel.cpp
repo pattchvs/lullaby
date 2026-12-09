@@ -44,6 +44,7 @@
 #include <synfig/distance.h>
 #include <synfig/layers/layer_bitmap.h>
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfig/layers/layer_lullaby_drawing_clone.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/renddesc.h>
 #include <synfig/valuenodes/valuenode_animated.h>
@@ -111,10 +112,17 @@ void collect_columns(
 
 		if (auto pc = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
 			Canvas::ConstHandle sub = pc->get_sub_canvas();
-			if (sub)
+			if (sub && !pc->is_sub_canvas_shared())
 				collect_columns(sub, path, visited, out);
 		}
 	}
+}
+
+//! The canvas with the drawings of a Switch. Null for other layers.
+Canvas::Handle drawings_of(const Layer::Handle& layer)
+{
+	const etl::handle<Layer_Switch> found = etl::handle<Layer_Switch>::cast_dynamic(layer);
+	return found ? found->get_sub_canvas() : Canvas::Handle();
 }
 
 String join_path(const std::vector<String>& parts)
@@ -1446,9 +1454,15 @@ XsheetModel::delete_drawings(const XsheetBlock& block)
 			if (names.count((*it)->get_description()))
 				drawings.push_back(*it);
 		std::vector<Layer::Handle> column_layers(1, columns_[column].layer);
-		for (int other : synced_columns(column)) {
+		std::set<const Canvas*> done;
+		done.insert(layer->get_sub_canvas().get());
+		std::vector<int> timings(1, column);
+		for (int other : related_columns(column)) {
+			timings.push_back(other);
 			column_layers.push_back(columns_[other].layer);
-			const Canvas::Handle canvas = etl::handle<Layer_Switch>::cast_dynamic(columns_[other].layer)->get_sub_canvas();
+			const Canvas::Handle canvas = drawings_of(columns_[other].layer);
+			if (!canvas || !done.insert(canvas.get()).second)
+				continue;
 			for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it)
 				if (names.count((*it)->get_description()))
 					drawings.push_back(*it);
@@ -1456,13 +1470,16 @@ XsheetModel::delete_drawings(const XsheetBlock& block)
 		if (drawings.empty())
 			continue;
 		// First the cells: a Switch that loses its drawing would show another one.
-		for (int i = 0; i < int(cells.size()); ++i)
-			if (names.count(cells[i].drawing)) {
-				cells[i].drawing.clear();
-				cells[i].is_key = i == 0 || !cells[i - 1].drawing.empty();
-			}
 		std::map<int, XsheetCells> edited;
-		edited[column] = cells;
+		for (int timing : skip_synced(timings)) {
+			cells = read_cells(timing);
+			for (int i = 0; i < int(cells.size()); ++i)
+				if (names.count(cells[i].drawing)) {
+					cells[i].drawing.clear();
+					cells[i].is_key = i == 0 || !cells[i - 1].drawing.empty();
+				}
+			edited[timing] = cells;
+		}
 		write_cells(edited, _("Delete Drawings"));
 		for (const Layer::Handle& drawing : drawings) {
 			Action::Handle action = Action::create("LayerRemove");
@@ -1625,9 +1642,12 @@ XsheetModel::rename_drawings_by_frame(const XsheetBlock& block)
 bool
 XsheetModel::create_drawing(int col_index, const String& name)
 {
+	std::set<const Canvas*> done;
+	done.insert(drawings_of(columns_[col_index].layer).get());
 	for (int other : synced_columns(col_index)) {
 		const std::vector<String>& names = columns_[other].available_drawings;
-		if (std::find(names.begin(), names.end(), name) == names.end() && !create_drawing_in(columns_[other].layer, name))
+		if (done.insert(drawings_of(columns_[other].layer).get()).second
+		 && std::find(names.begin(), names.end(), name) == names.end() && !create_drawing_in(columns_[other].layer, name))
 			return false;
 	}
 	return create_drawing_in(columns_[col_index].layer, name);
@@ -1807,9 +1827,18 @@ XsheetModel::duplicate_drawing(int col_index, int frame)
 
 	std::vector<String> names = columns_[col_index].available_drawings;
 	std::vector<Layer::Handle> column_layers(1, column_layer), originals(1, original);
-	for (int other : synced_columns(col_index)) {
+	std::set<const Canvas*> done;
+	done.insert(canvas.get());
+	for (int other : related_columns(col_index)) {
 		names.insert(names.end(), columns_[other].available_drawings.begin(), columns_[other].available_drawings.end());
-		const Canvas::Handle drawings = etl::handle<Layer_Switch>::cast_dynamic(columns_[other].layer)->get_sub_canvas();
+		const Canvas::Handle drawings = drawings_of(columns_[other].layer);
+		if (!drawings)
+			continue;
+		if (!done.insert(drawings.get()).second) {
+			column_layers.push_back(columns_[other].layer); // only for its pivots
+			originals.push_back(Layer::Handle());
+			continue;
+		}
 		for (Canvas::const_iterator it = drawings->begin(); it != drawings->end(); ++it)
 			if ((*it)->get_description() == source) {
 				column_layers.push_back(columns_[other].layer);
@@ -1824,11 +1853,13 @@ XsheetModel::duplicate_drawing(int col_index, int frame)
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Duplicate Drawing"));
 	bool ok = true;
 	for (size_t i = 0; i < originals.size() && ok; ++i) {
-		const Canvas::Handle drawings = originals[i]->get_canvas();
-		Layer::Handle copy = originals[i]->clone(drawings, GUID());
-		copy->set_description(name);
-		copy->set_canvas(drawings);
-		ok = canvas_interface_->layer_add_action(copy);
+		if (originals[i]) {
+			const Canvas::Handle drawings = originals[i]->get_canvas();
+			Layer::Handle copy = originals[i]->clone(drawings, GUID());
+			copy->set_description(name);
+			copy->set_canvas(drawings);
+			ok = canvas_interface_->layer_add_action(copy);
+		}
 		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layers[i]);
 		if (ok && pivots.count(source)) {
 			pivots[name] = pivots[source];
@@ -1858,22 +1889,25 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 	if (!canvas || name.empty() || new_name.empty() || new_name == "-" || new_name == name
 	 || std::find(names.begin(), names.end(), new_name) != names.end())
 		return false;
-	const ValueNode_Animated::Handle anim = get_animated_param(layer, column.exposure_param);
-	if (!anim && layer->dynamic_param_list().count(column.exposure_param))
-		return false; // chosen by something that cannot be changed here
 	std::vector<Layer::Handle> column_layers(1, column.layer);
-	for (int other : synced_columns(col_index)) {
+	for (int other : related_columns(col_index)) {
 		const std::vector<String>& used = columns_[other].available_drawings;
 		if (std::find(used.begin(), used.end(), new_name) != used.end())
 			return false;
 		if (std::find(used.begin(), used.end(), name) != used.end())
 			column_layers.push_back(columns_[other].layer);
 	}
+	for (const Layer::Handle& column_layer : column_layers)
+		if (column_layer->dynamic_param_list().count("layer_name") && !get_animated_param(column_layer, "layer_name"))
+			return false; // chosen by something that cannot be changed here
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawing"));
 	bool ok = true;
+	std::set<const Canvas*> done;
 	for (const Layer::Handle& column_layer : column_layers) {
-		const Canvas::Handle drawings = etl::handle<Layer_Switch>::cast_dynamic(column_layer)->get_sub_canvas();
+		const Canvas::Handle drawings = drawings_of(column_layer);
+		if (!done.insert(drawings.get()).second)
+			continue;
 		Layer::Handle drawing;
 		for (Canvas::const_iterator it = drawings->begin(); it != drawings->end() && !drawing; ++it)
 			if ((*it)->get_description() == name)
@@ -1885,7 +1919,23 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 		action->set_param("new_description", new_name);
 		ok = ok && drawing && action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
 	}
-	if (ok && anim) {
+	std::set<ValueNode_Animated::Handle> timings;
+	for (const Layer::Handle& column_layer : column_layers) {
+		const ValueNode_Animated::Handle anim = get_animated_param(column_layer, "layer_name");
+		if (!ok || (anim && !timings.insert(anim).second))
+			continue;
+		if (!anim) {
+			if (eval_param_at(column_layer, "layer_name", Time(0)) != name)
+				continue;
+			Action::Handle action = Action::create("LayerParamSet");
+			action->set_param("canvas", canvas_interface_->get_canvas());
+			action->set_param("canvas_interface", canvas_interface_);
+			action->set_param("layer", column_layer);
+			action->set_param("param", String("layer_name"));
+			action->set_param("new_value", ValueBase(new_name));
+			ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+			continue;
+		}
 		const ValueNode_Animated::WaypointList waypoints = anim->waypoint_list();
 		for (const Waypoint& waypoint : waypoints) {
 			if (waypoint.is_static() ? waypoint.get_value().get(String()) != name : waypoint.get_value(waypoint.get_time()).get(String()) != name)
@@ -1899,14 +1949,6 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 			action->set_param("waypoint", updated);
 			ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action) && ok;
 		}
-	} else if (ok && eval_param_at(layer, column.exposure_param, Time(0)) == name) {
-		Action::Handle action = Action::create("LayerParamSet");
-		action->set_param("canvas", canvas_interface_->get_canvas());
-		action->set_param("canvas_interface", canvas_interface_);
-		action->set_param("layer", column.layer);
-		action->set_param("param", column.exposure_param);
-		action->set_param("new_value", ValueBase(new_name));
-		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
 	}
 	for (const Layer::Handle& column_layer : column_layers) {
 		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
@@ -1921,7 +1963,8 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 		return false;
 	}
 	refresh();
-	notify_column_changed(column.layer, column.exposure_param);
+	for (const Layer::Handle& column_layer : column_layers)
+		notify_column_changed(column_layer, "layer_name");
 	return true;
 }
 
@@ -1945,6 +1988,91 @@ XsheetModel::synced_columns(int col_index) const
 		if (i != col_index && columns_[i].kind == XsheetColumn::DRAWING && get_animated_param(columns_[i].layer, columns_[i].exposure_param) == timing)
 			found.push_back(i);
 	return found;
+}
+
+std::vector<int>
+XsheetModel::cloned_columns(int col_index) const
+{
+	std::vector<int> found;
+	const Canvas::Handle drawings = col_index >= 0 && col_index < column_count() ? drawings_of(columns_[col_index].layer) : Canvas::Handle();
+	for (int i = 0; drawings && i < column_count(); ++i)
+		if (i != col_index && drawings_of(columns_[i].layer) == drawings)
+			found.push_back(i);
+	return found;
+}
+
+std::vector<int>
+XsheetModel::related_columns(int col_index) const
+{
+	std::vector<int> found(1, col_index);
+	for (size_t i = 0; i < found.size(); ++i)
+		for (const std::vector<int>& others : { synced_columns(found[i]), cloned_columns(found[i]) })
+			for (int other : others)
+				if (std::find(found.begin(), found.end(), other) == found.end())
+					found.push_back(other);
+	found.erase(found.begin());
+	return found;
+}
+
+Layer::Handle
+XsheetModel::clone_column(int col_index, const String& raw_name, bool synced, bool blank)
+{
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count() || !drawings_of(columns_[col_index].layer))
+		return Layer::Handle();
+	const Layer::Handle original = columns_[col_index].layer;
+	const String name = trim_ws(raw_name).empty() ? original->get_description() : trim_ws(raw_name);
+	const Canvas::Handle canvas = original->get_canvas();
+
+	Layer::Handle layer = Layer::create("lullaby_drawing_clone");
+	const bool is_shared = Layer_PasteCanvas::Handle::cast_dynamic(original)->is_sub_canvas_shared();
+	layer->set_canvas(canvas);
+	layer->set_param("source", is_shared ? original->get_param("source") : ValueBase(Layer_LullabyDrawingClone::get_path(original.get())));
+	// The same place and look, with its own values.
+	GUID guid;
+	guid.make_unique();
+	for (const ParamDesc& desc : layer->get_param_vocab()) {
+		const String& param = desc.get_name();
+		if (param == "source")
+			continue;
+		const auto found = original->dynamic_param_list().find(param);
+		if (found == original->dynamic_param_list().end())
+			layer->set_param(param, original->get_param(param));
+		else
+			layer->connect_dynamic_param(param, found->second->is_exported() && param != "layer_name"
+				? ValueNode::LooseHandle(found->second) : ValueNode::LooseHandle(found->second->clone(canvas, guid)));
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Clone Column"));
+	bool ok;
+	NodeViewModel nodes(canvas_interface_);
+	nodes.set_active_layer(NodeViewModel::find_graph_layer_of(original));
+	const std::vector<String> ids = nodes.get_active_layer() ? nodes.nodes_using_layers(std::vector<Layer::Handle>(1, original)) : std::vector<String>();
+	if (!ids.empty()) {
+		ok = !nodes.add_node_like(ids.front(), layer, name).empty();
+	} else {
+		layer->set_description(name);
+		ok = canvas_interface_->layer_add_action(layer);
+		// One place above the original, which the new layer already moved down
+		if (ok && original->get_depth() > 1)
+			canvas_interface_->layer_move_action(layer, original->get_depth() - 1);
+	}
+	refresh();
+	const int added = index_of(layer);
+	ok = ok && added >= 0 && drawings_of(layer);
+	if (ok && synced)
+		ok = sync_column(added, index_of(original));
+	else if (ok && blank) {
+		XsheetCells cells(read_cells(added).size());
+		std::map<int, XsheetCells> edited;
+		edited[added] = cells;
+		write_cells(edited, _("Clone Column"));
+	}
+	if (!ok) {
+		group.cancel();
+		refresh();
+		return Layer::Handle();
+	}
+	return layer;
 }
 
 std::vector<int>
@@ -1993,8 +2121,9 @@ XsheetModel::sync_column(int col_index, int parent)
 	const std::vector<String> names = columns_[col_index].available_drawings;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Sync Layers"));
 	std::set<String> missing;
+	const bool same_drawings = drawings_of(layer) == drawings_of(parent_layer);
 	for (const XsheetCell& cell : read_cells(parent))
-		if (!cell.drawing.empty() && std::find(names.begin(), names.end(), cell.drawing) == names.end())
+		if (!same_drawings && !cell.drawing.empty() && std::find(names.begin(), names.end(), cell.drawing) == names.end())
 			missing.insert(cell.drawing);
 	const ValueNode_Animated::Handle timing = ensure_animated_param(parent_layer, "layer_name", first_frame_);
 	bool ok = timing && connect_timing(layer, timing);

@@ -7,6 +7,7 @@ LAYERS_HH = \
 	layers/layer_group.h \
 	layers/layer_invisible.h \
 	layers/layer_meshtransform.h \
+	layers/layer_lullaby_drawing_clone.h \
 	layers/layer_mime.h \
 	layers/layer_motionblur.h \
 	layers/layer_pastecanvas.h \
@@ -27,6 +28,7 @@ LAYERS_CC = \
 	layers/layer_filtergroup.cpp \
 	layers/layer_group.cpp \
 	layers/layer_invisible.cpp \
+	layers/layer_lullaby_drawing_clone.cpp \
 	layers/layer_meshtransform.cpp \
 	layers/layer_mime.cpp \
 	layers/layer_motionblur.cpp \
