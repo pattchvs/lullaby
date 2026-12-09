@@ -764,7 +764,22 @@ public:
 			synced += (synced.empty() ? "" : ", ") + model_.columns()[other].name;
 		if (!synced.empty())
 			add_text(_("Synced with:"), synced);
-		if (dialog.ask() && model_.rename_column(column, name.get_text().raw()))
+		const Layer::Handle layer = info.layer ? info.layer : info.source;
+		Gtk::CheckButton* enabled = layer ? &dialog.add_check(_("Enable the layer"), layer->active()) : nullptr;
+		if (!dialog.ask())
+			return;
+		const etl::loose_handle<CanvasInterface> interface = model_.get_canvas_interface();
+		Action::PassiveGrouper group(interface->get_instance().get(), _("Column Properties"));
+		if (enabled && enabled->get_active() != layer->active()) {
+			Action::Handle action = Action::create("LayerActivate");
+			action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
+			action->set_param("canvas_interface", etl::handle<CanvasInterface>(interface));
+			action->set_param("layer", layer);
+			action->set_param("new_status", enabled->get_active());
+			if (action->is_ready())
+				interface->get_instance()->perform_action(action);
+		}
+		if (model_.rename_column(column, name.get_text().raw()))
 			sync_after_model_refresh();
 	}
 

@@ -17,6 +17,7 @@ DOCKS_HH = \
 	docks/dock_timetrack.h \
 	docks/dock_timetrack2.h \
 	docks/dock_toolbox.h \
+	docks/dock_timeline.h \
 	docks/dock_xsheet.h \
 	docks/dockable.h \
 	docks/dockbook.h \
@@ -43,6 +44,7 @@ DOCKS_CC = \
 	docks/dock_timetrack.cpp \
 	docks/dock_timetrack2.cpp \
 	docks/dock_toolbox.cpp \
+	docks/dock_timeline.cpp \
 	docks/dock_xsheet.cpp \
 	docks/dockable.cpp \
 	docks/dockbook.cpp \

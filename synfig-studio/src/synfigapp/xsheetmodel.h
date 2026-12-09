@@ -218,6 +218,10 @@ public:
 	//! Every exposure that touches the block gets longer or shorter, and the next ones move.
 	bool change_exposure(const XsheetBlock& block, int delta);
 	bool set_exposure(const XsheetBlock& block, int length);
+	/*!	Move the last frame of the exposure at `frame`. With `ripple` the next exposures move too.
+	**	Without it they stay, and the next one starts earlier or later.
+	*/
+	bool move_exposure_end(int col_index, int frame, int new_end, bool ripple);
 	//! Hold the first drawing of the block until a frame, over the next cells or pushing them.
 	bool extend_exposure(const XsheetBlock& block, int to_frame, bool insert);
 	bool fill(const XsheetBlock& block, const synfig::String& drawing, const XsheetFill& options);
@@ -237,6 +241,10 @@ public:
 	int find_exposure(int col_index, int frame, int step) const;
 
 	//! The commands below are for Switch columns.
+	typedef std::pair<synfig::Layer::Handle, synfig::String> Drawing; //!< layer of the column and name
+	//! Drawings that no frame shows, not even after the end of the scene. Clones and their original count together.
+	std::vector<Drawing> find_unused_drawings() const;
+	bool delete_unused_drawings(const std::vector<Drawing>& drawings);
 	bool delete_drawings(const XsheetBlock& block);
 	bool duplicate_drawings(const XsheetBlock& block, bool add_pose_keys);
 	bool prefix_drawings(const XsheetBlock& block, const synfig::String& prefix);
@@ -252,9 +260,9 @@ public:
 	//!@{
 	//! The other columns synced with this one.
 	std::vector<int> synced_columns(int col_index) const;
-	//! Only the first of the columns that are synced with each other.
 	//! Columns with the same timing or the same drawings, and those that depend on them in the same way.
 	std::vector<int> related_columns(int col_index) const;
+	//! Only the first of the columns that are synced with each other.
 	std::vector<int> skip_synced(const std::vector<int>& columns) const;
 	//! The column takes the timing of `parent`, and empty drawings for the names it does not have.
 	bool sync_column(int col_index, int parent);

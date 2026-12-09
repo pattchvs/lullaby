@@ -102,6 +102,7 @@
 #include <gui/docks/dock_metadata.h>
 #include <gui/docks/dock_navigator.h>
 #include <gui/docks/dock_soundwave.h>
+#include <gui/docks/dock_timeline.h>
 #include <gui/docks/dock_timetrack.h>
 #include <gui/docks/dock_timetrack2.h>
 #include <gui/docks/dock_toolbox.h>
@@ -275,6 +276,7 @@ static studio::Dock_SoundWave     *dock_soundwave;
 static studio::Dock_Timetrack_Old *dock_timetrack_old;
 static studio::Dock_Timetrack2    *dock_timetrack;
 static studio::Dock_Xsheet        *dock_xsheet;
+static studio::Dock_Timeline      *dock_timeline;
 static studio::Dock_Substitutions *dock_substitutions;
 static studio::Dock_NodeView      *dock_node_view;
 static studio::Dock_ValueGraph    *dock_value_graph;
@@ -1134,6 +1136,7 @@ DEFINE_ACTION("panel-pal_edit",        _("Palette Editor"))
 DEFINE_ACTION("panel-soundwave",       _("Sound"))
 DEFINE_ACTION("panel-timetrack",       _("Timetrack"))
 DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
+DEFINE_ACTION("panel-timeline",        _("Timeline"))
 DEFINE_ACTION("panel-substitutions",   _("Drawing Substitutions"))
 DEFINE_ACTION("panel-node_view",       _("Node View"))
 DEFINE_ACTION("panel-value_graph",     _("Value Graph"))
@@ -1303,6 +1306,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-timetrack-old' />"
 "		<menuitem action='panel-timetrack' />"
 "		<menuitem action='panel-xsheet' />"
+"		<menuitem action='panel-timeline' />"
 "		<menuitem action='panel-substitutions' />"
 "		<menuitem action='panel-node_view' />"
 "		<menuitem action='panel-value_graph' />"
@@ -1820,6 +1824,9 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Init Xsheet..."));
 		dock_xsheet = new studio::Dock_Xsheet();
 		dock_manager->register_dockable(*dock_xsheet);
+
+		dock_timeline = new studio::Dock_Timeline();
+		dock_manager->register_dockable(*dock_timeline);
 
 		dock_substitutions = new studio::Dock_Substitutions();
 		dock_manager->register_dockable(*dock_substitutions);

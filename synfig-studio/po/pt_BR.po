@@ -9410,3 +9410,63 @@ msgstr "Clonar colunas: só os desenhos"
 
 msgid "Use the drawings of another column. A change in a drawing shows in both."
 msgstr "Usa os desenhos de outra coluna. Uma mudança no desenho aparece nas duas."
+
+msgid "Change Track Color"
+msgstr "Mudar cor da faixa"
+
+msgid "Change Track Color..."
+msgstr "Mudar cor da faixa..."
+
+msgid "Collapse"
+msgstr "Recolher"
+
+msgid "Collapse All"
+msgstr "Recolher tudo"
+
+msgid "Default Track Color"
+msgstr "Cor padrão da faixa"
+
+msgid "Delete Selected"
+msgstr "Apagar selecionados"
+
+msgid "Every drawing is used in some frame."
+msgstr "Todos os desenhos aparecem em algum quadro."
+
+msgid "Expand"
+msgstr "Expandir"
+
+msgid "Expand All"
+msgstr "Expandir tudo"
+
+msgid "Hide Thumbnails"
+msgstr "Esconder miniaturas"
+
+msgid "No frame shows these drawings. Rigs often keep them to use later, so choose only what can go."
+msgstr "Nenhum quadro mostra estes desenhos. Rigs costumam guardá-los para usar depois, então escolha só o que pode sair."
+
+msgid "Select All"
+msgstr "Selecionar tudo"
+
+msgid "Show Thumbnails"
+msgstr "Mostrar miniaturas"
+
+msgid "Show thumbnails in all drawing layers. For one layer, use its menu."
+msgstr "Mostra miniaturas em todas as camadas de desenho. Para uma só camada, use o menu dela."
+
+msgid "Thumbnails"
+msgstr "Miniaturas"
+
+msgid "Timeline"
+msgstr "Linha do tempo"
+
+msgid "Unused Drawings"
+msgstr "Desenhos sem uso"
+
+msgid "Unused Drawings..."
+msgstr "Desenhos sem uso..."
+
+msgid "Enable the layer"
+msgstr "Ativar a camada"
+
+msgid "Delete Unused Drawings"
+msgstr "Apagar desenhos sem uso"

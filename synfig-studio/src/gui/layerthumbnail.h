@@ -21,6 +21,10 @@ namespace studio {
 //! Draw a layer alone, as it is now, to fill a small image. Null when there is nothing to see.
 Cairo::RefPtr<Cairo::ImageSurface> render_layer_thumbnail(const synfig::Layer::Handle& layer, int w, int h);
 
+//! A drawing of a Switch, or a cel of a bitmap animation, exposed or not.
+Cairo::RefPtr<Cairo::ImageSurface> render_drawing_thumbnail(
+	const synfig::Layer::Handle& column_layer, const synfig::String& name, const synfig::Time& time, int w, int h);
+
 } // namespace studio
 
 #endif
