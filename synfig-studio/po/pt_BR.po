@@ -9398,3 +9398,15 @@ msgstr "Editar anotação"
 
 msgid "Rename Column"
 msgstr "Renomear coluna"
+
+msgid "Clone Column"
+msgstr "Clonar coluna"
+
+msgid "Clone Columns"
+msgstr "Clonar colunas"
+
+msgid "Clone Columns: Drawings Only"
+msgstr "Clonar colunas: só os desenhos"
+
+msgid "Use the drawings of another column. A change in a drawing shows in both."
+msgstr "Usa os desenhos de outra coluna. Uma mudança no desenho aparece nas duas."

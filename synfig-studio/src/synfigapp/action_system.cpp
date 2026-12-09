@@ -35,6 +35,8 @@
 #include <synfig/general.h>
 
 #include "action_system.h"
+
+#include <synfig/layers/layer_lullaby_drawing_clone.h>
 #include "instance.h"
 #include "canvasinterface.h"
 
@@ -157,6 +159,8 @@ Action::System::perform_action(Action::Handle action)
 		return false;
 	}
 
+	Layer_LullabyDrawingClone::update_all();
+
 	// Clear the redo stack
 	if (clear_redo_stack_on_new_action_)
 		clear_redo_stack();
@@ -206,6 +210,7 @@ synfigapp::Action::System::undo_(etl::handle<UIInterface> uim)
 		return false;
 	}
 
+	Layer_LullabyDrawingClone::update_all();
 	dec_action_count();
 
 	if (redo_action_stack_.empty()) signal_redo_status()(true);
@@ -273,6 +278,7 @@ Action::System::redo_(etl::handle<UIInterface> uim)
 		return false;
 	}
 
+	Layer_LullabyDrawingClone::update_all();
 	inc_action_count();
 
 	if (undo_action_stack_.empty()) signal_undo_status()(true);

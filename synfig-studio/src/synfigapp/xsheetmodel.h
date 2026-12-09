@@ -253,6 +253,8 @@ public:
 	//! The other columns synced with this one.
 	std::vector<int> synced_columns(int col_index) const;
 	//! Only the first of the columns that are synced with each other.
+	//! Columns with the same timing or the same drawings, and those that depend on them in the same way.
+	std::vector<int> related_columns(int col_index) const;
 	std::vector<int> skip_synced(const std::vector<int>& columns) const;
 	//! The column takes the timing of `parent`, and empty drawings for the names it does not have.
 	bool sync_column(int col_index, int parent);
@@ -264,6 +266,13 @@ public:
 	*/
 	synfig::Layer::Handle add_column(
 		const synfig::String& name, int near_column, bool whole_scene, bool synced, bool in_front_of_near = false);
+	/*!	Add a column with the drawings of another one. A change in a drawing shows in both.
+	**	It starts with a copy of the timing, or with no drawing exposed. Synced, it has the same timing for good.
+	**	Returns its layer.
+	*/
+	synfig::Layer::Handle clone_column(int col_index, const synfig::String& name, bool synced, bool blank = false);
+	//! Columns that use the same drawings.
+	std::vector<int> cloned_columns(int col_index) const;
 	//! A column for drawings made of pixels. It goes in front of everything, outside the Node Graph.
 	synfig::Layer::Handle add_bitmap_column(const synfig::String& name);
 	bool add_note_column(const synfig::String& name);

@@ -62,6 +62,7 @@
 #include "layers/layer_solidcolor.h"
 #include "layers/layer_sound.h"
 #include "layers/layer_switch.h"
+#include "layers/layer_lullaby_drawing_clone.h"
 
 #include "valuenodes/valuenode_const.h"
 
@@ -136,6 +137,7 @@ Layer::subsys_init()
 		LAYER_ALIAS(Layer_Group,		"paste_canvas");
 		LAYER_ALIAS(Layer_Group,		"PasteCanvas");
 	INCLUDE_LAYER(Layer_Switch);
+	INCLUDE_LAYER(Layer_LullabyDrawingClone);
 	INCLUDE_LAYER(Layer_Polygon);
 		LAYER_ALIAS(Layer_Polygon,		"Polygon");
 	INCLUDE_LAYER(Layer_MotionBlur);
@@ -1029,7 +1031,7 @@ synfig::Layer::get_parent_paste_canvas_layer()const
 			if(Layer_PasteCanvas* paste_canvas = dynamic_cast<Layer_PasteCanvas*>(layer.get()))
 			{
 				Canvas::Handle sub_canvas=paste_canvas->get_sub_canvas();
-				if(sub_canvas==canvas)
+				if(sub_canvas==canvas && !paste_canvas->is_sub_canvas_shared())
 					return layer;
 			}
 		}

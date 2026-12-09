@@ -24,6 +24,7 @@
 /* ========================================================================= */
 
 #include <cstdio>
+#include <functional>
 #include <iostream>
 #include <vector>
 
@@ -573,6 +574,103 @@ int main(int /*argc*/, const char* argv[])
 		// A new column in front of another, and not of everything
 		CHECK(m.add_column("Hat", 0, true, false) && m.columns()[0].name == "Hat" && m.add_column("Ear", 1, true, false, true));
 		CHECK(m.columns()[0].name == "Hat" && m.columns()[1].name == "Ear" && m.columns()[2].name == "Face");
+	}
+
+	// 10. Clones: the same drawings with another timing
+	{
+		Canvas::Handle scene = Canvas::create();
+		scene->set_id("XsheetClones");
+		scene->rend_desc().set_frame_rate(24.0f);
+		scene->rend_desc().set_time_start(Time(0));
+		scene->rend_desc().set_time_end(Time(11.0/24.0));
+		scene->push_back(wrap_in_group(scene, "Arm/1", make_switch(scene, "Hand", { "1", "2", "3" }, "1")));
+		scene->push_back(wrap_in_group(scene, "Arm/1", make_switch(scene, "Hand", { "a", "b" }, "a")));
+		auto clones_instance = Instance::create(scene, FileSystemNative::instance());
+		auto clones_ci = clones_instance->find_canvas_interface(scene);
+		XsheetModel m(clones_ci);
+		auto undo = [&]() { const bool ok = clones_instance->undo(); m.refresh(); return ok; };
+		auto redo = [&]() { const bool ok = clones_instance->redo(); m.refresh(); return ok; };
+		auto drawings = [](const XsheetModel& x, int column) {
+			return etl::handle<Layer_Switch>::cast_dynamic(x.columns()[column].layer)->get_sub_canvas();
+		};
+		auto reopen = [&](std::function<bool(XsheetModel&)> check) {
+			const String file = "xsheet_clones.sif";
+			const FileSystem::Identifier identifier = FileSystemNative::instance()->get_identifier(file);
+			String errors, warnings;
+			if (!save_canvas(identifier, scene, false))
+				return false;
+			const Canvas::Handle loaded = open_canvas_as(identifier, file, errors, warnings);
+			std::remove(file.c_str());
+			if (!loaded || !errors.empty())
+				return false;
+			auto loaded_instance = Instance::create(loaded, FileSystemNative::instance());
+			XsheetModel other(loaded_instance->find_canvas_interface(loaded));
+			return check(other);
+		};
+		auto remove = [&](const Layer::Handle& layer) {
+			Action::Handle action = Action::create("LayerRemove");
+			action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
+			action->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(clones_ci));
+			action->set_param("layer", layer);
+			const bool ok = action->is_ready() && clones_instance->perform_action(action);
+			m.refresh();
+			return ok;
+		};
+
+		// The second "Hand" has the same path as the first.
+		CHECK(m.column_count() == 2 && m.set_cell(1, 4, "b"));
+		const Layer::Handle original = m.columns()[1].layer;
+		const Layer::Handle clone = m.clone_column(1, "Copy", false);
+		CHECK(clone && m.column_count() == 3 && m.columns()[1].layer == clone && m.columns()[2].layer == original);
+		CHECK(drawings(m, 1) == drawings(m, 2) && m.cell_at(1, 4).drawing == "b" && m.synced_columns(1).empty());
+		CHECK(Layer::Handle((*drawings(m, 1)->begin())->get_parent_paste_canvas_layer()) == original);
+		CHECK(m.set_cell(1, 4, "a") && m.set_cell(1, 6, "b") && m.cell_at(2, 4).drawing == "b" && m.cell_at(2, 6).drawing == "b");
+		CHECK(reopen([&](XsheetModel& x) {
+			return x.column_count() == 3 && drawings(x, 1) == drawings(x, 2) && x.columns()[1].available_drawings.size() == 2
+				&& x.cell_at(1, 4).drawing == "a" && x.cell_at(2, 4).drawing == "b" && x.cell_at(1, 6).drawing == "b";
+		}));
+
+		// Changes in the drawings reach both columns once.
+		CHECK(m.rename_drawing(2, "b", "c") && m.cell_at(1, 6).drawing == "c" && m.cell_at(2, 4).drawing == "c" && drawings(m, 1)->size() == 2);
+		CHECK(undo() && m.cell_at(1, 6).drawing == "b" && m.cell_at(2, 4).drawing == "b");
+		CHECK(!m.add_drawing(1, 8).empty() && drawings(m, 2)->size() == 3 && m.cell_at(2, 8).drawing == "b" && undo());
+		CHECK(!m.duplicate_drawing(1, 6).empty() && drawings(m, 2)->size() == 3 && undo() && drawings(m, 2)->size() == 2);
+		XsheetBlock cell;
+		cell.columns = { 1 };
+		cell.frame0 = cell.frame1 = 6;
+		CHECK(m.delete_drawings(cell) && drawings(m, 2)->size() == 1 && m.cell_at(2, 5).drawing.empty() && undo() && drawings(m, 2)->size() == 2);
+
+		// The drawings stay when the original goes, alone or with its group.
+		const Canvas::Handle shared = drawings(m, 2);
+		CHECK(remove(original) && m.column_count() == 2 && m.columns()[1].available_drawings.size() == 2);
+		CHECK(!Layer_PasteCanvas::Handle::cast_dynamic(clone)->is_sub_canvas_shared() && Canvas::Handle(shared->parent()) == Canvas::Handle(clone->get_canvas()));
+		CHECK(Layer::Handle((*shared->begin())->get_parent_paste_canvas_layer()) == clone);
+		CHECK(reopen([&](XsheetModel& x) {
+			return x.column_count() == 2 && x.columns()[1].available_drawings.size() == 2 && x.cell_at(1, 6).drawing == "b";
+		}));
+		const Layer::Handle second = m.clone_column(1, "Copy of copy", true);
+		CHECK(second && m.synced_columns(1).size() == 1 && m.cloned_columns(1).size() == 1);
+		CHECK(reopen([&](XsheetModel& x) { return x.column_count() == 3 && drawings(x, 1) == drawings(x, 2) && x.synced_columns(1).size() == 1; }));
+		CHECK(!m.add_drawing(1, 8).empty() && shared->size() == 3 && undo() && undo() && m.column_count() == 2);
+		CHECK(undo() && m.column_count() == 3 && Layer::Handle((*shared->begin())->get_parent_paste_canvas_layer()) == original);
+		CHECK(redo() && undo() && Layer_PasteCanvas::Handle::cast_dynamic(clone)->is_sub_canvas_shared());
+
+		const Layer::Handle blank = m.clone_column(0, "", false, true);
+		CHECK(blank && m.cell_at(0, 0).drawing.empty() && m.cell_at(0, 9).drawing.empty() && m.cell_at(1, 0).drawing == "1" && undo());
+
+		// Inside its own drawings a clone shows nothing. Outside again, it comes back.
+		const Canvas::Handle own = Layer_PasteCanvas::Handle::cast_dynamic(*shared->begin())
+			? Layer_PasteCanvas::Handle::cast_dynamic(*shared->begin())->get_sub_canvas() : shared;
+		Action::Handle move = Action::create("LayerMove");
+		move->set_param("canvas", scene);
+		move->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(clones_ci));
+		move->set_param("layer", clone);
+		move->set_param("new_index", 0);
+		move->set_param("dest_canvas", own ? own : shared);
+		CHECK(move->is_ready() && clones_instance->perform_action(move));
+		CHECK(!Layer_PasteCanvas::Handle::cast_dynamic(clone)->get_sub_canvas());
+		scene->set_time(Time(3.0/24.0));
+		CHECK(undo() && Layer_PasteCanvas::Handle::cast_dynamic(clone)->get_sub_canvas() == shared);
 	}
 
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;

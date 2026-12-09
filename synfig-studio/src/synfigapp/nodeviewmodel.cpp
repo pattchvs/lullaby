@@ -1594,6 +1594,50 @@ NodeViewModel::add_node(
 	return node.id;
 }
 
+String
+NodeViewModel::add_node_like(const String& node_id, const Layer::Handle& layer, const String& name)
+{
+	const LullabyGraphNode* original = graph_.find_node(node_id);
+	if (!original || !layer || !canvas_interface_)
+		return String();
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode node(*original);
+	const LayerIndex index = index_layers_of(active_layer_);
+	node.id = name;
+	for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
+		node.id = name + "_" + std::to_string(i);
+	node.name = node.layer = node.id;
+	node.x += 160.0;
+	if (!updated.add_node(node))
+		return String();
+	for (const LullabyGraphLink& link : graph_.links) {
+		LullabyGraphLink copy(link);
+		if (link.to == node_id) {
+			copy.to = node.id;
+		} else if (link.from == node_id && link.kind == "image") {
+			const LullabyGraphNode* target = graph_.find_node(link.to);
+			if (!target || target->type != "composite")
+				continue;
+			copy.from = node.id;
+			// Another link of the same node may have moved the ports already.
+			for (const LullabyGraphLink& now : updated.incoming_links(link.to, "image"))
+				if (now.from == node_id)
+					copy.to_port = now.to_port + 1;
+		} else {
+			continue;
+		}
+		updated.add_link(copy);
+	}
+	find_free_place(updated, node.id);
+	layer->set_description(node.id);
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Node"));
+	if (!canvas_interface_->layer_add_action(layer) || !commit_graph(updated, _("Add Node"))) {
+		group.cancel();
+		return String();
+	}
+	return node.id;
+}
+
 namespace {
 
 //! Smooth curve through the points. The ends have no tangent, so that dragging

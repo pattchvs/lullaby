@@ -7,6 +7,7 @@ target_sources(libsynfig
         "${CMAKE_CURRENT_LIST_DIR}/layer_filtergroup.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_group.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_invisible.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/layer_lullaby_drawing_clone.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_meshtransform.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_mime.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layer_motionblur.cpp"

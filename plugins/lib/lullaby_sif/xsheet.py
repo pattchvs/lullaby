@@ -26,7 +26,7 @@ def _collect_switches(canvas, prefix=()):
     found = []
     for layer in canvas.children:
         path = prefix + (layer.name,)
-        if layer.type == "switch":
+        if layer.type in ("switch", "lullaby_drawing_clone"):
             found.append((path, layer))
         if layer.canvas is not None:
             found.extend(_collect_switches(layer.canvas, path))

@@ -597,18 +597,36 @@ public:
 		Gtk::Entry& name = dialog.add_entry(_("Name:"), _("Drawing"));
 		Gtk::ComboBoxText* type = nullptr;
 		Gtk::CheckButton* whole = nullptr;
+		Gtk::ComboBoxText* element = nullptr;
+		std::vector<Layer::Handle> elements;
 		if (!synced) {
 			type = &dialog.add_choice(_("Type:"), {
 				kind_name(XsheetColumn::DRAWING), kind_name(XsheetColumn::BITMAP), kind_name(XsheetColumn::ANNOTATION), kind_name(XsheetColumn::SOUND) }, 0);
+			std::vector<String> names(1, _("New"));
+			for (const XsheetColumn& column : model_.columns())
+				if (column.kind == XsheetColumn::DRAWING) {
+					names.push_back(column.name);
+					elements.push_back(column.layer);
+				}
+			element = &dialog.add_choice(_("Drawings:"), names, 0);
+			element->set_tooltip_text(_("Use the drawings of another column. A change in a drawing shows in both."));
 			whole = &dialog.add_check(_("Extend Exposure for Scene Duration"), true);
 		}
 		Gtk::CheckButton& in_front = dialog.add_check(_("In front of the selected column, not of everything"), new_in_front_);
+		// A column with the drawings of another one starts in front of it, with no drawing exposed.
+		auto update_options = [&]() {
+			const bool is_new = type->get_active_row_number() == XsheetColumn::DRAWING && element->get_active_row_number() <= 0;
+			whole->set_sensitive(is_new);
+			in_front.set_sensitive(is_new);
+		};
+		if (element)
+			element->signal_changed().connect(update_options);
 		// The name follows the type until it is edited.
 		if (type)
 			type->signal_changed().connect([&]() {
 				const XsheetColumn::Kind kind = XsheetColumn::Kind(type->get_active_row_number());
-				whole->set_sensitive(kind == XsheetColumn::DRAWING);
-				in_front.set_sensitive(kind == XsheetColumn::DRAWING);
+				element->set_sensitive(kind == XsheetColumn::DRAWING);
+				update_options();
 				name.set_sensitive(kind != XsheetColumn::SOUND);
 				for (int i = 0; i <= XsheetColumn::SOUND; ++i)
 					if (name.get_text() == kind_name(XsheetColumn::Kind(i))) {
@@ -619,13 +637,18 @@ public:
 		if (!dialog.ask())
 			return;
 		const XsheetColumn::Kind kind = type ? XsheetColumn::Kind(type->get_active_row_number()) : XsheetColumn::DRAWING;
+		const int reused = element ? element->get_active_row_number() - 1 : -1;
 		dialog.hide();
 
 		std::set<String> old;
 		for (const XsheetColumn& column : model_.columns())
 			old.insert(column.id);
 		bool ok = false;
-		if (kind == XsheetColumn::DRAWING) {
+		if (kind == XsheetColumn::DRAWING && reused >= 0) {
+			for (int i = 0; i < model_.column_count() && !ok; ++i)
+				if (model_.columns()[i].layer == elements[reused])
+					ok = bool(model_.clone_column(i, name.get_text().raw(), false, true));
+		} else if (kind == XsheetColumn::DRAWING) {
 			new_in_front_ = in_front.get_active();
 			synfigapp::Main::settings().set_value("xsheet.new_in_front_of_selected", new_in_front_);
 			ok = bool(model_.add_column(name.get_text().raw(), active_model_column(), !whole || whole->get_active(), synced, new_in_front_));
@@ -658,6 +681,24 @@ public:
 			}
 		sync_after_model_refresh();
 		ensure_cell_visible(cursor_vcol_, cursor_frame_);
+	}
+
+	void clone_columns(bool synced)
+	{
+		edit_columns([&](const std::vector<int>& columns) {
+			Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Clone Column"));
+			std::vector<Layer::Handle> layers;
+			for (int column : columns)
+				layers.push_back(model_.columns()[column].layer);
+			bool changed = false;
+			for (const Layer::Handle& layer : layers)
+				for (int i = 0; i < model_.column_count(); ++i)
+					if (model_.columns()[i].layer == layer) {
+						changed = model_.clone_column(i, String(), synced) || changed;
+						break;
+					}
+			return changed;
+		});
 	}
 
 	//! Bars of a sound, one for each visible frame.
@@ -914,6 +955,9 @@ public:
 		add(context_menu_, _("Column Properties..."), any, [this]() { ask_properties(); });
 		add(context_menu_, _("Delete Columns"), any && !functions, [this]() {
 			edit_columns([this](const std::vector<int>& columns) { return model_.remove_columns(columns); }); });
+		separator();
+		add(context_menu_, _("Clone Columns"), drawings, [this]() { clone_columns(true); });
+		add(context_menu_, _("Clone Columns: Drawings Only"), drawings, [this]() { clone_columns(false); });
 		separator();
 		add(context_menu_, _("Sync Layers With..."), drawings && int(selected.size()) < model_.column_count(), [this]() { ask_sync(); });
 		add(context_menu_, _("Unsync Layers"), synced, [this]() {
@@ -1543,6 +1587,8 @@ protected:
 				anchor_frame_ = model_.first_frame();
 				cursor_frame_ = model_.last_frame();
 				if (canvas_view_ && canvas_view_->get_selection_manager() && model_.columns()[mcol].layer) {
+					if (!(ev->state & Gdk::SHIFT_MASK))
+						canvas_view_->get_selection_manager()->clear_selected_layers();
 					canvas_view_->get_selection_manager()->set_selected_layer(model_.columns()[mcol].layer);
 				}
 				queue_draw();

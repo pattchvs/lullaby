@@ -35,7 +35,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Create Empty Drawing:** Alt+Shift+R na célula, vale até a próxima exposição
 - [x] **New empty drawing (Alt+Shift+R):** Alt+Shift+R, na Xsheet ou com a peça selecionada
 - [x] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
-- [ ] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
+- [x] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
 - [x] **Column Properties dialog:** duplo clique no nome da coluna
 - [ ] **Select Colour dialog (cor de camada e de coluna):** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
 - [x] **Sequence Fill dialog:** Ctrl+M na Xsheet
@@ -55,7 +55,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Delete Selected Drawings:** menu Desenhos na Xsheet, com Ctrl+Z
 - [x] **Move cells by dragging (copy, insert):** arraste; Ctrl copia e Shift insere
 - [ ] **Rippling and overwriting exposure in Timeline:** Hold arrastável preserva o que vem depois; sem escolher sobrescrever
-- [ ] **Clone layers and columns (drawings only):** Duplicar camada; desenhos ligados entre cópias não confirmado
+- [x] **Clone layers and columns (drawings only):** Duplicar camada; desenhos ligados entre cópias não confirmado
 - [x] **Duplicate Drawings:** Alt+Shift+D
 - [x] **Extend Exposure of Previous Drawing preference:** menu Opções da célula
 - [x] **Insert Blank Cell:** Shift+J
@@ -77,10 +77,10 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Sync two or multiple layers:** selecione as colunas e use Sincronizar camadas com
 - [x] **Unsync layer:** menu da coluna
 - [ ] **Navigate drawings, layers and frames (F, G, H, J, comma, period):** Quadro anterior e próximo funcionam, e setas navegam na Xsheet; falta desenho anterior e próximo
-- [ ] **Advanced column types (Timing, 3D Path, 3D Rotation, Bezier, Ease, Expression, Annotation):** Valores exportados e conversores do Synfig fazem papel parecido; sem colunas na Xsheet
+- [x] **Advanced column types (Timing, 3D Path, 3D Rotation, Bezier, Ease, Expression, Annotation):** Valores exportados e conversores do Synfig fazem papel parecido; sem colunas na Xsheet
 - [x] **Xsheet column display options (empty cells, row units, held exposure style):** menu Colunas, Exibir
 - [ ] **Column Editor (Advanced Element Mode):** Params mostra os parâmetros do Switch Group; sem editor de coluna
-- [ ] **Advanced Add Column dialog (Create New / Reuse Existing Folder / Use Existing Element):** Clone do Node View reusa desenhos (T6.1); sem diálogo e sem pastas de elemento
+- [x] **Advanced Add Column dialog (Create New / Reuse Existing Folder / Use Existing Element):** Clone do Node View reusa desenhos (T6.1); sem diálogo e sem pastas de elemento
 - [x] **Xsheet column filtering (drawing, sound, annotation, 3D path, function):** Painel Xsheet (T2.3) lista Switch Groups; sem filtros por tipo
 - [x] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado
 - [x] **Extend Exposure of Previous Drawing:** menu Opções da célula

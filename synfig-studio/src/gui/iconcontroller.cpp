@@ -286,6 +286,7 @@ static const std::map<std::string, std::string> layer_icon_names = {
 	{"skeleton",     "layer_other_skeleton_icon"},
 	{"super_sample", "layer_other_supersample_icon"},
 	{"switch",       "layer_other_switch_icon"},
+	{"lullaby_drawing_clone", "layer_other_switch_icon"},
 	{"text",         "layer_other_text_icon"},
 	{"sound",        "layer_other_sound_icon"},
 	{"timeloop",     "layer_other_timeloop_icon"},

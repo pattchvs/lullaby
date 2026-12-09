@@ -111,3 +111,13 @@ def test_import_xsheet_errors(bad_csv, message):
 def test_import_missing_file(tmp_path):
     with pytest.raises(ValueError, match="not found"):
         import_xsheet_file(_make_scene(), tmp_path / "nope.csv")
+
+
+def test_drawing_clone_is_a_column():
+    scene = Scene.new(width=320, height=180, fps=24, frames=6)
+    scene.add_switch("Hand", "1")
+    clone = scene.add_switch("Copy", "2")
+    clone.element.set("type", "lullaby_drawing_clone")
+    assert sorted(name for name, _ in switch_columns(scene)) == ["Copy", "Hand"]
+    import_xsheet(scene, "Frame,Copy\n0,2\n3,1\n")
+    assert [wp.value for wp in clone.param("layer_name").waypoints()] == ["2", "1"]
