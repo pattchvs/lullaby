@@ -9257,3 +9257,123 @@ msgstr "Ir para a próxima exposição"
 
 msgid "Seek to Previous Exposure"
 msgstr "Ir para a exposição anterior"
+
+msgid "Add Column"
+msgstr "Adicionar coluna"
+
+msgid "Add Synced Column"
+msgstr "Adicionar coluna sincronizada"
+
+msgid "Extend Exposure for Scene Duration"
+msgstr "Estender a exposição pela cena toda"
+
+msgid "Column Properties"
+msgstr "Propriedades da coluna"
+
+msgid "Type:"
+msgstr "Tipo:"
+
+msgid "Bitmap"
+msgstr "Bitmap"
+
+msgid "Path:"
+msgstr "Caminho:"
+
+msgid "Drawings:"
+msgstr "Desenhos:"
+
+msgid "Synced with:"
+msgstr "Sincronizada com:"
+
+msgid "Sync Layers With"
+msgstr "Sincronizar camadas com"
+
+msgid "Parent column:"
+msgstr "Coluna principal:"
+
+msgid "The selected columns take the timing of this one"
+msgstr "As colunas selecionadas recebem o tempo desta"
+
+msgid "Sync Layers"
+msgstr "Sincronizar camadas"
+
+msgid "Unsync Layers"
+msgstr "Dessincronizar camadas"
+
+msgid "Show or Hide Columns"
+msgstr "Mostrar ou ocultar colunas"
+
+msgid "Xsheet Column Width"
+msgstr "Largura das colunas da Xsheet"
+
+msgid "Column width (pixels):"
+msgstr "Largura da coluna (pixels):"
+
+msgid "Add Column..."
+msgstr "Adicionar coluna..."
+
+msgid "Add Synced Column..."
+msgstr "Adicionar coluna sincronizada..."
+
+msgid "Column Properties..."
+msgstr "Propriedades da coluna..."
+
+msgid "Delete Columns"
+msgstr "Apagar colunas"
+
+msgid "Sync Layers With..."
+msgstr "Sincronizar camadas com..."
+
+msgid "Change Column Color..."
+msgstr "Mudar a cor da coluna..."
+
+msgid "Default Column Color"
+msgstr "Cor padrão da coluna"
+
+msgid "Set Column Color"
+msgstr "Definir cor da coluna"
+
+msgid "Hide Columns"
+msgstr "Ocultar colunas"
+
+msgid "Hide Other Columns"
+msgstr "Ocultar as outras colunas"
+
+msgid "Show or Hide Columns..."
+msgstr "Mostrar ou ocultar colunas..."
+
+msgid "Show All Columns"
+msgstr "Mostrar todas as colunas"
+
+msgid "View"
+msgstr "Exibir"
+
+msgid "Zoom In (Ctrl+Wheel)"
+msgstr "Aumentar zoom (Ctrl+roda)"
+
+msgid "Reset Zoom"
+msgstr "Zoom normal"
+
+msgid "Set Column Width..."
+msgstr "Definir largura das colunas..."
+
+msgid "Default Column Width"
+msgstr "Largura padrão das colunas"
+
+msgid "Empty Cells with an X"
+msgstr "Células vazias com X"
+
+msgid "Rows in Feet"
+msgstr "Linhas em pés"
+
+msgid "Held Exposures with the Name"
+msgstr "Exposições seguradas com o nome"
+
+msgid "Print Xsheet..."
+msgstr "Imprimir Xsheet..."
+
+msgid "Columns"
+msgstr "Colunas"
+
+msgid "Commands for the selected columns, also with a right click on their names"
+msgstr "Comandos das colunas selecionadas, também com o botão direito no nome delas"

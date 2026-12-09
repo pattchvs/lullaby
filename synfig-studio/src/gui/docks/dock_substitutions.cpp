@@ -551,7 +551,7 @@ std::vector<int> find_selected_columns(CanvasView& canvas_view, const XsheetMode
 	columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
 	if (columns.empty())
 		canvas_view.get_ui_interface()->warning(_("Select a piece with drawings"));
-	return columns;
+	return model.skip_synced(columns);
 }
 
 } // anonymous namespace
