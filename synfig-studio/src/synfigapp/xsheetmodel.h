@@ -28,6 +28,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,15 @@ class CanvasInterface;
 
 struct XsheetColumn
 {
+	enum Kind { DRAWING, BITMAP, ANNOTATION, SOUND, FUNCTION };
+	Kind kind = DRAWING;
+	//! Name of the column in the data of the Xsheet that the scene keeps.
+	synfig::String id;
+	//! Layer of a SOUND or FUNCTION column. Only columns with exposures have `layer`, so the cell commands skip the others.
+	synfig::Layer::Handle source;
+	synfig::ValueNode_Animated::Handle function;
+	bool in_pixels = false;        //!< the function is a place, not a factor
+	int note = 0;                  //!< number of an ANNOTATION column
 	synfig::String name;
 	synfig::String path;
 	synfig::Layer::Handle layer;
@@ -53,6 +63,23 @@ struct XsheetColumn
 	bool in_graph = false;         //!< has a node in a Node Graph
 	synfig::String color;          //!< color of its node ("#RRGGBB"), or empty
 	std::vector<synfig::String> available_drawings;
+};
+
+/*!	What the scene keeps for the Xsheet, in the metadata of the canvas ("lullaby_xsheet").
+**	One line for each thing, with tabs between its parts. Synfig ignores it and keeps it when it saves.
+*/
+struct XsheetData
+{
+	struct Note
+	{
+		synfig::String name;
+		std::map<int, synfig::String> text; //!< by frame
+	};
+	std::map<synfig::String, synfig::String> colors; //!< by column id, for columns without a node
+	std::map<int, Note> notes;
+
+	synfig::String to_string() const;
+	static XsheetData from_string(const synfig::String& text);
 };
 
 struct XsheetCell
@@ -126,6 +153,14 @@ public:
 
 	//! Re-scan Switch Groups and frame range from the current canvas.
 	void refresh();
+
+	//! Also list the annotations, the sounds, and the animated values of these layers, after the columns with drawings.
+	void set_extra_columns(bool x) { extra_columns_ = x; }
+	void set_function_layers(const std::vector<synfig::Layer::Handle>& layers) { function_layers_ = layers; }
+
+	//! Ids of the hidden columns. The scene keeps them.
+	std::set<synfig::String> get_hidden() const;
+	void set_hidden(const std::set<synfig::String>& ids);
 
 	float fps() const { return fps_; }
 	int first_frame() const { return first_frame_; }
@@ -227,10 +262,14 @@ public:
 	/*!	Add a column with one drawing next to another, or in front of everything when `near_column` is -1.
 	**	Without whole_scene, the drawing is exposed only in the first frame. Returns its layer.
 	*/
-	synfig::Layer::Handle add_column(const synfig::String& name, int near_column, bool whole_scene, bool synced);
+	synfig::Layer::Handle add_column(
+		const synfig::String& name, int near_column, bool whole_scene, bool synced, bool in_front_of_near = false);
+	//! A column for drawings made of pixels. It goes in front of everything, outside the Node Graph.
+	synfig::Layer::Handle add_bitmap_column(const synfig::String& name);
+	bool add_note_column(const synfig::String& name);
 	bool remove_columns(const std::vector<int>& columns);
 	bool rename_column(int col_index, const synfig::String& name);
-	//! Only for columns of a Node Graph, where it is the color of the node. Empty for the default one.
+	//! The color of the node, for columns of a Node Graph. Empty for the default one.
 	bool set_column_color(const std::vector<int>& columns, const synfig::String& color);
 	//!@}
 
@@ -271,6 +310,17 @@ private:
 	float fps_ = 24.0f;
 	int first_frame_ = 0;
 	int last_frame_ = 0;
+	bool extra_columns_ = false;
+	std::vector<synfig::Layer::Handle> function_layers_;
+
+	XsheetData get_data() const;
+	bool set_meta_data(const synfig::String& key, const synfig::String& text, const synfig::String& name);
+	bool set_data(const XsheetData& data, const synfig::String& name);
+	void follow_renamed(const std::vector<XsheetColumn>& old);
+	void add_extra_columns();
+	synfig::String function_text(const XsheetColumn& column, const synfig::ValueBase& value) const;
+	bool set_function_cell(const XsheetColumn& column, int frame, const synfig::String& text);
+	bool clear_extra_cells(const XsheetColumn& column, int frame0, int frame1);
 
 	synfig::ValueNode_Animated::Handle ensure_animated_param(
 		const synfig::Layer::Handle& layer,

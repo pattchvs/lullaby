@@ -34,7 +34,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Create Drawing:** Alt+Shift+R, ou menu Desenhos na Xsheet
 - [x] **Create Empty Drawing:** Alt+Shift+R na célula, vale até a próxima exposição
 - [x] **New empty drawing (Alt+Shift+R):** Alt+Shift+R, na Xsheet ou com a peça selecionada
-- [ ] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
+- [x] **Add Column dialog:** Painel Xsheet (T2.3) tem uma coluna por Switch Group; faltam os outros tipos de coluna e o diálogo de criação
 - [ ] **Reuse Existing Element (coluna clone):** Colar como clone na Node View (T6.1) compartilha a camada e as exposições; sem diálogo na Xsheet
 - [x] **Column Properties dialog:** duplo clique no nome da coluna
 - [ ] **Select Colour dialog (cor de camada e de coluna):** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
@@ -72,7 +72,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Keyframe with drawing duplication:** menu Desenhos, Duplicar desenhos e adicionar keyframe
 - [x] **Extend Exposure for Scene Duration:** opção ao adicionar coluna
 - [x] **Add Synced Drawing Layer / Convert to Synced Drawing Layer:** menu da coluna
-- [ ] **Add Columns from the Xsheet:** Menu "New Drawing" da Xsheet cria um Drawing (T5.2); sem diálogo de tipos de coluna
+- [x] **Add Columns from the Xsheet:** Menu "New Drawing" da Xsheet cria um Drawing (T5.2); sem diálogo de tipos de coluna
 - [x] **Sync layers (Add Synced Drawing Layer):** menu da coluna, com ícone de corrente nas ligadas
 - [x] **Sync two or multiple layers:** selecione as colunas e use Sincronizar camadas com
 - [x] **Unsync layer:** menu da coluna
@@ -81,8 +81,8 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Xsheet column display options (empty cells, row units, held exposure style):** menu Colunas, Exibir
 - [ ] **Column Editor (Advanced Element Mode):** Params mostra os parâmetros do Switch Group; sem editor de coluna
 - [ ] **Advanced Add Column dialog (Create New / Reuse Existing Folder / Use Existing Element):** Clone do Node View reusa desenhos (T6.1); sem diálogo e sem pastas de elemento
-- [ ] **Xsheet column filtering (drawing, sound, annotation, 3D path, function):** Painel Xsheet (T2.3) lista Switch Groups; sem filtros por tipo
-- [ ] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado
+- [x] **Xsheet column filtering (drawing, sound, annotation, 3D path, function):** Painel Xsheet (T2.3) lista Switch Groups; sem filtros por tipo
+- [x] **Xsheet default add column and width:** Painel Xsheet (T2.3); sem opção. Não confirmado
 - [x] **Extend Exposure of Previous Drawing:** menu Opções da célula
 - [x] **Xsheet zoom levels:** Ctrl+roda, de 50% a 200%
 - [x] **Gestural Drag default:** a opção fica salva entre sessões

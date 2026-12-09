@@ -37,9 +37,11 @@
 #include <map>
 #include <random>
 #include <set>
+#include <locale>
 #include <sstream>
 #include <unordered_map>
 
+#include <synfig/distance.h>
 #include <synfig/layers/layer_bitmap.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_switch.h>
@@ -53,6 +55,7 @@
 #include "artlayers.h"
 #include "canvasinterface.h"
 #include "instance.h"
+#include "main.h"
 #include "nodeviewmodel.h"
 #include "pivots.h"
 #include "localization.h"
@@ -279,6 +282,7 @@ XsheetModel::frame_of_time(const Time& t) const
 void
 XsheetModel::refresh()
 {
+	const std::vector<XsheetColumn> old_columns(std::move(columns_));
 	columns_.clear();
 	fps_ = 24.0f;
 	first_frame_ = 0;
@@ -320,6 +324,7 @@ XsheetModel::refresh()
 
 		XsheetColumn col;
 		col.name = final_name;
+		col.kind = e.is_raster_anim ? XsheetColumn::BITMAP : XsheetColumn::DRAWING;
 		col.path = full_path;
 		col.layer = e.layer;
 		col.exposure_param = e.exposure_param;
@@ -347,6 +352,347 @@ XsheetModel::refresh()
 					column.color = found->second;
 			}
 	}
+
+	std::map<String, int> paths;
+	for (XsheetColumn& column : columns_) {
+		const int count = ++paths[column.path];
+		column.id = count == 1 ? column.path : column.path + "#" + std::to_string(count);
+	}
+	follow_renamed(old_columns);
+	const XsheetData data = get_data();
+	for (XsheetColumn& column : columns_)
+		if (!column.in_graph && data.colors.count(column.id))
+			column.color = data.colors.at(column.id);
+	if (extra_columns_)
+		add_extra_columns();
+}
+
+namespace {
+
+const char data_key[] = "lullaby_xsheet";
+const char hidden_key[] = "lullaby_xsheet_hidden";
+
+String escape(const String& text)
+{
+	String result;
+	for (char c : text)
+		if (c == '\\' || c == '\t' || c == '\n' || c == '\r') {
+			result += '\\';
+			result += c == '\t' ? 't' : c == '\n' ? 'n' : c == '\r' ? 'r' : '\\';
+		} else
+			result += c;
+	return result;
+}
+
+//! Parts of a line, without the escapes.
+std::vector<String> split_line(const String& line)
+{
+	std::vector<String> parts(1);
+	for (size_t i = 0; i < line.size(); ++i)
+		if (line[i] == '\t')
+			parts.push_back(String());
+		else if (line[i] == '\\' && i + 1 < line.size()) {
+			const char c = line[++i];
+			parts.back() += c == 't' ? '\t' : c == 'n' ? '\n' : c == 'r' ? '\r' : c;
+		} else
+			parts.back() += line[i];
+	return parts;
+}
+
+struct FunctionParam
+{
+	String name;
+	ValueNode_Animated::Handle node;
+	bool in_pixels;
+};
+
+//! `is_place` is for the axes of a vector in scene units.
+void collect_functions(const String& name, const String& link, bool is_place, const ValueNode::Handle& node, std::set<const ValueNode*>& visited, std::vector<FunctionParam>& out)
+{
+	if (!node || !visited.insert(node.get()).second)
+		return;
+	if (const ValueNode_Animated::Handle animated = ValueNode_Animated::Handle::cast_dynamic(node)) {
+		const Type& type = animated->get_type();
+		if (type == type_real || type == type_angle || type == type_integer || type == type_bool || type == type_vector)
+			out.push_back({ name, animated, type == type_vector ? link != "scale" : is_place && type == type_real });
+	} else if (const LinkableValueNode::Handle linkable = LinkableValueNode::Handle::cast_dynamic(node)) {
+		const bool is_vector = linkable->get_name() == "composite" && linkable->get_type() == type_vector && link != "scale";
+		for (int i = 0; i < linkable->link_count(); ++i)
+			collect_functions(name + "/" + linkable->link_local_name(i), linkable->link_name(i), is_vector, linkable->get_link(i), visited, out);
+	}
+}
+
+void collect_sounds(const Canvas::Handle& canvas, const String& prefix, std::set<const Canvas*>& visited, std::vector<std::pair<String, Layer::Handle> >& out)
+{
+	if (!canvas || !visited.insert(canvas.get()).second)
+		return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		const String path = prefix + (*it)->get_description();
+		if ((*it)->get_name() == "sound")
+			out.push_back(std::make_pair(path, Layer::Handle(*it)));
+		else if (Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(*it))
+			collect_sounds(group->get_sub_canvas(), path + "/", visited, out);
+	}
+}
+
+} // anonymous namespace
+
+String
+XsheetData::to_string() const
+{
+	String text;
+	for (const auto& item : colors)
+		text += "color\t" + escape(item.first) + "\t" + escape(item.second) + "\n";
+	for (const auto& item : notes) {
+		const String number = std::to_string(item.first);
+		text += "notes\t" + number + "\t" + escape(item.second.name) + "\n";
+		for (const auto& cell : item.second.text)
+			text += "note\t" + number + "\t" + std::to_string(cell.first) + "\t" + escape(cell.second) + "\n";
+	}
+	return text;
+}
+
+XsheetData
+XsheetData::from_string(const String& text)
+{
+	XsheetData data;
+	std::istringstream stream(text);
+	for (String line; std::getline(stream, line);) {
+		const std::vector<String> parts = split_line(line);
+		if (parts.size() >= 3 && parts[0] == "color")
+			data.colors[parts[1]] = parts[2];
+		else if (parts.size() >= 3 && parts[0] == "notes")
+			data.notes[std::atoi(parts[1].c_str())].name = parts[2];
+		else if (parts.size() >= 4 && parts[0] == "note")
+			data.notes[std::atoi(parts[1].c_str())].text[std::atoi(parts[2].c_str())] = parts[3];
+	}
+	return data;
+}
+
+XsheetData
+XsheetModel::get_data() const
+{
+	return canvas_interface_ ? XsheetData::from_string(canvas_interface_->get_canvas()->get_meta_data(data_key)) : XsheetData();
+}
+
+bool
+XsheetModel::set_meta_data(const String& key, const String& text, const String& name)
+{
+	if (!canvas_interface_ || text == canvas_interface_->get_canvas()->get_meta_data(key))
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), name);
+	Action::Handle action = Action::create(text.empty() ? "CanvasMetadataErase" : "CanvasMetadataSet");
+	action->set_param("canvas", canvas_interface_->get_canvas());
+	action->set_param("canvas_interface", canvas_interface_);
+	action->set_param("key", key);
+	if (!text.empty())
+		action->set_param("value", text);
+	return action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+}
+
+bool
+XsheetModel::set_data(const XsheetData& data, const String& name)
+{
+	return set_meta_data(data_key, data.to_string(), name);
+}
+
+std::set<String>
+XsheetModel::get_hidden() const
+{
+	std::set<String> ids;
+	if (canvas_interface_) {
+		std::istringstream stream(canvas_interface_->get_canvas()->get_meta_data(hidden_key));
+		for (String line; std::getline(stream, line);)
+			ids.insert(split_line(line).front());
+	}
+	return ids;
+}
+
+static String join_ids(const std::set<String>& ids)
+{
+	String text;
+	for (const String& id : ids)
+		text += escape(id) + "\n";
+	return text;
+}
+
+void
+XsheetModel::set_hidden(const std::set<String>& ids)
+{
+	set_meta_data(hidden_key, join_ids(ids), _("Show or Hide Columns"));
+}
+
+//! Layers have no number in the file, so the data goes by their names. When one changes, the data changes too.
+void
+XsheetModel::follow_renamed(const std::vector<XsheetColumn>& old)
+{
+	std::map<String, String> renamed;
+	for (const XsheetColumn& before : old)
+		for (const XsheetColumn& column : columns_)
+			if (before.layer && before.layer == column.layer && before.id != column.id)
+				renamed[before.id] = column.id;
+	if (renamed.empty())
+		return;
+	auto new_id = [&](const String& id) { return renamed.count(id) ? renamed[id] : id; };
+	XsheetData data = get_data();
+	std::map<String, String> colors;
+	for (const auto& item : data.colors)
+		colors[new_id(item.first)] = item.second;
+	if (colors != data.colors) {
+		data.colors = colors;
+		canvas_interface_->get_canvas()->set_meta_data(data_key, data.to_string());
+	}
+	std::set<String> hidden;
+	for (const String& id : get_hidden())
+		hidden.insert(new_id(id));
+	// Without an undo step: the undo of the new name brings it here again.
+	if (hidden != get_hidden())
+		canvas_interface_->get_canvas()->set_meta_data(hidden_key, join_ids(hidden));
+}
+
+void
+XsheetModel::add_extra_columns()
+{
+	for (const auto& item : get_data().notes) {
+		XsheetColumn column;
+		column.kind = XsheetColumn::ANNOTATION;
+		column.name = column.path = item.second.name;
+		column.note = item.first;
+		column.id = "note:" + std::to_string(item.first);
+		columns_.push_back(column);
+	}
+	std::vector<std::pair<String, Layer::Handle> > sounds;
+	std::set<const Canvas*> canvases;
+	collect_sounds(canvas_interface_->get_canvas(), String(), canvases, sounds);
+	for (const auto& item : sounds) {
+		XsheetColumn column;
+		column.kind = XsheetColumn::SOUND;
+		column.name = item.second->get_description().empty() ? String(_("Sound")) : item.second->get_description();
+		column.path = item.first;
+		column.id = "sound:" + item.first;
+		column.source = item.second;
+		columns_.push_back(column);
+	}
+	for (const Layer::Handle& layer : function_layers_) {
+		if (!layer || !layer->get_canvas())
+			continue;
+		std::vector<FunctionParam> functions;
+		std::set<const ValueNode*> visited;
+		for (const auto& param : layer->dynamic_param_list())
+			collect_functions(layer->get_param_local_name(param.first), param.first, false, ValueNode::Handle(param.second), visited, functions);
+		for (const FunctionParam& function : functions) {
+			XsheetColumn column;
+			column.kind = XsheetColumn::FUNCTION;
+			// The columns are narrow: "Offset/X-Axis" and not "Transformation/Offset/X-Axis"
+			column.name = function.name.substr(function.name.find('/') + 1);
+			column.path = layer->get_description() + "/" + function.name;
+			column.id = "function:" + column.path;
+			column.source = layer;
+			column.function = function.node;
+			column.in_pixels = function.in_pixels;
+			columns_.push_back(column);
+		}
+	}
+}
+
+String
+XsheetModel::function_text(const XsheetColumn& column, const ValueBase& value) const
+{
+	const Type& type = value.get_type();
+	if (type == type_integer)
+		return std::to_string(value.get(int()));
+	if (type == type_bool)
+		return value.get(bool()) ? "1" : "0";
+	std::ostringstream out;
+	out.imbue(std::locale::classic());
+	auto add = [&out](Real x) { out << std::round(x*100.0)/100.0 + 0.0; }; // no -0
+	const RendDesc& desc = canvas_interface_->get_canvas()->rend_desc();
+	auto shown = [&](Real x) { return column.in_pixels ? Distance(x, Distance::SYSTEM_UNITS).get(Distance::SYSTEM_PIXELS, desc) : x; };
+	if (type == type_real)
+		add(shown(value.get(Real())));
+	else if (type == type_angle)
+		add(Angle::deg(value.get(Angle())).get());
+	else if (type == type_vector) {
+		const Vector v = value.get(Vector());
+		for (int i = 0; i < 2; ++i) {
+			if (i)
+				out << ' ';
+			add(shown(v[i]));
+		}
+	}
+	return out.str();
+}
+
+bool
+XsheetModel::set_function_cell(const XsheetColumn& column, int frame, const String& text)
+{
+	String clean(text);
+	std::replace(clean.begin(), clean.end(), ',', '.');
+	std::istringstream in(clean);
+	in.imbue(std::locale::classic());
+	Real x = 0.0, y = 0.0;
+	if (!(in >> x))
+		return false;
+	const RendDesc& desc = canvas_interface_->get_canvas()->rend_desc();
+	auto stored = [&](Real x) { return column.in_pixels ? Distance(x, Distance::SYSTEM_PIXELS).get(Distance::SYSTEM_UNITS, desc) : x; };
+	const Type& type = column.function->get_type();
+	ValueBase value;
+	if (type == type_integer)
+		value = ValueBase(int(std::lround(x)));
+	else if (type == type_bool)
+		value = ValueBase(x != 0.0);
+	else if (type == type_real)
+		value = ValueBase(stored(x));
+	else if (type == type_angle)
+		value = ValueBase(Angle(Angle::deg(x)));
+	else if (in >> y)
+		value = ValueBase(Vector(stored(x), stored(y)));
+	else
+		return false;
+
+	const Time time = time_of_frame(frame);
+	Waypoint waypoint(value, time);
+	const char* name = "WaypointAdd";
+	for (const Waypoint& existing : column.function->waypoint_list())
+		if (frame_of_time(existing.get_time()) == frame) {
+			waypoint = existing;
+			waypoint.set_value(value);
+			name = "WaypointSet";
+		}
+	if (String(name) == "WaypointAdd") {
+		waypoint.set_before(Main::get_interpolation());
+		waypoint.set_after(Main::get_interpolation());
+	}
+	Action::Handle action = Action::create(name);
+	action->set_param("canvas", canvas_interface_->get_canvas());
+	action->set_param("canvas_interface", canvas_interface_);
+	action->set_param("value_node", ValueNode::Handle(column.function));
+	action->set_param("waypoint", waypoint);
+	return action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+}
+
+bool
+XsheetModel::clear_extra_cells(const XsheetColumn& column, int frame0, int frame1)
+{
+	if (column.kind == XsheetColumn::ANNOTATION) {
+		XsheetData data = get_data();
+		std::map<int, String>& text = data.notes[column.note].text;
+		text.erase(text.lower_bound(frame0), text.upper_bound(frame1));
+		return set_data(data, _("Edit Annotation"));
+	}
+	if (!column.function)
+		return false;
+	std::vector<int> frames;
+	for (const Waypoint& waypoint : column.function->waypoint_list()) {
+		const int frame = frame_of_time(waypoint.get_time());
+		if (frame >= frame0 && frame <= frame1)
+			frames.push_back(frame);
+	}
+	bool changed = false;
+	for (int frame : frames) // the last key stays
+		if (column.function->waypoint_list().size() > 1)
+			changed = remove_waypoint_at_frame(column.function, frame, false) || changed;
+	return changed;
 }
 
 XsheetCell
@@ -357,6 +703,21 @@ XsheetModel::cell_at(int col_index, int frame) const
 		return cell;
 
 	const XsheetColumn& col = columns_[col_index];
+	if (col.kind == XsheetColumn::ANNOTATION) {
+		const XsheetData data = get_data();
+		const auto note = data.notes.find(col.note);
+		if (note != data.notes.end() && note->second.text.count(frame)) {
+			cell.drawing = note->second.text.at(frame);
+			cell.is_key = true;
+		}
+		return cell;
+	}
+	if (col.function) {
+		cell.drawing = function_text(col, (*col.function)(time_of_frame(frame)));
+		for (const Waypoint& waypoint : col.function->waypoint_list())
+			cell.is_key = cell.is_key || frame_of_time(waypoint.get_time()) == frame;
+		return cell;
+	}
 	if (!col.layer)
 		return cell;
 
@@ -560,6 +921,15 @@ XsheetModel::set_cell(int col_index, int frame, const String& raw_drawing)
 		return false;
 
 	const XsheetColumn& col = columns_[col_index];
+	if (col.kind == XsheetColumn::ANNOTATION) {
+		if (trim_ws(raw_drawing).empty())
+			return clear_extra_cells(col, frame, frame);
+		XsheetData data = get_data();
+		data.notes[col.note].text[frame] = raw_drawing;
+		return set_data(data, _("Edit Annotation"));
+	}
+	if (col.function)
+		return set_function_cell(col, frame, raw_drawing);
 	if (!col.layer)
 		return false;
 
@@ -588,7 +958,7 @@ XsheetCells
 XsheetModel::read_cells(int col_index) const
 {
 	XsheetCells cells;
-	if (col_index < 0 || col_index >= column_count())
+	if (col_index < 0 || col_index >= column_count() || !columns_[col_index].layer)
 		return cells;
 	const XsheetColumn& column = columns_[col_index];
 	cells.resize(std::max(1, frame_count()));
@@ -986,7 +1356,7 @@ XsheetModel::move_cells(const XsheetBlock& block, const std::vector<int>& column
 		}
 	}
 	for (size_t c = 0; c < block.columns.size() && c < columns.size(); ++c) {
-		if (columns[c] < 0 || columns[c] >= column_count())
+		if (columns[c] < 0 || columns[c] >= column_count() || !columns_[columns[c]].layer)
 			continue;
 		if (!edited.count(columns[c]))
 			edited[columns[c]] = read_cells(columns[c]);
@@ -1572,7 +1942,7 @@ XsheetModel::synced_columns(int col_index) const
 		return found;
 	const ValueNode_Animated::Handle timing = get_animated_param(columns_[col_index].layer, columns_[col_index].exposure_param);
 	for (int i = 0; timing && i < column_count(); ++i)
-		if (i != col_index && !columns_[i].is_raster_anim && get_animated_param(columns_[i].layer, columns_[i].exposure_param) == timing)
+		if (i != col_index && columns_[i].kind == XsheetColumn::DRAWING && get_animated_param(columns_[i].layer, columns_[i].exposure_param) == timing)
 			found.push_back(i);
 	return found;
 }
@@ -1613,7 +1983,7 @@ bool
 XsheetModel::sync_column(int col_index, int parent)
 {
 	if (!canvas_interface_ || col_index == parent || col_index < 0 || parent < 0 || col_index >= column_count() || parent >= column_count()
-	 || columns_[col_index].is_raster_anim || columns_[parent].is_raster_anim)
+	 || columns_[col_index].kind != XsheetColumn::DRAWING || columns_[parent].kind != XsheetColumn::DRAWING)
 		return false;
 	const std::vector<int> synced = synced_columns(parent);
 	if (std::find(synced.begin(), synced.end(), col_index) != synced.end())
@@ -1668,11 +2038,11 @@ XsheetModel::unsync_columns(const std::vector<int>& columns)
 }
 
 Layer::Handle
-XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scene, bool synced)
+XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scene, bool synced, bool in_front_of_near)
 {
 	if (!canvas_interface_)
 		return Layer::Handle();
-	const bool has_near = near_column >= 0 && near_column < column_count();
+	const bool has_near = near_column >= 0 && near_column < column_count() && columns_[near_column].layer;
 	const Layer::Handle near_layer = has_near ? columns_[near_column].layer : Layer::Handle();
 	const String name = trim_ws(raw_name).empty() ? String(_("Drawing")) : trim_ws(raw_name);
 
@@ -1687,7 +2057,25 @@ XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scen
 		const Real x = node ? node->x + 160.0 : 0.0, y = node ? node->y : 0.0;
 		if (node)
 			nodes.enter_group(String(node->group));
-		layer = nodes.find_layer_for_node(nodes.add_node("drawing", name, x, y));
+		const String near_id = node ? node->id : String();
+		const String id = nodes.add_node("drawing", name, x, y);
+		layer = nodes.find_layer_for_node(id);
+		if (layer && in_front_of_near && !near_id.empty()) {
+			// In a Composite the last image is in front.
+			const LullabyNodeGraph& graph = nodes.graph();
+			String composite;
+			int added_port = -1, near_port = -1;
+			for (const LullabyGraphLink& link : graph.links)
+				if (link.kind == "image" && link.from == id) {
+					composite = link.to;
+					added_port = link.to_port;
+				}
+			for (const LullabyGraphLink& link : graph.links)
+				if (link.kind == "image" && link.from == near_id && link.to == composite)
+					near_port = link.to_port;
+			if (near_port >= 0 && added_port > near_port + 1)
+				nodes.reorder_composite_input(composite, added_port, near_port + 1);
+		}
 	} else {
 		const Canvas::Handle canvas = has_near ? Canvas::Handle(near_layer->get_canvas()) : canvas_interface_->get_canvas();
 		layer = canvas_interface_->layer_create("switch", canvas);
@@ -1701,6 +2089,8 @@ XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scen
 			layer->set_param("layer_name", ValueBase(String("1")));
 			if (!canvas_interface_->layer_add_action(layer))
 				layer.reset();
+			else if (in_front_of_near && has_near)
+				canvas_interface_->layer_move_action(layer, near_layer->get_depth() - 1);
 		}
 	}
 	if (!layer) {
@@ -1722,17 +2112,53 @@ XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scen
 	return layer;
 }
 
+Layer::Handle
+XsheetModel::add_bitmap_column(const String& name)
+{
+	if (!canvas_interface_)
+		return Layer::Handle();
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Column"));
+	Layer::Handle layer = canvas_interface_->layer_create("lullaby_raster_anim", canvas_interface_->get_canvas());
+	if (!layer)
+		return Layer::Handle();
+	layer->set_description(trim_ws(name).empty() ? String(_("Bitmap")) : trim_ws(name));
+	if (!canvas_interface_->layer_add_action(layer)) {
+		group.cancel();
+		return Layer::Handle();
+	}
+	refresh();
+	return layer;
+}
+
+bool
+XsheetModel::add_note_column(const String& name)
+{
+	XsheetData data = get_data();
+	const int number = data.notes.empty() ? 1 : data.notes.rbegin()->first + 1;
+	data.notes[number].name = trim_ws(name).empty() ? String(_("Annotation")) : trim_ws(name);
+	const bool ok = set_data(data, _("Add Column"));
+	refresh();
+	return ok;
+}
+
 bool
 XsheetModel::remove_columns(const std::vector<int>& columns)
 {
 	if (!canvas_interface_)
 		return false;
-	std::vector<Layer::Handle> layers;
+	std::vector<Layer::Handle> layers, sounds;
+	XsheetData data = get_data();
 	for (int column : columns)
-		if (column >= 0 && column < column_count())
-			layers.push_back(columns_[column].layer);
+		if (column >= 0 && column < column_count()) {
+			if (columns_[column].layer)
+				layers.push_back(columns_[column].layer);
+			else if (columns_[column].kind == XsheetColumn::SOUND)
+				sounds.push_back(columns_[column].source);
+			else if (columns_[column].kind == XsheetColumn::ANNOTATION)
+				data.notes.erase(columns_[column].note);
+		}
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Columns"));
-	bool changed = false, ok = true;
+	bool changed = set_data(data, _("Delete Columns")), ok = true;
 	NodeViewModel nodes(canvas_interface_);
 	for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
 		nodes.set_active_layer(graph);
@@ -1742,7 +2168,11 @@ XsheetModel::remove_columns(const std::vector<int>& columns)
 	refresh();
 	for (const Layer::Handle& layer : layers) {
 		// Gone with its node, or inside another column that was removed
-		if (index_of(layer) < 0)
+		if (index_of(layer) >= 0)
+			sounds.push_back(layer);
+	}
+	for (const Layer::Handle& layer : sounds) {
+		if (!layer->get_canvas() || (index_of(layer) < 0 && layer->get_name() != "sound"))
 			continue;
 		Action::Handle action = Action::create("LayerRemove");
 		action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
@@ -1763,12 +2193,23 @@ bool
 XsheetModel::rename_column(int col_index, const String& raw_name)
 {
 	const String name = trim_ws(raw_name);
-	if (!canvas_interface_ || col_index < 0 || col_index >= column_count() || name.empty() || columns_[col_index].layer->get_description() == name)
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count() || name.empty())
+		return false;
+	const XsheetColumn column = columns_[col_index];
+	if (column.kind == XsheetColumn::ANNOTATION) {
+		XsheetData data = get_data();
+		data.notes[column.note].name = name;
+		const bool ok = set_data(data, _("Rename Column"));
+		refresh();
+		return ok;
+	}
+	const Layer::Handle layer = column.kind == XsheetColumn::SOUND ? column.source : column.layer;
+	if (!layer || layer->get_description() == name)
 		return false;
 	Action::Handle action = Action::create("LayerSetDesc");
 	action->set_param("canvas", canvas_interface_->get_canvas());
 	action->set_param("canvas_interface", canvas_interface_);
-	action->set_param("layer", columns_[col_index].layer);
+	action->set_param("layer", layer);
 	action->set_param("new_description", name);
 	const bool ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
 	refresh();
@@ -1781,11 +2222,18 @@ XsheetModel::set_column_color(const std::vector<int>& columns, const String& col
 	if (!canvas_interface_)
 		return false;
 	std::vector<Layer::Handle> layers;
+	XsheetData data = get_data();
 	for (int column : columns)
-		if (column >= 0 && column < column_count())
-			layers.push_back(columns_[column].layer);
+		if (column >= 0 && column < column_count() && columns_[column].layer) {
+			if (columns_[column].in_graph)
+				layers.push_back(columns_[column].layer);
+			else if (color.empty())
+				data.colors.erase(columns_[column].id);
+			else
+				data.colors[columns_[column].id] = color;
+		}
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Set Column Color"));
-	bool changed = false;
+	bool changed = set_data(data, _("Set Column Color"));
 	NodeViewModel nodes(canvas_interface_);
 	for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
 		nodes.set_active_layer(graph);
@@ -1823,8 +2271,10 @@ XsheetModel::clear_block(int col0, int col1, int frame0, int frame1)
 
 	for (int c = col0; c <= col1; ++c) {
 		const XsheetColumn& col = columns_[c];
-		if (!col.layer)
+		if (!col.layer) {
+			any_changed = clear_extra_cells(col, frame0, frame1) || any_changed;
 			continue;
+		}
 		auto anim = get_animated_param(col.layer, col.exposure_param);
 		if (!anim) {
 			// Static layer: if the user clears the first frame, convert to animated blank.
@@ -2055,8 +2505,14 @@ XsheetModel::paste_block(int dest_col, int dest_frame, const XsheetClipboard& cl
 	for (int c = 0; c < max_cols; ++c) {
 		const int col_idx = dest_col + c;
 		const XsheetColumn& col = columns_[col_idx];
-		if (!col.layer)
+		if (!col.layer) {
+			for (int r = 0; r < clip.rows; ++r) {
+				const XsheetClipboardCell& cell = clip.cells[static_cast<size_t>(r * clip.cols + c)];
+				if (cell.is_key && !cell.drawing.empty())
+					set_cell(col_idx, dest_frame + r, cell.drawing);
+			}
 			continue;
+		}
 
 		const bool has_after = (end_frame < last_frame_);
 		const XsheetCell after_cell = has_after ? cell_at(col_idx, end_frame + 1) : XsheetCell();
