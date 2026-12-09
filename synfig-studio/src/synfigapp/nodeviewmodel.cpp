@@ -2583,6 +2583,49 @@ NodeViewModel::set_color(const std::vector<String>& item_ids, const String& colo
 	return changed && commit_graph(updated, _("Set Node Color"));
 }
 
+std::vector<String>
+NodeViewModel::nodes_using_layers(const std::vector<Layer::Handle>& layers) const
+{
+	std::vector<String> ids;
+	if (!active_layer_)
+		return ids;
+	const LayerIndex index = index_layers_of(active_layer_);
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (Layer::Handle layer = find_node_layer(index, n))
+			if (std::find(layers.begin(), layers.end(), layer) != layers.end())
+				ids.push_back(n.id);
+	return ids;
+}
+
+std::map<Layer::Handle, String>
+NodeViewModel::get_layer_colors() const
+{
+	std::map<Layer::Handle, String> colors;
+	if (!active_layer_)
+		return colors;
+	const LayerIndex index = index_layers_of(active_layer_);
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (!n.color.empty())
+			if (Layer::Handle layer = find_node_layer(index, n))
+				colors.insert(std::make_pair(layer, n.color));
+	return colors;
+}
+
+bool
+NodeViewModel::set_node_colors(const std::vector<String>& node_ids, const String& color)
+{
+	if (!active_layer_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	for (const String& id : node_ids)
+		if (LullabyGraphNode* node = updated.find_node(id)) {
+			changed = changed || node->color != color;
+			node->color = color;
+		}
+	return changed && commit_graph(updated, _("Set Node Color"));
+}
+
 int
 NodeViewModel::add_backdrop(const NodeViewBackdrop& backdrop)
 {

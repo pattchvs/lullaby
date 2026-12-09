@@ -53,6 +53,7 @@
 #include "artlayers.h"
 #include "canvasinterface.h"
 #include "instance.h"
+#include "nodeviewmodel.h"
 #include "pivots.h"
 #include "localization.h"
 
@@ -332,6 +333,19 @@ XsheetModel::refresh()
 				last_frame_ = std::max(last_frame_, frame_of_time(wp.get_time()));
 			}
 		}
+	}
+
+	NodeViewModel nodes(canvas_interface_);
+	for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
+		nodes.set_active_layer(graph);
+		const std::map<Layer::Handle, String> colors = nodes.get_layer_colors();
+		for (XsheetColumn& column : columns_)
+			if (NodeViewModel::find_graph_layer_of(column.layer) == graph) {
+				column.in_graph = true;
+				const auto found = colors.find(column.layer);
+				if (found != colors.end())
+					column.color = found->second;
+			}
 	}
 }
 
@@ -717,7 +731,7 @@ bool
 XsheetModel::edit_block(const XsheetBlock& block, const String& name, const CellEdit& edit)
 {
 	std::map<int, XsheetCells> columns;
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		XsheetCells cells = read_cells(column);
 		const int first = block.frame0 - first_frame_;
 		const int last = std::min(block.frame1 - first_frame_, int(cells.size()) - 1);
@@ -1001,7 +1015,7 @@ XsheetModel::step_block(const XsheetBlock& block, int step)
 		return false;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Swap Drawing"));
 	bool changed = false;
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		const std::vector<String> names = sorted_drawings(column);
 		if (names.empty())
 			continue;
@@ -1046,7 +1060,7 @@ XsheetModel::delete_drawings(const XsheetBlock& block)
 		return false;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Drawings"));
 	bool changed = false;
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		if (column < 0 || column >= column_count())
 			continue;
 		etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(columns_[column].layer);
@@ -1061,6 +1075,14 @@ XsheetModel::delete_drawings(const XsheetBlock& block)
 		for (Canvas::const_iterator it = layer->get_sub_canvas()->begin(); it != layer->get_sub_canvas()->end(); ++it)
 			if (names.count((*it)->get_description()))
 				drawings.push_back(*it);
+		std::vector<Layer::Handle> column_layers(1, columns_[column].layer);
+		for (int other : synced_columns(column)) {
+			column_layers.push_back(columns_[other].layer);
+			const Canvas::Handle canvas = etl::handle<Layer_Switch>::cast_dynamic(columns_[other].layer)->get_sub_canvas();
+			for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it)
+				if (names.count((*it)->get_description()))
+					drawings.push_back(*it);
+		}
 		if (drawings.empty())
 			continue;
 		// First the cells: a Switch that loses its drawing would show another one.
@@ -1083,12 +1105,14 @@ XsheetModel::delete_drawings(const XsheetBlock& block)
 				return false;
 			}
 		}
-		Pivots::Map pivots = Pivots::get_drawing_pivots(Layer::Handle(layer));
-		size_t removed = 0;
-		for (const String& name : names)
-			removed += pivots.erase(name);
-		if (removed)
-			Pivots::set_drawing_pivots(*canvas_interface_, Layer::Handle(layer), pivots, Pivots::get_use(Layer::Handle(layer)));
+		for (const Layer::Handle& column_layer : column_layers) {
+			Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
+			size_t removed = 0;
+			for (const String& name : names)
+				removed += pivots.erase(name);
+			if (removed)
+				Pivots::set_drawing_pivots(*canvas_interface_, column_layer, pivots, Pivots::get_use(column_layer));
+		}
 		changed = true;
 	}
 	refresh();
@@ -1153,7 +1177,7 @@ XsheetModel::duplicate_drawings(const XsheetBlock& block, bool add_pose_keys)
 		return false;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Duplicate Drawings"));
 	bool changed = false;
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		std::map<String, String> copies;
 		for (int frame = block.frame0; frame <= block.frame1; ++frame) {
 			const XsheetCell cell = cell_at(column, frame);
@@ -1184,7 +1208,7 @@ XsheetModel::prefix_drawings(const XsheetBlock& block, const String& prefix)
 		return false;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawings"));
 	bool changed = false;
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		std::set<String> names;
 		for (int frame = block.frame0; frame <= block.frame1; ++frame)
 			names.insert(cell_at(column, frame).drawing);
@@ -1200,7 +1224,7 @@ XsheetModel::rename_drawings_by_frame(const XsheetBlock& block)
 	if (!canvas_interface_)
 		return false;
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawings"));
-	for (int column : block.columns) {
+	for (int column : skip_synced(block.columns)) {
 		if (column < 0 || column >= column_count())
 			continue;
 		std::map<String, int> frames;
@@ -1231,7 +1255,18 @@ XsheetModel::rename_drawings_by_frame(const XsheetBlock& block)
 bool
 XsheetModel::create_drawing(int col_index, const String& name)
 {
-	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(columns_[col_index].layer);
+	for (int other : synced_columns(col_index)) {
+		const std::vector<String>& names = columns_[other].available_drawings;
+		if (std::find(names.begin(), names.end(), name) == names.end() && !create_drawing_in(columns_[other].layer, name))
+			return false;
+	}
+	return create_drawing_in(columns_[col_index].layer, name);
+}
+
+bool
+XsheetModel::create_drawing_in(const Layer::Handle& column_layer, const String& name)
+{
+	etl::handle<Layer_Switch> layer = etl::handle<Layer_Switch>::cast_dynamic(column_layer);
 	Canvas::Handle canvas = layer ? layer->get_sub_canvas() : Canvas::Handle();
 	if (!canvas)
 		return false;
@@ -1277,6 +1312,9 @@ XsheetModel::add_drawing(int col_index, int frame)
 	int number = 1;
 	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it)
 		number = std::max(number, number_of((*it)->get_description()) + 1);
+	for (int other : synced_columns(col_index))
+		for (const String& used : columns_[other].available_drawings)
+			number = std::max(number, number_of(used) + 1);
 	const String name = std::to_string(number);
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("New Drawing"));
@@ -1397,21 +1435,37 @@ XsheetModel::duplicate_drawing(int col_index, int frame)
 	if (!original)
 		return String();
 
-	const std::vector<String>& names = columns_[col_index].available_drawings;
+	std::vector<String> names = columns_[col_index].available_drawings;
+	std::vector<Layer::Handle> column_layers(1, column_layer), originals(1, original);
+	for (int other : synced_columns(col_index)) {
+		names.insert(names.end(), columns_[other].available_drawings.begin(), columns_[other].available_drawings.end());
+		const Canvas::Handle drawings = etl::handle<Layer_Switch>::cast_dynamic(columns_[other].layer)->get_sub_canvas();
+		for (Canvas::const_iterator it = drawings->begin(); it != drawings->end(); ++it)
+			if ((*it)->get_description() == source) {
+				column_layers.push_back(columns_[other].layer);
+				originals.push_back(*it);
+				break;
+			}
+	}
 	String name;
 	for (int i = 1; name.empty() || std::find(names.begin(), names.end(), name) != names.end(); ++i)
 		name = source + "_" + std::to_string(i);
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Duplicate Drawing"));
-	Layer::Handle copy = original->clone(canvas, GUID());
-	copy->set_description(name);
-	copy->set_canvas(canvas);
-	if (canvas_interface_->layer_add_action(copy)) {
-		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
-		if (pivots.count(source)) {
+	bool ok = true;
+	for (size_t i = 0; i < originals.size() && ok; ++i) {
+		const Canvas::Handle drawings = originals[i]->get_canvas();
+		Layer::Handle copy = originals[i]->clone(drawings, GUID());
+		copy->set_description(name);
+		copy->set_canvas(drawings);
+		ok = canvas_interface_->layer_add_action(copy);
+		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layers[i]);
+		if (ok && pivots.count(source)) {
 			pivots[name] = pivots[source];
-			Pivots::set_drawing_pivots(*canvas_interface_, column_layer, pivots, Pivots::get_use(column_layer));
+			Pivots::set_drawing_pivots(*canvas_interface_, column_layers[i], pivots, Pivots::get_use(column_layers[i]));
 		}
+	}
+	if (ok) {
 		refresh();
 		for (int i = 0; i < column_count(); ++i)
 			if (columns_[i].layer == column_layer && set_cell(i, frame, name))
@@ -1437,19 +1491,29 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 	const ValueNode_Animated::Handle anim = get_animated_param(layer, column.exposure_param);
 	if (!anim && layer->dynamic_param_list().count(column.exposure_param))
 		return false; // chosen by something that cannot be changed here
+	std::vector<Layer::Handle> column_layers(1, column.layer);
+	for (int other : synced_columns(col_index)) {
+		const std::vector<String>& used = columns_[other].available_drawings;
+		if (std::find(used.begin(), used.end(), new_name) != used.end())
+			return false;
+		if (std::find(used.begin(), used.end(), name) != used.end())
+			column_layers.push_back(columns_[other].layer);
+	}
 
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Drawing"));
-	bool ok = false;
-	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
-		if ((*it)->get_description() != name)
-			continue;
+	bool ok = true;
+	for (const Layer::Handle& column_layer : column_layers) {
+		const Canvas::Handle drawings = etl::handle<Layer_Switch>::cast_dynamic(column_layer)->get_sub_canvas();
+		Layer::Handle drawing;
+		for (Canvas::const_iterator it = drawings->begin(); it != drawings->end() && !drawing; ++it)
+			if ((*it)->get_description() == name)
+				drawing = *it;
 		Action::Handle action = Action::create("LayerSetDesc");
 		action->set_param("canvas", canvas_interface_->get_canvas());
 		action->set_param("canvas_interface", canvas_interface_);
-		action->set_param("layer", Layer::Handle(*it));
+		action->set_param("layer", drawing);
 		action->set_param("new_description", new_name);
-		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
-		break;
+		ok = ok && drawing && action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
 	}
 	if (ok && anim) {
 		const ValueNode_Animated::WaypointList waypoints = anim->waypoint_list();
@@ -1474,11 +1538,13 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 		action->set_param("new_value", ValueBase(new_name));
 		ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
 	}
-	Pivots::Map pivots = Pivots::get_drawing_pivots(column.layer);
-	if (ok && pivots.count(name)) {
-		pivots[new_name] = pivots[name];
-		pivots.erase(name);
-		ok = Pivots::set_drawing_pivots(*canvas_interface_, column.layer, pivots, Pivots::get_use(column.layer));
+	for (const Layer::Handle& column_layer : column_layers) {
+		Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
+		if (ok && pivots.count(name)) {
+			pivots[new_name] = pivots[name];
+			pivots.erase(name);
+			ok = Pivots::set_drawing_pivots(*canvas_interface_, column_layer, pivots, Pivots::get_use(column_layer));
+		}
 	}
 	if (!ok) {
 		group.cancel();
@@ -1487,6 +1553,247 @@ XsheetModel::rename_drawing(int col_index, const String& name, const String& raw
 	refresh();
 	notify_column_changed(column.layer, column.exposure_param);
 	return true;
+}
+
+int
+XsheetModel::index_of(const Layer::Handle& column_layer) const
+{
+	for (int i = 0; i < column_count(); ++i)
+		if (columns_[i].layer == column_layer)
+			return i;
+	return -1;
+}
+
+std::vector<int>
+XsheetModel::synced_columns(int col_index) const
+{
+	std::vector<int> found;
+	if (col_index < 0 || col_index >= column_count() || columns_[col_index].is_raster_anim)
+		return found;
+	const ValueNode_Animated::Handle timing = get_animated_param(columns_[col_index].layer, columns_[col_index].exposure_param);
+	for (int i = 0; timing && i < column_count(); ++i)
+		if (i != col_index && !columns_[i].is_raster_anim && get_animated_param(columns_[i].layer, columns_[i].exposure_param) == timing)
+			found.push_back(i);
+	return found;
+}
+
+std::vector<int>
+XsheetModel::skip_synced(const std::vector<int>& columns) const
+{
+	std::vector<int> result;
+	std::set<int> skip;
+	for (int column : columns)
+		if (!skip.count(column)) {
+			result.push_back(column);
+			const std::vector<int> synced = synced_columns(column);
+			skip.insert(synced.begin(), synced.end());
+		}
+	return result;
+}
+
+bool
+XsheetModel::connect_timing(const Layer::Handle& column_layer, const ValueNode::Handle& node)
+{
+	// The pivots follow the old value, so they are made again for the new one.
+	const Pivots::Map pivots = Pivots::get_drawing_pivots(column_layer);
+	const Pivots::Use use = Pivots::get_use(column_layer);
+	if (!pivots.empty() && !Pivots::set_drawing_pivots(*canvas_interface_, column_layer, Pivots::Map(), use))
+		return false;
+	Action::Handle action = Action::create("LayerParamConnect");
+	action->set_param("canvas", canvas_interface_->get_canvas());
+	action->set_param("canvas_interface", canvas_interface_);
+	action->set_param("layer", column_layer);
+	action->set_param("param", String("layer_name"));
+	action->set_param("value_node", node);
+	return action->is_ready() && canvas_interface_->get_instance()->perform_action(action)
+		&& (pivots.empty() || Pivots::set_drawing_pivots(*canvas_interface_, column_layer, pivots, use));
+}
+
+bool
+XsheetModel::sync_column(int col_index, int parent)
+{
+	if (!canvas_interface_ || col_index == parent || col_index < 0 || parent < 0 || col_index >= column_count() || parent >= column_count()
+	 || columns_[col_index].is_raster_anim || columns_[parent].is_raster_anim)
+		return false;
+	const std::vector<int> synced = synced_columns(parent);
+	if (std::find(synced.begin(), synced.end(), col_index) != synced.end())
+		return false;
+
+	const Layer::Handle layer = columns_[col_index].layer, parent_layer = columns_[parent].layer;
+	const std::vector<String> names = columns_[col_index].available_drawings;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Sync Layers"));
+	std::set<String> missing;
+	for (const XsheetCell& cell : read_cells(parent))
+		if (!cell.drawing.empty() && std::find(names.begin(), names.end(), cell.drawing) == names.end())
+			missing.insert(cell.drawing);
+	const ValueNode_Animated::Handle timing = ensure_animated_param(parent_layer, "layer_name", first_frame_);
+	bool ok = timing && connect_timing(layer, timing);
+	for (const String& name : missing)
+		ok = ok && create_drawing_in(layer, name);
+	if (!ok)
+		group.cancel();
+	refresh();
+	notify_column_changed(layer, "layer_name");
+	return ok;
+}
+
+bool
+XsheetModel::unsync_columns(const std::vector<int>& columns)
+{
+	if (!canvas_interface_)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Unsync Layers"));
+	bool changed = false;
+	for (int column : columns) {
+		if (synced_columns(column).empty())
+			continue;
+		const Layer::Handle layer = columns_[column].layer;
+		const ValueNode_Animated::Handle timing = get_animated_param(layer, "layer_name");
+		ValueNode_Animated::Handle copy = ValueNode_Animated::create(type_string);
+		for (const Waypoint& waypoint : timing->waypoint_list()) {
+			Waypoint own(waypoint.get_value(), waypoint.get_time());
+			own.set_before(INTERPOLATION_CONSTANT);
+			own.set_after(INTERPOLATION_CONSTANT);
+			copy->add(own);
+		}
+		if (!connect_timing(layer, copy)) {
+			group.cancel();
+			refresh();
+			return false;
+		}
+		notify_column_changed(layer, "layer_name");
+		changed = true;
+	}
+	return changed;
+}
+
+Layer::Handle
+XsheetModel::add_column(const String& raw_name, int near_column, bool whole_scene, bool synced)
+{
+	if (!canvas_interface_)
+		return Layer::Handle();
+	const bool has_near = near_column >= 0 && near_column < column_count();
+	const Layer::Handle near_layer = has_near ? columns_[near_column].layer : Layer::Handle();
+	const String name = trim_ws(raw_name).empty() ? String(_("Drawing")) : trim_ws(raw_name);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Column"));
+	Layer::Handle layer;
+	NodeViewModel nodes(canvas_interface_);
+	if (has_near)
+		nodes.set_active_layer(NodeViewModel::find_graph_layer_of(near_layer));
+	if (nodes.get_active_layer()) {
+		const std::vector<String> ids = nodes.nodes_using_layers(std::vector<Layer::Handle>(1, near_layer));
+		const LullabyGraphNode* node = ids.empty() ? nullptr : nodes.graph().find_node(ids.front());
+		const Real x = node ? node->x + 160.0 : 0.0, y = node ? node->y : 0.0;
+		if (node)
+			nodes.enter_group(String(node->group));
+		layer = nodes.find_layer_for_node(nodes.add_node("drawing", name, x, y));
+	} else {
+		const Canvas::Handle canvas = has_near ? Canvas::Handle(near_layer->get_canvas()) : canvas_interface_->get_canvas();
+		layer = canvas_interface_->layer_create("switch", canvas);
+		if (layer) {
+			const Canvas::Handle drawings = Layer_PasteCanvas::Handle::cast_dynamic(layer)->get_sub_canvas();
+			Layer::Handle drawing = canvas_interface_->layer_create("group", drawings);
+			drawing->set_description("1");
+			ArtLayers::fill_exposure(drawing);
+			drawings->push_back(drawing);
+			layer->set_description(name);
+			layer->set_param("layer_name", ValueBase(String("1")));
+			if (!canvas_interface_->layer_add_action(layer))
+				layer.reset();
+		}
+	}
+	if (!layer) {
+		group.cancel();
+		return Layer::Handle();
+	}
+	refresh();
+	const int added = index_of(layer);
+	bool ok = added >= 0;
+	if (ok && synced && has_near)
+		ok = sync_column(added, index_of(near_layer));
+	else if (ok && !whole_scene && first_frame_ < last_frame_)
+		ok = set_cell(added, first_frame_ + 1, String());
+	if (!ok) {
+		group.cancel();
+		refresh();
+		return Layer::Handle();
+	}
+	return layer;
+}
+
+bool
+XsheetModel::remove_columns(const std::vector<int>& columns)
+{
+	if (!canvas_interface_)
+		return false;
+	std::vector<Layer::Handle> layers;
+	for (int column : columns)
+		if (column >= 0 && column < column_count())
+			layers.push_back(columns_[column].layer);
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Columns"));
+	bool changed = false, ok = true;
+	NodeViewModel nodes(canvas_interface_);
+	for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
+		nodes.set_active_layer(graph);
+		const std::vector<String> ids = nodes.nodes_using_layers(layers);
+		changed = (!ids.empty() && nodes.remove_nodes(ids)) || changed;
+	}
+	refresh();
+	for (const Layer::Handle& layer : layers) {
+		// Gone with its node, or inside another column that was removed
+		if (index_of(layer) < 0)
+			continue;
+		Action::Handle action = Action::create("LayerRemove");
+		action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", layer);
+		ok = ok && action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+		changed = changed || ok;
+		refresh();
+	}
+	if (!ok) {
+		group.cancel();
+		refresh();
+	}
+	return ok && changed;
+}
+
+bool
+XsheetModel::rename_column(int col_index, const String& raw_name)
+{
+	const String name = trim_ws(raw_name);
+	if (!canvas_interface_ || col_index < 0 || col_index >= column_count() || name.empty() || columns_[col_index].layer->get_description() == name)
+		return false;
+	Action::Handle action = Action::create("LayerSetDesc");
+	action->set_param("canvas", canvas_interface_->get_canvas());
+	action->set_param("canvas_interface", canvas_interface_);
+	action->set_param("layer", columns_[col_index].layer);
+	action->set_param("new_description", name);
+	const bool ok = action->is_ready() && canvas_interface_->get_instance()->perform_action(action);
+	refresh();
+	return ok;
+}
+
+bool
+XsheetModel::set_column_color(const std::vector<int>& columns, const String& color)
+{
+	if (!canvas_interface_)
+		return false;
+	std::vector<Layer::Handle> layers;
+	for (int column : columns)
+		if (column >= 0 && column < column_count())
+			layers.push_back(columns_[column].layer);
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Set Column Color"));
+	bool changed = false;
+	NodeViewModel nodes(canvas_interface_);
+	for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
+		nodes.set_active_layer(graph);
+		changed = nodes.set_node_colors(nodes.nodes_using_layers(layers), color) || changed;
+	}
+	if (changed)
+		refresh();
+	return changed;
 }
 
 bool

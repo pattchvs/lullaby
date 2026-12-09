@@ -327,6 +327,13 @@ public:
 
 	//! Color of nodes and group boxes ("#RRGGBB"). Empty goes back to the color of the type.
 	bool set_color(const std::vector<synfig::String>& item_ids, const synfig::String& color);
+
+	//! Nodes of the whole graph that use one of these layers. Clones share a layer.
+	std::vector<synfig::String> nodes_using_layers(const std::vector<synfig::Layer::Handle>& layers) const;
+	//! Color of the node of each layer that has one.
+	std::map<synfig::Layer::Handle, synfig::String> get_layer_colors() const;
+	//! Like set_color(), for nodes in any group.
+	bool set_node_colors(const std::vector<synfig::String>& node_ids, const synfig::String& color);
 	//! A backdrop of the current group. Returns its index, or -1.
 	int add_backdrop(const NodeViewBackdrop& backdrop);
 	bool edit_backdrop(int index, const NodeViewBackdrop& backdrop);

@@ -23,17 +23,22 @@
 */
 /* ========================================================================= */
 
+#include <cstdio>
 #include <iostream>
 #include <vector>
 
 #include <synfig/canvas.h>
+#include <synfig/filesystemnative.h>
 #include <synfig/layer.h>
 #include <synfig/layers/layer_switch.h>
+#include <synfig/loadcanvas.h>
+#include <synfig/savecanvas.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/xsheetmodel.h>
 
 using namespace synfig;
@@ -406,6 +411,94 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(cells_instance->undo());
 		m.refresh();
 		CHECK(text(0) == start && !one->dynamic_param_list().count("transformation"));
+	}
+
+	// 8. Columns
+	{
+		Canvas::Handle scene = Canvas::create();
+		scene->set_id("XsheetColumns");
+		scene->rend_desc().set_frame_rate(24.0f);
+		scene->rend_desc().set_time_start(Time(0));
+		scene->rend_desc().set_time_end(Time(11.0/24.0));
+		scene->push_back(make_switch(scene, "Front", { "1", "2", "3" }, "1"));
+		scene->push_back(make_switch(scene, "Back", { "1", "2" }, "2"));
+		auto columns_instance = Instance::create(scene, FileSystemNative::instance());
+		auto columns_ci = columns_instance->find_canvas_interface(scene);
+		XsheetModel m(columns_ci);
+		auto undo = [&]() { const bool ok = columns_instance->undo(); m.refresh(); return ok; };
+		auto same = [](const XsheetModel& x) {
+			for (int frame = 0; frame <= x.last_frame(); ++frame)
+				if (x.cell_at(0, frame).drawing != x.cell_at(1, frame).drawing)
+					return false;
+			return true;
+		};
+		CHECK(m.set_cell(0, 4, "3") && m.synced_columns(0).empty() && !same(m));
+
+		// Sync: the timing of the parent, and the drawing that was missing
+		CHECK(m.sync_column(1, 0) && same(m) && m.synced_columns(0) == std::vector<int>(1, 1) && m.columns()[1].available_drawings.size() == 3);
+		CHECK(!m.sync_column(1, 0) && !m.sync_column(0, 1) && !m.sync_column(0, 0));
+		CHECK(undo() && m.synced_columns(0).empty() && m.cell_at(1, 0).drawing == "2" && m.columns()[1].available_drawings.size() == 2);
+		CHECK(m.sync_column(1, 0));
+		CHECK(m.set_cell(1, 8, "2") && m.cell_at(0, 8).drawing == "2" && same(m));
+
+		// A command over both columns runs once.
+		XsheetBlock both;
+		both.columns = { 0, 1 };
+		both.frame0 = both.frame1 = 0;
+		CHECK(m.step_block(both, 1) && m.cell_at(0, 0).drawing == "2" && undo());
+		CHECK(m.change_exposure(both, 1) && m.cell_at(0, 4).drawing == "1" && m.cell_at(0, 5).drawing == "3" && undo());
+		CHECK(m.prefix_drawings(both, "x") && m.cell_at(0, 0).drawing == "x1" && m.sorted_drawings(1) == m.sorted_drawings(0) && undo());
+		CHECK(m.duplicate_drawings(both, false) && m.cell_at(1, 0).drawing == "1_1" && m.columns()[0].available_drawings.size() == 4 && m.columns()[1].available_drawings.size() == 4 && undo());
+		CHECK(m.delete_drawings(both) && m.cell_at(1, 0).drawing.empty() && m.columns()[0].available_drawings.size() == 2 && m.columns()[1].available_drawings.size() == 2 && undo());
+		CHECK(m.add_drawing(0, 10) == "4" && m.columns()[1].available_drawings.size() == 4 && undo());
+		CHECK(m.columns()[0].available_drawings.size() == 3 && m.columns()[1].available_drawings.size() == 3);
+
+		// The file keeps the link.
+		{
+			const String file = "xsheet_synced.sif";
+			const FileSystem::Identifier identifier = FileSystemNative::instance()->get_identifier(file);
+			String errors, warnings;
+			CHECK(save_canvas(identifier, scene, false));
+			const Canvas::Handle loaded = open_canvas_as(identifier, file, errors, warnings);
+			std::remove(file.c_str());
+			CHECK(loaded && errors.empty());
+			auto loaded_instance = Instance::create(loaded, FileSystemNative::instance());
+			XsheetModel other(loaded_instance->find_canvas_interface(loaded));
+			CHECK(other.synced_columns(0).size() == 1 && other.set_cell(0, 10, "1") && other.cell_at(1, 10).drawing == "1");
+		}
+
+		CHECK(m.unsync_columns({ 1 }) && same(m) && m.synced_columns(0).empty() && !m.unsync_columns({ 1 }));
+		CHECK(m.set_cell(1, 0, "3") && m.cell_at(0, 0).drawing == "1" && undo());
+		CHECK(undo() && m.synced_columns(0).size() == 1);
+
+		// Add, rename and delete, without a Node Graph
+		CHECK(!m.columns()[0].in_graph && !m.set_column_color({ 0 }, "#112233"));
+		CHECK(m.add_column("Hat", 0, false, false) && m.column_count() == 3);
+		int hat = 0;
+		while (m.columns()[hat].name != "Hat")
+			CHECK(++hat < 3);
+		CHECK(m.cell_at(hat, 0).drawing == "1" && m.cell_at(hat, 1).drawing.empty());
+		CHECK(m.rename_column(hat, "Cap") && m.columns()[hat].name == "Cap" && undo());
+		CHECK(undo() && m.column_count() == 2);
+		CHECK(m.add_column("Collar", 1, true, true) && m.column_count() == 3 && m.synced_columns(0).size() == 2);
+		CHECK(undo() && m.column_count() == 2);
+		CHECK(m.remove_columns({ 0, 1 }) && m.column_count() == 0 && undo() && m.column_count() == 2 && m.synced_columns(0).size() == 1);
+
+		// With a Node Graph
+		NodeViewModel nodes(columns_ci);
+		CHECK(nodes.create_node_graph_layer());
+		m.refresh();
+		const Layer::Handle arm = m.add_column("Arm", -1, true, false);
+		CHECK(arm && m.column_count() == 3);
+		int index = 0;
+		while (m.columns()[index].layer != arm)
+			CHECK(++index < 3);
+		CHECK(m.columns()[index].in_graph && m.columns()[index].color.empty());
+		CHECK(m.set_column_color({ index }, "#112233") && m.columns()[index].color == "#112233" && undo() && m.columns()[index].color.empty());
+		CHECK(m.add_column("Hand", index, true, true) && m.column_count() == 4 && undo() && m.column_count() == 3);
+		CHECK(m.remove_columns({ index }) && m.column_count() == 2 && undo() && m.column_count() == 3);
+		nodes.reload();
+		CHECK(nodes.nodes_using_layers({ arm }).size() == 1);
 	}
 
 	std::cout << "test_app_xsheet: ALL PASSED" << std::endl;

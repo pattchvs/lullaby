@@ -50,6 +50,8 @@ struct XsheetColumn
 	synfig::Layer::Handle layer;
 	synfig::String exposure_param; // "layer_name" for Layer_Switch, "drawing" for lullaby_raster_anim
 	bool is_raster_anim = false;
+	bool in_graph = false;         //!< has a node in a Node Graph
+	synfig::String color;          //!< color of its node ("#RRGGBB"), or empty
 	std::vector<synfig::String> available_drawings;
 };
 
@@ -207,6 +209,31 @@ public:
 	bool rename_drawings_by_frame(const XsheetBlock& block);
 	//!@}
 
+	/*! \name Column commands
+	**	Each one is a single undo step.
+	**	Synced columns share the value that picks the drawing, so they always have the same timing.
+	**	New, duplicated, renamed and deleted drawings are the same in all of them.
+	*/
+	//!@{
+	//! The other columns synced with this one.
+	std::vector<int> synced_columns(int col_index) const;
+	//! Only the first of the columns that are synced with each other.
+	std::vector<int> skip_synced(const std::vector<int>& columns) const;
+	//! The column takes the timing of `parent`, and empty drawings for the names it does not have.
+	bool sync_column(int col_index, int parent);
+	//! Stop sharing the timing, which stays as it is.
+	bool unsync_columns(const std::vector<int>& columns);
+
+	/*!	Add a column with one drawing next to another, or in front of everything when `near_column` is -1.
+	**	Without whole_scene, the drawing is exposed only in the first frame. Returns its layer.
+	*/
+	synfig::Layer::Handle add_column(const synfig::String& name, int near_column, bool whole_scene, bool synced);
+	bool remove_columns(const std::vector<int>& columns);
+	bool rename_column(int col_index, const synfig::String& name);
+	//! Only for columns of a Node Graph, where it is the color of the node. Empty for the default one.
+	bool set_column_color(const std::vector<int>& columns, const synfig::String& color);
+	//!@}
+
 	//! When a drawing is created in a blank cell, the drawing before it fills the blank cells between them.
 	static bool extend_previous_drawing;
 
@@ -265,6 +292,9 @@ private:
 	bool edit_block(const XsheetBlock& block, const synfig::String& name, const CellEdit& edit);
 	bool fill_block_with(const XsheetBlock& block, const XsheetFill& options, const Filler& filler, const synfig::String& name);
 	bool create_drawing(int col_index, const synfig::String& name);
+	bool create_drawing_in(const synfig::Layer::Handle& column_layer, const synfig::String& name);
+	bool connect_timing(const synfig::Layer::Handle& column_layer, const synfig::ValueNode::Handle& node);
+	int index_of(const synfig::Layer::Handle& column_layer) const;
 	void fill_gap_before(int col_index, int frame);
 
 	void notify_column_changed(const synfig::Layer::Handle& layer, const synfig::String& param_name);

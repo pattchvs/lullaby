@@ -36,6 +36,7 @@
 #include <cctype>
 #include <cmath>
 #include <string>
+#include <set>
 #include <vector>
 
 #include <gdk/gdkkeysyms.h>
@@ -44,6 +45,7 @@
 #include <gtkmm/adjustment.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/colorchooserdialog.h>
 #include <gtkmm/checkbutton.h>
 #include <gtkmm/checkmenuitem.h>
 #include <gtkmm/clipboard.h>
@@ -58,7 +60,9 @@
 #include <gtkmm/menu.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/overlay.h>
+#include <gtkmm/printoperation.h>
 #include <gtkmm/scrollbar.h>
+#include <gtkmm/scrolledwindow.h>
 #include <gtkmm/searchentry.h>
 #include <gtkmm/separatormenuitem.h>
 #include <gtkmm/spinbutton.h>
@@ -128,6 +132,7 @@ class CellDialog : public Gtk::Dialog
 {
 	Gtk::Grid grid_;
 	int row_ = 0;
+	bool focus_ok_ = false;
 
 public:
 	explicit CellDialog(const char* title): Gtk::Dialog(title, *App::main_window, true)
@@ -171,6 +176,7 @@ public:
 	Gtk::ComboBoxText& add_choice(const char* text, const std::vector<String>& names, int active)
 	{
 		Gtk::ComboBoxText* combo = Gtk::manage(new Gtk::ComboBoxText());
+		focus_ok_ = focus_ok_ || row_ == 0; // Enter would open the list
 		for (const String& name : names)
 			combo->append(name);
 		combo->set_active(active);
@@ -189,6 +195,8 @@ public:
 	bool ask()
 	{
 		show_all_children();
+		if (focus_ok_)
+			get_widget_for_response(Gtk::RESPONSE_OK)->grab_focus();
 		return run() == Gtk::RESPONSE_OK;
 	}
 };
@@ -197,6 +205,7 @@ class XsheetGridWidget : public Gtk::DrawingArea
 {
 public:
 	sigc::signal<void> signal_selection_changed;
+	sigc::signal<void> signal_clear_filter;
 
 	XsheetGridWidget(XsheetModel& model, etl::loose_handle<CanvasView> canvas_view):
 		model_(model),
@@ -214,6 +223,9 @@ public:
 		edit_vcol_(-1),
 		edit_frame_(0)
 	{
+		set_size(
+			synfigapp::Main::settings().get_value("xsheet.zoom", 100),
+			synfigapp::Main::settings().get_value("xsheet.column_width", COL_W) );
 		set_can_focus(true);
 		set_hexpand(true);
 		set_vexpand(true);
@@ -487,6 +499,306 @@ public:
 		});
 	}
 
+	//! A command on the selected columns, which may change the list of columns.
+	void edit_columns(const std::function<bool(const std::vector<int>&)>& command)
+	{
+		const std::vector<int> columns = get_block().columns;
+		if (!columns.empty() && command(columns))
+			sync_after_model_refresh();
+	}
+
+	void set_size(int zoom, int column_width)
+	{
+		zoom_ = clamp_val(zoom, 50, 200);
+		column_width_ = clamp_val(column_width, 30, 400);
+		col_w_ = column_width_*zoom_/100;
+		row_h_ = ROW_H*zoom_/100;
+		synfigapp::Main::settings().set_value("xsheet.zoom", zoom_);
+		synfigapp::Main::settings().set_value("xsheet.column_width", column_width_);
+		update_adjustments();
+		queue_draw();
+	}
+
+	String frame_text(int frame) const
+	{
+		// 16 frames of 35 mm film
+		return feet_ && frame >= 0 ? strprintf("%d+%02d", frame/16, frame%16) : std::to_string(frame);
+	}
+
+	void ask_add_column(bool synced)
+	{
+		CellDialog dialog(synced ? _("Add Synced Column") : _("Add Column"));
+		Gtk::Entry& name = dialog.add_entry(_("Name:"), _("Drawing"));
+		Gtk::CheckButton* whole = synced ? nullptr : &dialog.add_check(_("Extend Exposure for Scene Duration"), true);
+		if (!dialog.ask())
+			return;
+		const Layer::Handle layer = model_.add_column(name.get_text().raw(), active_model_column(), !whole || whole->get_active(), synced);
+		if (!layer)
+			return;
+		filter_.clear(); // it could hide the new column
+		signal_clear_filter.emit();
+		rebuild_visible_columns();
+		for (int i = 0; i < int(visible_cols_.size()); ++i)
+			if (model_.columns()[visible_cols_[i]].layer == layer) {
+				anchor_vcol_ = cursor_vcol_ = i;
+				anchor_frame_ = cursor_frame_ = model_.first_frame();
+			}
+		sync_after_model_refresh();
+		ensure_cell_visible(cursor_vcol_, cursor_frame_);
+	}
+
+	void ask_properties()
+	{
+		const int column = active_model_column();
+		if (column < 0)
+			return;
+		const XsheetColumn info = model_.columns()[column];
+		CellDialog dialog(_("Column Properties"));
+		Gtk::Entry& name = dialog.add_entry(_("Name:"), info.layer->get_description());
+		auto add_text = [&dialog](const char* title, const String& text) {
+			Gtk::Label* label = Gtk::manage(new Gtk::Label(text));
+			label->set_halign(Gtk::ALIGN_START);
+			label->set_selectable();
+			label->set_line_wrap();
+			label->set_max_width_chars(50);
+			dialog.add_field(title, *label);
+		};
+		add_text(_("Type:"), info.is_raster_anim ? _("Bitmap") : _("Drawing"));
+		add_text(_("Path:"), info.path);
+		add_text(_("Drawings:"), std::to_string(info.available_drawings.size()));
+		String synced;
+		for (int other : model_.synced_columns(column))
+			synced += (synced.empty() ? "" : ", ") + model_.columns()[other].name;
+		if (!synced.empty())
+			add_text(_("Synced with:"), synced);
+		if (dialog.ask() && model_.rename_column(column, name.get_text().raw()))
+			sync_after_model_refresh();
+	}
+
+	void ask_sync()
+	{
+		const std::vector<int> children = get_block().columns;
+		std::vector<int> parents;
+		std::vector<String> names;
+		for (int i = 0; i < model_.column_count(); ++i)
+			if (!model_.columns()[i].is_raster_anim && std::find(children.begin(), children.end(), i) == children.end()) {
+				parents.push_back(i);
+				names.push_back(model_.columns()[i].name);
+			}
+		if (parents.empty())
+			return;
+		CellDialog dialog(_("Sync Layers With"));
+		Gtk::ComboBoxText& parent = dialog.add_choice(_("Parent column:"), names, 0);
+		parent.set_tooltip_text(_("The selected columns take the timing of this one"));
+		if (!dialog.ask() || parent.get_active_row_number() < 0)
+			return;
+		const Layer::Handle parent_layer = model_.columns()[parents[parent.get_active_row_number()]].layer;
+		edit_columns([&](const std::vector<int>& columns) {
+			Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Sync Layers"));
+			bool changed = false;
+			for (int column : columns)
+				changed = model_.sync_column(column, model_.find_column(parent_layer)) || changed;
+			return changed;
+		});
+	}
+
+	void ask_color()
+	{
+		const int column = active_model_column();
+		if (column < 0)
+			return;
+		Gtk::ColorChooserDialog dialog(_("Color"), *App::main_window);
+		dialog.set_use_alpha(false);
+		const String color = model_.columns()[column].color;
+		dialog.set_rgba(Gdk::RGBA(color.empty() ? "#73A7B3" : color));
+		if (dialog.run() != Gtk::RESPONSE_OK)
+			return;
+		const Gdk::RGBA c = dialog.get_rgba();
+		const String text = strprintf("#%02X%02X%02X", int(std::round(c.get_red()*255)), int(std::round(c.get_green()*255)), int(std::round(c.get_blue()*255)));
+		edit_columns([&](const std::vector<int>& columns) { return model_.set_column_color(columns, text); });
+	}
+
+	void hide_columns(bool others)
+	{
+		const std::vector<int> selected = get_block().columns;
+		for (int i = 0; i < model_.column_count(); ++i)
+			if ((std::find(selected.begin(), selected.end(), i) == selected.end()) == others)
+				hidden_.insert(model_.columns()[i].layer->get_guid());
+		sync_after_model_refresh();
+	}
+
+	void ask_hidden()
+	{
+		CellDialog dialog(_("Show or Hide Columns"));
+		Gtk::ScrolledWindow scroll;
+		Gtk::Box list(Gtk::ORIENTATION_VERTICAL);
+		std::vector<Gtk::CheckButton*> checks;
+		for (const XsheetColumn& column : model_.columns()) {
+			checks.push_back(Gtk::manage(new Gtk::CheckButton(column.name)));
+			checks.back()->set_active(!hidden_.count(column.layer->get_guid()));
+			list.pack_start(*checks.back(), Gtk::PACK_SHRINK);
+		}
+		scroll.add(list);
+		scroll.set_size_request(320, 320);
+		dialog.add_field("", scroll);
+		if (!dialog.ask())
+			return;
+		hidden_.clear();
+		for (size_t i = 0; i < checks.size(); ++i)
+			if (!checks[i]->get_active())
+				hidden_.insert(model_.columns()[i].layer->get_guid());
+		sync_after_model_refresh();
+	}
+
+	void ask_width()
+	{
+		CellDialog dialog(_("Xsheet Column Width"));
+		Gtk::SpinButton& width = dialog.add_number(_("Column width (pixels):"), column_width_, 30, 400);
+		if (dialog.ask())
+			set_size(zoom_, width.get_value_as_int());
+	}
+
+	//! Print the visible columns, or save them as PDF.
+	void print()
+	{
+		if (visible_cols_.empty())
+			return;
+		const double margin_w = 40.0, cell_w = 62.0, cell_h = 11.0, top = 30.0;
+		int rows = 1, cols = 1, down = 1;
+		Glib::RefPtr<Gtk::PrintOperation> operation = Gtk::PrintOperation::create();
+		operation->set_job_name(_("Xsheet"));
+		operation->set_unit(Gtk::UNIT_POINTS);
+		operation->signal_begin_print().connect([&](const Glib::RefPtr<Gtk::PrintContext>& context) {
+			rows = std::max(1, int((context->get_height() - top)/cell_h));
+			cols = std::max(1, int((context->get_width() - margin_w)/cell_w));
+			down = (model_.frame_count() + rows - 1)/rows;
+			operation->set_n_pages(down*((int(visible_cols_.size()) + cols - 1)/cols));
+		});
+		operation->signal_draw_page().connect([&](const Glib::RefPtr<Gtk::PrintContext>& context, int page) {
+			const Cairo::RefPtr<Cairo::Context> cr = context->get_cairo_context();
+			const int row0 = page%down*rows, col0 = page/down*cols;
+			const int row1 = std::min(model_.frame_count(), row0 + rows), col1 = std::min(int(visible_cols_.size()), col0 + cols);
+			auto text = [&](const String& value, double x, double y, double width, const char* font) {
+				Glib::RefPtr<Pango::Layout> layout = context->create_pango_layout();
+				layout->set_font_description(Pango::FontDescription(font));
+				layout->set_text(value);
+				layout->set_ellipsize(Pango::ELLIPSIZE_END);
+				layout->set_width(int(width*PANGO_SCALE));
+				cr->move_to(x, y);
+				layout->show_in_cairo_context(cr);
+			};
+			cr->set_source_rgb(0.0, 0.0, 0.0);
+			text(strprintf("%s  %d", model_.get_canvas_interface()->get_canvas()->get_name().c_str(), page + 1), 0.0, 0.0, context->get_width(), "Sans Bold 9");
+			for (int c = col0; c < col1; ++c)
+				text(model_.columns()[visible_cols_[c]].name, margin_w + (c - col0)*cell_w + 3.0, top - 12.0, cell_w - 5.0, "Sans Bold 7");
+			for (int r = row0; r < row1; ++r) {
+				const double y = top + (r - row0)*cell_h;
+				text(frame_text(model_.first_frame() + r), 2.0, y, margin_w - 4.0, "Sans 7");
+				for (int c = col0; c < col1; ++c) {
+					const XsheetCell cell = model_.cell_at(visible_cols_[c], model_.first_frame() + r);
+					const double x = margin_w + (c - col0)*cell_w;
+					if (cell.drawing.empty()) {
+						if (empty_x_ || cell.is_key)
+							text("X", x + cell_w*0.5 - 3.0, y, 12.0, "Sans 7");
+					} else if (cell.is_key || held_value_ || r == row0) {
+						text(cell.drawing, x + 3.0, y, cell_w - 5.0, cell.is_key ? "Sans Bold 7" : "Sans 7");
+					} else {
+						cr->set_line_width(0.6);
+						cr->move_to(x + cell_w*0.5, y + 1.0);
+						cr->line_to(x + cell_w*0.5, y + cell_h - 1.0);
+						cr->stroke();
+					}
+				}
+			}
+			const double right = margin_w + (col1 - col0)*cell_w, bottom = top + (row1 - row0)*cell_h;
+			for (int r = row0; r <= row1; ++r) {
+				cr->set_line_width(r%8 == 0 ? 0.8 : 0.2);
+				cr->move_to(0.0, top + (r - row0)*cell_h);
+				cr->line_to(right, top + (r - row0)*cell_h);
+				cr->stroke();
+			}
+			cr->set_line_width(0.5);
+			for (int c = col0; c <= col1; ++c) {
+				cr->move_to(margin_w + (c - col0)*cell_w, top - 13.0);
+				cr->line_to(margin_w + (c - col0)*cell_w, bottom);
+			}
+			cr->stroke();
+		});
+		try {
+			operation->run(Gtk::PRINT_OPERATION_ACTION_PRINT_DIALOG, *App::main_window);
+		} catch (const Glib::Error& error) {
+			canvas_view_->get_ui_interface()->error(error.what());
+		}
+	}
+
+	void show_column_menu(guint button, guint32 time)
+	{
+		for (Gtk::Widget* child : context_menu_.get_children())
+			context_menu_.remove(*child);
+		auto add = [](Gtk::Menu& menu, const char* text, bool enabled, const std::function<void()>& command) {
+			auto* item = Gtk::manage(new Gtk::MenuItem(text));
+			item->signal_activate().connect(command);
+			item->set_sensitive(enabled);
+			menu.append(*item);
+		};
+		auto separator = [this]() { context_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem())); };
+		const std::vector<int> selected = get_block().columns;
+		const bool any = !selected.empty();
+		bool synced = false, drawings = any, in_graph = any;
+		for (int column : selected) {
+			synced = synced || !model_.synced_columns(column).empty();
+			drawings = drawings && !model_.columns()[column].is_raster_anim;
+			in_graph = in_graph && model_.columns()[column].in_graph;
+		}
+
+		add(context_menu_, _("Add Column..."), true, [this]() { ask_add_column(false); });
+		add(context_menu_, _("Add Synced Column..."), drawings, [this]() { ask_add_column(true); });
+		add(context_menu_, _("Column Properties..."), any, [this]() { ask_properties(); });
+		add(context_menu_, _("Delete Columns"), any, [this]() {
+			edit_columns([this](const std::vector<int>& columns) { return model_.remove_columns(columns); }); });
+		separator();
+		add(context_menu_, _("Sync Layers With..."), drawings && int(selected.size()) < model_.column_count(), [this]() { ask_sync(); });
+		add(context_menu_, _("Unsync Layers"), synced, [this]() {
+			edit_columns([this](const std::vector<int>& columns) { return model_.unsync_columns(columns); }); });
+		separator();
+		add(context_menu_, _("Change Column Color..."), in_graph, [this]() { ask_color(); });
+		add(context_menu_, _("Default Column Color"), in_graph, [this]() {
+			edit_columns([this](const std::vector<int>& columns) { return model_.set_column_color(columns, String()); }); });
+		separator();
+		add(context_menu_, _("Hide Columns"), any, [this]() { hide_columns(false); });
+		add(context_menu_, _("Hide Other Columns"), any, [this]() { hide_columns(true); });
+		add(context_menu_, _("Show or Hide Columns..."), model_.column_count() > 0, [this]() { ask_hidden(); });
+		add(context_menu_, _("Show All Columns"), !hidden_.empty(), [this]() { hidden_.clear(); sync_after_model_refresh(); });
+		separator();
+		{
+			auto* item = Gtk::manage(new Gtk::MenuItem(_("View")));
+			auto* menu = Gtk::manage(new Gtk::Menu());
+			item->set_submenu(*menu);
+			context_menu_.append(*item);
+			add(*menu, _("Zoom In (Ctrl+Wheel)"), zoom_ < 200, [this]() { set_size(zoom_ + 25, column_width_); });
+			add(*menu, _("Zoom Out"), zoom_ > 50, [this]() { set_size(zoom_ - 25, column_width_); });
+			add(*menu, _("Reset Zoom"), zoom_ != 100, [this]() { set_size(100, column_width_); });
+			add(*menu, _("Set Column Width..."), true, [this]() { ask_width(); });
+			add(*menu, _("Default Column Width"), column_width_ != COL_W, [this]() { set_size(zoom_, COL_W); });
+			auto add_option = [this, menu](const char* text, const char* key, bool& value) {
+				auto* option = Gtk::manage(new Gtk::CheckMenuItem(text));
+				option->set_active(value);
+				option->signal_toggled().connect([this, option, key, &value]() {
+					value = option->get_active();
+					synfigapp::Main::settings().set_value(String("xsheet.") + key, value);
+					queue_draw();
+				});
+				menu->append(*option);
+			};
+			add_option(_("Empty Cells with an X"), "empty_x", empty_x_);
+			add_option(_("Rows in Feet"), "feet", feet_);
+			add_option(_("Held Exposures with the Name"), "held_value", held_value_);
+		}
+		add(context_menu_, _("Print Xsheet..."), !visible_cols_.empty(), [this]() { print(); });
+		context_menu_.show_all();
+		context_menu_.popup(button, time);
+	}
+
 	void new_drawing() { edit([&](const XsheetBlock& block) { return !model_.add_drawing(active_model_column(), block.frame0).empty(); }); }
 
 	void copy_selection()
@@ -609,12 +921,12 @@ public:
 
 		const int sx = static_cast<int>(hadj_->get_value());
 		const int sy = static_cast<int>(vadj_->get_value());
-		const int cell_x = FRAME_COL_W + vcol * COL_W - sx;
-		const int cell_y = HEADER_H + (frame - model_.first_frame()) * ROW_H - sy;
+		const int cell_x = FRAME_COL_W + vcol * col_w_ - sx;
+		const int cell_y = HEADER_H + (frame - model_.first_frame()) * row_h_ - sy;
 
 		inline_entry_.set_margin_start(std::max(FRAME_COL_W, cell_x + 1));
 		inline_entry_.set_margin_top(std::max(HEADER_H, cell_y + 1));
-		inline_entry_.set_size_request(COL_W - 2, ROW_H - 2);
+		inline_entry_.set_size_request(col_w_ - 2, row_h_ - 2);
 
 		if (replace_existing) {
 			inline_entry_.set_text(initial_text);
@@ -698,12 +1010,21 @@ protected:
 			? model_.frame_of_time(canvas_view_->time_model()->get_time())
 			: first_f;
 
-		const int row_start = std::max(0, sy / ROW_H);
-		const int row_end = std::min(total_rows - 1, (sy + std::max(0, h - HEADER_H)) / ROW_H + 1);
-		const int col_start = std::max(0, sx / COL_W);
-		const int col_end = std::min(total_cols - 1, (sx + std::max(0, w - FRAME_COL_W)) / COL_W + 1);
+		const int row_start = std::max(0, sy / row_h_);
+		const int row_end = std::min(total_rows - 1, (sy + std::max(0, h - HEADER_H)) / row_h_ + 1);
+		const int col_start = std::max(0, sx / col_w_);
+		const int col_end = std::min(total_cols - 1, (sx + std::max(0, w - FRAME_COL_W)) / col_w_ + 1);
 
 		Pango::FontDescription font = style->get_font(Gtk::STATE_FLAG_NORMAL);
+		const Pango::FontDescription normal_font = font;
+		if (zoom_ != 100) {
+			if (font.get_size_is_absolute())
+				font.set_absolute_size(font.get_size()*zoom_/100.0);
+			else
+				font.set_size(font.get_size()*zoom_/100);
+		}
+		Pango::FontDescription header_font = normal_font;
+		header_font.set_weight(Pango::WEIGHT_BOLD);
 		Pango::FontDescription bold_font = font;
 		bold_font.set_weight(Pango::WEIGHT_BOLD);
 
@@ -716,7 +1037,7 @@ protected:
 			int tw = 0, th = 0;
 			layout->get_pixel_size(tw, th);
 			cr->set_source_rgba(fg_r, fg_g, fg_b, alpha);
-			cr->move_to(x, y + (ROW_H - th) * 0.5);
+			cr->move_to(x, y + (row_h_ - th) * 0.5);
 			layout->show_in_cairo_context(cr);
 		};
 
@@ -725,35 +1046,45 @@ protected:
 		cr->rectangle(FRAME_COL_W, HEADER_H, std::max(0, w - FRAME_COL_W), std::max(0, h - HEADER_H));
 		cr->clip();
 
-		const int content_right = FRAME_COL_W + total_cols * COL_W - sx;
-		const int content_bottom = HEADER_H + total_rows * ROW_H - sy;
+		const int content_right = FRAME_COL_W + total_cols * col_w_ - sx;
+		const int content_bottom = HEADER_H + total_rows * row_h_ - sy;
 
 		// Row backgrounds (alternating bands + 4-frame beat tint + current frame playhead row)
 		for (int r = row_start; r <= row_end; ++r) {
 			const int frame = first_f + r;
-			const int y = HEADER_H + r * ROW_H - sy;
+			const int y = HEADER_H + r * row_h_ - sy;
 			if (frame == cur_frame) {
 				cr->set_source_rgba(pink_r, pink_g, pink_b, dark ? 0.22 : 0.26);
-				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), ROW_H);
+				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), row_h_);
 				cr->fill();
 			} else if ((r / 4) % 2 == 1) {
 				cr->set_source_rgb(
 					clamp_val(bg_r + alt_delta, 0.0, 1.0),
 					clamp_val(bg_g + alt_delta, 0.0, 1.0),
 					clamp_val(bg_b + alt_delta, 0.0, 1.0));
-				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), ROW_H);
+				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), row_h_);
 				cr->fill();
 			}
+		}
+
+		// Color of the columns
+		for (int vc = col_start; vc <= col_end; ++vc) {
+			const Gdk::RGBA color(model_.columns()[visible_cols_[vc]].color);
+			if (model_.columns()[visible_cols_[vc]].color.empty())
+				continue;
+			cr->set_source_rgba(color.get_red(), color.get_green(), color.get_blue(), 0.22);
+			cr->rectangle(FRAME_COL_W + vc * col_w_ - sx, HEADER_H, col_w_, std::max(0, std::min(h, content_bottom) - HEADER_H));
+			cr->fill();
 		}
 
 		// Selection fill
 		if (has_selection()) {
 			int vc0, vc1, f0, f1;
 			get_selection_bounds(vc0, vc1, f0, f1);
-			const int sel_x = FRAME_COL_W + vc0 * COL_W - sx;
-			const int sel_y = HEADER_H + (f0 - first_f) * ROW_H - sy;
-			const int sel_w = (vc1 - vc0 + 1) * COL_W;
-			const int sel_h = (f1 - f0 + 1) * ROW_H;
+			const int sel_x = FRAME_COL_W + vc0 * col_w_ - sx;
+			const int sel_y = HEADER_H + (f0 - first_f) * row_h_ - sy;
+			const int sel_w = (vc1 - vc0 + 1) * col_w_;
+			const int sel_h = (f1 - f0 + 1) * row_h_;
 			cr->set_source_rgba(blue_r, blue_g, blue_b, dark ? 0.26 : 0.22);
 			cr->rectangle(sel_x, sel_y, sel_w, sel_h);
 			cr->fill();
@@ -762,14 +1093,14 @@ protected:
 		// Grid lines
 		cr->set_line_width(1.0);
 		for (int c = col_start; c <= col_end + 1 && c <= total_cols; ++c) {
-			const double x = FRAME_COL_W + c * COL_W - sx + 0.5;
+			const double x = FRAME_COL_W + c * col_w_ - sx + 0.5;
 			cr->set_source_rgba(fg_r, fg_g, fg_b, grid_alpha);
 			cr->move_to(x, HEADER_H);
 			cr->line_to(x, std::min(h, content_bottom));
 			cr->stroke();
 		}
 		for (int r = row_start; r <= row_end + 1 && r <= total_rows; ++r) {
-			const double y = HEADER_H + r * ROW_H - sy + 0.5;
+			const double y = HEADER_H + r * row_h_ - sy + 0.5;
 			const bool is_beat = (r % 4 == 0);
 			cr->set_source_rgba(fg_r, fg_g, fg_b, is_beat ? beat_alpha : grid_alpha);
 			cr->move_to(FRAME_COL_W, y);
@@ -780,30 +1111,35 @@ protected:
 		// Cell contents (keys vs Harmony hold exposure lines)
 		for (int vc = col_start; vc <= col_end; ++vc) {
 			const int model_col = visible_cols_[vc];
-			const int cell_x = FRAME_COL_W + vc * COL_W - sx;
+			const int cell_x = FRAME_COL_W + vc * col_w_ - sx;
 			for (int r = row_start; r <= row_end; ++r) {
 				const int frame = first_f + r;
-				const int cell_y = HEADER_H + r * ROW_H - sy;
+				const int cell_y = HEADER_H + r * row_h_ - sy;
 				const XsheetCell cell = model_.cell_at(model_col, frame);
 
 				if (cell.is_key) {
 					// Left accent bar indicating an explicit exposure key
 					cr->set_source_rgba(blue_r, blue_g, blue_b, 0.90);
-					cr->rectangle(cell_x + 1, cell_y + 2, 3, ROW_H - 4);
+					cr->rectangle(cell_x + 1, cell_y + 2, 3, row_h_ - 4);
 					cr->fill();
 
 					if (cell.drawing.empty()) {
-						draw_text("—", cell_x + 6, cell_y, COL_W - 10, false, true, 0.45);
+						draw_text(empty_x_ ? "X" : "—", cell_x + 6, cell_y, col_w_ - 10, false, true, 0.45);
 					} else {
-						draw_text(cell.drawing, cell_x + 8, cell_y, COL_W - 12, true, false, 0.96);
+						draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, true, false, 0.96);
 					}
-				} else if (!cell.drawing.empty()) {
+				} else if (cell.drawing.empty()) {
+					if (empty_x_)
+						draw_text("X", cell_x + 6, cell_y, col_w_ - 10, false, true, 0.30);
+				} else if (held_value_) {
+					draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, false, false, 0.50);
+				} else {
 					// Classic Harmony vertical hold line
-					const double mid_x = cell_x + COL_W * 0.5 + 0.5;
+					const double mid_x = cell_x + col_w_ * 0.5 + 0.5;
 					cr->set_source_rgba(fg_r, fg_g, fg_b, 0.34);
 					cr->set_line_width(1.5);
 					cr->move_to(mid_x, cell_y + 1);
-					cr->line_to(mid_x, cell_y + ROW_H - 1);
+					cr->line_to(mid_x, cell_y + row_h_ - 1);
 					cr->stroke();
 				}
 			}
@@ -813,10 +1149,10 @@ protected:
 		if (has_selection()) {
 			int vc0, vc1, f0, f1;
 			get_selection_bounds(vc0, vc1, f0, f1);
-			const double sel_x = FRAME_COL_W + vc0 * COL_W - sx + 0.5;
-			const double sel_y = HEADER_H + (f0 - first_f) * ROW_H - sy + 0.5;
-			const double sel_w = (vc1 - vc0 + 1) * COL_W - 1.0;
-			const double sel_h = (f1 - f0 + 1) * ROW_H - 1.0;
+			const double sel_x = FRAME_COL_W + vc0 * col_w_ - sx + 0.5;
+			const double sel_y = HEADER_H + (f0 - first_f) * row_h_ - sy + 0.5;
+			const double sel_w = (vc1 - vc0 + 1) * col_w_ - 1.0;
+			const double sel_h = (f1 - f0 + 1) * row_h_ - 1.0;
 
 			cr->set_source_rgb(blue_r, blue_g, blue_b);
 			cr->set_line_width(2.0);
@@ -844,8 +1180,8 @@ protected:
 			if (dragging_cells_) {
 				cr->set_source_rgb(pink_r, pink_g, pink_b);
 				cr->set_line_width(2.0);
-				const double top = HEADER_H + (drop_frame_ - first_f) * ROW_H - sy + 0.5;
-				const double left = FRAME_COL_W + drop_vcol_ * COL_W - sx + 0.5;
+				const double top = HEADER_H + (drop_frame_ - first_f) * row_h_ - sy + 0.5;
+				const double left = FRAME_COL_W + drop_vcol_ * col_w_ - sx + 0.5;
 				if (drop_insert_) {
 					cr->move_to(left, top);
 					cr->line_to(left + sel_w, top);
@@ -857,8 +1193,8 @@ protected:
 
 			// Live drag-to-extend-hold preview box
 			if (dragging_hold_ && hold_drag_to_frame_ > f1) {
-				const double ext_y = HEADER_H + (f1 + 1 - first_f) * ROW_H - sy + 0.5;
-				const double ext_h = (hold_drag_to_frame_ - f1) * ROW_H - 1.0;
+				const double ext_y = HEADER_H + (f1 + 1 - first_f) * row_h_ - sy + 0.5;
+				const double ext_h = (hold_drag_to_frame_ - f1) * row_h_ - 1.0;
 				cr->set_source_rgba(pink_r, pink_g, pink_b, 0.22);
 				cr->rectangle(sel_x, ext_y, sel_w, ext_h);
 				cr->fill();
@@ -874,6 +1210,10 @@ protected:
 		cr->restore();
 
 		// 2. Frozen left Frame column
+		if (zoom_ > 100) { // this column keeps its width
+			font = normal_font;
+			bold_font = header_font;
+		}
 		cr->save();
 		cr->rectangle(0, HEADER_H, FRAME_COL_W, std::max(0, h - HEADER_H));
 		cr->clip();
@@ -887,24 +1227,24 @@ protected:
 
 		for (int r = row_start; r <= row_end; ++r) {
 			const int frame = first_f + r;
-			const int y = HEADER_H + r * ROW_H - sy;
+			const int y = HEADER_H + r * row_h_ - sy;
 			if (frame == cur_frame) {
 				cr->set_source_rgba(pink_r, pink_g, pink_b, 0.85);
-				cr->rectangle(2, y + 2, FRAME_COL_W - 4, ROW_H - 4);
+				cr->rectangle(2, y + 2, FRAME_COL_W - 4, row_h_ - 4);
 				cr->fill();
 				// Dark ink text over Lullaby pink for crisp readability
-				auto layout = create_pango_layout(std::to_string(frame));
+				auto layout = create_pango_layout(frame_text(frame));
 				layout->set_font_description(bold_font);
 				layout->set_width((FRAME_COL_W - 8) * PANGO_SCALE);
 				layout->set_alignment(Pango::ALIGN_RIGHT);
 				int tw = 0, th = 0;
 				layout->get_pixel_size(tw, th);
 				cr->set_source_rgb(0x1F / 255.0, 0x3A / 255.0, 0x42 / 255.0);
-				cr->move_to(4, y + (ROW_H - th) * 0.5);
+				cr->move_to(4, y + (row_h_ - th) * 0.5);
 				layout->show_in_cairo_context(cr);
 			} else {
 				const bool is_beat = (r % 4 == 0);
-				draw_text(std::to_string(frame), 4, y, FRAME_COL_W - 10, is_beat, true, is_beat ? 0.90 : 0.62);
+				draw_text(frame_text(frame), 4, y, FRAME_COL_W - 10, is_beat, true, is_beat ? 0.90 : 0.62);
 			}
 			cr->set_source_rgba(fg_r, fg_g, fg_b, (r % 4 == 0) ? beat_alpha : grid_alpha);
 			cr->set_line_width(1.0);
@@ -922,30 +1262,49 @@ protected:
 		cr->rectangle(FRAME_COL_W, 0, std::max(0, w - FRAME_COL_W), HEADER_H);
 		cr->fill();
 
+		const std::vector<int> synced = model_.synced_columns(active_model_column());
 		for (int vc = col_start; vc <= col_end; ++vc) {
-			const int x = FRAME_COL_W + vc * COL_W - sx;
+			const int x = FRAME_COL_W + vc * col_w_ - sx;
 			const int model_col = visible_cols_[vc];
 			const bool is_active_col = has_selection() && vc >= std::min(anchor_vcol_, cursor_vcol_) && vc <= std::max(anchor_vcol_, cursor_vcol_);
 			if (is_active_col) {
 				cr->set_source_rgba(blue_r, blue_g, blue_b, 0.25);
-				cr->rectangle(x, 0, COL_W, HEADER_H);
+				cr->rectangle(x, 0, col_w_, HEADER_H);
 				cr->fill();
 			}
+			if (!model_.columns()[model_col].color.empty()) {
+				const Gdk::RGBA color(model_.columns()[model_col].color);
+				cr->set_source_rgb(color.get_red(), color.get_green(), color.get_blue());
+				cr->rectangle(x, 0, col_w_, 4);
+				cr->fill();
+			}
+			// Chain on the columns synced with the selected one
+			const bool linked = std::find(synced.begin(), synced.end(), model_col) != synced.end();
+			if (linked) {
+				cr->set_source_rgb(pink_r, pink_g, pink_b);
+				cr->set_line_width(1.5);
+				for (double ring : { 7.0, 12.0 }) {
+					cr->begin_new_sub_path();
+					cr->arc(x + ring, HEADER_H * 0.5 + 1.0, 3.2, 0.0, 2.0 * PI);
+				}
+				cr->stroke();
+			}
+			const int text_left = linked ? 17 : 5;
 			auto layout = create_pango_layout(model_.columns()[model_col].name);
-			layout->set_font_description(bold_font);
+			layout->set_font_description(header_font);
 			layout->set_ellipsize(Pango::ELLIPSIZE_END);
-			layout->set_width((COL_W - 10) * PANGO_SCALE);
+			layout->set_width(std::max(8, col_w_ - text_left - 5) * PANGO_SCALE);
 			layout->set_alignment(Pango::ALIGN_CENTER);
 			int tw = 0, th = 0;
 			layout->get_pixel_size(tw, th);
 			cr->set_source_rgba(fg_r, fg_g, fg_b, 0.92);
-			cr->move_to(x + 5, (HEADER_H - th) * 0.5);
+			cr->move_to(x + text_left, (HEADER_H - th) * 0.5);
 			layout->show_in_cairo_context(cr);
 
 			cr->set_source_rgba(fg_r, fg_g, fg_b, beat_alpha);
 			cr->set_line_width(1.0);
-			cr->move_to(x + COL_W + 0.5, 0);
-			cr->line_to(x + COL_W + 0.5, HEADER_H);
+			cr->move_to(x + col_w_ + 0.5, 0);
+			cr->line_to(x + col_w_ + 0.5, HEADER_H);
 			cr->stroke();
 		}
 		cr->restore();
@@ -956,7 +1315,7 @@ protected:
 		cr->fill();
 		{
 			auto layout = create_pango_layout(_("Frame"));
-			layout->set_font_description(bold_font);
+			layout->set_font_description(header_font);
 			layout->set_width((FRAME_COL_W - 6) * PANGO_SCALE);
 			layout->set_alignment(Pango::ALIGN_CENTER);
 			int tw = 0, th = 0;
@@ -993,10 +1352,18 @@ protected:
 
 		// Click on top column header -> select Switch Group layer in Canvas!
 		if (y < HEADER_H && x >= FRAME_COL_W) {
-			const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / COL_W);
+			const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / col_w_);
 			if (vcol >= 0 && vcol < static_cast<int>(visible_cols_.size())) {
 				const int mcol = visible_cols_[vcol];
-				anchor_vcol_ = cursor_vcol_ = vcol;
+				const bool in_selection = has_selection() && vcol >= std::min(anchor_vcol_, cursor_vcol_) && vcol <= std::max(anchor_vcol_, cursor_vcol_);
+				if (ev->button == 3 && in_selection) {
+					show_column_menu(ev->button, ev->time);
+					return true;
+				}
+				if ((ev->state & Gdk::SHIFT_MASK) && anchor_vcol_ >= 0)
+					cursor_vcol_ = vcol;
+				else
+					anchor_vcol_ = cursor_vcol_ = vcol;
 				anchor_frame_ = model_.first_frame();
 				cursor_frame_ = model_.last_frame();
 				if (canvas_view_ && canvas_view_->get_selection_manager() && model_.columns()[mcol].layer) {
@@ -1004,13 +1371,17 @@ protected:
 				}
 				queue_draw();
 				signal_selection_changed.emit();
+				if (ev->button == 3)
+					show_column_menu(ev->button, ev->time);
+				else if (ev->type == GDK_2BUTTON_PRESS)
+					ask_properties();
 			}
 			return true;
 		}
 
 		// Click on Frame column -> scrub canvas playhead to that frame!
 		if (x < FRAME_COL_W && y >= HEADER_H) {
-			const int row = static_cast<int>((y - HEADER_H + sy) / ROW_H);
+			const int row = static_cast<int>((y - HEADER_H + sy) / row_h_);
 			const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			scrub_to_frame(frame);
 			return true;
@@ -1019,8 +1390,8 @@ protected:
 		if (x < FRAME_COL_W || y < HEADER_H)
 			return true;
 
-		const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / COL_W);
-		const int row = static_cast<int>((y - HEADER_H + sy) / ROW_H);
+		const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / col_w_);
+		const int row = static_cast<int>((y - HEADER_H + sy) / row_h_);
 		if (vcol < 0 || vcol >= static_cast<int>(visible_cols_.size()))
 			return true;
 		const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
@@ -1092,7 +1463,7 @@ protected:
 		const int sy = static_cast<int>(vadj_->get_value());
 
 		if (dragging_hold_) {
-			const int row = static_cast<int>((ev->y - HEADER_H + sy) / ROW_H);
+			const int row = static_cast<int>((ev->y - HEADER_H + sy) / row_h_);
 			hold_drag_to_frame_ = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			queue_draw();
 			return true;
@@ -1105,10 +1476,10 @@ protected:
 
 		if (dragging_select_) {
 			const int vcol = clamp_val(
-				static_cast<int>((ev->x - FRAME_COL_W + sx) / COL_W),
+				static_cast<int>((ev->x - FRAME_COL_W + sx) / col_w_),
 				0,
 				static_cast<int>(visible_cols_.size()) - 1);
-			const int row = static_cast<int>((ev->y - HEADER_H + sy) / ROW_H);
+			const int row = static_cast<int>((ev->y - HEADER_H + sy) / row_h_);
 			const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			if (vcol != cursor_vcol_ || frame != cursor_frame_) {
 				cursor_vcol_ = vcol;
@@ -1187,15 +1558,25 @@ protected:
 
 	bool on_scroll_event(GdkEventScroll* ev) override
 	{
+		if (is_primary_accel(ev->state)) {
+			const double delta = ev->direction == GDK_SCROLL_SMOOTH ? ev->delta_y
+				: ev->direction == GDK_SCROLL_DOWN ? 1.0 : ev->direction == GDK_SCROLL_UP ? -1.0 : 0.0;
+			zoom_scroll_ += delta; // a trackpad sends many small steps
+			if (std::fabs(zoom_scroll_) >= 1.0) {
+				set_size(zoom_ + (zoom_scroll_ < 0.0 ? 10 : -10), column_width_);
+				zoom_scroll_ = 0.0;
+			}
+			return true;
+		}
 		const bool horiz = (ev->state & Gdk::SHIFT_MASK) != 0;
 		if (ev->direction == GDK_SCROLL_SMOOTH) {
-			hadj_->set_value(clamp_val(hadj_->get_value() + smooth_scroll_pixels(ev->delta_x, COL_W * 0.5), hadj_->get_lower(), std::max(hadj_->get_lower(), hadj_->get_upper() - hadj_->get_page_size())));
-			vadj_->set_value(clamp_val(vadj_->get_value() + smooth_scroll_pixels(ev->delta_y, ROW_H * 2.0), vadj_->get_lower(), std::max(vadj_->get_lower(), vadj_->get_upper() - vadj_->get_page_size())));
+			hadj_->set_value(clamp_val(hadj_->get_value() + smooth_scroll_pixels(ev->delta_x, col_w_ * 0.5), hadj_->get_lower(), std::max(hadj_->get_lower(), hadj_->get_upper() - hadj_->get_page_size())));
+			vadj_->set_value(clamp_val(vadj_->get_value() + smooth_scroll_pixels(ev->delta_y, row_h_ * 2.0), vadj_->get_lower(), std::max(vadj_->get_lower(), vadj_->get_upper() - vadj_->get_page_size())));
 			return true;
 		}
 
 		auto adj = horiz ? hadj_ : vadj_;
-		const double step = horiz ? COL_W * 0.5 : ROW_H * 3.0;
+		const double step = horiz ? col_w_ * 0.5 : row_h_ * 3.0;
 		double val = adj->get_value();
 		if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_LEFT)
 			val -= step;
@@ -1347,6 +1728,15 @@ private:
 
 	bool insert_mode_ = false;
 	int hold_ = 0;
+
+	int zoom_ = 100; // percent
+	double zoom_scroll_ = 0.0;
+	int column_width_ = COL_W;
+	int col_w_ = COL_W, row_h_ = ROW_H; // with the zoom
+	bool empty_x_ = synfigapp::Main::settings().get_value("xsheet.empty_x", false);
+	bool feet_ = synfigapp::Main::settings().get_value("xsheet.feet", false);
+	bool held_value_ = synfigapp::Main::settings().get_value("xsheet.held_value", false);
+	std::set<GUID> hidden_; // layers of the hidden columns
 	bool gestural_drag_ = synfigapp::Main::settings().get_value("xsheet.gestural_drag", true);
 	bool dragging_cells_ = false;
 	int grab_vcol_ = 0, grab_frame_ = 0;
@@ -1370,6 +1760,8 @@ private:
 		visible_cols_.clear();
 		const auto& cols = model_.columns();
 		for (int i = 0; i < static_cast<int>(cols.size()); ++i) {
+			if (cols[i].layer && hidden_.count(cols[i].layer->get_guid()))
+				continue;
 			if (filter_.empty()
 			 || to_lower_ascii(cols[i].name).find(filter_) != String::npos
 			 || to_lower_ascii(cols[i].path).find(filter_) != String::npos) {
@@ -1401,15 +1793,15 @@ private:
 	{
 		const int w = std::max(1, get_allocated_width() - FRAME_COL_W);
 		const int h = std::max(1, get_allocated_height() - HEADER_H);
-		const int content_w = std::max(w, static_cast<int>(visible_cols_.size()) * COL_W);
-		const int content_h = std::max(h, model_.frame_count() * ROW_H);
+		const int content_w = std::max(w, static_cast<int>(visible_cols_.size()) * col_w_);
+		const int content_h = std::max(h, model_.frame_count() * row_h_);
 
 		hadj_->configure(
 			clamp_val(hadj_->get_value(), 0.0, static_cast<double>(std::max(0, content_w - w))),
-			0.0, content_w, COL_W * 0.5, w, w);
+			0.0, content_w, col_w_ * 0.5, w, w);
 		vadj_->configure(
 			clamp_val(vadj_->get_value(), 0.0, static_cast<double>(std::max(0, content_h - h))),
-			0.0, content_h, ROW_H * 2.0, h, h);
+			0.0, content_h, row_h_ * 2.0, h, h);
 	}
 
 	void on_scroll_changed()
@@ -1423,10 +1815,10 @@ private:
 	{
 		const int view_w = std::max(1, get_allocated_width() - FRAME_COL_W);
 		const int view_h = std::max(1, get_allocated_height() - HEADER_H);
-		const int x0 = vcol * COL_W;
-		const int x1 = x0 + COL_W;
-		const int y0 = (frame - model_.first_frame()) * ROW_H;
-		const int y1 = y0 + ROW_H;
+		const int x0 = vcol * col_w_;
+		const int x1 = x0 + col_w_;
+		const int y0 = (frame - model_.first_frame()) * row_h_;
+		const int y1 = y0 + row_h_;
 
 		if (x0 < hadj_->get_value())
 			hadj_->set_value(x0);
@@ -1462,8 +1854,8 @@ private:
 		get_selection_bounds(vc0, vc1, f0, f1);
 		const int sx = static_cast<int>(hadj_->get_value());
 		const int sy = static_cast<int>(vadj_->get_value());
-		const double hx = FRAME_COL_W + (vc1 + 1) * COL_W - sx - HANDLE_SIZE;
-		const double hy = HEADER_H + (f1 - model_.first_frame() + 1) * ROW_H - sy - HANDLE_SIZE;
+		const double hx = FRAME_COL_W + (vc1 + 1) * col_w_ - sx - HANDLE_SIZE;
+		const double hy = HEADER_H + (f1 - model_.first_frame() + 1) * row_h_ - sy - HANDLE_SIZE;
 		return x >= hx - 3 && x <= hx + HANDLE_SIZE + 4 && y >= hy - 3 && y <= hy + HANDLE_SIZE + 4;
 	}
 
@@ -1473,18 +1865,18 @@ private:
 			return false;
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
-		const double left = FRAME_COL_W + vc0 * COL_W - hadj_->get_value();
+		const double left = FRAME_COL_W + vc0 * col_w_ - hadj_->get_value();
 		const double top = HEADER_H - vadj_->get_value();
 		return x >= std::max<double>(left, FRAME_COL_W) && x < left + PAD_W && y >= HEADER_H
-			&& y >= top + (f0 - model_.first_frame()) * ROW_H && y < top + (f1 + 1 - model_.first_frame()) * ROW_H;
+			&& y >= top + (f0 - model_.first_frame()) * row_h_ && y < top + (f1 + 1 - model_.first_frame()) * row_h_;
 	}
 
 	void update_drop(double x, double y, guint state)
 	{
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
-		const int vcol = int(std::floor((x - FRAME_COL_W + hadj_->get_value()) / COL_W));
-		const int frame = model_.first_frame() + int(std::floor((y - HEADER_H + vadj_->get_value()) / ROW_H));
+		const int vcol = int(std::floor((x - FRAME_COL_W + hadj_->get_value()) / col_w_));
+		const int frame = model_.first_frame() + int(std::floor((y - HEADER_H + vadj_->get_value()) / row_h_));
 		drop_vcol_ = clamp_val(vc0 + vcol - grab_vcol_, 0, int(visible_cols_.size()) - 1);
 		drop_frame_ = clamp_val(f0 + frame - grab_frame_, model_.first_frame(), model_.last_frame());
 		drop_insert_ = insert_mode_ != ((state & Gdk::SHIFT_MASK) != 0);
@@ -1759,7 +2151,12 @@ public:
 		btn_paste_.set_tooltip_text(_("Paste block at selection (Ctrl+V)"));
 		btn_paste_.signal_clicked().connect([this]() { grid_widget_.paste_at_selection(); });
 
+		btn_columns_.set_label(_("Columns"));
+		btn_columns_.set_tooltip_text(_("Commands for the selected columns, also with a right click on their names"));
+		btn_columns_.signal_clicked().connect([this]() { grid_widget_.show_column_menu(0, gtk_get_current_event_time()); });
+
 		toolbar_.pack_start(filter_entry_, Gtk::PACK_SHRINK);
+		toolbar_.pack_start(btn_columns_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(drawing_combo_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_reduce_, Gtk::PACK_SHRINK);
 		toolbar_.pack_start(btn_extend_, Gtk::PACK_SHRINK);
@@ -1785,6 +2182,8 @@ public:
 
 		grid_widget_.signal_selection_changed.connect(sigc::mem_fun(*this, &XsheetPanelWidget::sync_drawing_combo));
 
+		grid_widget_.signal_clear_filter.connect([this]() { filter_entry_.set_text(""); });
+
 		connect_canvas_signals();
 		grid_widget_.sync_after_model_refresh();
 		sync_drawing_combo();
@@ -1807,6 +2206,7 @@ private:
 	Gtk::Box toolbar_;
 	Gtk::SearchEntry filter_entry_;
 	Gtk::ComboBoxText drawing_combo_;
+	Gtk::Button btn_columns_;
 	Gtk::Button btn_extend_;
 	Gtk::Button btn_reduce_;
 	Gtk::ComboBoxText hold_combo_;
@@ -1850,7 +2250,9 @@ private:
 		connections_.push_back(ci->signal_layer_moved().connect(sigc::hide(sigc::hide(sigc::hide(queue_full)))));
 		connections_.push_back(ci->signal_layer_new_description().connect(sigc::hide(sigc::hide(queue_full))));
 		connections_.push_back(ci->signal_rend_desc_changed().connect(queue_full));
-		connections_.push_back(ci->signal_layer_param_changed().connect(sigc::hide(sigc::hide(queue_redraw))));
+		connections_.push_back(ci->signal_layer_param_changed().connect([this](Layer::Handle, String param) {
+			schedule_refresh(param == "graph_xml"); // the colors are there
+		}));
 		connections_.push_back(ci->signal_value_node_replaced().connect(sigc::hide(sigc::hide(queue_redraw))));
 		if (auto canvas = ci->get_canvas()) {
 			connections_.push_back(canvas->signal_changed().connect(queue_redraw));
