@@ -811,6 +811,27 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 **Portão 8:** o estúdio confere no Mac uma amostra de cada tarefa.
 
+## Versões 1.0 e 2.0
+
+Decidido com o estúdio em 2026-12-10.
+
+- **1.0, alvo 2027-03-10:** o Lullaby para animar no dia a dia, testado em produção real. Não precisa ter tudo o que o Harmony tem.
+- **2.0:** o Lullaby pau a pau com o Harmony: todas as tarefas da fase 8, mais o que o Lullaby ainda não tem de jeito nenhum.
+
+**Escopo da 1.0**, na ordem da fase 8:
+
+| Mês | Tarefas |
+| --- | --- |
+| 1 | T8.2, T8.3, T7.6, T8.4, T6.5, T6.6, T6.7, T6.8 |
+| 2 | T8.6 (pincéis com libmypaint), T8.5, T8.8, T8.10, T8.12, T8.13; T6.10, T8.7 e T7.4 se couber |
+| 3 | Sem funções novas: curta-piloto com a equipe, correção de bugs, desempenho em cenas grandes, instaladores dos três sistemas, manual básico (parte da fase 10) |
+
+**Aceite da 1.0:** um curta-piloto feito inteiro no Lullaby; nenhum travamento conhecido sem correção; instaladores testados no CI nos três sistemas; benchmark sem piora em relação à versão anterior.
+
+**Fica para depois da 1.0:** T8.15, T6.9, T7.8, T7.5, T7.7, T3.2, T8.11, T8.9, T8.14, T6.11, e as fases 9 (interface nova), 10 (manual completo) e 11 (ilustração). Android e iPad só depois da 2.0, e antes disso decidir entre Qt e GTK 4 (ver fase 9). Para o iPad, consultar um advogado sobre GPL e App Store.
+
+**Antes de lançar a 1.0:** decidir se o instalador do macOS será assinado (conta de desenvolvedor Apple).
+
 ## Fase 9: Interface em GTK 4
 
 Decidido com o estúdio em 2026-12-10. O GTK 3 está no fim da vida. Migrar para o GTK 4 custa muito menos que ir para o Qt: a linguagem continua C++, e o motor (`synfig-core`) não depende do GTK. A migração é feita aos poucos, sem parar a fase 8.
