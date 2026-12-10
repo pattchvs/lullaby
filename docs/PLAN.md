@@ -354,7 +354,7 @@ A fase 3 traz o que falta para o Lullaby fazer tudo o que o Harmony faz, com cam
 
 **Faz:** um objeto de câmera na raiz da cena, com posição, zoom e rotação animados, que define a região renderizada. Os planos ganham profundidade (z) e a paralaxe é calculada pelo motor, não por conversores. Inclui uma vista de cima para posicionar os planos. Um botão converte cenas feitas com o plugin da T1.3.
 
-**Antes de começar:** mudança no formato .sif; propor e esperar aprovação (regra 8).
+**Aprovado pelo estúdio em 2026-12-10.** A câmera é uma camada nova com o prefixo `lullaby_`, sem mudar o que já existe. Uma cena sem câmera abre no Synfig como antes.
 
 **Aceite:** uma cena feita com o plugin da T1.3, convertida, renderiza igual; uma cena com câmera aberta no Synfig oficial mostra o enquadramento inicial.
 
@@ -574,7 +574,7 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Faz:** nó de controle com slider, grade ou joystick; aprende as poses a partir dos keyframes da timeline; soma ajustes sem apagar a animação, como o Attribute Controller do Harmony 27; importa o que for possível do Master Controller.
 
-**Antes de começar:** definir como os controles ficam guardados na cena. Pedir aprovação do estúdio.
+**Aprovado pelo estúdio em 2026-12-10.** Os controles ficam em camadas ou valores novos com o prefixo `lullaby_`, sem mudar o que já existe. Uma cena sem controles abre no Synfig como antes.
 
 **Aceite:** virar a cabeça com um joystick, ajustar a boca por cima e manter as duas coisas.
 
@@ -682,7 +682,7 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 - Cada tarefa começa conferindo os itens no programa e termina com todos marcados no checklist. O que for grande demais para um PR vira mais de um.
 - As 15 tarefas antigas mantêm o próprio objetivo e aceite, e somam os itens do checklist.
-- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 sempre esperam aprovação; enquanto ela não vem, seguir para a próxima.
+- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 foram aprovadas em 2026-12-10.
 - Se um item não fizer sentido no Lullaby, perguntar ao estúdio antes de tirar da lista.
 - A T7.8 parte da T5.7. A T6.11 não tem itens em parte e fica para depois desta fase.
 
