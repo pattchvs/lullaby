@@ -113,8 +113,8 @@ public:
 		void apply(brushlib::Brush& brush);
 
 	private:
-		static const char* const setting_names[BRUSH_SETTINGS_COUNT];
-		static const char* const input_names[INPUT_COUNT];
+		//! Settings and inputs of a brush in the JSON format of libmypaint (version 3).
+		void load_json(const char* text);
 
 		bool read_row(const char** pos);
 		void skip_spaces(const char** pos);
@@ -207,63 +207,6 @@ create_bitmap_layer_above_layer(etl::handle<synfigapp::CanvasInterface> canvas_i
 
 /* === M E T H O D S ======================================================= */
 
-const char* const StateBrush_Context::BrushConfig::setting_names[] = {
-	"opaque",                      // BRUSH_OPAQUE                       0
-	"opaque_multiply",             // BRUSH_OPAQUE_MULTIPLY              1
-	"opaque_linearize",            // BRUSH_OPAQUE_LINEARIZE             2
-	"radius_logarithmic",          // BRUSH_RADIUS_LOGARITHMIC           3
-	"hardness",                    // BRUSH_HARDNESS                     4
-	"anti_aliasing",               // BRUSH_ANTI_ALIASING                5
-	"dabs_per_basic_radius",       // BRUSH_DABS_PER_BASIC_RADIUS        6
-	"dabs_per_actual_radius",      // BRUSH_DABS_PER_ACTUAL_RADIUS       7
-	"dabs_per_second",             // BRUSH_DABS_PER_SECOND              8
-	"radius_by_random",            // BRUSH_RADIUS_BY_RANDOM             9
-	"speed1_slowness",             // BRUSH_SPEED1_SLOWNESS             10
-	"speed2_slowness",             // BRUSH_SPEED2_SLOWNESS             11
-	"speed1_gamma",                // BRUSH_SPEED1_GAMMA                12
-	"speed2_gamma",                // BRUSH_SPEED2_GAMMA                13
-	"offset_by_random",            // BRUSH_OFFSET_BY_RANDOM            14
-	"offset_by_speed",             // BRUSH_OFFSET_BY_SPEED             15
-	"offset_by_speed_slowness",    // BRUSH_OFFSET_BY_SPEED_SLOWNESS    16
-	"slow_tracking",               // BRUSH_SLOW_TRACKING               17
-	"slow_tracking_per_dab",       // BRUSH_SLOW_TRACKING_PER_DAB       18
-	"tracking_noise",              // BRUSH_TRACKING_NOISE              19
-	"color_h",                     // BRUSH_COLOR_H                     20
-	"color_s",                     // BRUSH_COLOR_S                     21
-	"color_v",                     // BRUSH_COLOR_V                     22
-	"restore_color",               // BRUSH_RESTORE_COLOR               23
-	"change_color_h",              // BRUSH_CHANGE_COLOR_H              24
-	"change_color_l",              // BRUSH_CHANGE_COLOR_L              25
-	"change_color_hsl_s",          // BRUSH_CHANGE_COLOR_HSL_S          26
-	"change_color_v",              // BRUSH_CHANGE_COLOR_V              27
-	"change_color_hsv_s",          // BRUSH_CHANGE_COLOR_HSV_S          28
-	"smudge",                      // BRUSH_SMUDGE                      29
-	"smudge_length",               // BRUSH_SMUDGE_LENGTH               30
-	"smudge_radius_log",           // BRUSH_SMUDGE_RADIUS_LOG           31
-	"eraser",                      // BRUSH_ERASER                      32
-	"stroke_treshold",             // BRUSH_STROKE_THRESHOLD            33
-	"stroke_duration_logarithmic", // BRUSH_STROKE_DURATION_LOGARITHMIC 34
-	"stroke_holdtime",             // BRUSH_STROKE_HOLDTIME             35
-	"custom_input",                // BRUSH_CUSTOM_INPUT                36
-	"custom_input_slowness",       // BRUSH_CUSTOM_INPUT_SLOWNESS       37
-	"elliptical_dab_ratio",        // BRUSH_ELLIPTICAL_DAB_RATIO        38
-	"elliptical_dab_angle",        // BRUSH_ELLIPTICAL_DAB_ANGLE        39
-	"direction_filter",            // BRUSH_DIRECTION_FILTER            40
-	"lock_alpha"                   // BRUSH_LOCK_ALPHA                  41
-};
-
-const char* const StateBrush_Context::BrushConfig::input_names[] = {
-	"pressure",                    // INPUT_PRESSURE                     0
-	"speed1",                      // INPUT_SPEED1                       1
-	"speed2",                      // INPUT_SPEED2                       2
-	"random",                      // INPUT_RANDOM                       3
-	"stroke",                      // INPUT_STROKE                       4
-	"direction",                   // INPUT_DIRECTION                    5
-	"tilt_declination",            // INPUT_TILT_DECLINATION             6
-	"tilt_ascension",              // INPUT_TILT_ASCENSION               7
-	"custom",                      // INPUT_CUSTOM                       8
-};
-
 StateBrush::StateBrush() :
 	Smach::state<StateBrush_Context>("brush", N_("Brush Tool"))
 {
@@ -288,8 +231,9 @@ void
 StateBrush_Context::BrushConfig::clear()
 {
 	filename.clear();
+	// What a brush file leaves out has the value of libmypaint.
 	for (int i = 0; i < BRUSH_SETTINGS_COUNT; ++i) {
-		settings[i].base = 0;
+		settings[i].base = mypaint_brush_setting_info(MyPaintBrushSetting(i))->def;
 		settings[i].inputs.clear();
 	}
 }
@@ -412,8 +356,8 @@ StateBrush_Context::BrushConfig::read_input_entry(const char** pos, InputEntry& 
 	const char *p = *pos;
 	String word;
 	if (read_word(&p, word)) {
-		for (int i = 0; i < INPUT_COUNT; ++i) {
-			if (word == input_names[i]) {
+		for (int i = mypaint_brush_input_from_cname(word.c_str()); i >= 0; i = -1) {
+			{
 				MapEntry entry;
 				const char *pp = p;
 				while ((out_value.mapping.empty() || read_key(&pp, ",")) && read_map_entry(&pp, entry)) {
@@ -442,8 +386,11 @@ StateBrush_Context::BrushConfig::read_row(const char** pos)
 	const char *p = *pos;
 	String word;
 	if (read_word(&p, word)) {
-		for (int i = 0; i < BRUSH_SETTINGS_COUNT; ++i) {
-			if (word == setting_names[i]) {
+		// Old files have this name with a typo.
+		if (word == "stroke_treshold")
+			word = "stroke_threshold";
+		for (int i = mypaint_brush_setting_from_cname(word.c_str()); i >= 0; i = -1) {
+			{
 				if (read_float(&p, settings[i].base)) {
 					InputEntry entry;
 					const char *pp = p;
@@ -491,7 +438,7 @@ StateBrush_Context::BrushConfig::load(const filesystem::Path& filename)
 	if (pos) {
 		skip_spaces(&pos);
 		if (*pos == '{') {
-			synfig::error(_("Brush: version not supported for %s (only versions 1 and 2 are supported)"), filename.c_str());
+			load_json(pos);
 		} else {
 			while (read_row(&pos))
 			{ }
@@ -500,6 +447,36 @@ StateBrush_Context::BrushConfig::load(const filesystem::Path& filename)
 	if (buffer)
 		delete[] buffer;
 	this->filename = filename;
+}
+
+void
+StateBrush_Context::BrushConfig::load_json(const char* text)
+{
+	MyPaintBrush* brush = mypaint_brush_new();
+	if (!mypaint_brush_from_string(brush, text)) {
+		synfig::error(_("Brush: could not read a brush file in JSON format"));
+		mypaint_brush_unref(brush);
+		return;
+	}
+	for (int i = 0; i < BRUSH_SETTINGS_COUNT; ++i) {
+		const MyPaintBrushSetting id = MyPaintBrushSetting(i);
+		settings[i].base = mypaint_brush_get_base_value(brush, id);
+		settings[i].inputs.clear();
+		for (int j = 0; j < INPUT_COUNT; ++j) {
+			const int n = mypaint_brush_get_mapping_n(brush, id, MyPaintBrushInput(j));
+			if (n < 2)
+				continue;
+			InputEntry entry;
+			entry.input = j;
+			for (int k = 0; k < n; ++k) {
+				MapEntry point;
+				mypaint_brush_get_mapping_point(brush, id, MyPaintBrushInput(j), k, &point.x, &point.y);
+				entry.mapping.push_back(point);
+			}
+			settings[i].inputs.push_back(entry);
+		}
+	}
+	mypaint_brush_unref(brush);
 }
 
 void
@@ -759,7 +736,7 @@ StateBrush_Context::create_settings_tab(Gtk::Notebook* notebook)
 		float max_value;
 		const char* tooltip;
 	};
-	const SettingInfo setting_info[BRUSH_SETTINGS_COUNT] = {
+	const SettingInfo setting_info[BRUSH_OLD_SETTINGS_COUNT] = {
 		{"Opacity", 0.0f, 2.0f, "0 means brush is transparent, 1 fully visible\n(also known as alpha or opacity)"},
 		{"Opacity multiply", 0.0f, 2.0f, "This gets multiplied with opaque. You should only change the pressure input of this setting."},
 		{"Opacity linearize", 0.0f, 2.0f, "Correct the nonlinearity introduced by blending multiple dabs on top of each other."},
@@ -805,7 +782,7 @@ StateBrush_Context::create_settings_tab(Gtk::Notebook* notebook)
 	};
 
 	// build rows
-	for (int i = 0; i < BRUSH_SETTINGS_COUNT; ++i) {
+	for (int i = 0; i < BRUSH_OLD_SETTINGS_COUNT; ++i) {
 		// skip change color settings
 		if (i >= 24 && i <= 28)
 			continue;

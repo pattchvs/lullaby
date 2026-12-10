@@ -92,6 +92,12 @@ PKG_CHECK_MODULES(GTKMM, gtkmm-3.0,,[
 AC_SUBST(GTKMM_CFLAGS)
 AC_SUBST(GTKMM_LIBS)
 
+PKG_CHECK_MODULES(MYPAINT, libmypaint,,[
+    AC_MSG_ERROR([ ** You need to install libmypaint ])
+])
+AC_SUBST(MYPAINT_CFLAGS)
+AC_SUBST(MYPAINT_LIBS)
+
 PKG_CHECK_MODULES(SYNFIG, [synfig >= 1.5.5] sigc++-2.0,,[
     AC_MSG_ERROR([ ** Unable to set up dependent libraries (synfig >= 1.5.5, sigc++-2.0) ])
 ])

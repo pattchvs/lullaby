@@ -9470,3 +9470,6 @@ msgstr "Ativar a camada"
 
 msgid "Delete Unused Drawings"
 msgstr "Apagar desenhos sem uso"
+
+msgid "Brush: could not read a brush file in JSON format"
+msgstr "Pincel: não foi possível ler um arquivo de pincel no formato JSON"

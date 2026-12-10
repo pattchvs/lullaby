@@ -40,6 +40,7 @@ intltool \
 libtool \
 libxml++@2 \
 libxml2 \
+libmypaint \
 libxslt \
 mlt \
 ninja \

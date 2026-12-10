@@ -28,7 +28,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/xsheetmodel.cpp"
 )
 
-target_link_libraries(synfigapp PUBLIC libsynfig Python3::Python)
+target_link_libraries(synfigapp PUBLIC libsynfig Python3::Python PkgConfig::MYPAINT)
 if(MINGW)
     # PyMODINIT_FUNC adds __declspec(dllexport) to PyInit_lullaby, which disables
     # MinGW's implicit export-all behavior unless requested explicitly.

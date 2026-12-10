@@ -360,10 +360,10 @@ libsynfigapp_la_SOURCES = \
 	$(SYNFIGAPPHH)
 
 libsynfigapp_la_LIBADD = \
-	@SYNFIG_LIBS@
+	@SYNFIG_LIBS@ @MYPAINT_LIBS@
 
 libsynfigapp_la_CXXFLAGS = \
-	@SYNFIG_CFLAGS@ \
+	@SYNFIG_CFLAGS@ @MYPAINT_CFLAGS@ \
 	-DLOCALEDIR=\"${LOCALEDIR}\"
 
 libsynfigapp_la_LDFLAGS = \
