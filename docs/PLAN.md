@@ -840,6 +840,23 @@ Aceite: as ferramentas de desenho mantêm a pressão; os testes de interface pas
 Contêineres, arrastar e soltar, janelas internas e o tema escuro passam para o GTK 4. Os instaladores dos três sistemas são refeitos.
 Aceite: compila e passa nos testes nos três sistemas; benchmark sem piora acima de 10%; sem perda de função em relação ao GTK 3.
 
+## Fase 10: Manual do Lullaby
+
+Pedido do estúdio em 2026-12-10. Começa depois da fase 8, quando as ferramentas param de mudar.
+
+### T10.1 · Site do manual no GitHub Pages
+Site gerado a partir de `docs/manual/` (MkDocs Material ou Docusaurus, escolher no começo da tarefa), com busca, menu lateral, modo escuro e a marca do Lullaby. Publicação automática a cada versão, por GitHub Actions.
+Aceite: o site abre em `pattchvs.github.io/lullaby`, em português e inglês, e se atualiza sozinho.
+
+### T10.2 · Conteúdo do manual
+Uma página por ferramenta e painel, com texto próprio e capturas do Lullaby. Ponto de partida: `docs/harmony-parcial.md` e `docs/progress/`.
+**Nunca copiar texto, imagens ou estrutura do manual do Harmony**: ele é protegido. Citar nomes de funções do Harmony é permitido.
+Aceite: todas as ferramentas da fase 8 documentadas nos dois idiomas.
+
+### T10.3 · Vindo do Harmony
+Tabela de cada função do Harmony e onde ela fica no Lullaby, com atalhos equivalentes e um guia para abrir os arquivos do Harmony.
+Aceite: um usuário do Harmony acha cada função pelo nome que já conhece.
+
 ## Modelos e limites do plano Pro
 
 O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara de errar: arquitetura do core, desempenho e revisão nos portões. Isso deixa o plano Pro durar a semana inteira.
