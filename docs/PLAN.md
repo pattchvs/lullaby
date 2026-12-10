@@ -811,6 +811,35 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 **Portão 8:** o estúdio confere no Mac uma amostra de cada tarefa.
 
+## Fase 9: Interface em GTK 4
+
+Decidido com o estúdio em 2026-12-10. O GTK 3 está no fim da vida. Migrar para o GTK 4 custa muito menos que ir para o Qt: a linguagem continua C++, e o motor (`synfig-core`) não depende do GTK. A migração é feita aos poucos, sem parar a fase 8.
+
+O que o GTK 4 tira e o Lullaby usa hoje (medido em 2026-12-10, em cerca de 185 mil linhas de interface): cerca de 150 usos de `Gtk::Menu` e `Gtk::MenuItem`, `UIManager` e `Gtk::Action` em 29 arquivos (o menu principal inteiro), 37 diálogos com `run()`, e eventos de mouse e teclado no estilo antigo em pelo menos 15 arquivos.
+
+**Regra desde a T8.2:** código novo de interface usa o que o GTK 3.24 e o GTK 4 aceitam: diálogos sem `run()` (resposta por sinal), controladores de evento (`Gtk::GestureMultiPress`, `Gtk::EventControllerKey`, `Gtk::EventControllerMotion`) quando o GTK 3.24 tiver o equivalente, menus por `Gio::Menu` com ações `Gio::SimpleAction`. Onde o GTK 3 não tiver equivalente, o código antigo fica isolado numa função pequena.
+
+### T9.1 · Ações e menus em Gio
+Trocar `UIManager`, `Gtk::Action` e `Gtk::ActionGroup` por `Gio::SimpleAction` e `Gio::Menu`, que já existem no GTK 3. Atalhos continuam os mesmos e editáveis.
+Aceite: todos os menus e atalhos funcionam como antes; nenhum uso de `UIManager`.
+
+### T9.2 · Menus de contexto em Gio
+Trocar `Gtk::Menu` e `Gtk::MenuItem` por `Gio::Menu` com `Gtk::Menu` construído do modelo (no GTK 4 vira `Gtk::PopoverMenu`).
+Aceite: nenhum `Gtk::MenuItem` criado à mão.
+
+### T9.3 · Diálogos sem run()
+Cada diálogo responde por sinal.
+Aceite: nenhum `run()` na interface.
+
+### T9.4 · Eventos de mouse e teclado
+Painéis e ferramentas passam para controladores de evento. A tela de desenho e a pressão da mesa digitalizadora são testadas em Linux, Windows e macOS.
+Aceite: as ferramentas de desenho mantêm a pressão; os testes de interface passam.
+
+### T9.5 · Troca para gtkmm 4
+**Antes de começar:** aprovação do estúdio. Medir memória e velocidade numa máquina de 4 GB sem placa de vídeo boa (o GTK 4 desenha pela CPU quando não tem GPU) e comparar com o GTK 3.
+Contêineres, arrastar e soltar, janelas internas e o tema escuro passam para o GTK 4. Os instaladores dos três sistemas são refeitos.
+Aceite: compila e passa nos testes nos três sistemas; benchmark sem piora acima de 10%; sem perda de função em relação ao GTK 3.
+
 ## Modelos e limites do plano Pro
 
 O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara de errar: arquitetura do core, desempenho e revisão nos portões. Isso deixa o plano Pro durar a semana inteira.
@@ -988,6 +1017,7 @@ The full task list, order and acceptance criteria are in docs/PLAN.md. Always wo
 - Every task ships tests: pytest for plugins, the project test suite for C++. Test scenes live in tests/scenes/ and stay small.
 - Run bench/run.py before opening a PR. A regression above 10% on any measure blocks the PR unless explained and approved.
 - New render layers must be deterministic: the same frame renders identically on any machine, in any order.
+- New UI code must also work in GTK 4: no Dialog::run(), event controllers instead of old event signals where GTK 3.24 has them, Gio actions and menus (see Fase 9).
 - Lullaby must run well on Linux with 4 GB of RAM, an older CPU and an older GPU or none. Every cache has a size limit, every GPU feature has a CPU path, and no build flag requires a newer CPU.
 
 ## Layout
