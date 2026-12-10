@@ -354,7 +354,7 @@ A fase 3 traz o que falta para o Lullaby fazer tudo o que o Harmony faz, com cam
 
 **Faz:** um objeto de câmera na raiz da cena, com posição, zoom e rotação animados, que define a região renderizada. Os planos ganham profundidade (z) e a paralaxe é calculada pelo motor, não por conversores. Inclui uma vista de cima para posicionar os planos. Um botão converte cenas feitas com o plugin da T1.3.
 
-**Antes de começar:** mudança no formato .sif; propor e esperar aprovação (regra 8).
+**Aprovado pelo estúdio em 2026-12-10.** A câmera é uma camada nova com o prefixo `lullaby_`, sem mudar o que já existe. Uma cena sem câmera abre no Synfig como antes.
 
 **Aceite:** uma cena feita com o plugin da T1.3, convertida, renderiza igual; uma cena com câmera aberta no Synfig oficial mostra o enquadramento inicial.
 
@@ -574,7 +574,7 @@ T6.1 a T6.3 trazem o maior ganho diário. T6.8 e T6.9 são as mais longas. Nós 
 
 **Faz:** nó de controle com slider, grade ou joystick; aprende as poses a partir dos keyframes da timeline; soma ajustes sem apagar a animação, como o Attribute Controller do Harmony 27; importa o que for possível do Master Controller.
 
-**Antes de começar:** definir como os controles ficam guardados na cena. Pedir aprovação do estúdio.
+**Aprovado pelo estúdio em 2026-12-10.** Os controles ficam em camadas ou valores novos com o prefixo `lullaby_`, sem mudar o que já existe. Uma cena sem controles abre no Synfig como antes.
 
 **Aceite:** virar a cabeça com um joystick, ajustar a boca por cima e manter as duas coisas.
 
@@ -682,7 +682,7 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 - Cada tarefa começa conferindo os itens no programa e termina com todos marcados no checklist. O que for grande demais para um PR vira mais de um.
 - As 15 tarefas antigas mantêm o próprio objetivo e aceite, e somam os itens do checklist.
-- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 sempre esperam aprovação; enquanto ela não vem, seguir para a próxima.
+- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 foram aprovadas em 2026-12-10.
 - Se um item não fizer sentido no Lullaby, perguntar ao estúdio antes de tirar da lista.
 - A T7.8 parte da T5.7. A T6.11 não tem itens em parte e fica para depois desta fase.
 
@@ -810,6 +810,73 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 **Aceite:** andar um personagem com os pés presos, sem o joelho dobrar ao contrário.
 
 **Portão 8:** o estúdio confere no Mac uma amostra de cada tarefa.
+
+## Versões 1.0 e 2.0
+
+Decidido com o estúdio em 2026-12-10.
+
+- **1.0, alvo 2027-03-10:** o Lullaby para animar no dia a dia, testado em produção real. Não precisa ter tudo o que o Harmony tem.
+- **2.0:** o Lullaby pau a pau com o Harmony: todas as tarefas da fase 8, mais o que o Lullaby ainda não tem de jeito nenhum.
+
+**Escopo da 1.0**, na ordem da fase 8:
+
+| Mês | Tarefas |
+| --- | --- |
+| 1 | T8.2, T8.3, T7.6, T8.4, T6.5, T6.6, T6.7, T6.8 |
+| 2 | T8.6 (pincéis com libmypaint), T8.5, T8.8, T8.10, T8.12, T8.13; T6.10, T8.7 e T7.4 se couber |
+| 3 | Sem funções novas: curta-piloto com a equipe, correção de bugs, desempenho em cenas grandes, instaladores dos três sistemas, manual básico (parte da fase 10) |
+
+**Aceite da 1.0:** um curta-piloto feito inteiro no Lullaby; nenhum travamento conhecido sem correção; instaladores testados no CI nos três sistemas; benchmark sem piora em relação à versão anterior.
+
+**Fica para depois da 1.0:** T8.15, T6.9, T7.8, T7.5, T7.7, T3.2, T8.11, T8.9, T8.14, T6.11, e as fases 9 (interface nova), 10 (manual completo) e 11 (ilustração). Android e iPad só depois da 2.0, e antes disso decidir entre Qt e GTK 4 (ver fase 9). Para o iPad, consultar um advogado sobre GPL e App Store.
+
+**Antes de lançar a 1.0:** decidir se o instalador do macOS será assinado (conta de desenvolvedor Apple).
+
+## Fase 9: Interface em GTK 4
+
+Decidido com o estúdio em 2026-12-10. O GTK 3 está no fim da vida. Migrar para o GTK 4 custa muito menos que ir para o Qt: a linguagem continua C++, e o motor (`synfig-core`) não depende do GTK. A migração é feita aos poucos, sem parar a fase 8.
+
+O que o GTK 4 tira e o Lullaby usa hoje (medido em 2026-12-10, em cerca de 185 mil linhas de interface): cerca de 150 usos de `Gtk::Menu` e `Gtk::MenuItem`, `UIManager` e `Gtk::Action` em 29 arquivos (o menu principal inteiro), 37 diálogos com `run()`, e eventos de mouse e teclado no estilo antigo em pelo menos 15 arquivos.
+
+**Regra desde a T8.2:** código novo de interface usa o que o GTK 3.24 e o GTK 4 aceitam: diálogos sem `run()` (resposta por sinal), controladores de evento (`Gtk::GestureMultiPress`, `Gtk::EventControllerKey`, `Gtk::EventControllerMotion`) quando o GTK 3.24 tiver o equivalente, menus por `Gio::Menu` com ações `Gio::SimpleAction`. Onde o GTK 3 não tiver equivalente, o código antigo fica isolado numa função pequena.
+
+### T9.1 · Ações e menus em Gio
+Trocar `UIManager`, `Gtk::Action` e `Gtk::ActionGroup` por `Gio::SimpleAction` e `Gio::Menu`, que já existem no GTK 3. Atalhos continuam os mesmos e editáveis.
+Aceite: todos os menus e atalhos funcionam como antes; nenhum uso de `UIManager`.
+
+### T9.2 · Menus de contexto em Gio
+Trocar `Gtk::Menu` e `Gtk::MenuItem` por `Gio::Menu` com `Gtk::Menu` construído do modelo (no GTK 4 vira `Gtk::PopoverMenu`).
+Aceite: nenhum `Gtk::MenuItem` criado à mão.
+
+### T9.3 · Diálogos sem run()
+Cada diálogo responde por sinal.
+Aceite: nenhum `run()` na interface.
+
+### T9.4 · Eventos de mouse e teclado
+Painéis e ferramentas passam para controladores de evento. A tela de desenho e a pressão da mesa digitalizadora são testadas em Linux, Windows e macOS.
+Aceite: as ferramentas de desenho mantêm a pressão; os testes de interface passam.
+
+### T9.5 · Troca para gtkmm 4
+**Antes de começar:** aprovação do estúdio. Medir memória e velocidade numa máquina de 4 GB sem placa de vídeo boa (o GTK 4 desenha pela CPU quando não tem GPU) e comparar com o GTK 3.
+Contêineres, arrastar e soltar, janelas internas e o tema escuro passam para o GTK 4. Os instaladores dos três sistemas são refeitos.
+Aceite: compila e passa nos testes nos três sistemas; benchmark sem piora acima de 10%; sem perda de função em relação ao GTK 3.
+
+## Fase 10: Manual do Lullaby
+
+Pedido do estúdio em 2026-12-10. Começa depois da fase 8, quando as ferramentas param de mudar.
+
+### T10.1 · Site do manual no GitHub Pages
+Site gerado a partir de `docs/manual/` (MkDocs Material ou Docusaurus, escolher no começo da tarefa), com busca, menu lateral, modo escuro e a marca do Lullaby. Publicação automática a cada versão, por GitHub Actions.
+Aceite: o site abre em `pattchvs.github.io/lullaby`, em português e inglês, e se atualiza sozinho.
+
+### T10.2 · Conteúdo do manual
+Uma página por ferramenta e painel, com texto próprio e capturas do Lullaby. Ponto de partida: `docs/harmony-parcial.md` e `docs/progress/`.
+**Nunca copiar texto, imagens ou estrutura do manual do Harmony**: ele é protegido. Citar nomes de funções do Harmony é permitido.
+Aceite: todas as ferramentas da fase 8 documentadas nos dois idiomas.
+
+### T10.3 · Vindo do Harmony
+Tabela de cada função do Harmony e onde ela fica no Lullaby, com atalhos equivalentes e um guia para abrir os arquivos do Harmony.
+Aceite: um usuário do Harmony acha cada função pelo nome que já conhece.
 
 ## Modelos e limites do plano Pro
 
@@ -988,6 +1055,7 @@ The full task list, order and acceptance criteria are in docs/PLAN.md. Always wo
 - Every task ships tests: pytest for plugins, the project test suite for C++. Test scenes live in tests/scenes/ and stay small.
 - Run bench/run.py before opening a PR. A regression above 10% on any measure blocks the PR unless explained and approved.
 - New render layers must be deterministic: the same frame renders identically on any machine, in any order.
+- New UI code must also work in GTK 4: no Dialog::run(), event controllers instead of old event signals where GTK 3.24 has them, Gio actions and menus (see Fase 9).
 - Lullaby must run well on Linux with 4 GB of RAM, an older CPU and an older GPU or none. Every cache has a size limit, every GPU feature has a CPU path, and no build flag requires a newer CPU.
 
 ## Layout
