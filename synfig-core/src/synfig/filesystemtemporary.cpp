@@ -647,7 +647,9 @@ FileSystemTemporary::generate_indexed_temporary_filename(const FileSystem::Handl
 std::pair<filesystem::Path, SmartFILE>
 FileSystemTemporary::reserve_temporary_filename(const filesystem::Path& dir, const String& prefix, const String& suffix)
 {
-	if (!FileSystemNative::instance()->is_directory(dir.u8string())) {
+	// The folder of the app is not there before the first scene is saved.
+	if (!FileSystemNative::instance()->is_directory(dir.u8string())
+	 && !FileSystemNative::instance()->directory_create_recursive(dir.u8string())) {
 		synfig::error(_("Not a directory: %s"), dir.u8_str());
 		return {};
 	}
