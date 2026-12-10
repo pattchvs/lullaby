@@ -116,7 +116,7 @@ synfigstudio_SOURCES = \
 
 synfigstudio_LDADD = \
 	../synfigapp/libsynfigapp.la \
-	@SYNFIG_LIBS@ \
+	@SYNFIG_LIBS@ @MYPAINT_LIBS@ \
 	@GTKMM_LIBS@ \
 	@JACK_LIBS@
 
@@ -124,7 +124,7 @@ synfigstudio_LDFLAGS = \
 	-dlopen self
 
 synfigstudio_CXXFLAGS = \
-	@SYNFIG_CFLAGS@ \
+	@SYNFIG_CFLAGS@ @MYPAINT_CFLAGS@ \
 	@GTKMM_CFLAGS@ \
 	@JACK_CFLAGS@ \
 	-DIMAGE_EXT=\"$(imageext)\" \

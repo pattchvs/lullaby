@@ -81,6 +81,7 @@ if ([ "$ID_LIKE" == "fedora" ] && [ "$VERSION_ID" > 22 ]); then
             gettext-devel \
             libxml2-devel \
             libxml++-devel \
+            libmypaint-devel \
             gcc-c++ \
             autoconf \
             automake \
@@ -128,6 +129,7 @@ elif ( [ "$ID_LIKE" == "fedora" ] && [ "$VERSION_ID" <= 22 ] ) || ( [ "$ID_LIKE"
             gettext-devel \
             libxml2-devel \
             libxml++-devel \
+            libmypaint-devel \
             gcc-c++ \
             autoconf \
             automake \
@@ -153,7 +155,7 @@ elif ( [ "$ID_LIKE" == "fedora" ] && [ "$VERSION_ID" <= 22 ] ) || ( [ "$ID_LIKE"
 
 elif [ "$ID_LIKE" == "suse opensuse" ]; then
     PKG_LIST="git cmake ninja ccache libpng-devel libjpeg-devel freetype-devel fontconfig-devel atk-devel pango-devel cairo-devel gtk3-devel gettext-devel libxml2-devel libxml++-devel gcc-c++ autoconf automake libtool libtool-ltdl-devel shared-mime-info"
-    PKG_LIST="${PKG_LIST} OpenEXR-devel libmng-devel ImageMagick-c++-devel gtkmm3-devel glibmm2-devel"
+    PKG_LIST="${PKG_LIST} OpenEXR-devel libmng-devel ImageMagick-c++-devel gtkmm3-devel glibmm2-devel libmypaint-devel"
 
     if ! ( rpm -qv $PKG_LIST ); then
         echo "Running zypper (root privileges are needed)..."
@@ -183,6 +185,7 @@ elif [ "$ID_LIKE" == "arch" ]; then
             jack \
             libxml2 \
             libxml++2.6 \
+            libmypaint \
             libtool \
             libpng \
             libsigc++ \
@@ -239,6 +242,7 @@ elif [ -f /etc/altlinux-release ]; then
                 libglibmm-devel \
                 libsigc++2-devel \
                 libxml++2-devel \
+                libmypaint-devel \
                 libImageMagick-devel \
                 libmlt++-devel \
                 libxslt-devel python-devel python-module-lxml"
@@ -278,6 +282,7 @@ elif [ "$ID_LIKE" == "debian" ] || [ "$ID_LIKE" == "ubuntu" ] || [ "$ID_LIKE" ==
                 libglibmm-2.4-dev \
                 libsigc++-2.0-dev \
                 libxml++2.6-dev \
+                libmypaint-dev \
                 libmagick++-dev \
                 libxslt-dev python3 python3-dev python3-lxml"
 
@@ -288,7 +293,7 @@ elif [ "$ID_LIKE" == "debian" ] || [ "$ID_LIKE" == "ubuntu" ] || [ "$ID_LIKE" ==
 else
     echo "WARNING: This build script does not work with package management systems other than yum, zypper, apt or pacman! You should install dependent packages manually."
     echo "REQUIRED PACKAGES: "
-    echo "libpng-devel libjpeg-devel freetype-devel fontconfig-devel atk-devel pango-devel cairo-devel gtk3-devel gettext-devel libxml2-devel libxml++-devel gcc-c++ autoconf automake libtool libtool-ltdl-devel shared-mime-info OpenEXR-devel libmng-devel ImageMagick-c++-devel gtkmm30-devel glibmm24-devel"
+    echo "libpng-devel libjpeg-devel freetype-devel fontconfig-devel atk-devel pango-devel cairo-devel gtk3-devel gettext-devel libxml2-devel libxml++-devel gcc-c++ autoconf automake libtool libtool-ltdl-devel shared-mime-info OpenEXR-devel libmng-devel ImageMagick-c++-devel gtkmm30-devel glibmm24-devel libmypaint-devel"
     echo ""
 fi
 

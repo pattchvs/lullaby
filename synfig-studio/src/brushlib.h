@@ -1,9 +1,10 @@
 /* === S Y N F I G ========================================================= */
 /*!	\file brushlib.h
-**	\brief Helper file to integrte brushlib into synfig
+**	\brief Helper file to integrate libmypaint into synfig
 **
 **	\legal
 **	......... ... 2014 Ivan Mahonin
+**	Copyright (c) 2026 Lullaby Contributors
 **
 **	This file is part of Synfig.
 **
@@ -30,7 +31,9 @@
 
 /* === H E A D E R S ======================================================= */
 
-#include <brushlib/brushlib.hpp>
+extern "C" {
+#include <mypaint-brush.h>
+}
 #include <synfig/angle.h> // we need PI
 #include <synfig/surface.h>
 
@@ -40,9 +43,114 @@
 
 /* === C L A S S E S & S T R U C T S ======================================= */
 
+// Names of the old brushlib, with the values of libmypaint.
+enum {
+	BRUSH_OPAQUE = MYPAINT_BRUSH_SETTING_OPAQUE,
+	BRUSH_OPAQUE_MULTIPLY = MYPAINT_BRUSH_SETTING_OPAQUE_MULTIPLY,
+	BRUSH_OPAQUE_LINEARIZE = MYPAINT_BRUSH_SETTING_OPAQUE_LINEARIZE,
+	BRUSH_RADIUS_LOGARITHMIC = MYPAINT_BRUSH_SETTING_RADIUS_LOGARITHMIC,
+	BRUSH_HARDNESS = MYPAINT_BRUSH_SETTING_HARDNESS,
+	BRUSH_ANTI_ALIASING = MYPAINT_BRUSH_SETTING_ANTI_ALIASING,
+	BRUSH_DABS_PER_BASIC_RADIUS = MYPAINT_BRUSH_SETTING_DABS_PER_BASIC_RADIUS,
+	BRUSH_DABS_PER_ACTUAL_RADIUS = MYPAINT_BRUSH_SETTING_DABS_PER_ACTUAL_RADIUS,
+	BRUSH_DABS_PER_SECOND = MYPAINT_BRUSH_SETTING_DABS_PER_SECOND,
+	BRUSH_RADIUS_BY_RANDOM = MYPAINT_BRUSH_SETTING_RADIUS_BY_RANDOM,
+	BRUSH_SPEED1_SLOWNESS = MYPAINT_BRUSH_SETTING_SPEED1_SLOWNESS,
+	BRUSH_SPEED2_SLOWNESS = MYPAINT_BRUSH_SETTING_SPEED2_SLOWNESS,
+	BRUSH_SPEED1_GAMMA = MYPAINT_BRUSH_SETTING_SPEED1_GAMMA,
+	BRUSH_SPEED2_GAMMA = MYPAINT_BRUSH_SETTING_SPEED2_GAMMA,
+	BRUSH_OFFSET_BY_RANDOM = MYPAINT_BRUSH_SETTING_OFFSET_BY_RANDOM,
+	BRUSH_OFFSET_BY_SPEED = MYPAINT_BRUSH_SETTING_OFFSET_BY_SPEED,
+	BRUSH_OFFSET_BY_SPEED_SLOWNESS = MYPAINT_BRUSH_SETTING_OFFSET_BY_SPEED_SLOWNESS,
+	BRUSH_SLOW_TRACKING = MYPAINT_BRUSH_SETTING_SLOW_TRACKING,
+	BRUSH_SLOW_TRACKING_PER_DAB = MYPAINT_BRUSH_SETTING_SLOW_TRACKING_PER_DAB,
+	BRUSH_TRACKING_NOISE = MYPAINT_BRUSH_SETTING_TRACKING_NOISE,
+	BRUSH_COLOR_H = MYPAINT_BRUSH_SETTING_COLOR_H,
+	BRUSH_COLOR_S = MYPAINT_BRUSH_SETTING_COLOR_S,
+	BRUSH_COLOR_V = MYPAINT_BRUSH_SETTING_COLOR_V,
+	BRUSH_RESTORE_COLOR = MYPAINT_BRUSH_SETTING_RESTORE_COLOR,
+	BRUSH_CHANGE_COLOR_H = MYPAINT_BRUSH_SETTING_CHANGE_COLOR_H,
+	BRUSH_CHANGE_COLOR_L = MYPAINT_BRUSH_SETTING_CHANGE_COLOR_L,
+	BRUSH_CHANGE_COLOR_HSL_S = MYPAINT_BRUSH_SETTING_CHANGE_COLOR_HSL_S,
+	BRUSH_CHANGE_COLOR_V = MYPAINT_BRUSH_SETTING_CHANGE_COLOR_V,
+	BRUSH_CHANGE_COLOR_HSV_S = MYPAINT_BRUSH_SETTING_CHANGE_COLOR_HSV_S,
+	BRUSH_SMUDGE = MYPAINT_BRUSH_SETTING_SMUDGE,
+	BRUSH_SMUDGE_LENGTH = MYPAINT_BRUSH_SETTING_SMUDGE_LENGTH,
+	BRUSH_SMUDGE_RADIUS_LOG = MYPAINT_BRUSH_SETTING_SMUDGE_RADIUS_LOG,
+	BRUSH_ERASER = MYPAINT_BRUSH_SETTING_ERASER,
+	BRUSH_STROKE_THRESHOLD = MYPAINT_BRUSH_SETTING_STROKE_THRESHOLD,
+	BRUSH_STROKE_DURATION_LOGARITHMIC = MYPAINT_BRUSH_SETTING_STROKE_DURATION_LOGARITHMIC,
+	BRUSH_STROKE_HOLDTIME = MYPAINT_BRUSH_SETTING_STROKE_HOLDTIME,
+	BRUSH_CUSTOM_INPUT = MYPAINT_BRUSH_SETTING_CUSTOM_INPUT,
+	BRUSH_CUSTOM_INPUT_SLOWNESS = MYPAINT_BRUSH_SETTING_CUSTOM_INPUT_SLOWNESS,
+	BRUSH_ELLIPTICAL_DAB_RATIO = MYPAINT_BRUSH_SETTING_ELLIPTICAL_DAB_RATIO,
+	BRUSH_ELLIPTICAL_DAB_ANGLE = MYPAINT_BRUSH_SETTING_ELLIPTICAL_DAB_ANGLE,
+	BRUSH_DIRECTION_FILTER = MYPAINT_BRUSH_SETTING_DIRECTION_FILTER,
+	BRUSH_LOCK_ALPHA = MYPAINT_BRUSH_SETTING_LOCK_ALPHA,
+	BRUSH_SETTINGS_COUNT = MYPAINT_BRUSH_SETTINGS_COUNT,
+	BRUSH_OLD_SETTINGS_COUNT = BRUSH_LOCK_ALPHA + 1 //!< those the old brushlib had
+};
+
+enum {
+	INPUT_PRESSURE = MYPAINT_BRUSH_INPUT_PRESSURE,
+	INPUT_SPEED1 = MYPAINT_BRUSH_INPUT_SPEED1,
+	INPUT_SPEED2 = MYPAINT_BRUSH_INPUT_SPEED2,
+	INPUT_RANDOM = MYPAINT_BRUSH_INPUT_RANDOM,
+	INPUT_STROKE = MYPAINT_BRUSH_INPUT_STROKE,
+	INPUT_DIRECTION = MYPAINT_BRUSH_INPUT_DIRECTION,
+	INPUT_TILT_DECLINATION = MYPAINT_BRUSH_INPUT_TILT_DECLINATION,
+	INPUT_TILT_ASCENSION = MYPAINT_BRUSH_INPUT_TILT_ASCENSION,
+	INPUT_CUSTOM = MYPAINT_BRUSH_INPUT_CUSTOM,
+	INPUT_COUNT = MYPAINT_BRUSH_INPUTS_COUNT
+};
+
+enum {
+	STATE_X = MYPAINT_BRUSH_STATE_X,
+	STATE_Y = MYPAINT_BRUSH_STATE_Y,
+	STATE_PRESSURE = MYPAINT_BRUSH_STATE_PRESSURE,
+	STATE_ACTUAL_X = MYPAINT_BRUSH_STATE_ACTUAL_X,
+	STATE_ACTUAL_Y = MYPAINT_BRUSH_STATE_ACTUAL_Y,
+	STATE_STROKE = MYPAINT_BRUSH_STATE_STROKE,
+	STATE_COUNT = MYPAINT_BRUSH_STATES_COUNT
+};
+
 namespace brushlib {
-	class ActiveSurface: public Surface {
+	//! A surface that libmypaint can paint on. Subclasses draw the dabs.
+	class ActiveSurface {
+		struct Link {
+			MyPaintSurface surface;
+			ActiveSurface* owner;
+		} link_;
+
+		static int c_draw_dab(MyPaintSurface* self, float x, float y, float radius,
+			float color_r, float color_g, float color_b, float opaque, float hardness,
+			float alpha_eraser, float aspect_ratio, float angle, float lock_alpha, float /* colorize */)
+		{
+			return reinterpret_cast<Link*>(self)->owner->draw_dab(x, y, radius, color_r, color_g, color_b,
+				opaque, hardness, alpha_eraser, aspect_ratio, angle, lock_alpha) ? 1 : 0;
+		}
+
+		static void c_get_color(MyPaintSurface* self, float x, float y, float radius,
+			float* color_r, float* color_g, float* color_b, float* color_a)
+		{
+			reinterpret_cast<Link*>(self)->owner->get_color(x, y, radius, color_r, color_g, color_b, color_a);
+		}
+
 	public:
+		ActiveSurface()
+		{
+			link_.surface = MyPaintSurface();
+			link_.surface.draw_dab = &c_draw_dab;
+			link_.surface.get_color = &c_get_color;
+			link_.surface.refcount = 1;
+			link_.owner = this;
+		}
+		ActiveSurface(const ActiveSurface&) = delete;
+		ActiveSurface& operator=(const ActiveSurface&) = delete;
+		virtual ~ActiveSurface() { }
+
+		MyPaintSurface* c_surface() { return &link_.surface; }
+
 		virtual bool draw_dab(
 			float /* x */, float /* y */,
 			float /* radius */,
@@ -58,6 +166,26 @@ namespace brushlib {
 			float /* radius */,
 			float * color_r, float * color_g, float * color_b, float * color_a
 		) { *color_r = 0.f; *color_g = 0.f; *color_b = 0.f; *color_a = 0.f; };
+	};
+
+	//! A brush of libmypaint, with the calls of the old brushlib.
+	class Brush {
+		MyPaintBrush* brush_;
+	public:
+		Brush(): brush_(mypaint_brush_new()) { mypaint_brush_from_defaults(brush_); }
+		Brush(const Brush&) = delete;
+		Brush& operator=(const Brush&) = delete;
+		~Brush() { mypaint_brush_unref(brush_); }
+
+		void set_base_value(int id, float value) { mypaint_brush_set_base_value(brush_, MyPaintBrushSetting(id), value); }
+		float get_base_value(int id) const { return mypaint_brush_get_base_value(brush_, MyPaintBrushSetting(id)); }
+		void set_mapping_n(int id, int input, int n) { mypaint_brush_set_mapping_n(brush_, MyPaintBrushSetting(id), MyPaintBrushInput(input), n); }
+		void set_mapping_point(int id, int input, int index, float x, float y)
+			{ mypaint_brush_set_mapping_point(brush_, MyPaintBrushSetting(id), MyPaintBrushInput(input), index, x, y); }
+		float get_state(int i) const { return mypaint_brush_get_state(brush_, MyPaintBrushState(i)); }
+		void set_state(int i, float value) { mypaint_brush_set_state(brush_, MyPaintBrushState(i), value); }
+		bool stroke_to(ActiveSurface* surface, float x, float y, float pressure, float xtilt, float ytilt, double dtime)
+			{ return mypaint_brush_stroke_to(brush_, surface->c_surface(), x, y, pressure, xtilt, ytilt, dtime) != 0; }
 	};
 
 	class SurfaceWrapper: public ActiveSurface {
