@@ -539,8 +539,6 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	get_style_context()->add_class("synfigstudio-efficient-workspace");
 	set_name("canvasview");
 
-	canvas_options = CanvasOptions::create(*App::main_window, this);
-
 	layer_tree=0;
 	children_tree=0;
 	toggling_ducks_=false;
@@ -586,6 +584,7 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	//create all allocated stuff for this canvas
 
 	Gtk::Widget *widget_work_area = create_work_area();
+	canvas_properties.set_canvas_view(this);
 	widget_work_area->set_margin_top(4);
 	init_menus();
 	Gtk::Widget *widget_top_bar = create_top_toolbar();
@@ -711,7 +710,6 @@ CanvasView::~CanvasView()
 	// this was causing a crash before
 	canvas_interface()->signal_dirty_preview().clear();
 
-	delete canvas_options;
 	delete resolutiondial_;
 
 	DEBUG_LOG("SYNFIG_DEBUG_DESTRUCTORS",
@@ -1553,7 +1551,6 @@ CanvasView::init_menus()
 		{"show-dependencies", "",                       N_("Show Dependencies..."), "", sigc::hide_return(sigc::mem_fun(*this, &CanvasView::show_dependencies)) },
 		{"render",            "render_options_icon",    N_("Render..."),            "", sigc::mem_fun0(render_settings, &RenderSettings::present) },
 		{"preview",           "preview_options_icon",   N_("Preview..."),           "", sigc::mem_fun(*this, &CanvasView::on_preview_option) },
-		{"options",           "",                       N_("Options..."),           "", sigc::mem_fun0(canvas_options, &CanvasOptions::present) },
 		{"close-document",    "window-close",           N_("Close Document"),       "", sigc::hide_return(sigc::mem_fun(*this, &CanvasView::close_instance)) },
 		{"quit",              "application-exit",       N_("Quit"),                 "",  sigc::hide_return(sigc::ptr_fun(&App::quit)) },
 

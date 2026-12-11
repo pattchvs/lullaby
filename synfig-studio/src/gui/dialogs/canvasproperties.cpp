@@ -40,7 +40,10 @@
 #include <gtkmm/grid.h>
 #include <gtkmm/stylecontext.h>
 
+#include <gui/canvasview.h>
 #include <gui/localization.h>
+#include <gui/widgets/widget_vector.h>
+#include <gui/workarea.h>
 
 #include <synfigapp/action_system.h>
 #include <synfigapp/canvasinterface.h>
@@ -63,7 +66,10 @@ using namespace studio;
 
 CanvasProperties::CanvasProperties(Gtk::Window& parent,etl::handle<synfigapp::CanvasInterface> canvas_interface):
 	Gtk::Dialog(_("Canvas Properties"),parent),
-	canvas_interface_(canvas_interface)
+	canvas_interface_(canvas_interface),
+	dirty_rend_desc(false),
+	canvas_view_(nullptr),
+	vector_grid_size(nullptr)
 {
 	this->set_resizable(false);
 	widget_rend_desc.show();
@@ -116,6 +122,7 @@ CanvasProperties::CanvasProperties(Gtk::Window& parent,etl::handle<synfigapp::Ca
 	info_grid->attach(entry_description, 1, 1, 1, 1);
 
 	dialogGrid->attach(widget_rend_desc, 0, 1, 1, 1);
+	widget_rend_desc.append_page(*create_grid_tab(), Glib::ustring(_("Grid")));
 
 	canvas_interface_->signal_rend_desc_changed().connect(sigc::mem_fun(*this,&studio::CanvasProperties::refresh));
 	canvas_interface_->signal_id_changed().connect(sigc::mem_fun(*this,&studio::CanvasProperties::refresh));
@@ -195,6 +202,80 @@ CanvasProperties::CanvasProperties(Gtk::Window& parent,etl::handle<synfigapp::Ca
 //{
 //}
 
+Gtk::Widget*
+CanvasProperties::create_grid_tab()
+{
+	Gtk::Grid *grid = manage(new Gtk::Grid());
+	grid->get_style_context()->add_class("dialog-secondary-content");
+	grid->set_row_spacing(6);
+	grid->set_column_spacing(12);
+	grid->set_border_width(12);
+
+	vector_grid_size = manage(new Widget_Vector());
+	vector_grid_size->set_canvas(canvas_interface_->get_canvas());
+	vector_grid_size->set_digits(5);
+	vector_grid_size->set_hexpand(true);
+
+	Gtk::Label *size_label = manage(new Gtk::Label(_("_Grid size"), true));
+	size_label->set_halign(Gtk::ALIGN_START);
+	size_label->set_mnemonic_widget(*vector_grid_size);
+	grid->attach(*size_label, 0, 0, 1, 1);
+	grid->attach(*vector_grid_size, 1, 0, 1, 1);
+
+	toggle_grid_show.set_label(_("S_how grid"));
+	toggle_grid_show.set_use_underline(true);
+	toggle_grid_show.set_halign(Gtk::ALIGN_START);
+	grid->attach(toggle_grid_show, 0, 1, 2, 1);
+
+	toggle_grid_snap.set_label(_("_Snap to grid"));
+	toggle_grid_snap.set_use_underline(true);
+	toggle_grid_snap.set_halign(Gtk::ALIGN_START);
+	grid->attach(toggle_grid_snap, 0, 2, 2, 1);
+
+	grid->show_all();
+	return grid;
+}
+
+void
+CanvasProperties::set_canvas_view(CanvasView* canvas_view)
+{
+	canvas_view_ = canvas_view;
+}
+
+void
+CanvasProperties::refresh_grid()
+{
+	WorkArea* work_area = canvas_view_ ? canvas_view_->get_work_area() : nullptr;
+	if (!work_area)
+		return;
+	toggle_grid_show.set_active(work_area->grid_status());
+	toggle_grid_snap.set_active(work_area->get_grid_snap());
+	vector_grid_size->set_value(work_area->get_grid_size());
+}
+
+void
+CanvasProperties::apply_grid()
+{
+	WorkArea* work_area = canvas_view_ ? canvas_view_->get_work_area() : nullptr;
+	if (!work_area)
+		return;
+
+	// Grid settings belong to the view, not to the document: no undo step
+	canvas_view_->set_grid_snap_toggle(toggle_grid_snap.get_active());
+	if (toggle_grid_snap.get_active())
+		work_area->enable_grid_snap();
+	else
+		work_area->disable_grid_snap();
+
+	canvas_view_->set_grid_show_toggle(toggle_grid_show.get_active());
+	if (toggle_grid_show.get_active())
+		work_area->enable_grid();
+	else
+		work_area->disable_grid();
+
+	work_area->set_grid_size(vector_grid_size->get_value());
+}
+
 void
 CanvasProperties::update_title()
 {
@@ -208,6 +289,7 @@ CanvasProperties::refresh()
 	entry_id.set_text(canvas_interface_->get_canvas()->get_id());
 	entry_name.set_text(canvas_interface_->get_canvas()->get_name());
 	entry_description.set_text(canvas_interface_->get_canvas()->get_description());
+	refresh_grid();
 
 	dirty_rend_desc=false;
 
@@ -227,6 +309,8 @@ CanvasProperties::on_rend_desc_changed()
 void
 CanvasProperties::on_apply_pressed()
 {
+	apply_grid();
+
 	synfigapp::Action::PassiveGrouper group(canvas_interface_->get_instance().get(),_("Edit Canvas Properties"));
 
 	// fetch these three values first, because each set_() method refreshes the dialog with currently set values

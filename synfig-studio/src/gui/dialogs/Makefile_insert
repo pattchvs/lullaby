@@ -1,6 +1,5 @@
 DIALOGS_HH = \
 	dialogs/about.h \
-	dialogs/canvasoptions.h \
 	dialogs/canvasproperties.h \
 	dialogs/canvasresize.h \
 	dialogs/dialog_canvasdependencies.h \
@@ -22,7 +21,6 @@ DIALOGS_HH = \
 
 DIALOGS_CC = \
 	dialogs/about.cpp \
-	dialogs/canvasoptions.cpp \
 	dialogs/canvasproperties.cpp \
 	dialogs/canvasresize.cpp \
 	dialogs/dialog_canvasdependencies.cpp \

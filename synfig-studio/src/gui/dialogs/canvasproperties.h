@@ -30,6 +30,7 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <gtkmm/checkbutton.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/entry.h>
 
@@ -49,6 +50,9 @@ namespace synfigapp { class CanvasInterface; }
 namespace studio
 {
 
+class CanvasView;
+class Widget_Vector;
+
 class CanvasProperties  :  public Gtk::Dialog
 {
 	etl::handle<synfigapp::CanvasInterface> canvas_interface_;
@@ -59,6 +63,12 @@ class CanvasProperties  :  public Gtk::Dialog
 
 	bool dirty_rend_desc;
 
+	// Grid settings of the canvas view (they used to be in a separate Options dialog)
+	CanvasView* canvas_view_;
+	Gtk::CheckButton toggle_grid_show;
+	Gtk::CheckButton toggle_grid_snap;
+	Widget_Vector* vector_grid_size;
+
 	//Gtk::TreeView* meta_data_tree_view;
 	//void on_button_meta_data_add();
 	//void on_button_meta_data_delete();
@@ -67,9 +77,15 @@ public:
 	CanvasProperties(Gtk::Window& parent,etl::handle<synfigapp::CanvasInterface> canvas_interface);
 	~CanvasProperties();
 
+	//! The canvas view whose grid settings this dialog edits
+	void set_canvas_view(CanvasView* canvas_view);
 	void refresh();
 	void update_title();
 private:
+	Gtk::Widget* create_grid_tab();
+	void refresh_grid();
+	void apply_grid();
+
 	void on_rend_desc_changed();
 
 	//Gtk::Widget& create_meta_data_view();
