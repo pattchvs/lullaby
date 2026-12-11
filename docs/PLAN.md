@@ -817,6 +817,7 @@ Decidido com o estúdio em 2026-12-10.
 
 - **1.0, alvo 2027-03-10:** o Lullaby para animar no dia a dia, testado em produção real. Não precisa ter tudo o que o Harmony tem.
 - **2.0:** o Lullaby pau a pau com o Harmony: todas as tarefas da fase 8, mais o que o Lullaby ainda não tem de jeito nenhum.
+- **3.0:** rig mais fácil que o do Harmony (fase 12).
 
 **Escopo da 1.0**, na ordem da fase 8:
 
@@ -877,6 +878,28 @@ Aceite: todas as ferramentas da fase 8 documentadas nos dois idiomas.
 ### T10.3 · Vindo do Harmony
 Tabela de cada função do Harmony e onde ela fica no Lullaby, com atalhos equivalentes e um guia para abrir os arquivos do Harmony.
 Aceite: um usuário do Harmony acha cada função pelo nome que já conhece.
+
+## Fase 12: Rig fácil (versão 3.0)
+
+Pedido do estúdio em 2026-12-10, guardado para a 3.0. Ainda não tem tarefas fechadas: começa por um estudo.
+
+**Objetivo:** montar um personagem no Lullaby deve levar bem menos tempo e passos que no Harmony.
+
+**Onde o rig do Harmony mais pesa:** nós ligados à mão na Node View; pivôs colocados um a um; cutters à mão em cada junta; master controllers só com JavaScript; cada ângulo do turnaround quase um rig novo; mudar o rig quebra cenas já animadas; deformers sem pintura de peso.
+
+**Primeiro passo (estudo):** gravar o riggeiro do estúdio montando um personagem e medir o tempo de cada etapa. As ideias abaixo são escolhidas pelo que mais pesa nessa medição. O estudo e o ganho medido podem entrar no TCC.
+
+**Ideias a avaliar:**
+- Rig automático pelas camadas: hierarquia montada pelos nomes das partes e pivô no meio da sobreposição entre duas partes.
+- Moldes de esqueleto (bípede, quadrúpede) arrastados sobre o desenho.
+- Juntas sem emenda automáticas, sem cutter manual.
+- Rig direto na tela; a Node View fica para casos avançados.
+- Controles sem programar: gravar pose A e pose B e gerar um slider, com troca de desenhos (base: T6.9).
+- Turnaround como poses do mesmo rig, com slider de ângulo.
+- Pesos pintados nos ossos (o Synfig já tem ossos com peso).
+- Verificador de rig: pivô fora do lugar, desenho faltando, parte sem pai.
+- Rig com versão: mudar o rig sem quebrar cenas, e reaproveitar animação entre personagens com o mesmo esqueleto.
+- Separar partes de um desenho chapado por IA, opcional (regra dos computadores fracos).
 
 ## Modelos e limites do plano Pro
 
