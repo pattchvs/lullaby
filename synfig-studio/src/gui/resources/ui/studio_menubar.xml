@@ -383,11 +383,6 @@
 					<attribute name="icon">document-properties</attribute>
 				</item>
 				<item>
-					<attribute name="label" translatable="yes">_Options...</attribute>
-					<attribute name="action">doc.options</attribute>
-					<attribute name="accel">F12</attribute>
-				</item>
-				<item>
 					<attribute name="label" translatable="yes">_Resize...</attribute>
 					<attribute name="action">doc.resize-canvas</attribute>
 				</item>

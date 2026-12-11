@@ -1,6 +1,5 @@
 set(INSTALL_DESTINATION "share/synfig/ui")
 set(UI_FILES
-	canvas_options.glade
 	canvas_resize.glade
 	dialog_canvasdependencies.glade
 	dialog_pasteoptions.glade

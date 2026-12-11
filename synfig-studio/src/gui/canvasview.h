@@ -76,7 +76,6 @@
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/selectionmanager.h>
 
-#include "dialogs/canvasoptions.h"
 #include "dialogs/canvasproperties.h"
 #include "dialogs/canvasresize.h"
 #include "dialogs/dialog_keyframe.h"
@@ -433,7 +432,6 @@ public:
 
 	CanvasProperties canvas_properties;
 	CanvasResize canvas_resize;
-	CanvasOptions *canvas_options;
 	RenderSettings render_settings;
 	Dialog_Waypoint waypoint_dialog;
 	Dialog_Keyframe keyframe_dialog;

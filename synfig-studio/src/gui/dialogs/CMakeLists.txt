@@ -1,7 +1,6 @@
 target_sources(synfigstudio
 	PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/about.cpp"
-		"${CMAKE_CURRENT_LIST_DIR}/canvasoptions.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/canvasproperties.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/canvasresize.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_canvasdependencies.cpp"
