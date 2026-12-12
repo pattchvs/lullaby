@@ -70,6 +70,25 @@ perform(etl::handle<CanvasInterface> ci, Action::Handle action)
 	return action->is_ready() && ci->get_instance()->perform_action(action);
 }
 
+//! Put \a function in the place of the value and export it with the first free name
+bool
+connect_and_export(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, ValueNode::Handle function, const String& base)
+{
+	String name;
+	for (int i = 1; name.empty() || ci->get_canvas()->value_node_list().count(name); ++i)
+		name = strprintf("%s_%d", base.c_str(), i);
+
+	Action::Handle action = make(ci, "ValueDescConnect");
+	action->set_param("dest", value_desc);
+	action->set_param("src", function);
+	if (!perform(ci, action))
+		return false;
+	action = make(ci, "ValueDescExport");
+	action->set_param("value_desc", value_desc);
+	action->set_param("name", name);
+	return perform(ci, action);
+}
+
 } // END of anonymous namespace
 
 Functions::Kind
@@ -77,9 +96,11 @@ Functions::kind(ValueNode::ConstHandle node)
 {
 	if (!node || ValueNode_Const::ConstHandle::cast_dynamic(node))
 		return OTHER;
+	if (ValueNode_LullabyExpression::ConstHandle::cast_dynamic(node))
+		return EXPRESSION;
 	const ValueNode_Animated::ConstHandle animated = ValueNode_Animated::ConstHandle::cast_dynamic(node);
 	if (!animated)
-		return EXPRESSION;
+		return CONVERTED;
 	if (animated->get_type() == type_vector)
 		return PATH;
 	if (!is_number(animated->get_type()))
@@ -176,22 +197,70 @@ Functions::create(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, 
 	function->set_interpolation(interpolation);
 	function->changed();
 
-	const String base = kind == PATH ? "path" : kind == EASE ? "ease" : "bezier";
-	String name;
-	for (int i = 1; name.empty() || ci->get_canvas()->value_node_list().count(name); ++i)
-		name = strprintf("%s_%d", base.c_str(), i);
-
 	Action::PassiveGrouper group(ci->get_instance().get(), _("Create Function"));
-	Action::Handle action = make(ci, "ValueDescConnect");
-	action->set_param("dest", value_desc);
-	action->set_param("src", ValueNode::Handle(function));
-	if (perform(ci, action)) {
-		action = make(ci, "ValueDescExport");
-		action->set_param("value_desc", value_desc);
-		action->set_param("name", name);
-		if (perform(ci, action))
-			return function;
+	if (connect_and_export(ci, value_desc, function, kind == PATH ? "path" : kind == EASE ? "ease" : "bezier"))
+		return function;
+	group.cancel();
+	return nullptr;
+}
+
+ValueNode_LullabyExpression::Handle
+Functions::get_expression(const ValueDesc& value_desc)
+{
+	if (!value_desc.is_valid())
+		return nullptr;
+	if (value_desc.is_value_node())
+		if (const ValueNode_LullabyExpression::Handle node = ValueNode_LullabyExpression::Handle::cast_dynamic(value_desc.get_value_node()))
+			return node;
+	// The row with the text of the formula
+	if (value_desc.parent_is_value_node() && value_desc.get_value_type() == type_string)
+		return ValueNode_LullabyExpression::Handle::cast_dynamic(value_desc.get_parent_value_node());
+	return nullptr;
+}
+
+bool
+Functions::can_have_expression(const ValueDesc& value_desc)
+{
+	if (get_expression(value_desc))
+		return true;
+	if (!value_desc.is_valid() || value_desc.parent_is_canvas() || value_desc.get_static())
+		return false;
+	if (value_desc.is_value_node() && value_desc.get_value_node()->is_exported())
+		return false;
+	return ValueNode_LullabyExpression::check_type(value_desc.get_value_type());
+}
+
+ValueNode::Handle
+Functions::set_expression(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, const String& text)
+{
+	if (!ci || !can_have_expression(value_desc))
+		return nullptr;
+
+	if (const ValueNode_LullabyExpression::Handle node = get_expression(value_desc)) {
+		const ValueNode_Const::Handle old = ValueNode_Const::Handle::cast_dynamic(ValueNode::Handle(node->get_link("expression")));
+		Action::Handle action;
+		if (old) {
+			if (old->get_value().get(String()) == text)
+				return node;
+			action = make(ci, "ValueNodeConstSet");
+			action->set_param("value_node", ValueNode::Handle(old));
+			action->set_param("new_value", ValueBase(text));
+		} else {
+			action = make(ci, "ValueDescConnect");
+			action->set_param("dest", ValueDesc(LinkableValueNode::Handle(node), node->get_link_index_from_name("expression")));
+			action->set_param("src", ValueNode::Handle(ValueNode_Const::create(text)));
+		}
+		return perform(ci, action) ? ValueNode::Handle(node) : ValueNode::Handle();
 	}
+
+	const ValueNode_LullabyExpression::Handle node = ValueNode_LullabyExpression::create(value_desc.get_value(ci->get_time()));
+	node->set_link("expression", ValueNode_Const::create(text));
+	if (value_desc.is_value_node())
+		node->set_link("base", value_desc.get_value_node());
+
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Create Expression"));
+	if (connect_and_export(ci, value_desc, node, "expression"))
+		return node;
 	group.cancel();
 	return nullptr;
 }

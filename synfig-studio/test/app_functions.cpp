@@ -134,7 +134,49 @@ int main(int /*argc*/, const char* argv[])
 	const ValueNode::Handle path = Functions::create(ci, origin, Time(0), Functions::PATH);
 	CHECK(path && Functions::kind(path) == Functions::PATH && path->get_id() == "path_1");
 	CHECK(Functions::kind(ValueNode_Const::create(ValueBase(Real(1.0)))) == Functions::OTHER);
-	CHECK(Functions::kind(ValueNodeRegistry::create("sine", ValueBase(Real(1.0)))) == Functions::EXPRESSION);
+	CHECK(Functions::kind(ValueNodeRegistry::create("sine", ValueBase(Real(1.0)))) == Functions::CONVERTED);
+
+	// An expression keeps the animation that it replaces as its base, in one undo step
+	const ValueDesc feather(a, "feather");
+	ValueNode_Animated::Handle soft = ValueNode_Animated::create(type_real);
+	soft->new_waypoint(Time(0), ValueBase(Real(1.0)));
+	soft->new_waypoint(Time(1), ValueBase(Real(1.0)));
+	a->connect_dynamic_param("feather", ValueNode::LooseHandle(soft));
+	CHECK(Functions::can_have_expression(feather) && !Functions::get_expression(feather));
+	CHECK(!Functions::can_have_expression(ValueDesc(a, "color")) && !Functions::can_have_expression(other));
+	const ValueNode::Handle formula = Functions::set_expression(ci, feather, "base + currentFrame");
+	const LinkableValueNode::Handle linkable = LinkableValueNode::Handle::cast_dynamic(formula);
+	CHECK(formula && formula->get_id() == "expression_1" && Functions::kind(formula) == Functions::EXPRESSION);
+	CHECK(std::fabs(feather.get_value(Time(1)).get(Real()) - 25.0) < 1e-6);
+	CHECK(Functions::get_expression(feather) == formula && Functions::can_have_expression(feather));
+	CHECK(instance->undo());
+	CHECK(feather.get_value_node() == ValueNode::Handle(soft) && !canvas->value_node_list().count("expression_1"));
+	CHECK(instance->redo());
+
+	// Editing the text, also in Animate mode and from the row of the text, does not key it
+	ci->set_mode(MODE_ANIMATE);
+	CHECK(Functions::set_expression(ci, ValueDesc(linkable, 0), "value(\"ease_1\", 24) + base") == formula);
+	ci->set_mode(MODE_NORMAL);
+	CHECK(Functions::get_expression(feather)->get_link("expression")->get_times().empty());
+	CHECK(std::fabs(feather.get_value(Time(0)).get(Real()) - 4.0) < 1e-6);
+	CHECK(instance->undo() && instance->undo()); // the change of mode is a step too
+	CHECK(std::fabs(feather.get_value(Time(0)).get(Real()) - 1.0) < 1e-6);
+	CHECK(instance->redo() && instance->redo());
+
+	// The formula follows a rename, and the undo of it
+	action = Action::create("ValueNodeRename");
+	action->set_param("canvas", ci->get_canvas());
+	action->set_param("canvas_interface", ci);
+	action->set_param("value_node", ease);
+	action->set_param("name", String("slow"));
+	CHECK(action->is_ready() && instance->perform_action(action));
+	CHECK(Functions::get_expression(feather)->get_error(Time(0)).empty());
+	CHECK(std::fabs(feather.get_value(Time(0)).get(Real()) - 4.0) < 1e-6);
+	CHECK(instance->undo());
+	CHECK(std::fabs(feather.get_value(Time(0)).get(Real()) - 4.0) < 1e-6);
+	// A value is not offered to something that it reads
+	for (const ValueNode::Handle& node : Functions::candidates(canvas, ValueDesc(linkable, 1)))
+		CHECK(node != formula);
 
 	std::cout << "test_app_functions: all checks passed" << std::endl;
 	return 0;

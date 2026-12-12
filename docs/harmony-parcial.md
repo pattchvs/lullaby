@@ -126,8 +126,8 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Keyframes versus control points:** botão direito no caminho de movimento > Adicionar ponto de controle: molda a trajetória sem ter quadro; os keyframes ficam onde estão
 - [x] **Coordinates and Control Points view:** Painel Coordenadas: valor, tempo, interpolação, tensão, continuidade, viés e ease do keyframe no quadro atual; anterior, próximo, adicionar e remover
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
-- [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
-- [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro
+- [x] **Expression columns:** menu do parâmetro > Função > Nova expressão... calcula o valor com uma fórmula em texto; a animação que existia continua disponível como `base`
+- [x] **Expression API (value, currentFrame, numFrames, math functions):** `value("nome", quadro)` lê outra curva em qualquer quadro; `currentFrame`, `numFrames`, `fps` e 25 funções matemáticas. Fórmula única, sem variáveis nem laços de JavaScript
 - [x] **Create 3D Path / Create Bezier / Create Ease function:** menu do parâmetro > Função: nova trajetória, Bezier ou suavidade, já com nome para outros parâmetros usarem
 - [x] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** filtro no painel Library (trajetórias, Bezier, suavidade, convertidos, em uso); menu do parâmetro > Função > Usar... liga a uma função do mesmo tipo. Velobased fica com a curva de Mudar ritmo
 - [x] **Ease function:** Função > Nova suavidade: as chaves novas já nascem com ease; duração da entrada e da saída em quadros no painel Graphs, por alça ou número

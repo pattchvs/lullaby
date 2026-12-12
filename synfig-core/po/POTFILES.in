@@ -257,6 +257,8 @@ src/synfig/listimporter.cpp
 src/synfig/listimporter.h
 src/synfig/loadcanvas.cpp
 src/synfig/loadcanvas.h
+src/synfig/lullaby_expression.cpp
+src/synfig/lullaby_expression.h
 src/synfig/main.cpp
 src/synfig/main.h
 src/synfig/matrix.cpp
@@ -460,6 +462,8 @@ src/synfig/valuenodes/valuenode_vectory.cpp
 src/synfig/valuenodes/valuenode_vectory.h
 src/synfig/valuenodes/valuenode_weightedaverage.cpp
 src/synfig/valuenodes/valuenode_weightedaverage.h
+src/synfig/valuenodes/valuenode_lullaby_expression.cpp
+src/synfig/valuenodes/valuenode_lullaby_expression.h
 src/synfig/valuenodes/valuenode_wplist.cpp
 src/synfig/valuenodes/valuenode_wplist.h
 src/synfig/valueoperations.cpp

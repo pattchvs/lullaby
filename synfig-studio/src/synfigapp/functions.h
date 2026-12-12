@@ -31,6 +31,7 @@
 #include <synfig/canvas.h>
 #include <synfig/time.h>
 #include <synfig/valuenode.h>
+#include <synfig/valuenodes/valuenode_lullaby_expression.h>
 
 #include "value_desc.h"
 
@@ -45,7 +46,8 @@ enum Kind {
 	PATH,       //!< animated position (3D Path)
 	BEZIER,     //!< animated number, shaped by the handles of its keys
 	EASE,       //!< animated number that slows down at its keys
-	EXPRESSION, //!< a value that a converter calculates
+	EXPRESSION, //!< a formula in text (lullaby_expression)
+	CONVERTED,  //!< a value that another converter calculates
 	OTHER       //!< constants, colours and the like
 };
 
@@ -62,6 +64,16 @@ bool can_create(const ValueDesc& value_desc, Kind kind);
 
 //! Turn \a value_desc into a new function with a name of its own: the keys stay, a constant gets one at \a time.
 synfig::ValueNode::Handle create(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, const synfig::Time& time, Kind kind);
+
+//! Can the value be calculated by a formula, or is it already?
+bool can_have_expression(const ValueDesc& value_desc);
+
+//! The expression that gives this value, or null
+etl::handle<synfig::ValueNode_LullabyExpression> get_expression(const ValueDesc& value_desc);
+
+//! Calculate \a value_desc with \a text. A new expression is exported like create() does, and reads the value
+//! it replaced, with its keys, as `base`. One undo step.
+synfig::ValueNode::Handle set_expression(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, const synfig::String& text);
 
 //! Make \a value_desc follow the exported value \a function.
 bool connect(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, synfig::ValueNode::Handle function);
