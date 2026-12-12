@@ -119,6 +119,19 @@ KeyframeTree::KeyframeTree() : editable_(false)
 	{
 		Gtk::TreeView::Column* column = Gtk::manage( new Gtk::TreeView::Column(_("Description")) );
 
+		// Scene marker colour as a small swatch before the name
+		Gtk::CellRendererText* swatch = Gtk::manage(new Gtk::CellRendererText());
+		swatch->property_text() = "\u25A0";
+		column->pack_start(*swatch, false);
+		column->set_cell_data_func(*swatch, [](Gtk::CellRenderer* cell, const Gtk::TreeModel::iterator& iter) {
+			const KeyframeTreeStore::Model model;
+			const synfig::Keyframe keyframe = (*iter)[model.keyframe];
+			Gtk::CellRendererText* text = static_cast<Gtk::CellRendererText*>(cell);
+			text->property_visible() = !keyframe.get_marker_color().empty();
+			if (!keyframe.get_marker_color().empty())
+				text->property_foreground() = keyframe.get_marker_color();
+		});
+
 		cell_renderer_description=Gtk::manage(new Gtk::CellRendererText());
 		column->pack_start(*cell_renderer_description,true);
 		column->add_attribute(cell_renderer_description->property_text(), model.description);
@@ -129,6 +142,20 @@ KeyframeTree::KeyframeTree() : editable_(false)
 		column->set_clickable();
 		column->set_sort_column(model.description);
 
+		append_column(*column);
+	}
+
+	{	// Scene marker note
+		Gtk::TreeView::Column* column = Gtk::manage( new Gtk::TreeView::Column(_("Note")) );
+		Gtk::CellRendererText* cell_renderer_note = Gtk::manage(new Gtk::CellRendererText());
+		column->pack_start(*cell_renderer_note, true);
+		column->set_cell_data_func(*cell_renderer_note, [](Gtk::CellRenderer* cell, const Gtk::TreeModel::iterator& iter) {
+			const KeyframeTreeStore::Model model;
+			const synfig::Keyframe keyframe = (*iter)[model.keyframe];
+			static_cast<Gtk::CellRendererText*>(cell)->property_text() = keyframe.get_marker_note();
+		});
+		column->set_reorderable();
+		column->set_resizable();
 		append_column(*column);
 	}
 

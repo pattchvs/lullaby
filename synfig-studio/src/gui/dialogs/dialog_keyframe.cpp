@@ -37,6 +37,10 @@
 #include <gtkmm/button.h>
 
 #include <gui/localization.h>
+
+#include <cmath>
+
+#include <synfig/string_helper.h>
 #include <gui/widgets/widget_waypointmodel.h>
 
 #include <synfigapp/action.h>
@@ -100,9 +104,26 @@ Dialog_Keyframe::Dialog_Keyframe(Gtk::Window& parent, etl::handle<synfigapp::Can
 	grid->attach(*manage(new Gtk::Label(_("Active: "))),        4, 0, 1, 1);
 	grid->attach(entry_toogle,                                  5, 0, 1, 1);
 
+	// Scene marker
+	toggle_color.set_label(_("Marker _colour"));
+	toggle_color.set_use_underline(true);
+	toggle_color.signal_toggled().connect([this]() { button_color.set_sensitive(toggle_color.get_active()); });
+	grid->attach(toggle_color,                                  0, 1, 1, 1);
+	grid->attach(button_color,                                  1, 1, 1, 1);
+	spin_length.set_range(0, 100000);
+	spin_length.set_increments(1, 10);
+	Gtk::Label *length_label = manage(new Gtk::Label(_("_Length (frames): "), true));
+	length_label->set_mnemonic_widget(spin_length);
+	grid->attach(*length_label,                                 2, 1, 1, 1);
+	grid->attach(spin_length,                                   3, 1, 1, 1);
+	Gtk::Label *note_label = manage(new Gtk::Label(_("_Note: "), true));
+	note_label->set_mnemonic_widget(entry_note);
+	grid->attach(*note_label,                                   0, 2, 1, 1);
+	grid->attach(entry_note,                                    1, 2, 5, 1);
+
 	widget_waypoint_model=Gtk::manage(new Widget_WaypointModel());
 	widget_waypoint_model->show();
-	grid->attach(*widget_waypoint_model,                        0, 1, 6, 2);
+	grid->attach(*widget_waypoint_model,                        0, 3, 6, 2);
 
 	grid->show_all();
 }
@@ -123,6 +144,16 @@ Dialog_Keyframe::set_keyframe(const synfig::Keyframe& x)
 	keyframe_=x;
 	entry_description.set_text(keyframe_.get_description());
 	entry_toogle.set_active(keyframe_.active());
+
+	const float fps = canvas_interface->get_canvas()->rend_desc().get_frame_rate();
+	toggle_color.set_active(!keyframe_.get_marker_color().empty());
+	button_color.set_sensitive(toggle_color.get_active());
+	Gdk::RGBA rgba;
+	if (keyframe_.get_marker_color().empty() || !rgba.set(keyframe_.get_marker_color()))
+		rgba.set("#73a7b3"); // Lullaby blue
+	button_color.set_rgba(rgba);
+	spin_length.set_value(std::round(keyframe_.get_marker_length() * fps));
+	entry_note.set_text(keyframe_.get_marker_note());
 
 	widget_waypoint_model->reset_waypoint_model();
 
@@ -163,10 +194,25 @@ Dialog_Keyframe::on_delete_pressed()
 void
 Dialog_Keyframe::on_apply_pressed()
 {
-	//! Set the new description if needed
-	if(entry_description.get_text() != keyframe_.get_description())
+	const float fps = canvas_interface->get_canvas()->rend_desc().get_frame_rate();
+	String color;
+	if (toggle_color.get_active()) {
+		const Gdk::RGBA rgba = button_color.get_rgba();
+		color = strprintf("#%02x%02x%02x",
+			(int)std::round(rgba.get_red() * 255), (int)std::round(rgba.get_green() * 255), (int)std::round(rgba.get_blue() * 255));
+	}
+	const Time length = Time(spin_length.get_value_as_int()) / fps;
+
+	//! Set the new description and marker data if needed
+	if(entry_description.get_text() != keyframe_.get_description()
+	 || color != keyframe_.get_marker_color()
+	 || length != keyframe_.get_marker_length()
+	 || entry_note.get_text() != keyframe_.get_marker_note())
 	{
 		keyframe_.set_description(entry_description.get_text());
+		keyframe_.set_marker_color(color);
+		keyframe_.set_marker_length(length);
+		keyframe_.set_marker_note(entry_note.get_text());
 
 		synfigapp::Action::Handle action(synfigapp::Action::create("KeyframeSet"));
 		assert(action);

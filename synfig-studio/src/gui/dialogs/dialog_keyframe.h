@@ -31,8 +31,10 @@
 /* === H E A D E R S ======================================================= */
 
 #include <gtkmm/checkbutton.h>
+#include <gtkmm/colorbutton.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/spinbutton.h>
 
 #include <synfigapp/canvasinterface.h>
 
@@ -55,6 +57,12 @@ class Dialog_Keyframe : public Gtk::Dialog
 
 	Gtk::Entry entry_description;
 	Gtk::CheckButton entry_toogle;
+
+	// Scene marker: colour, length in frames and note
+	Gtk::CheckButton toggle_color;
+	Gtk::ColorButton button_color;
+	Gtk::SpinButton spin_length;
+	Gtk::Entry entry_note;
 
 	Widget_WaypointModel* widget_waypoint_model;
 

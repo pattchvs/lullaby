@@ -73,6 +73,11 @@ private:
 	 */
 	bool has_waypoint_model_;
 
+	// Lullaby scene marker data, saved as lullaby_ attributes of <keyframe>
+	String marker_color_;  //!< "#rrggbb", empty when the marker has no colour
+	Time marker_length_;   //!< 0 when the marker is a single frame
+	String marker_note_;
+
 public:
 
 	Keyframe();
@@ -85,6 +90,15 @@ public:
 
 	void set_description(String x) { desc_=x; }
 	String get_description() const { return desc_; }
+
+	//! Colour of the scene marker as "#rrggbb", empty for the default colour
+	void set_marker_color(const String& x) { marker_color_ = x; }
+	const String& get_marker_color() const { return marker_color_; }
+	//! How long the scene marker lasts, 0 for a single frame
+	void set_marker_length(Time x) { marker_length_ = x; }
+	Time get_marker_length() const { return marker_length_; }
+	void set_marker_note(const String& x) { marker_note_ = x; }
+	const String& get_marker_note() const { return marker_note_; }
 
 	const GUID& get_guid() const { return guid_; }
 	void set_guid(const GUID& x) { guid_=x; }

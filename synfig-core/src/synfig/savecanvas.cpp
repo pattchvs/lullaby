@@ -98,6 +98,13 @@ xmlpp::Element* encode_keyframe(xmlpp::Element* root,const Keyframe &kf, float f
 	if(!kf.get_description().empty())
 		root->set_child_text(kf.get_description());
 	root->set_attribute("active", kf.active()?"true":"false");
+	// Lullaby scene markers; Synfig ignores attributes it does not know
+	if (!kf.get_marker_color().empty())
+		root->set_attribute("lullaby_color", kf.get_marker_color());
+	if (kf.get_marker_length() > 0)
+		root->set_attribute("lullaby_length", kf.get_marker_length().get_string(fps));
+	if (!kf.get_marker_note().empty())
+		root->set_attribute("lullaby_note", kf.get_marker_note());
 	return root;
 }
 
