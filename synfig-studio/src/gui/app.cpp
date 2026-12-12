@@ -970,6 +970,7 @@ init_ui_manager()
 	menus_action_group->add( Gtk::Action::create("menu-lowres-pixel",    _("Low-Res Pixel Size")));
 
 	menus_action_group->add( Gtk::Action::create("menu-canvas",          _("_Canvas")));
+	menus_action_group->add( Gtk::Action::create("menu-animation",       _("_Animation")));
 
 	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Layer")));
 	menus_action_group->add( Gtk::Action::create("menu-layer-new",       _("New Layer")));
@@ -1108,6 +1109,17 @@ DEFINE_ACTION("properties",     _("Properties..."))
 DEFINE_ACTION("resize-canvas",  _("Resize..."))
 DEFINE_ACTION("insert-frames",  _("Insert Frames..."))
 DEFINE_ACTION("remove-frames",  _("Remove Frames..."))
+
+// actions in Animation menu
+DEFINE_ACTION("add-keyframe-all",    _("Add Keyframe"))
+DEFINE_ACTION("seek-prev-layer-key", _("Previous Keyframe of Selection"))
+DEFINE_ACTION("seek-next-layer-key", _("Next Keyframe of Selection"))
+DEFINE_ACTION("reset-transform",     _("Reset"))
+DEFINE_ACTION("reset-all",           _("Reset All"))
+DEFINE_ACTION("reset-all-except-z",  _("Reset All Except Z"))
+DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
+DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
+DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
 
 // actions in Layer menu
 DEFINE_ACTION("amount-inc", _("Increase Layer Amount"))
@@ -1267,6 +1279,19 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='insert-frames'/>"
 "		<menuitem action='remove-frames'/>"
+"	</menu>"
+"	<menu action='menu-animation'>"
+"		<menuitem action='add-keyframe-all'/>"
+"		<menuitem action='seek-prev-layer-key'/>"
+"		<menuitem action='seek-next-layer-key'/>"
+"		<separator/>"
+"		<menuitem action='reset-transform'/>"
+"		<menuitem action='reset-all'/>"
+"		<menuitem action='reset-all-except-z'/>"
+"		<menuitem action='clear-all-values'/>"
+"		<separator/>"
+"		<menuitem action='flip-animation-h'/>"
+"		<menuitem action='flip-animation-v'/>"
 "	</menu>"
 "	<menu action='menu-toolbox'>"
 "	</menu>"
@@ -1524,6 +1549,9 @@ App::get_default_accel_map()
 		{"<Control>plus",           "<Actions>/canvasview/time-zoom-in"},
 		{"<Control>underscore",     "<Actions>/canvasview/time-zoom-out"},
 		{"bracketleft",             "<Actions>/canvasview/jump-prev-keyframe"},
+		{"F6",                      "<Actions>/canvasview/add-keyframe-all"},
+		{"semicolon",               "<Actions>/canvasview/seek-prev-layer-key"},
+		{"apostrophe",              "<Actions>/canvasview/seek-next-layer-key"},
 		{"bracketright",            "<Actions>/canvasview/jump-next-keyframe"},
 		{"<Primary>bracketleft",    "<Actions>/canvasview/swap-prev-drawing"},
 		{"<Primary>bracketright",   "<Actions>/canvasview/swap-next-drawing"},

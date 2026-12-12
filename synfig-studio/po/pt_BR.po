@@ -9521,3 +9521,24 @@ msgstr "_Nota: "
 
 msgid "Note"
 msgstr "Nota"
+
+msgid "_Animation"
+msgstr "_Animação"
+
+msgid "Previous Keyframe of Selection"
+msgstr "Keyframe anterior da seleção"
+
+msgid "Next Keyframe of Selection"
+msgstr "Próximo keyframe da seleção"
+
+msgid "Reset All Except Z"
+msgstr "Resetar tudo exceto Z"
+
+msgid "Clear All Values"
+msgstr "Limpar todos os valores"
+
+msgid "Flip Horizontal"
+msgstr "Espelhar na horizontal"
+
+msgid "Flip Vertical"
+msgstr "Espelhar na vertical"

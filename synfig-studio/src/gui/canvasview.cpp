@@ -62,6 +62,7 @@
 #include <gui/app.h>
 #include <gui/dialogs/dialog_canvasdependencies.h>
 #include <gui/dialogs/dialog_frames.h>
+#include <synfigapp/layerkeys.h>
 #include <gui/dials/keyframedial.h>
 #include <gui/dials/resolutiondial.h>
 #include <gui/docks/dockbook.h>
@@ -1518,6 +1519,13 @@ CanvasView::on_set_end_time_widget_changed()
 	canvas_interface()->set_rend_desc(rend_desc);
 }
 
+//! Selected layers as a vector, for synfigapp::LayerKeys
+static synfigapp::LayerKeys::LayerList
+layer_vector(const synfigapp::SelectionManager::LayerList& layers)
+{
+	return synfigapp::LayerKeys::LayerList(layers.begin(), layers.end());
+}
+
 void
 CanvasView::init_menus()
 {
@@ -1571,6 +1579,15 @@ CanvasView::init_menus()
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
 		{"properties",          "document-properties", N_("Properties..."), "", sigc::mem_fun0(canvas_properties, &CanvasProperties::present) },
 		{"resize-canvas",       "",                    N_("Resize..."), "", sigc::mem_fun0(canvas_resize, &CanvasResize::present)},
+		{"add-keyframe-all",    "",                    N_("Add Keyframe"), "", [this]() { synfigapp::LayerKeys::key_all(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
+		{"seek-prev-layer-key", "",                    N_("Previous Keyframe of Selection"), "", [this]() { canvas_interface()->set_time(synfigapp::LayerKeys::neighbour_key(layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false)); } },
+		{"seek-next-layer-key", "",                    N_("Next Keyframe of Selection"), "", [this]() { canvas_interface()->set_time(synfigapp::LayerKeys::neighbour_key(layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true)); } },
+		{"reset-transform",     "",                    N_("Reset"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_TRANSFORM); } },
+		{"reset-all",           "",                    N_("Reset All"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_ALL); } },
+		{"reset-all-except-z",  "",                    N_("Reset All Except Z"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_ALL_EXCEPT_Z); } },
+		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { synfigapp::LayerKeys::clear_values(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
+		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true); } },
+		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false); } },
 		{"insert-frames",       "",                    N_("Insert Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::INSERT); } },
 		{"remove-frames",       "",                    N_("Remove Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::REMOVE); } },
 
