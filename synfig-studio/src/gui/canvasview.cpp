@@ -65,6 +65,7 @@
 #include <gui/dialogs/dialog_frames.h>
 #include <gui/dialogs/dialog_retime.h>
 #include <synfigapp/layerkeys.h>
+#include <synfigapp/retime.h>
 #include <synfigapp/waypointease.h>
 #include <synfigapp/frames.h>
 #include <gui/dials/keyframedial.h>
@@ -1614,9 +1615,10 @@ CanvasView::init_menus()
 			Dialog_Retime::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()),
 				(int)std::round(from * fps), (int)std::round(to * fps), [this](const Layer::Handle& group) {
 					// Ready to change the rhythm: its curve shows in the Graphs panel
+					get_selection_manager()->clear_selected_layers(); // a retimed node stays where it was, selected
 					get_selection_manager()->set_selected_layer(group);
 					// After LayerParamTreeStore::queue_rebuild() (150 ms) lists the parameters of the group
-					Glib::signal_timeout().connect_once(sigc::bind(sigc::mem_fun(*this, &CanvasView::show_in_graphs), ValueDesc(group, "time_offset")), 250);
+					Glib::signal_timeout().connect_once(sigc::bind(sigc::mem_fun(*this, &CanvasView::show_in_graphs), ValueDesc(group, synfigapp::Retime::get_curve_param(group))), 250);
 				});
 		} },
 		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },

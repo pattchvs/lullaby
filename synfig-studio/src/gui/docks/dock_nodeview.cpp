@@ -178,6 +178,7 @@ static const char* item_badge_glyph(const String& type)
 	if (type == "peg")            return "P";
 	if (type == "apply_peg")      return "A";
 	if (type == "deformer")       return "~";
+	if (type == "retime_transform") return "T";
 	if (type == "drawing")        return "D";
 	if (type == "composite")      return "C";
 	if (type == "cutter")         return "M";
@@ -216,6 +217,7 @@ static void item_accent_color(const String& type, double& r, double& g, double& 
 {
 	if (type == "peg")            { r = 0.28; g = 0.72; b = 0.48; } // Harmony Peg green
 	else if (type == "deformer")  { r = 0.55; g = 0.45; b = 0.82; } // Curve deformer violet
+	else if (type == "retime_transform") { r = 0.80; g = 0.72; b = 0.30; } // Timing gold
 	else if (type == "apply_peg") { r = 0.24; g = 0.68; b = 0.62; } // Peg-apply teal
 	else if (type == "drawing")   { r = 0.36; g = 0.62; b = 0.78; } // Harmony Drawing blue
 	else if (type == "composite") { r = 0.26; g = 0.54; b = 0.74; } // Composite cyan-blue
@@ -1903,7 +1905,7 @@ private:
 				active_menu_->append(*mi_joint);
 			}
 
-			if (ntype == "effect" || ntype == "cutter" || ntype == "peg" || ntype == "drawing" || ntype == "deformer")
+			if (ntype == "effect" || ntype == "cutter" || ntype == "retime_transform" || ntype == "peg" || ntype == "drawing" || ntype == "deformer")
 				add_menu_item(_("Properties (Double-Click)"), [this, nid]() { action_properties(nid); });
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));

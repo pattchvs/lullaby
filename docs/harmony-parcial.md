@@ -90,7 +90,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 ## 5. T8.2 · Timeline, keyframes e curvas (62)
 
 - [x] **Set Ease Type (Slow, Medium, Fast ease-in, ease-out e ease-in/out):** menu Animação: presets nos dois lados, ou só em Suavização de entrada / de saída
-- [ ] **Retime / Retime Transformation node:** Animação > Mudar ritmo... toca camadas, grupos ou o grafo inteiro por uma curva de tempo (grupo com Velocidade 0 e Time Offset animado); sem nó próprio na Node View, que pede um tipo novo no formato do grafo
+- [x] **Retime / Retime Transformation node:** nós Mudar ritmo (imagem, com Pegs e tudo que entra) e Mudar ritmo da transformação (só o movimento) na Node View, com a curva em keyframes; Animação > Mudar ritmo... põe o nó sozinho num desenho ou Peg do grafo, e fora do grafo usa um grupo
 - [x] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
 - [x] **Timeline Scene Marker dialog:** Keyframes do Synfig têm nome e descrição; sem duração nem cor
 - [x] **Send to Function View:** menu do parâmetro > Mostrar nos gráficos

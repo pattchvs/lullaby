@@ -42,7 +42,7 @@ struct NodeViewItem
 {
 	synfig::String id;           //!< Real node ID, group path (for group box), or "__multi_in__" / "__multi_out__"
 	synfig::String label;        //!< Display label
-	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "group", "multi_in", "multi_out"
+	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "retime_transform", "group", "multi_in", "multi_out"
 	synfig::String sublabel;     //!< Secondary badge (e.g. "Pass-Through", "Bitmap", "Inverted", "Blur", "3 nodes")
 	synfig::String group_path;   //!< Full group path for group boxes
 	synfig::Real x;
@@ -158,7 +158,7 @@ private:
 	synfig::Canvas::Handle get_layers_canvas();
 	//! Create the layer of a new Peg or Drawing node. A Drawing starts with one exposure and its four art layers.
 	synfig::Layer::Handle create_node_layer(const synfig::String& type, const synfig::String& description);
-	//! Create the `lullaby_node_params` layer of an effect or a Cutter, with the values that the node has now.
+	//! Create the `lullaby_node_params` layer of an effect, a Cutter or a Retime, with the values that the node has now.
 	synfig::Layer::Handle create_params_layer(const synfig::LullabyGraphNode& node);
 	bool move_layer(const synfig::Layer::Handle& layer, const synfig::Canvas::Handle& dest);
 	//! Put the layer of a node inside the layer of its Peg, so canvas handles follow the Peg.
@@ -224,6 +224,10 @@ public:
 	//! over the drawing. The rest and the pose start equal. It goes between the Peg and older deformers.
 	//! Returns the node ID, or an empty string when there is no drawing. Makes the Node Graph of `layer` active.
 	synfig::String add_deformer(const synfig::Layer::Handle& layer, const std::vector<synfig::Point>& points);
+
+	//! Put a Retime after the node that uses \a layer: after the image of a drawing, after the movement of a Peg or a deformer.
+	//! Returns the layer with its timing curve ("source_time"), the one that is there already when there is one, or null.
+	synfig::Layer::Handle insert_retime(const synfig::Layer::Handle& layer);
 
 	//! Hide the lines where drawings meet: adds an Auto-Patch of them right above the front one.
 	//! They must be linked to the same Composite. Returns the Auto-Patch ID, or an empty string.

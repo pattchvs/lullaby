@@ -32,7 +32,7 @@
 
 namespace synfig {
 
-/*!	Holds the parameters of an effect or a Cutter of a Node Graph, so they can be animated like any other layer.
+/*!	Holds the parameters of an effect, a Cutter or a Retime of a Node Graph, so they can be animated like any other layer.
 **	It lives inside the Node Graph layer and draws nothing. `effect` says which parameters the node has.
 */
 class Layer_LullabyNodeParams : public Layer

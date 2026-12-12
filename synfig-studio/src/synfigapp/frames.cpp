@@ -39,6 +39,7 @@
 #include <synfig/keyframe.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/renddesc.h>
+#include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_const.h>
 
 #include "action.h"
@@ -46,6 +47,7 @@
 #include "canvasinterface.h"
 #include "instance.h"
 #include "localization.h"
+#include "retime.h"
 #include "xsheetmodel.h"
 
 #endif
@@ -199,6 +201,69 @@ move_sounds(etl::handle<CanvasInterface> ci, const Time& from, const Time& delta
 	return true;
 }
 
+//! The curve of a Retime node gives frames of what comes into it, and those move too: at \a from or later by
+//! \a delta, which can be negative for removed frames. Times are the ones of \a canvas.
+bool
+move_source_times(etl::handle<CanvasInterface> ci, Canvas::Handle canvas, const Time& from, const Time& delta, std::set<ValueNode::Handle>& done)
+{
+	const Time half_frame = 0.5 / ci->get_canvas()->rend_desc().get_frame_rate();
+	const auto move = [&](const Time& time) {
+		return time < from - half_frame ? time : std::max(from, time + delta);
+	};
+	for (const Layer::Handle& layer : *canvas) {
+		if (const Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(layer)) {
+			// What a timing group holds stays as it is
+			if (!group->get_sub_canvas() || !group->get_sub_canvas()->is_inline() || Retime::is_retimed(layer))
+				continue;
+			const Time offset = layer->get_param("time_offset").get(Time());
+			if (!move_source_times(ci, group->get_sub_canvas(), from + offset, delta, done))
+				return false;
+			continue;
+		}
+		if (Retime::get_curve_param(layer) != "source_time")
+			continue;
+		const Layer::DynamicParamList::const_iterator dynamic = layer->dynamic_param_list().find("source_time");
+		Action::Handle action;
+		if (dynamic == layer->dynamic_param_list().end()) {
+			const ValueBase value = layer->get_param("source_time");
+			const Time moved = move(value.get(Time()));
+			if (moved.is_equal(value.get(Time())))
+				continue;
+			action = make(ci, "LayerParamSet");
+			action->set_param("layer", layer);
+			action->set_param("param", String("source_time"));
+			action->set_param("new_value", ValueBase(moved));
+		} else {
+			const ValueNode_Animated::Handle curve = ValueNode_Animated::Handle::cast_dynamic(ValueNode::Handle(dynamic->second));
+			if (!curve || !done.insert(curve).second)
+				continue;
+			bool changed = false;
+			action = make(ci, "WaypointSet");
+			action->set_param("value_node", ValueNode::Handle(curve));
+			for (Waypoint waypoint : curve->waypoint_list()) {
+				const Time time = waypoint.get_value().get(Time()), moved = move(time);
+				if (moved.is_equal(time))
+					continue;
+				waypoint.set_value(ValueBase(moved));
+				action->set_param("waypoint", waypoint);
+				changed = true;
+			}
+			if (!changed)
+				continue;
+		}
+		if (!perform(ci, action))
+			return false;
+	}
+	return true;
+}
+
+bool
+move_source_times(etl::handle<CanvasInterface> ci, const Time& from, const Time& delta)
+{
+	std::set<ValueNode::Handle> done; // an exported curve moves once
+	return move_source_times(ci, ci->get_canvas(), from, delta, done);
+}
+
 } // END of anonymous namespace
 
 bool
@@ -229,6 +294,7 @@ Frames::insert(etl::handle<CanvasInterface> ci, int frame, int count)
 
 	const std::set<Time> times = gather_times(canvas, at, Time::end());
 	if (!timepoints_action(ci, "TimepointsMove", times, &delta)
+	 || !move_source_times(ci, at, delta)
 	 || !move_sounds(ci, at, delta)
 	 || !XsheetModel(ci).shift_annotations(frame, count)
 	 || !set_end_time(ci, canvas->rend_desc().get_time_end() + delta)) {
@@ -289,6 +355,7 @@ Frames::remove(etl::handle<CanvasInterface> ci, int frame, int count)
 	const std::set<Time> later = gather_times(canvas, to, Time::end());
 	if (!timepoints_action(ci, "TimepointsDelete", gone, nullptr)
 	 || !timepoints_action(ci, "TimepointsMove", later, &minus_delta)
+	 || !move_source_times(ci, from, minus_delta)
 	 || !move_sounds(ci, from, minus_delta)
 	 || !XsheetModel(ci).shift_annotations(frame, -count)
 	 || !set_end_time(ci, rend_desc.get_time_end() - delta)) {

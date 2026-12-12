@@ -5760,3 +5760,9 @@ msgstr "Este valor é um número só, sem vírgula"
 
 msgid "The expression reads itself"
 msgstr "A expressão lê a si mesma"
+
+msgid "Source Time"
+msgstr "Quadro de origem"
+
+msgid "Frame of what comes into the node that shows now. Its keyframes are the timing curve"
+msgstr "Quadro do que entra no nó que aparece agora. Seus keyframes são a curva de ritmo"

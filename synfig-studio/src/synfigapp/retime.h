@@ -35,21 +35,25 @@ namespace synfigapp {
 
 class CanvasInterface;
 
-/*!	Retiming, like Harmony's Retime node: a group plays its contents at the
+/*!	Retiming, like Harmony's Retime node. Outside of a Node Graph, a group plays its contents at the
 **	time given by a curve. It is a plain group with Speed 0 and an animated
 **	Time Offset, so Synfig plays it too. Its keys change the timing of
 **	everything inside, with no change to the waypoints of the contents.
+**	A node of a graph with keys of its own gets a Retime node after it, which Synfig does not know.
 */
 namespace Retime {
 
 typedef std::vector<synfig::Layer::Handle> LayerList;
 
-//! Is \a layer a group that a timing curve drives?
+//! Is \a layer a group, or the parameters of a Retime node, that a timing curve drives?
 bool is_retimed(const synfig::Layer::Handle& layer);
+
+//! Name of the parameter with the timing curve of \a layer
+synfig::String get_curve_param(const synfig::Layer::Handle& layer);
 
 /*!	Play the frames \a source_from to \a source_to of \a layers between the scene frames \a from and \a to.
 **	Layers that cannot hold the curve go into a new group. One undo step.
-**	\return the group with the curve in its "time_offset", or null when nothing changed */
+**	\return the group or node parameters with the curve in get_curve_param(), or null when nothing changed */
 synfig::Layer::Handle apply(etl::handle<CanvasInterface> ci, const LayerList& layers, int from, int to, int source_from, int source_to);
 
 }; // END of namespace Retime

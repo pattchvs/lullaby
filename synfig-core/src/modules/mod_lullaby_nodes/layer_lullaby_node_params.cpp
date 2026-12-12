@@ -59,6 +59,7 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["shadow_only"] = ValueBase(false);
 	values["inverted"] = ValueBase(false);
 	values["tolerance"] = ValueBase(Real(0.08));
+	values["source_time"] = ValueBase(Time(0.0));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -151,6 +152,11 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		ret.push_back(ParamDesc("inverted")
 			.set_local_name(_("Inverted"))
 			.set_description(_("Invert the matte"))
+		);
+	if (effect == "retime" || effect == "retime_transform")
+		ret.push_back(ParamDesc("source_time")
+			.set_local_name(_("Source Time"))
+			.set_description(_("Frame of what comes into the node that shows now. Its keyframes are the timing curve"))
 		);
 	if (effect == "colour_override" || effect == "color_override")
 		ret.push_back(ParamDesc("tolerance")

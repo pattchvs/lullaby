@@ -42,6 +42,7 @@
 #include "canvasinterface.h"
 #include "instance.h"
 #include "localization.h"
+#include "nodeviewmodel.h"
 #include "value_desc.h"
 
 #endif
@@ -66,11 +67,21 @@ perform(etl::handle<CanvasInterface> ci, Action::Handle action)
 	return action->is_ready() && ci->get_instance()->perform_action(action);
 }
 
+//! Are these the parameters of a Retime node?
+bool
+is_retime_node(const Layer::Handle& layer)
+{
+	if (!layer || layer->get_name() != "lullaby_node_params")
+		return false;
+	const String effect = layer->get_param("effect").get(String());
+	return effect == "retime" || effect == "retime_transform";
+}
+
 //! Values of the group itself follow the scene time, so a group with its own animation needs another one around it.
 bool
 can_hold_curve(const Layer::Handle& layer)
 {
-	if (Retime::is_retimed(layer))
+	if (Retime::is_retimed(layer) || is_retime_node(layer))
 		return true;
 	if (!Layer_PasteCanvas::Handle::cast_dynamic(layer))
 		return false;
@@ -85,12 +96,22 @@ can_hold_curve(const Layer::Handle& layer)
 bool
 Retime::is_retimed(const Layer::Handle& layer)
 {
+	if (is_retime_node(layer)) {
+		const Layer::DynamicParamList::const_iterator curve = layer->dynamic_param_list().find("source_time");
+		return curve != layer->dynamic_param_list().end() && ValueNode_Animated::Handle::cast_dynamic(ValueNode::Handle(curve->second));
+	}
 	if (!Layer_PasteCanvas::Handle::cast_dynamic(layer))
 		return false;
 	const Layer::DynamicParamList& params = layer->dynamic_param_list();
 	const Layer::DynamicParamList::const_iterator offset = params.find("time_offset");
 	return offset != params.end() && ValueNode_Animated::Handle::cast_dynamic(ValueNode::Handle(offset->second))
 		&& !params.count("time_dilation") && approximate_zero(layer->get_param("time_dilation").get(Real()));
+}
+
+String
+Retime::get_curve_param(const Layer::Handle& layer)
+{
+	return is_retime_node(layer) ? "source_time" : "time_offset";
 }
 
 Layer::Handle
@@ -111,11 +132,17 @@ Retime::apply(etl::handle<CanvasInterface> ci, const LayerList& layers, int from
 	Action::PassiveGrouper group(ci->get_instance().get(), _("Retime"));
 
 	Layer::Handle target = layers.front();
+	if (layers.size() == 1 && !can_hold_curve(target)) {
+		// In a graph the node does it, so its wires stay as they are
+		NodeViewModel model(ci);
+		if (const Layer::Handle node = model.insert_retime(target))
+			target = node;
+	}
 	if (layers.size() > 1 || !can_hold_curve(target)) {
 		// A new group would leave the nodes of a graph without their layers
 		const Layer::LooseHandle parent = target->get_parent_paste_canvas_layer();
 		if (parent && parent->get_name() == "lullaby_node_graph") {
-			ci->get_ui_interface()->error(_("This node has keyframes of its own. Retime the whole node graph, or put the animation inside a group."));
+			ci->get_ui_interface()->error(_("To retime several nodes, put a Retime node after them in the Node View, or retime the whole node graph."));
 			return nullptr;
 		}
 		Action::Handle action = make(ci, "LayerEncapsulate", canvas);
@@ -144,8 +171,14 @@ Retime::apply(etl::handle<CanvasInterface> ci, const LayerList& layers, int from
 	curve->changed();
 
 	Action::Handle connect = make(ci, "ValueDescConnect", canvas);
-	connect->set_param("dest", ValueDesc(target, "time_offset"));
+	connect->set_param("dest", ValueDesc(target, get_curve_param(target)));
 	connect->set_param("src", ValueNode::Handle(curve));
+	if (is_retime_node(target)) {
+		if (perform(ci, connect))
+			return target;
+		group.cancel();
+		return nullptr;
+	}
 	Action::Handle stop = make(ci, "LayerParamSet", canvas);
 	stop->set_param("layer", target);
 	stop->set_param("param", String("time_dilation"));
