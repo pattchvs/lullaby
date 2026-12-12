@@ -63,6 +63,7 @@
 #include <gui/dialogs/dialog_canvasdependencies.h>
 #include <gui/dialogs/dialog_ease.h>
 #include <gui/dialogs/dialog_frames.h>
+#include <gui/dialogs/dialog_retime.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/waypointease.h>
 #include <synfigapp/frames.h>
@@ -1604,6 +1605,19 @@ CanvasView::init_menus()
 		{"ease-out-medium", "", N_("Medium Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
 		{"ease-out-slow", "", N_("Slow Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
 		{"ease-set", "", N_("Set Ease..."), "", [this]() { Dialog_Ease::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
+		{"retime", "", N_("Retime..."), "", [this]() {
+			const float fps = get_canvas()->rend_desc().get_frame_rate();
+			const bool range = time_model()->get_play_bounds_enabled();
+			const Time from = range ? time_model()->get_play_bounds_lower() : get_canvas()->rend_desc().get_time_start();
+			const Time to = range ? time_model()->get_play_bounds_upper() : get_canvas()->rend_desc().get_time_end();
+			Dialog_Retime::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()),
+				(int)std::round(from * fps), (int)std::round(to * fps), [this](const Layer::Handle& group) {
+					// Ready to change the rhythm: its curve shows in the Graphs panel
+					get_selection_manager()->set_selected_layer(group);
+					// After LayerParamTreeStore::queue_rebuild() (150 ms) lists the parameters of the group
+					Glib::signal_timeout().connect_once(sigc::bind(sigc::mem_fun(*this, &CanvasView::show_in_graphs), ValueDesc(group, "time_offset")), 250);
+				});
+		} },
 		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, edit_range_from(), edit_range_to()); } },
 		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, edit_range_from(), edit_range_to()); } },
@@ -2658,6 +2672,15 @@ CanvasView::toggle_onion_skin_keyframes()
 	set_onion_skin_keyframes_toggle(work_area->get_onion_skin_keyframes());
 	onion_skin_keyframes->set_active(work_area->get_onion_skin_keyframes());
 	toggling_onion_skin_keyframes=false;
+}
+
+void
+CanvasView::show_in_graphs(ValueDesc value_desc)
+{
+	// The panel shows the selected parameter
+	if (studio::LayerTree* tree = dynamic_cast<studio::LayerTree*>(get_ext_widget("layers_cmp")))
+		tree->select_param(value_desc);
+	App::dock_manager->find_dockable("curves").present();
 }
 
 void
