@@ -91,14 +91,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 - [ ] **Set Ease Type (Slow, Medium, Fast ease-in, ease-out e ease-in/out):** Waypoints têm interpolação ease e clamped; sem presets lento, médio e rápido em um clique
 - [ ] **Retime / Retime Transformation node:** Camada Time Offset do Synfig faz o deslocamento; sem nó Retime na Node View
-- [ ] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
+- [x] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
 - [ ] **Timeline Scene Marker dialog:** Keyframes do Synfig têm nome e descrição; sem duração nem cor
 - [ ] **Send to Function View:** Painéis de curvas e de valores (T2.6) mostram o parâmetro selecionado
-- [ ] **Insert or remove frames at any point:** Keyframes com deslocamento de tempo; sem inserir quadros em branco em todas as camadas
+- [x] **Insert or remove frames at any point:** Keyframes com deslocamento de tempo; sem inserir quadros em branco em todas as camadas
 - [ ] **Scene Markers (name, colour, length, note):** Keyframes com nome e descrição; sem cor nem duração
 - [ ] **Mark Current Frame:** Adicionar keyframe no quadro atual
 - [ ] **Delete Scene Markers:** Remover keyframe
-- [ ] **Add Frames (start, end, before, after selection):** Keyframes com deslocamento de tempo; sem diálogo que insere quadros em todas as camadas
+- [x] **Add Frames (start, end, before, after selection):** Keyframes com deslocamento de tempo; sem diálogo que insere quadros em todas as camadas
 - [ ] **Remove Selected Frames:** Remover keyframe e deslocar tempo; sem remover quadros de todas as camadas
 - [ ] **Edit Scene Marker:** Keyframe tem tempo e descrição; sem cor nem duração
 - [ ] **Move Scene Markers by dragging:** Arrastar keyframes na régua de tempo

@@ -245,6 +245,9 @@ public:
 	//! Drawings that no frame shows, not even after the end of the scene. Clones and their original count together.
 	std::vector<Drawing> find_unused_drawings() const;
 	bool delete_unused_drawings(const std::vector<Drawing>& drawings);
+
+	//! Move annotation text at or after \a frame by \a delta frames (text in removed frames goes away). Used when frames are inserted or removed.
+	bool shift_annotations(int frame, int delta);
 	bool delete_drawings(const XsheetBlock& block);
 	bool duplicate_drawings(const XsheetBlock& block, bool add_pose_keys);
 	bool prefix_drawings(const XsheetBlock& block, const synfig::String& prefix);
