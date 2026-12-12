@@ -57,14 +57,16 @@ using namespace synfig;
 Keyframe::Keyframe():
 	time_(0),
 	active_(true),
-	has_waypoint_model_(false)
+	has_waypoint_model_(false),
+	marker_length_(0)
 {
 }
 
 Keyframe::Keyframe(const Time &time):
 	time_(time),
 	active_(true),
-	has_waypoint_model_(false)
+	has_waypoint_model_(false),
+	marker_length_(0)
 {
 }
 

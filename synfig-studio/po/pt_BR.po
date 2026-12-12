@@ -9509,3 +9509,15 @@ msgstr "_Quadros"
 
 msgid "_Insert"
 msgstr "_Inserir"
+
+msgid "Marker _colour"
+msgstr "_Cor do marcador"
+
+msgid "_Length (frames): "
+msgstr "_Duração (quadros): "
+
+msgid "_Note: "
+msgstr "_Nota: "
+
+msgid "Note"
+msgstr "Nota"

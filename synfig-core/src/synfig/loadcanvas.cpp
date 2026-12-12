@@ -280,7 +280,15 @@ CanvasParser::parse_keyframe(xmlpp::Element *element,Canvas::Handle canvas)
 			active=false;
 	}
 	ret.set_active(active);
-		
+
+	// Lullaby scene markers
+	if (auto attr = element->get_attribute("lullaby_color"))
+		ret.set_marker_color(attr->get_value());
+	if (auto attr = element->get_attribute("lullaby_length"))
+		ret.set_marker_length(std::max(Time(0), Time(attr->get_value(), canvas->rend_desc().get_frame_rate())));
+	if (auto attr = element->get_attribute("lullaby_note"))
+		ret.set_marker_note(attr->get_value());
+
 	return ret;
 }
 

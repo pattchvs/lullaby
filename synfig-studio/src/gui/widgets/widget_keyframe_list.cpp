@@ -152,6 +152,15 @@ Widget_Keyframe_List::draw_arrow(
 	cr->restore();
 }
 
+Color
+Widget_Keyframe_List::marker_color(const Keyframe& keyframe, const Color& fallback)
+{
+	Gdk::RGBA rgba;
+	if (keyframe.get_marker_color().empty() || !rgba.set(keyframe.get_marker_color()))
+		return fallback;
+	return Color(rgba.get_red(), rgba.get_green(), rgba.get_blue(), fallback.get_a());
+}
+
 bool
 Widget_Keyframe_List::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 {
@@ -195,6 +204,24 @@ Widget_Keyframe_List::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 	// Returns if there are not keyframes to draw.
 	if (!kf_list || kf_list->empty()) return true;
 
+	// Scene marker lengths, under the arrows
+	for (const Keyframe& k : *kf_list) {
+		if (k.get_marker_length() <= 0)
+			continue;
+		const Time end = k.get_time() + k.get_marker_length();
+		if (!time_plot_data.is_time_visible_extra(k.get_time()) && !time_plot_data.is_time_visible_extra(end)
+		 && !(k.get_time() < time_plot_data.lower && end > time_plot_data.upper))
+			continue;
+		const Color c = marker_color(k, normal);
+		const double x0 = time_plot_data.get_pixel_t_coord(k.get_time());
+		const double x1 = time_plot_data.get_pixel_t_coord(end);
+		cr->save();
+		cr->set_source_rgba(c.get_r(), c.get_g(), c.get_b(), 0.45 * c.get_a());
+		cr->rectangle(x0, 1.0, x1 - x0, h - 2.0);
+		cr->fill();
+		cr->restore();
+	}
+
 	// draw all keyframes
 	Time selected_time = Time::end();
 	for(KeyframeList::const_iterator i = kf_list->begin(); i != kf_list->end(); ++i)
@@ -203,7 +230,7 @@ Widget_Keyframe_List::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 				selected_time = i->get_time();
 			} else {
 				const double x = time_plot_data.get_pixel_t_coord(i->get_time());
-				draw_arrow(cr, x, y, aw, ah, i->active(), normal);
+				draw_arrow(cr, x, y, aw, ah, i->active(), marker_color(*i, normal));
 			}
 		}
 
@@ -398,7 +425,12 @@ Widget_Keyframe_List::on_event(GdkEvent *event)
 			if (!kf)
 				ttip = _("Click and drag keyframes");
 			else
+			{
 				ttip = kf->get_description().empty() ? String(_("No name")) : kf->get_description();
+				// Scene marker note
+				if (!kf->get_marker_note().empty())
+					ttip += "\n" + kf->get_marker_note();
+			}
 			set_tooltip_text(ttip);
 			dragging = false;
 		}

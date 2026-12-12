@@ -52,6 +52,9 @@ namespace studio {
 
 class Widget_Keyframe_List : public Gtk::DrawingArea
 {
+	//! Colour of a scene marker, or \a fallback when it has none
+	static synfig::Color marker_color(const synfig::Keyframe& keyframe, const synfig::Color& fallback);
+
 	//! The list of keyframes to be drawn on the widget and moved with mouse
 	synfig::KeyframeList* kf_list;
 

@@ -682,7 +682,7 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 - Cada tarefa começa conferindo os itens no programa e termina com todos marcados no checklist. O que for grande demais para um PR vira mais de um.
 - As 15 tarefas antigas mantêm o próprio objetivo e aceite, e somam os itens do checklist.
-- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 foram aprovadas em 2026-12-10.
+- Se um item pedir mudança no formato da cena, pedir aprovação do estúdio antes. T3.2 e T6.9 foram aprovadas em 2026-12-10. Na T8.2, os marcadores de cena guardam cor, duração e nota em atributos `lullaby_` do `<keyframe>` (o Synfig 1.4 ignora atributos que não conhece): aprovado em 2026-12-11.
 - Se um item não fizer sentido no Lullaby, perguntar ao estúdio antes de tirar da lista.
 - A T7.8 parte da T5.7. A T6.11 não tem itens em parte e fica para depois desta fase.
 
