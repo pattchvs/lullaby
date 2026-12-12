@@ -1123,6 +1123,7 @@ DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
 DEFINE_ACTION("toggle-animate-range", _("Animate the Onion Skin Range"))
+DEFINE_ACTION("retime",              _("Retime..."))
 DEFINE_ACTION("ease-none",           _("No Ease"))
 DEFINE_ACTION("ease-fast",           _("Fast Ease"))
 DEFINE_ACTION("ease-medium",         _("Medium Ease"))
@@ -1320,6 +1321,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='flip-animation-h'/>"
 "		<menuitem action='flip-animation-v'/>"
 "		<separator/>"
+"		<menuitem action='retime'/>"
 "		<menuitem action='ease-none'/>"
 "		<menuitem action='ease-fast'/>"
 "		<menuitem action='ease-medium'/>"

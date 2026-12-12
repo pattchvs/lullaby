@@ -549,6 +549,8 @@ public:
 	void set_tree_model(const synfig::String& x, Glib::RefPtr<Gtk::TreeModel> y);
 
 	Gtk::Widget* get_ext_widget(const synfig::String& x);
+	//! Select a parameter of the selected layer and open the Graphs panel with its curve
+	void show_in_graphs(synfigapp::ValueDesc value_desc);
 	void set_ext_widget(const synfig::String& x, Gtk::Widget* y, bool own = true);
 
 	AdjustmentGroup::Handle get_adjustment_group(const synfig::String& x);

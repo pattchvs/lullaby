@@ -9757,3 +9757,31 @@ msgstr "Z constante"
 
 msgid "New keyframes of Z Depth hold their value until the next one, so layers change order at once."
 msgstr "Keyframes novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."
+
+msgid "Retime"
+msgstr "Mudar ritmo"
+
+msgid "Retime..."
+msgstr "Mudar ritmo..."
+
+#, c-format
+msgid "Retime %s"
+msgstr "Ritmo de %s"
+
+msgid "to"
+msgstr "até"
+
+msgid "_Play the frames"
+msgstr "_Tocar os quadros"
+
+msgid "_In the scene, from frame"
+msgstr "_Na cena, do quadro"
+
+msgid "Speed"
+msgstr "Velocidade"
+
+msgid "Select layers of the same group to retime them together."
+msgstr "Selecione camadas do mesmo grupo para mudar o ritmo delas juntas."
+
+msgid "This node has keyframes of its own. Retime the whole node graph, or put the animation inside a group."
+msgstr "Este nó tem keyframes próprios. Mude o ritmo do grafo inteiro ou ponha a animação dentro de um grupo."
