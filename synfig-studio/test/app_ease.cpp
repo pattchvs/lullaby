@@ -146,6 +146,21 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(instance->undo());
 	CHECK(node->waypoint_list().size() == 4);
 
+	// Default TCB preferences reach the waypoints made by Add Keyframe
+	synfigapp::Main::settings().set_value("pref.default_tcb_tension", 0.5);
+	synfigapp::Main::settings().set_value("pref.default_tcb_temporal", 0.25);
+	CHECK(LayerKeys::key_all(ci, { circle }, frame(30)));
+	bool found = false;
+	for (const Waypoint& w : node->waypoint_list())
+		if (w.get_time().is_equal(frame(30))) {
+			found = true;
+			CHECK(std::fabs(w.get_tension() - 0.5) < 1e-9);
+			CHECK(std::fabs(w.get_temporal_tension() - 0.25) < 1e-9);
+		}
+	CHECK(found);
+	synfigapp::Main::settings().set_value("pref.default_tcb_tension", 0.0);
+	synfigapp::Main::settings().set_value("pref.default_tcb_temporal", 0.0);
+
 	std::cout << "OK" << std::endl;
 	return 0;
 }

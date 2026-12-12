@@ -9572,3 +9572,18 @@ msgstr "Passos: de três em três"
 
 msgid "Steps On: Fours"
 msgstr "Passos: de quatro em quatro"
+
+msgid "Default TCB of New Waypoints"
+msgstr "TCB padrão dos novos waypoints"
+
+msgid "Tension"
+msgstr "Tensão"
+
+msgid "Continuity"
+msgstr "Continuidade"
+
+msgid "Bias"
+msgstr "Bias"
+
+msgid "Temporal tension"
+msgstr "Tensão temporal"
