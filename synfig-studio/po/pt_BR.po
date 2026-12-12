@@ -9620,3 +9620,12 @@ msgstr "Velocidade"
 
 msgid "Current Frame"
 msgstr "Quadro atual"
+
+msgid "Separate Position"
+msgstr "Separar posição"
+
+msgid "Separate Position (X, Y)"
+msgstr "Separar posição (X, Y)"
+
+msgid "_To frame"
+msgstr "_Até o quadro"

@@ -298,3 +298,77 @@ LayerKeys::flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const 
 	}
 	return done;
 }
+
+bool
+LayerKeys::separate_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time)
+{
+	if (!ci || layers.empty())
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Separate Position"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer)
+			continue;
+		// A static transformation is split into its parts first
+		if (has_param(layer, "transformation") && !ValueDesc(layer, "transformation").is_value_node()) {
+			Action::Handle action = make(ci, "ValueDescConvert");
+			action->set_param("value_desc", ValueDesc(layer, "transformation"));
+			action->set_param("type", String("composite"));
+			action->set_param("time", time);
+			if (!perform(ci, action)) {
+				group.cancel();
+				return false;
+			}
+		}
+		ValueDesc position;
+		if (has_param(layer, "transformation")) {
+			auto composite = ValueNode_Composite::Handle::cast_dynamic(ValueDesc(layer, "transformation").get_value_node());
+			if (!composite)
+				continue;
+			position = ValueDesc(LinkableValueNode::Handle(composite), composite->get_link_index_from_name("offset"), ValueDesc(layer, "transformation"));
+		} else if (has_param(layer, "origin")) {
+			position = ValueDesc(layer, "origin");
+		} else {
+			continue;
+		}
+		if (position.get_value_type() != type_vector)
+			continue;
+
+		ValueNode::Handle node = position.is_value_node() ? position.get_value_node() : ValueNode::Handle();
+		if (ValueNode_Composite::Handle::cast_dynamic(node))
+			continue; // already separate
+		ValueNode_Animated::Handle animated = ValueNode_Animated::Handle::cast_dynamic(node);
+		if (node && !animated && !position.is_const())
+			continue; // some other conversion drives it: leave it alone
+
+		LinkableValueNode::Handle split = ValueNode_Composite::create(position.get_value(time));
+		if (animated) {
+			for (int axis = 0; axis < 2; ++axis) {
+				ValueNode_Animated::Handle channel = ValueNode_Animated::create(type_real);
+				for (const Waypoint& w : animated->waypoint_list()) {
+					Waypoint copy = *channel->new_waypoint(w.get_time(), ValueBase(w.get_value(w.get_time()).get(Vector())[axis]));
+					copy.set_before(w.get_before());
+					copy.set_after(w.get_after());
+					copy.set_tension(w.get_tension());
+					copy.set_continuity(w.get_continuity());
+					copy.set_bias(w.get_bias());
+					copy.set_temporal_tension(w.get_temporal_tension());
+					*channel->find(w.get_time()) = copy;
+				}
+				channel->changed();
+				split->set_link(axis, channel);
+			}
+		}
+		Action::Handle action = make(ci, "ValueDescConnect");
+		action->set_param("dest", position);
+		action->set_param("src", ValueNode::Handle(split));
+		if (!perform(ci, action)) {
+			group.cancel();
+			return false;
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}

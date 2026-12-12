@@ -66,6 +66,9 @@ bool clear_values(etl::handle<CanvasInterface> ci, const LayerList& layers, cons
 //! Mirror the transformation of \a layers at \a time (a waypoint in Animation mode).
 bool flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, bool horizontal);
 
+//! Split the position of \a layers into independent X and Y values; an animated position keeps its keys in both.
+bool separate_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp

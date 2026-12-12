@@ -32,6 +32,7 @@
 #include <synfig/transformation.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_composite.h>
+#include <synfig/valuenodes/valuenode_composite.h>
 
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
@@ -154,6 +155,22 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(w.get_after() == INTERPOLATION_CONSTANT);
 	CHECK(instance->undo());
 	CHECK(node->waypoint_list().size() == 4);
+
+	// Separate Position: X and Y get their own curves with the same keys
+	{
+		const Vector before = (*animated(other, "origin"))(frame(30)).get(Vector());
+		CHECK(LayerKeys::separate_position(ci, { other }, frame(0)));
+		auto it = other->dynamic_param_list().find("origin");
+		CHECK(it != other->dynamic_param_list().end());
+		auto composite = ValueNode_Composite::Handle::cast_dynamic(it->second);
+		CHECK(composite);
+		auto x = ValueNode_Animated::Handle::cast_dynamic(composite->get_link(0));
+		CHECK(x && x->waypoint_list().size() == 4);
+		CHECK(((*it->second)(frame(30)).get(Vector()) - before).mag() < 1e-6);
+		CHECK(!LayerKeys::separate_position(ci, { other }, frame(0)));
+		CHECK(instance->undo());
+		CHECK(animated(other, "origin"));
+	}
 
 	// Default TCB preferences reach the waypoints made by Add Keyframe
 	synfigapp::Main::settings().set_value("pref.default_tcb_tension", 0.5);
