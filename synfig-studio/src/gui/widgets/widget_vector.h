@@ -68,6 +68,7 @@ class Widget_Vector : public Gtk::Box
 	sigc::signal<void> signal_value_changed_;
 
 	sigc::signal<void> signal_activate_;
+	sigc::signal<void> signal_edited_;
 
 	synfig::Canvas::LooseHandle canvas_;
 
@@ -83,6 +84,9 @@ public:
 	sigc::signal<void>& signal_value_changed() { return signal_value_changed_; }
 
 	sigc::signal<void>& signal_activate() { return signal_activate_; }
+
+	//! The user finished with one of the two fields: Enter, or the focus went away
+	sigc::signal<void>& signal_edited() { return signal_edited_; }
 
 	void on_value_changed();
 	void on_entry_x_changed();

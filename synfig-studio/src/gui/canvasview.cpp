@@ -70,6 +70,7 @@
 #include <gui/dials/keyframedial.h>
 #include <gui/dials/resolutiondial.h>
 #include <gui/docks/dockbook.h>
+#include <gui/docks/dock_curves.h>
 #include <gui/docks/dock_substitutions.h>
 #include <gui/docks/dockmanager.h>
 #include <gui/docks/dock_toolbox.h>
@@ -2681,7 +2682,10 @@ CanvasView::show_in_graphs(ValueDesc value_desc)
 	// The panel shows the selected parameter
 	if (studio::LayerTree* tree = dynamic_cast<studio::LayerTree*>(get_ext_widget("layers_cmp")))
 		tree->select_param(value_desc);
-	App::dock_manager->find_dockable("curves").present();
+	Dockable& graphs = App::dock_manager->find_dockable("curves");
+	graphs.present();
+	if (Dock_Curves* curves = dynamic_cast<Dock_Curves*>(&graphs))
+		curves->add_selection();
 }
 
 void

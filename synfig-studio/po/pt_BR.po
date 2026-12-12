@@ -9797,3 +9797,54 @@ msgstr "Movimento linear"
 
 msgid "Move Keyframe"
 msgstr "Mover keyframe"
+
+msgid "Coordinates"
+msgstr "Coordenadas"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Próximo"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Auto-apply"
+msgstr "Aplicar na hora"
+
+msgid "Go to the previous keyframe"
+msgstr "Vai para o keyframe anterior"
+
+msgid "Go to the next keyframe"
+msgstr "Vai para o próximo keyframe"
+
+msgid "Add a keyframe at the current frame"
+msgstr "Adiciona um keyframe no quadro atual"
+
+msgid "Remove this keyframe"
+msgstr "Remove este keyframe"
+
+msgid "Change the scene at each edit. When off, the edits wait for Apply."
+msgstr "Muda a cena a cada edição. Desligado, as edições esperam o botão Aplicar."
+
+msgid "Select a layer or a parameter with keyframes"
+msgstr "Selecione uma camada ou um parâmetro com keyframes"
+
+msgid "There is another keyframe at that time."
+msgstr "Já existe outro keyframe nesse tempo."
+
+msgid "Auto Load Selection"
+msgstr "Carregar a seleção sozinho"
+
+msgid "Show the parameters selected in the Parameters panel. When off, the graphs stay until you load others."
+msgstr "Mostra os parâmetros selecionados no painel Parâmetros. Desligado, os gráficos ficam até você carregar outros."
+
+msgid "Load Selection"
+msgstr "Carregar seleção"
+
+msgid "Add Selection"
+msgstr "Adicionar seleção"
+
+msgid "Remove Selection"
+msgstr "Remover seleção"

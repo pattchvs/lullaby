@@ -97,6 +97,7 @@ class Widget_ValueBase : public Gtk::Box
 	sigc::signal<void> signal_activate_;
 
 public:
+	//! An edit is finished: Enter, a click on an arrow, or the focus went away. Also emitted while set_value() loads a value.
 	sigc::signal<void> &signal_value_changed() { return signal_value_changed_; }
 
 	void activate();

@@ -156,6 +156,7 @@ public:
 	const Glib::RefPtr<Gtk::Adjustment>& get_range_adjustment() const { return range_adjustment; }
 
 	void set_value_descs(etl::handle<synfigapp::CanvasInterface> canvas_interface_, const std::list< std::pair<std::string, synfigapp::ValueDesc> > &data);
+	const std::list< std::pair<std::string, synfigapp::ValueDesc> >& get_value_descs() const { return shown_data; }
 	void clear();
 	void refresh();
 

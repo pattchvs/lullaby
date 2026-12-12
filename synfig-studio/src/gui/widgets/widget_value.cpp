@@ -141,6 +141,18 @@ Widget_ValueBase::Widget_ValueBase():
 	distance_widget->signal_activate().connect(sigc::mem_fun(*this,&Widget_ValueBase::activate));
 	fontfamily_widget->signal_activate().connect(sigc::mem_fun(*this,&Widget_ValueBase::activate));
 
+	const sigc::slot<void> changed = signal_value_changed_.make_slot();
+	vector_widget->signal_edited().connect(changed);
+	color_widget->signal_value_changed().connect(changed);
+	real_widget->signal_value_changed().connect(changed);
+	integer_widget->signal_value_changed().connect(changed);
+	angle_widget->signal_value_changed().connect(changed);
+	distance_widget->signal_value_changed().connect(changed);
+	time_widget->signal_value_changed().connect(changed);
+	filename_widget->signal_value_changed().connect(changed);
+	bool_widget->signal_toggled().connect(changed);
+	string_widget->property_has_focus().signal_changed().connect(changed);
+
 	/*signal_focus_in_event().connect(
 		sigc::bind_return(
 		sigc::hide(
@@ -157,6 +169,8 @@ Widget_ValueBase::~Widget_ValueBase()
 void
 Widget_ValueBase::activate()
 {
+	// First: the owner may delete this widget when it is activated
+	signal_value_changed_.emit();
 	signal_activate()();
 }
 

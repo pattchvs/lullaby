@@ -56,6 +56,7 @@ class Widget_Enum;
 
 class Widget_Waypoint : public Gtk::Box
 {
+	sigc::signal<void> signal_changed_;
 	Widget_ValueBase *value_widget;
 	Gtk::Label *value_node_label;
 	Widget_Time *time_widget;
@@ -76,6 +77,8 @@ public:
 	void set_waypoint(synfig::Waypoint &x);
 	void set_valuedesc(synfigapp::ValueDesc &x);
 	const synfig::Waypoint &get_waypoint()const;
+	//! Any field changed, also when set_waypoint() loads them
+	sigc::signal<void>& signal_changed() { return signal_changed_; }
 
 	// TCB Parameter functions
 	void config_tcb_params(bool show_params);
