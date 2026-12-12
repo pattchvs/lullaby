@@ -968,6 +968,34 @@ static void test_groups_and_ports()
 	CHECK(model.remove_backdrop(index) && model.graph().find_node(root), "deleted the backdrop only");
 }
 
+//! T8.2: the Timeline can leave out effects and layers of nodes that reach no output.
+static void test_timeline_filters()
+{
+	Canvas::Handle canvas = Canvas::create();
+	etl::handle<Instance> instance = Instance::create(canvas, FileSystem::Handle());
+	NodeViewModel model(instance->find_canvas_interface(canvas));
+	model.create_node_graph_layer("Rig");
+	const String first = model.add_node("drawing", "First", 0, 0);
+	const String second = model.add_node("drawing", "Second", 100, 0);
+	const Layer::Handle first_layer = model.find_layer_for_node(first), second_layer = model.find_layer_for_node(second);
+	CHECK(first_layer && second_layer, "drawings have layers");
+	CHECK(model.get_unconnected_layers().empty(), "new drawings reach the output");
+
+	std::vector<LullabyGraphLink> links;
+	for (const LullabyGraphLink& link : model.graph().links)
+		if (link.from == second)
+			links.push_back(link);
+	CHECK(!links.empty() && model.disconnect_links(links), "disconnect the second drawing");
+	const std::vector<Layer::Handle> loose = model.get_unconnected_layers();
+	CHECK(loose.size() == 1 && loose.front() == second_layer, "only the loose drawing is unconnected");
+	CHECK(instance->undo() && model.reload() && model.get_unconnected_layers().empty(), "undo connects it again");
+
+	CHECK(!NodeViewModel::is_effect_layer(first_layer), "a drawing is not an effect");
+	CHECK(!NodeViewModel::is_effect_layer(Layer::Handle()), "no layer is not an effect");
+	CHECK(!NodeViewModel::is_effect_layer(Layer::create("sound")), "sound is not an effect");
+	CHECK(NodeViewModel::is_effect_layer(Layer::create("translate")), "a transformation layer is an effect");
+}
+
 int main(int /*argc*/, const char* argv[])
 {
 #ifdef _WIN32
@@ -983,6 +1011,7 @@ int main(int /*argc*/, const char* argv[])
 	test_stage_selection();
 	test_groups_and_ports();
 	test_quick_joint();
+	test_timeline_filters();
 	test_node_properties();
 	test_copy_nodes();
 	test_rewire_nodes();
