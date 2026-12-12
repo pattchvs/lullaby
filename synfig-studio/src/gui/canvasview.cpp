@@ -1720,6 +1720,7 @@ CanvasView::init_menus()
 		{"toggle-background-rendering", "background_rendering_icon", N_("Enable rendering in background"), "", &WorkArea::get_background_rendering, &CanvasView::toggle_background_rendering },
 		{"toggle-onion-skin",           "onion_skin_icon",           N_("Show Onion Skin"),         "", &WorkArea::get_onion_skin, &CanvasView::toggle_onion_skin },
 		{"toggle-onion-skin-keyframes", "keyframe_icon",             N_("Onion Skin on Keyframes"), "", &WorkArea::get_onion_skin_keyframes, &CanvasView::toggle_onion_skin_keyframes },
+		{"toggle-animate-range",        "",                          N_("Animate the Onion Skin Range"), N_("In Animate mode, an edit also moves the keyframes that the onion skin covers"), &WorkArea::get_animate_range, &CanvasView::toggle_animate_range },
 		{"toggle-shift-trace",          "tool_rotate_icon",          N_("Shift & Trace"),           "", &WorkArea::get_shift_trace_edit_mode, &CanvasView::toggle_shift_trace },
 		{"toggle-keyframe-lock-past",   "keyframe_lock_past_on_icon",   N_("Lock Past Keyframes"),    "", &WorkArea::get_keyframe_lock_past, &CanvasView::toggle_past_keyframe_button },
 		{"toggle-keyframe-lock-future", "keyframe_lock_future_on_icon", N_("Lock Future Keyframes"),  "", &WorkArea::get_keyframe_lock_future, &CanvasView::toggle_future_keyframe_button },
@@ -2657,6 +2658,15 @@ CanvasView::toggle_onion_skin_keyframes()
 	set_onion_skin_keyframes_toggle(work_area->get_onion_skin_keyframes());
 	onion_skin_keyframes->set_active(work_area->get_onion_skin_keyframes());
 	toggling_onion_skin_keyframes=false;
+}
+
+void
+CanvasView::toggle_animate_range()
+{
+	work_area->set_animate_range(!work_area->get_animate_range());
+	// Without the Animate mode it would do nothing
+	if (work_area->get_animate_range() && !(get_mode() & MODE_ANIMATE))
+		set_mode(get_mode() | MODE_ANIMATE);
 }
 
 void

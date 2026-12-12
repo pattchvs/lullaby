@@ -37,7 +37,9 @@
 
 #include <synfig/canvas.h>
 #include <synfig/keyframe.h>
+#include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/renddesc.h>
+#include <synfig/valuenodes/valuenode_const.h>
 
 #include "action.h"
 #include "action_system.h"
@@ -147,6 +149,56 @@ set_end_time(etl::handle<CanvasInterface> ci, const Time& end)
 	return perform(ci, action);
 }
 
+//! Sound layers of the canvas and of the groups inside it
+void
+gather_sounds(Canvas::Handle canvas, std::vector<Layer::Handle>& sounds)
+{
+	for (const Layer::Handle& layer : *canvas) {
+		if (layer->get_name() == "sound")
+			sounds.push_back(layer);
+		else if (Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(layer))
+			if (group->get_sub_canvas() && group->get_sub_canvas()->is_inline())
+				gather_sounds(group->get_sub_canvas(), sounds);
+	}
+}
+
+//! Move the sounds that start at \a from or later, so they stay in sync with the animation.
+bool
+move_sounds(etl::handle<CanvasInterface> ci, const Time& from, const Time& delta)
+{
+	const Time half_frame = 0.5 / ci->get_canvas()->rend_desc().get_frame_rate();
+	std::vector<Layer::Handle> sounds;
+	gather_sounds(ci->get_canvas(), sounds);
+	std::set<ValueNode::Handle> shared; // an exported delay moves once
+	for (const Layer::Handle& sound : sounds) {
+		// Not through change_value(): in Animate mode it could start an animation of the delay
+		ValueBase delay = sound->get_param("delay");
+		ValueNode_Const::Handle node;
+		const Layer::DynamicParamList::const_iterator dynamic = sound->dynamic_param_list().find("delay");
+		if (dynamic != sound->dynamic_param_list().end()) {
+			node = ValueNode_Const::Handle::cast_dynamic(ValueNode::Handle(dynamic->second));
+			if (!node || !shared.insert(node).second)
+				continue;
+			delay = node->get_value();
+		}
+		const Time start = delay.get(Time());
+		if (start < from - half_frame)
+			continue;
+		delay.set(start + delta); // keeps the static flag
+		Action::Handle action = make(ci, node ? "ValueNodeConstSet" : "LayerParamSet");
+		if (node) {
+			action->set_param("value_node", ValueNode::Handle(node));
+		} else {
+			action->set_param("layer", sound);
+			action->set_param("param", String("delay"));
+		}
+		action->set_param("new_value", delay);
+		if (!perform(ci, action))
+			return false;
+	}
+	return true;
+}
+
 } // END of anonymous namespace
 
 bool
@@ -177,6 +229,7 @@ Frames::insert(etl::handle<CanvasInterface> ci, int frame, int count)
 
 	const std::set<Time> times = gather_times(canvas, at, Time::end());
 	if (!timepoints_action(ci, "TimepointsMove", times, &delta)
+	 || !move_sounds(ci, at, delta)
 	 || !XsheetModel(ci).shift_annotations(frame, count)
 	 || !set_end_time(ci, canvas->rend_desc().get_time_end() + delta)) {
 		group.cancel();
@@ -236,6 +289,7 @@ Frames::remove(etl::handle<CanvasInterface> ci, int frame, int count)
 	const std::set<Time> later = gather_times(canvas, to, Time::end());
 	if (!timepoints_action(ci, "TimepointsDelete", gone, nullptr)
 	 || !timepoints_action(ci, "TimepointsMove", later, &minus_delta)
+	 || !move_sounds(ci, from, minus_delta)
 	 || !XsheetModel(ci).shift_annotations(frame, -count)
 	 || !set_end_time(ci, rend_desc.get_time_end() - delta)) {
 		group.cancel();

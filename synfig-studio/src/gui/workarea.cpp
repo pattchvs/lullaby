@@ -853,6 +853,39 @@ WorkArea::set_shift_trace_edit_mode(bool active)
 	signal_onion_skin_changed_();
 }
 
+bool
+WorkArea::get_animate_range() const
+{
+	return canvas_interface && canvas_interface->get_animate_range();
+}
+
+void
+WorkArea::set_animate_range(bool on)
+{
+	if (!canvas_interface)
+		return;
+	if (!on) {
+		canvas_interface->set_animate_range(synfigapp::CanvasInterface::AnimateRange());
+		return;
+	}
+	canvas_interface->set_animate_range([this](const Time& time) {
+		std::pair<Time, Time> range(time, time);
+		const int past = std::max(0, onion_skins[0]), future = std::max(0, onion_skins[1]);
+		if (onion_skin_keyframes) {
+			KeyframeList::iterator iter;
+			for (int i = 0; i < past && canvas->keyframe_list().find_prev(range.first, iter); ++i)
+				range.first = iter->get_time();
+			for (int i = 0; i < future && canvas->keyframe_list().find_next(range.second, iter); ++i)
+				range.second = iter->get_time();
+		} else {
+			const float fps = canvas->rend_desc().get_frame_rate();
+			range.first -= Time(past) / fps;
+			range.second += Time(future) / fps;
+		}
+		return range;
+	});
+}
+
 std::vector<WorkArea::OnionReferenceFrame>
 WorkArea::get_onion_reference_frames() const
 {

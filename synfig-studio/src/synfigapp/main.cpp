@@ -327,6 +327,28 @@ synfigapp::Main::apply_default_tcb(synfig::Waypoint& waypoint)
 	if (temporal != 0.0) waypoint.set_temporal_tension(temporal);
 }
 
+bool
+synfigapp::Main::get_constant_z()
+{
+	return settings().get_value("pref.constant_z", false);
+}
+
+void
+synfigapp::Main::apply_constant_z(synfig::Waypoint& waypoint, const synfig::ValueNode::Handle& value_node)
+{
+	if (!value_node || !get_constant_z())
+		return;
+	const Layer::Handle layer = value_node->find_first_parent_of_type<Layer>([&value_node](const Layer::Handle& parent) {
+		const Layer::DynamicParamList& params = parent->dynamic_param_list();
+		const Layer::DynamicParamList::const_iterator z = params.find("z_depth");
+		return z != params.end() && z->second.get() == value_node.get();
+	});
+	if (!layer)
+		return;
+	waypoint.set_before(INTERPOLATION_CONSTANT);
+	waypoint.set_after(INTERPOLATION_CONSTANT);
+}
+
 const synfig::Distance&
 synfigapp::Main::get_bline_width()
 {

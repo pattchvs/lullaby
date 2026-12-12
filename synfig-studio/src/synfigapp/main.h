@@ -34,6 +34,7 @@
 #include <synfig/main.h>
 #include <synfig/distance.h>
 #include <synfig/real.h>
+#include <synfig/valuenode.h>
 #include <synfig/waypoint.h>
 #include <sigc++/sigc++.h>
 #include "inputdevice.h"
@@ -77,6 +78,9 @@ public:
 
 	//! Give a new waypoint the default TCB tension, continuity, bias and temporal tension (Preferences, Editing)
 	static void apply_default_tcb(synfig::Waypoint& waypoint);
+	//! With the Constant Z preference on, a new waypoint of the Z Depth of a layer holds its value until the next one
+	static void apply_constant_z(synfig::Waypoint& waypoint, const synfig::ValueNode::Handle& value_node);
+	static bool get_constant_z();
 	static void set_bline_width(synfig::Distance x);
 	static void set_outline_color(synfig::Color color);
 	static void set_fill_color(synfig::Color color);

@@ -93,7 +93,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Retime / Retime Transformation node:** Camada Time Offset do Synfig faz o deslocamento; sem nó Retime na Node View
 - [x] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
 - [x] **Timeline Scene Marker dialog:** Keyframes do Synfig têm nome e descrição; sem duração nem cor
-- [ ] **Send to Function View:** Painéis de curvas e de valores (T2.6) mostram o parâmetro selecionado
+- [x] **Send to Function View:** menu do parâmetro > Mostrar nos gráficos
 - [x] **Insert or remove frames at any point:** Keyframes com deslocamento de tempo; sem inserir quadros em branco em todas as camadas
 - [x] **Scene Markers (name, colour, length, note):** Keyframes com nome e descrição; sem cor nem duração
 - [x] **Mark Current Frame:** Adicionar keyframe no quadro atual
@@ -106,7 +106,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Set Ease Type presets (slow, medium, fast ease-in/out):** Animation > Fast, Medium e Slow Ease (entrada e saída juntas)
 - [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
 - [x] **Ease handles on function curves:** painel Graphs: alças de entrada e saída nos pontos selecionados, de vários parâmetros juntos
-- [ ] **Animate Mode (Off, Current Frame, Onion Skin Range):** Há modo de animação liga/desliga que grava waypoints; sem modo de faixa do onion skin
+- [x] **Animate Mode (Off, Current Frame, Onion Skin Range):** botão de animação (desligado ou quadro atual) e Animação > Animar a faixa do onion skin: a edição também move os keyframes que o onion skin cobre
 - [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
 - [x] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
 - [x] **Separate Position (X, Y, Z independentes):** Animation > Separate Position (X, Y), mantendo as chaves; Z já é separado (Z Depth)
@@ -133,7 +133,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Ease function:** Waypoint Ease In/Out do Synfig; sem roda de ease
 - [ ] **Bezier function:** Painel Graphs mostra as curvas dos parâmetros animados
 - [x] **Interpolation display (black = motion, red = stop-motion):** a timeline desenha o waypoint Constant em vermelho e os de movimento em outras cores
-- [ ] **Constant Z:** Waypoint Constant no Z Depth ordena as peças; sem opção automática
+- [x] **Constant Z:** preferência em Edição: keyframes novos da Profundidade Z são constantes
 - [x] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** painel Graphs: botões Reta, Canto e Suave
 - [x] **Adjust Ease curve velocity (ease-in and ease-out frames):** painel Graphs: campos Entrada e Saída, em quadros, ou arraste da alça
 - [x] **Animate mode: Animate Off:** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
@@ -141,14 +141,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Create Steps On (stepped values for multiple parameters):** Animation > Steps On (2, 3, 4 ou N quadros) em todos os parâmetros das camadas selecionadas
 - [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
 - [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
-- [ ] **Enable Constant Z in Function view:** Waypoint Constant no Z Depth
+- [x] **Enable Constant Z in Function view:** opção Z constante no botão Ver do painel Graphs
 - [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
 - [x] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** painel Graphs, com o botão Vista para filtros por tipo, velocidade e grade
 - [ ] **Linear Motion (ponto da trajetória):** Interpolação do waypoint (linear, TCB, clamped); sem edição da curva da trajetória como no Harmony
 - [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução
 - [x] **Motion Keyframe:** Animation > Motion Keyframes, na faixa de reprodução
-- [ ] **Set Keyframe at Frame One on First Transform:** Keyframe lock do Synfig trava o quadro anterior e o seguinte
-- [ ] **Function Editor: show grid and constant Z:** Painel Value Graph (T2.6); sem Z constante
+- [x] **Set Keyframe at Frame One on First Transform:** preferência em Edição: a primeira mudança guarda o valor antigo em um keyframe no primeiro quadro
+- [x] **Function Editor: show grid and constant Z:** grade e Z constante no botão Ver do painel Graphs
 - [x] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Linha do tempo: botão Mostrar, com grupos, efeitos, som, ondas do som e nós desconectados
 - [x] **Show End of Scene Marker:** linha vermelha na régua de tempo
 

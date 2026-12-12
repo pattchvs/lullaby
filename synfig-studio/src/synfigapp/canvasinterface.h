@@ -31,6 +31,9 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <functional>
+#include <utility>
+
 #include <set>
 #include <list>
 
@@ -67,6 +70,8 @@ class CanvasInterface : public etl::shared_object, public sigc::trackable
 public:
 
 	typedef EditMode Mode;
+	//! The first and the last time that an edit at the given time changes
+	typedef std::function<std::pair<synfig::Time, synfig::Time>(const synfig::Time&)> AnimateRange;
 
 private:
 	// Constructor is private to force the use of the "create()" constructor.
@@ -79,6 +84,7 @@ private:
 	etl::handle<UIInterface> ui_interface_;
 	synfig::Time cur_time_;
 	Mode mode_;
+	AnimateRange animate_range_;
 	synfig::String state_;
 
 	sigc::signal<void,synfig::Layer::Handle> signal_layer_raised_;
@@ -288,6 +294,10 @@ public:
 	//! Retrieves the current editing mode
 	/*! \see Mode */
 	Mode get_mode()const;
+
+	//! In Animate mode, an edit also offsets the waypoints in this range. Empty: only the current frame.
+	void set_animate_range(const AnimateRange& range) { animate_range_ = range; }
+	const AnimateRange& get_animate_range() const { return animate_range_; }
 
 	//! Sets the current smach
 	/*! \see  Smach*/
