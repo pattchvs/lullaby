@@ -217,7 +217,7 @@ int main(int /*argc*/, const char* argv[])
 	// Separate Position: X and Y get their own curves with the same keys
 	{
 		const Vector before = (*animated(other, "origin"))(frame(30)).get(Vector());
-		CHECK(LayerKeys::separate_position(ci, { other }, frame(0)));
+		CHECK(LayerKeys::set_position_type(ci, { other }, frame(0), LayerKeys::PAIR_SEPARATE));
 		auto it = other->dynamic_param_list().find("origin");
 		CHECK(it != other->dynamic_param_list().end());
 		auto composite = ValueNode_Composite::Handle::cast_dynamic(it->second);
@@ -225,7 +225,7 @@ int main(int /*argc*/, const char* argv[])
 		auto x = ValueNode_Animated::Handle::cast_dynamic(composite->get_link(0));
 		CHECK(x && x->waypoint_list().size() == 4);
 		CHECK(((*it->second)(frame(30)).get(Vector()) - before).mag() < 1e-6);
-		CHECK(!LayerKeys::separate_position(ci, { other }, frame(0)));
+		CHECK(!LayerKeys::set_position_type(ci, { other }, frame(0), LayerKeys::PAIR_SEPARATE));
 		CHECK(instance->undo());
 		CHECK(animated(other, "origin"));
 	}

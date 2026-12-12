@@ -66,8 +66,18 @@ bool clear_values(etl::handle<CanvasInterface> ci, const LayerList& layers, cons
 //! Mirror the transformation of \a layers at \a time (a waypoint in Animation mode).
 bool flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, bool horizontal);
 
-//! Split the position of \a layers into independent X and Y values; an animated position keeps its keys in both.
-bool separate_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+//! How the two numbers of a position or a scale are animated
+enum PairType {
+	PAIR_TOGETHER, //!< one curve, with the same keys for X and Y
+	PAIR_SEPARATE, //!< X and Y have their own curves
+	PAIR_LOCKED    //!< one number: Y follows X in the proportion it has now (scale only)
+};
+
+//! Change how the position of \a layers is animated; the keys stay.
+bool set_position_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, PairType type);
+
+//! Change how the scale of \a layers is animated; the keys stay. PAIR_LOCKED drops the keys of Y that differ from X.
+bool set_scale_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, PairType type);
 
 }; // END of namespace LayerKeys
 

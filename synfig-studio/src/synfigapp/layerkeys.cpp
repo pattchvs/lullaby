@@ -32,12 +32,16 @@
 
 #include "layerkeys.h"
 
+#include <functional>
+#include <map>
 #include <set>
 
 #include <synfig/canvas.h>
 #include <synfig/transformation.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_composite.h>
+#include <synfig/valuenodes/valuenode_const.h>
+#include <synfig/valuenodes/valuenode_scale.h>
 
 #include "action.h"
 #include "action_system.h"
@@ -299,70 +303,136 @@ LayerKeys::flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const 
 	return done;
 }
 
+namespace {
+
+//! The waypoints of both axes of \a node, one per time, as they are in X first. False when something else drives it.
 bool
-LayerKeys::separate_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time)
+pair_keys(ValueNode::Handle node, std::map<Time, Waypoint>& keys)
+{
+	std::vector<ValueNode::Handle> channels;
+	if (ValueNode_Composite::Handle composite = ValueNode_Composite::Handle::cast_dynamic(node))
+		channels = { ValueNode::Handle(composite->get_link(0)), ValueNode::Handle(composite->get_link(1)) };
+	else if (ValueNode_Scale::Handle scale = ValueNode_Scale::Handle::cast_dynamic(node)) {
+		if (!ValueNode_Const::Handle::cast_dynamic(ValueNode::Handle(scale->get_link("link"))))
+			return false;
+		channels = { ValueNode::Handle(scale->get_link("scalar")) };
+	} else if (node) {
+		channels = { node };
+	}
+	for (const ValueNode::Handle& channel : channels) {
+		if (ValueNode_Const::Handle::cast_dynamic(channel))
+			continue;
+		ValueNode_Animated::Handle animated = ValueNode_Animated::Handle::cast_dynamic(channel);
+		if (!animated)
+			return false;
+		for (const Waypoint& w : animated->waypoint_list()) {
+			bool known = false;
+			for (const auto& key : keys)
+				known = known || key.first.is_equal(w.get_time());
+			if (!known)
+				keys.insert(std::make_pair(w.get_time(), w));
+		}
+	}
+	return true;
+}
+
+//! A curve with the times, interpolation and ease of \a keys; a constant when there are none.
+ValueNode::Handle
+make_channel(Type& type, const std::map<Time, Waypoint>& keys, const Time& time, const std::function<ValueBase(const Time&)>& value)
+{
+	if (keys.empty())
+		return ValueNode::Handle(ValueNode_Const::create(value(time)));
+	ValueNode_Animated::Handle channel = ValueNode_Animated::create(type);
+	for (const auto& key : keys) {
+		const Waypoint& w = key.second;
+		channel->new_waypoint(key.first, value(key.first));
+		Waypoint& copy = *channel->find(key.first);
+		copy.set_before(w.get_before());
+		copy.set_after(w.get_after());
+		copy.set_tension(w.get_tension());
+		copy.set_continuity(w.get_continuity());
+		copy.set_bias(w.get_bias());
+		copy.set_temporal_tension_out(w.get_temporal_tension());
+		copy.set_temporal_tension_in(w.get_temporal_tension_in());
+	}
+	channel->changed();
+	return ValueNode::Handle(channel);
+}
+
+LayerKeys::PairType
+pair_type(ValueNode::Handle node)
+{
+	if (ValueNode_Composite::Handle::cast_dynamic(node))
+		return LayerKeys::PAIR_SEPARATE;
+	if (ValueNode_Scale::Handle::cast_dynamic(node))
+		return LayerKeys::PAIR_LOCKED;
+	return LayerKeys::PAIR_TOGETHER;
+}
+
+//! \a part is the name of the value inside a transformation; \a param the parameter of layers without one, if any.
+bool
+set_pair_type(etl::handle<CanvasInterface> ci, const LayerKeys::LayerList& layers, const Time& time, LayerKeys::PairType type, const char* part, const char* param, const char* name)
 {
 	if (!ci || layers.empty())
 		return false;
-	Action::PassiveGrouper group(ci->get_instance().get(), _("Separate Position"));
+	Action::PassiveGrouper group(ci->get_instance().get(), name);
 	bool done = false;
 	for (const Layer::Handle& layer : layers) {
 		if (!layer)
 			continue;
-		// A static transformation is split into its parts first
-		if (has_param(layer, "transformation") && !ValueDesc(layer, "transformation").is_value_node()) {
-			Action::Handle action = make(ci, "ValueDescConvert");
-			action->set_param("value_desc", ValueDesc(layer, "transformation"));
-			action->set_param("type", String("composite"));
-			action->set_param("time", time);
-			if (!perform(ci, action)) {
-				group.cancel();
-				return false;
-			}
-		}
-		ValueDesc position;
+		ValueDesc target;
 		if (has_param(layer, "transformation")) {
+			// A static transformation is split into its parts first
+			if (!ValueDesc(layer, "transformation").is_value_node()) {
+				if (type == LayerKeys::PAIR_TOGETHER)
+					continue; // already so
+				Action::Handle action = make(ci, "ValueDescConvert");
+				action->set_param("value_desc", ValueDesc(layer, "transformation"));
+				action->set_param("type", String("composite"));
+				action->set_param("time", time);
+				if (!perform(ci, action)) {
+					group.cancel();
+					return false;
+				}
+			}
 			auto composite = ValueNode_Composite::Handle::cast_dynamic(ValueDesc(layer, "transformation").get_value_node());
 			if (!composite)
 				continue;
-			position = ValueDesc(LinkableValueNode::Handle(composite), composite->get_link_index_from_name("offset"), ValueDesc(layer, "transformation"));
-		} else if (has_param(layer, "origin")) {
-			position = ValueDesc(layer, "origin");
+			target = ValueDesc(LinkableValueNode::Handle(composite), composite->get_link_index_from_name(part), ValueDesc(layer, "transformation"));
+		} else if (param && has_param(layer, param)) {
+			target = ValueDesc(layer, param);
 		} else {
 			continue;
 		}
-		if (position.get_value_type() != type_vector)
+		if (target.get_value_type() != type_vector)
 			continue;
 
-		ValueNode::Handle node = position.is_value_node() ? position.get_value_node() : ValueNode::Handle();
-		if (ValueNode_Composite::Handle::cast_dynamic(node))
-			continue; // already separate
-		ValueNode_Animated::Handle animated = ValueNode_Animated::Handle::cast_dynamic(node);
-		if (node && !animated && !position.is_const())
-			continue; // some other conversion drives it: leave it alone
+		const ValueNode::Handle node = target.is_value_node() ? target.get_value_node() : ValueNode::Handle();
+		std::map<Time, Waypoint> keys;
+		// Some other conversion drives it: leave it alone
+		if (pair_type(node) == type || !pair_keys(node, keys))
+			continue;
 
-		LinkableValueNode::Handle split = ValueNode_Composite::create(position.get_value(time));
-		if (animated) {
-			for (int axis = 0; axis < 2; ++axis) {
-				ValueNode_Animated::Handle channel = ValueNode_Animated::create(type_real);
-				for (const Waypoint& w : animated->waypoint_list()) {
-					Waypoint copy = *channel->new_waypoint(w.get_time(), ValueBase(w.get_value(w.get_time()).get(Vector())[axis]));
-					copy.set_before(w.get_before());
-					copy.set_after(w.get_after());
-					copy.set_tension(w.get_tension());
-					copy.set_continuity(w.get_continuity());
-					copy.set_bias(w.get_bias());
-					copy.set_temporal_tension_out(w.get_temporal_tension());
-					copy.set_temporal_tension_in(w.get_temporal_tension_in());
-					*channel->find(w.get_time()) = copy;
-				}
-				channel->changed();
-				split->set_link(axis, channel);
-			}
+		const auto value = [&target](const Time& t) { return target.get_value(t).get(Vector()); };
+		ValueNode::Handle result;
+		if (type == LayerKeys::PAIR_TOGETHER) {
+			result = make_channel(type_vector, keys, time, [&value](const Time& t) { return ValueBase(value(t)); });
+		} else if (type == LayerKeys::PAIR_SEPARATE) {
+			LinkableValueNode::Handle split = ValueNode_Composite::create(target.get_value(time));
+			for (int axis = 0; axis < 2; ++axis)
+				split->set_link(axis, make_channel(type_real, keys, time, [&value, axis](const Time& t) { return ValueBase(value(t)[axis]); }));
+			result = split;
+		} else {
+			const Vector now = value(time);
+			const bool flat = approximate_zero(now[0]) || approximate_zero(now[1]);
+			LinkableValueNode::Handle locked = ValueNode_Scale::create(ValueBase(Vector(1.0, flat ? 1.0 : now[1]/now[0])));
+			locked->set_link("scalar", make_channel(type_real, keys, time, [&value](const Time& t) { return ValueBase(value(t)[0]); }));
+			result = locked;
 		}
+
 		Action::Handle action = make(ci, "ValueDescConnect");
-		action->set_param("dest", position);
-		action->set_param("src", ValueNode::Handle(split));
+		action->set_param("dest", target);
+		action->set_param("src", result);
 		if (!perform(ci, action)) {
 			group.cancel();
 			return false;
@@ -372,4 +442,18 @@ LayerKeys::separate_position(etl::handle<CanvasInterface> ci, const LayerList& l
 	if (!done)
 		group.cancel();
 	return done;
+}
+
+} // END of anonymous namespace
+
+bool
+LayerKeys::set_position_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, PairType type)
+{
+	return type != PAIR_LOCKED && set_pair_type(ci, layers, time, type, "offset", "origin", _("Set Position Type"));
+}
+
+bool
+LayerKeys::set_scale_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, PairType type)
+{
+	return set_pair_type(ci, layers, time, type, "scale", nullptr, _("Set Scale Type"));
 }

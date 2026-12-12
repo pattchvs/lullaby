@@ -35,6 +35,8 @@
 #	include <config.h>
 #endif
 
+#include <cmath>
+
 #include <synfig/general.h>
 
 #include "layerparamset.h"
@@ -745,6 +747,36 @@ Action::ValueDescSet::prepare()
 					new_amount = wp.get_lower_bound()+new_amount*(wp.get_upper_bound()-wp.get_lower_bound());
 				}
 				add_action_valuedescset(new_amount,ValueDesc(wpoint_composite, wpoint_composite->get_link_index_from_name("position")));
+				return;
+			}
+		}
+	}
+
+	// The locked scale of a transformation (LayerKeys::PAIR_LOCKED): an edit changes the scalar, the proportion stays
+	if (ValueNode_Scale::Handle scale = ValueNode_Scale::Handle::cast_dynamic(value_desc.get_value_node()))
+	{
+		LinkableValueNode::Handle parent;
+		if (value_desc.parent_is_value_node())
+			parent = LinkableValueNode::Handle::cast_dynamic(value_desc.get_parent_value_node());
+		if (parent && parent->get_type() == type_transformation
+		 && value_desc.get_index() == parent->get_link_index_from_name("scale")
+		 && value.get_type() == type_vector)
+		{
+			const Vector proportion = (*scale->get_link("link"))(time).get(Vector());
+			if (approximate_equal(proportion[0], 1.0) && !approximate_zero(proportion[1]))
+			{
+				const Vector target = value.get(Vector());
+				const Real scalar = (*scale->get_link("scalar"))(time).get(Real());
+				const Real from_x = target[0], from_y = target[1]/proportion[1];
+				// Only the sign of one axis changed: that is a flip
+				if (approximate_equal(from_x, -from_y) && !approximate_zero(from_x))
+					add_action_valuedescset(Vector(1.0, -proportion[1]), ValueDesc(scale, scale->get_link_index_from_name("link")));
+				else if (std::fabs(from_y - scalar) > std::fabs(from_x - scalar))
+				{
+					add_action_valuedescset(from_y, ValueDesc(scale, scale->get_link_index_from_name("scalar")));
+					return;
+				}
+				add_action_valuedescset(from_x, ValueDesc(scale, scale->get_link_index_from_name("scalar")));
 				return;
 			}
 		}

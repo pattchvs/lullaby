@@ -9621,12 +9621,6 @@ msgstr "Velocidade"
 msgid "Current Frame"
 msgstr "Quadro atual"
 
-msgid "Separate Position"
-msgstr "Separar posição"
-
-msgid "Separate Position (X, Y)"
-msgstr "Separar posição (X, Y)"
-
 msgid "_To frame"
 msgstr "_Até o quadro"
 
@@ -9848,3 +9842,27 @@ msgstr "Adicionar seleção"
 
 msgid "Remove Selection"
 msgstr "Remover seleção"
+
+msgid "Value Types"
+msgstr "Tipos de valor"
+
+msgid "Position: X and Y Together"
+msgstr "Posição: X e Y juntos"
+
+msgid "Position: X and Y Separate"
+msgstr "Posição: X e Y separados"
+
+msgid "Scale: Locked"
+msgstr "Escala: travada"
+
+msgid "Scale: X and Y Together"
+msgstr "Escala: X e Y juntos"
+
+msgid "Scale: X and Y Separate"
+msgstr "Escala: X e Y separados"
+
+msgid "Set Position Type"
+msgstr "Mudar o tipo da posição"
+
+msgid "Set Scale Type"
+msgstr "Mudar o tipo da escala"

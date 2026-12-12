@@ -975,6 +975,7 @@ init_ui_manager()
 	menus_action_group->add( Gtk::Action::create("menu-animation",       _("_Animation")));
 
 	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Layer")));
+	menus_action_group->add( Gtk::Action::create("menu-value-types",     _("Value Types")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-in",         _("Ease In")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-out",        _("Ease Out")));
 	menus_action_group->add( Gtk::Action::create("menu-layer-new",       _("New Layer")));
@@ -1146,7 +1147,11 @@ DEFINE_ACTION("steps-on-3",          _("Steps On: Threes"))
 DEFINE_ACTION("steps-on-4",          _("Steps On: Fours"))
 DEFINE_ACTION("steps-on-n",          _("Steps On..."))
 DEFINE_ACTION("motion-keys",         _("Motion Keyframes"))
-DEFINE_ACTION("separate-position",   _("Separate Position (X, Y)"))
+DEFINE_ACTION("join-position",       _("Position: X and Y Together"))
+DEFINE_ACTION("separate-position",   _("Position: X and Y Separate"))
+DEFINE_ACTION("lock-scale",          _("Scale: Locked"))
+DEFINE_ACTION("join-scale",          _("Scale: X and Y Together"))
+DEFINE_ACTION("separate-scale",      _("Scale: X and Y Separate"))
 DEFINE_ACTION("remove-range-frames", _("Remove Frames in Playback Range"))
 
 // actions in Layer menu
@@ -1321,7 +1326,14 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='reset-all'/>"
 "		<menuitem action='reset-all-except-z'/>"
 "		<menuitem action='clear-all-values'/>"
-"		<menuitem action='separate-position'/>"
+"		<menu action='menu-value-types'>"
+"			<menuitem action='join-position'/>"
+"			<menuitem action='separate-position'/>"
+"			<separator/>"
+"			<menuitem action='lock-scale'/>"
+"			<menuitem action='join-scale'/>"
+"			<menuitem action='separate-scale'/>"
+"		</menu>"
 "		<separator/>"
 "		<menuitem action='flip-animation-h'/>"
 "		<menuitem action='flip-animation-v'/>"

@@ -109,7 +109,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Animate Mode (Off, Current Frame, Onion Skin Range):** botão de animação (desligado ou quadro atual) e Animação > Animar a faixa do onion skin: a edição também move os keyframes que o onion skin cobre
 - [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
 - [x] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
-- [x] **Separate Position (X, Y, Z independentes):** Animation > Separate Position (X, Y), mantendo as chaves; Z já é separado (Z Depth)
+- [x] **Separate Position (X, Y, Z independentes):** Animation > Tipos de valor > Posição: X e Y separados, mantendo as chaves; Z já é separado (Z Depth)
 - [x] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
 - [x] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
 - [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
@@ -142,7 +142,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Show Control button and Show Control command:** Animação > Mostrar trajetória (Shift+F11): caminho da camada no palco, com um ponto por quadro e os keyframes para arrastar; as alças dos parâmetros já apareciam
 - [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
 - [x] **Enable Constant Z in Function view:** opção Z constante no botão Ver do painel Graphs
-- [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
+- [x] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Animation > Tipos de valor: posição com X e Y juntos ou separados; escala travada (Y acompanha X na mesma proporção), junta ou separada; as chaves ficam
 - [x] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** painel Graphs, com o botão Vista para filtros por tipo, velocidade e grade
 - [x] **Linear Motion (ponto da trajetória):** botão direito no keyframe da trajetória: Movimento linear, Canto ou Suave
 - [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução
