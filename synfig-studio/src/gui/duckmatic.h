@@ -200,6 +200,7 @@ private:
 	mutable synfig::filesystem::Path sketch_filename_;
 
 	synfig::TransformStack curr_transform_stack;
+	synfig::TransformStack selected_parent_transform_stack;
 	bool curr_transform_stack_set = false;
 	//! Curve deformers of the drawings of each Node Graph layer, kept while the handles are rebuilt.
 	std::map<synfig::Layer::Handle, std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > > node_graph_deformers;
@@ -413,7 +414,9 @@ public:
 
 	const synfig::TransformStack& get_curr_transform_stack()const { return curr_transform_stack; }
 
-	inline void clear_curr_transform_stack() { curr_transform_stack.clear(); curr_transform_stack_set=false; node_graph_deformers.clear(); node_graph_followers.clear(); node_graph_parent_drawings.clear(); }
+	//! From the canvas of the first selected layer to the stage, without the transformation of the layer itself
+	const synfig::TransformStack& get_selected_parent_transform_stack() const { return selected_parent_transform_stack; }
+	inline void clear_curr_transform_stack() { curr_transform_stack.clear(); selected_parent_transform_stack.clear(); curr_transform_stack_set=false; node_graph_deformers.clear(); node_graph_followers.clear(); node_graph_parent_drawings.clear(); }
 
 
 	etl::handle<Bezier> get_selected_bezier()const;

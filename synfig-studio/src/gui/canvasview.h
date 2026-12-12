@@ -496,6 +496,7 @@ private:
 	void toggle_onion_skin();
 	void toggle_onion_skin_keyframes();
 	void toggle_animate_range();
+	void toggle_motion_path();
 	void toggle_shift_trace();
 	void on_onion_options_changed();
 	void on_shift_trace_frame_selected();

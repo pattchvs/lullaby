@@ -861,7 +861,7 @@ Action::ValueDescSet::prepare()
 			// Keep what the first frame showed
 			const Time first_time = get_canvas()->get_root()->rend_desc().get_time_start();
 			if (first_time < time && !first_time.is_equal(time)
-			 && (can_offset(value.get_type()) || value.get_type() == type_transformation)
+			 && can_offset(value.get_type())
 			 && synfigapp::Main::settings().get_value("pref.key_first_frame", false))
 			{
 				Waypoint first_waypoint(*iter);

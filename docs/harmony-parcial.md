@@ -139,12 +139,12 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Animate mode: Animate Off:** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [x] **Function editor and Function view:** painel Graphs: curvas, alças, ease em quadros, velocidade e filtros
 - [x] **Create Steps On (stepped values for multiple parameters):** Animation > Steps On (2, 3, 4 ou N quadros) em todos os parâmetros das camadas selecionadas
-- [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
+- [x] **Show Control button and Show Control command:** Animação > Mostrar trajetória (Shift+F11): caminho da camada no palco, com um ponto por quadro e os keyframes para arrastar; as alças dos parâmetros já apareciam
 - [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
 - [x] **Enable Constant Z in Function view:** opção Z constante no botão Ver do painel Graphs
 - [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
 - [x] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** painel Graphs, com o botão Vista para filtros por tipo, velocidade e grade
-- [ ] **Linear Motion (ponto da trajetória):** Interpolação do waypoint (linear, TCB, clamped); sem edição da curva da trajetória como no Harmony
+- [x] **Linear Motion (ponto da trajetória):** botão direito no keyframe da trajetória: Movimento linear, Canto ou Suave
 - [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução
 - [x] **Motion Keyframe:** Animation > Motion Keyframes, na faixa de reprodução
 - [x] **Set Keyframe at Frame One on First Transform:** preferência em Edição: a primeira mudança guarda o valor antigo em um keyframe no primeiro quadro

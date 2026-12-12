@@ -29,6 +29,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/frames.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layerkeys.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/retime.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/motionpath.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/waypointease.cpp"
 )
 
