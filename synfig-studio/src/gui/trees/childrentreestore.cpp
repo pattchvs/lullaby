@@ -38,6 +38,8 @@
 #include <glibmm/main.h>
 #include <gtkmm/button.h>
 #include <gui/localization.h>
+
+#include <synfigapp/functions.h>
 #include <synfig/clock.h>
 #include <synfig/general.h>
 
@@ -123,6 +125,25 @@ ChildrenTreeStore::refresh()
 	// Profiler profiler("ChildrenTreeStore::refresh()");
 	refresh_value_nodes();
 	refresh_canvases();
+}
+
+void
+ChildrenTreeStore::set_filter(int filter)
+{
+	if (filter_ == filter)
+		return;
+	filter_ = filter;
+	rebuild_value_nodes();
+}
+
+bool
+ChildrenTreeStore::is_shown(const synfig::ValueNode::Handle& value_node) const
+{
+	if (filter_ == SHOW_ALL)
+		return true;
+	if (filter_ == SHOW_CONNECTED)
+		return synfigapp::Functions::is_connected(value_node);
+	return synfigapp::Functions::kind(value_node) == filter_;
 }
 
 void
@@ -218,6 +239,8 @@ ChildrenTreeStore::on_canvas_removed(synfig::Canvas::Handle /*canvas*/)
 void
 ChildrenTreeStore::on_value_node_added(synfig::ValueNode::Handle value_node)
 {
+	if (!is_shown(value_node))
+		return;
 	Gtk::TreeRow row = *prepend(value_node_row.children());
 	set_row(row,synfigapp::ValueDesc(canvas_interface()->get_canvas(),value_node->get_id()),false);
 }
@@ -256,6 +279,17 @@ ChildrenTreeStore::execute_changed_value_nodes()
 		{
 			Gtk::TreeIter iter;
 			int i(0);
+
+			// An edit can change the kind of a function
+			if (filter_ != SHOW_ALL && value_node->is_exported()) {
+				const bool shown = find_first_value_node(value_node, iter);
+				if (shown != is_shown(value_node)) {
+					rebuild_value_nodes();
+					continue;
+				}
+				if (!shown)
+					continue;
+			}
 
 			if(!value_node->is_exported() && find_first_value_node(value_node,iter))
 			{

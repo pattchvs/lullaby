@@ -128,10 +128,10 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
 - [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
 - [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro
-- [ ] **Create 3D Path / Create Bezier / Create Ease function:** Animar o parâmetro cria waypoints com interpolação à escolha (TCB, Linear, Ease, Constant, Clamped)
-- [ ] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** Painel Library lista valores exportados; sem filtro por tipo de função
-- [ ] **Ease function:** Waypoint Ease In/Out do Synfig; sem roda de ease
-- [ ] **Bezier function:** Painel Graphs mostra as curvas dos parâmetros animados
+- [x] **Create 3D Path / Create Bezier / Create Ease function:** menu do parâmetro > Função: nova trajetória, Bezier ou suavidade, já com nome para outros parâmetros usarem
+- [x] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** filtro no painel Library (trajetórias, Bezier, suavidade, convertidos, em uso); menu do parâmetro > Função > Usar... liga a uma função do mesmo tipo. Velobased fica com a curva de Mudar ritmo
+- [x] **Ease function:** Função > Nova suavidade: as chaves novas já nascem com ease; duração da entrada e da saída em quadros no painel Graphs, por alça ou número
+- [x] **Bezier function:** Função > Nova Bezier: curva moldada pelas alças do painel Graphs (reta, canto, suave)
 - [x] **Interpolation display (black = motion, red = stop-motion):** a timeline desenha o waypoint Constant em vermelho e os de movimento em outras cores
 - [x] **Constant Z:** preferência em Edição: keyframes novos da Profundidade Z são constantes
 - [x] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** painel Graphs: botões Reta, Canto e Suave
