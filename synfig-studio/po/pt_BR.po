@@ -9777,8 +9777,8 @@ msgstr "Velocidade"
 msgid "Select layers of the same group to retime them together."
 msgstr "Selecione camadas do mesmo grupo para mudar o ritmo delas juntas."
 
-msgid "This node has keyframes of its own. Retime the whole node graph, or put the animation inside a group."
-msgstr "Este nó tem keyframes próprios. Mude o ritmo do grafo inteiro ou ponha a animação dentro de um grupo."
+msgid "To retime several nodes, put a Retime node after them in the Node View, or retime the whole node graph."
+msgstr "Para mudar o ritmo de vários nós, ponha um nó Mudar ritmo depois deles na Node View ou mude o ritmo do grafo inteiro."
 
 msgid "Show Motion Path"
 msgstr "Mostrar trajetória"
@@ -9966,3 +9966,9 @@ msgstr "ligado"
 
 msgid "off"
 msgstr "desligado"
+
+msgid "Retime-Transformation"
+msgstr "Mudar ritmo da transformação"
+
+msgid "Timing"
+msgstr "Ritmo"

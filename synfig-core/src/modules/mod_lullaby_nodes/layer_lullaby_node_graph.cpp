@@ -538,6 +538,7 @@ struct GraphEvalContext
 {
 	const LullabyNodeGraph& graph;
 	ContextParams context_params;
+	Canvas::ConstHandle layers_canvas;
 	Canvas::ConstHandle root_canvas;
 	std::unordered_map<String, Layer::Handle> layers_by_desc;
 	std::unordered_map<String, TransformResult> transform_cache;
@@ -551,6 +552,7 @@ struct GraphEvalContext
 	GraphEvalContext(const LullabyNodeGraph& g, const ContextParams& cp, Canvas::ConstHandle sub_canvas, Canvas::ConstHandle root_c):
 		graph(g),
 		context_params(cp),
+		layers_canvas(sub_canvas),
 		root_canvas(root_c),
 		next_order(0)
 	{
@@ -736,12 +738,44 @@ struct GraphEvalContext
 	NodeValues values_of(const LullabyGraphNode& node) const
 	{
 		Layer::Handle layer;
-		if ((node.type == "effect" || node.type == "cutter") && !node.layer.empty()) {
+		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform") && !node.layer.empty()) {
 			auto it = layers_by_desc.find(node.layer);
 			if (it != layers_by_desc.end() && it->second->get_name() == "lullaby_node_params")
 				layer = it->second;
 		}
 		return NodeValues{ node, layer };
+	}
+
+	//! Harmony Retime: run \a evaluate with the layers of the graph at the time that the node asks for.
+	//! The tasks built there keep the values they were made with, so the layers can go back after it.
+	template<typename F>
+	void at_source_time(const LullabyGraphNode& node, const F& evaluate) const
+	{
+		const NodeValues values = values_of(node);
+		const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
+		const Time source = values.layer ? values.layer->get_param("source_time").get(Time()) : now;
+
+		// What is known about this frame is not valid in the other, except for the nodes that wait for this one
+		GraphEvalContext other(graph, context_params, Canvas::ConstHandle(), root_canvas);
+		other.layers_canvas = layers_canvas;
+		other.layers_by_desc = layers_by_desc;
+		other.transform_visiting = transform_visiting;
+		other.image_visiting = image_visiting;
+		other.picking = picking;
+
+		if (!layers_canvas || !values.enabled() || source.is_equal(now)) {
+			evaluate(other);
+			return;
+		}
+		struct TimeGuard
+		{
+			const Canvas& canvas;
+			const Time back;
+			TimeGuard(const Canvas& canvas, const Time& time): canvas(canvas), back(canvas.get_time()) { go(time); }
+			~TimeGuard() { go(back); }
+			void go(const Time& time) const { canvas.set_time(time); canvas.load_resources(time); }
+		} guard(*layers_canvas, source);
+		evaluate(other);
 	}
 
 	TransformResult eval_transform(const String& node_id)
@@ -766,7 +800,11 @@ struct GraphEvalContext
 		Matrix parent_m;
 		Real parent_z = 0.0;
 		if (!tlinks.empty()) {
-			TransformResult parent_tr = eval_transform(tlinks.front().from);
+			TransformResult parent_tr;
+			if (node->type == "retime_transform")
+				at_source_time(*node, [&](GraphEvalContext& other) { parent_tr = other.eval_transform(tlinks.front().from); });
+			else
+				parent_tr = eval_transform(tlinks.front().from);
 			parent_m = parent_tr.matrix;
 			parent_z = parent_tr.z_depth;
 			// Drawings bend with a deformer. A Peg below it holds on to the end of the curve.
@@ -831,6 +869,22 @@ struct GraphEvalContext
 				break;
 			id = tlinks.front().from;
 			const LullabyGraphNode* node = graph.find_node(id);
+			if (node && node->type == "retime_transform") {
+				// The deformers above it bend as in the other frame
+				std::vector<BLinePoint> rest;
+				std::vector<CurveDeformation> above;
+				// A loop of wires would come back here for ever
+				if (!transform_visiting.count(id)) {
+					at_source_time(*node, [&](GraphEvalContext& other) {
+						other.transform_visiting.insert(id);
+						above = other.find_deformations(id, &rest);
+					});
+				}
+				result.insert(result.end(), above.begin(), above.end());
+				if (closest_rest && closest_rest->empty())
+					*closest_rest = rest;
+				break;
+			}
 			if (!node || node->type != "deformer")
 				break;
 			Layer::Handle layer = node->enabled ? find_layer(*node) : Layer::Handle();
@@ -1314,6 +1368,15 @@ struct GraphEvalContext
 					item.is_locked = true;
 					result.push_back(item);
 				}
+		} else if (node->type == "effect" && node->effect_type == "retime") {
+			// Harmony Retime: the image and everything behind it, Pegs too, as in another frame.
+			at_source_time(*node, [&](GraphEvalContext& other) {
+				for (const auto& l : graph.incoming_links(node_id, "image"))
+					for (const CompositeItem& item : other.eval_image(l.from, filter))
+						result.push_back(item);
+			});
+			for (CompositeItem& item : result)
+				item.stable_order = next_order++;
 		} else if (node->type == "effect") {
 			const auto in_links = graph.incoming_links(node_id, "image");
 			std::vector<CompositeItem> img_items;

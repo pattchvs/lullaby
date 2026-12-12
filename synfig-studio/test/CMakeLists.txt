@@ -86,6 +86,7 @@ add_test(NAME test_app_animatemode COMMAND test_app_animatemode)
 add_executable(test_app_retime app_retime.cpp)
 target_link_libraries(test_app_retime PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_retime PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_dependencies(test_app_retime mod_lullaby_nodes mod_geometry lyr_std)
 add_test(NAME test_app_retime COMMAND test_app_retime)
 
 add_executable(test_app_functions app_functions.cpp)

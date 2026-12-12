@@ -29,6 +29,7 @@
 #include <synfig/canvas.h>
 #include <synfig/filesystem_path.h>
 #include <synfig/layer.h>
+#include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/transformation.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_composite.h>
@@ -38,6 +39,7 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/frames.h>
 #include <synfigapp/layerkeys.h>
+#include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/retime.h>
 #include <synfigapp/waypointease.h>
 #include <synfigapp/main.h>
@@ -142,6 +144,76 @@ int main(int /*argc*/, const char* argv[])
 	// Nothing to do
 	CHECK(!Retime::apply(ci, {}, 0, 20, 0, 40));
 	CHECK(!Retime::apply(ci, { circle }, 20, 20, 0, 40));
+
+	// In a Node Graph, a drawing with keys of its own gets a Retime node
+	NodeViewModel model(ci);
+	CHECK(model.create_node_graph_layer());
+	const String drawing = model.add_node("drawing", "Arm", 0, 0);
+	const String peg = model.add_node("peg", "", 0, 0, "", "", drawing);
+	const Layer::Handle arm = model.find_layer_for_node(drawing), peg_layer = model.find_layer_for_node(peg);
+	CHECK(arm && peg_layer && arm->get_canvas() == Layer_PasteCanvas::Handle::cast_dynamic(peg_layer)->get_sub_canvas());
+	ValueNode_Animated::Handle fade = ValueNode_Animated::create(type_real);
+	fade->new_waypoint(frame(0), ValueBase(Real(0)));
+	fade->new_waypoint(frame(24), ValueBase(Real(1)));
+	arm->connect_dynamic_param("amount", ValueNode::LooseHandle(fade));
+	const size_t nodes = model.graph().nodes.size();
+
+	const Layer::Handle timing = Retime::apply(ci, { arm }, 0, 20, 0, 40);
+	CHECK(timing && timing->get_name() == "lullaby_node_params" && Retime::is_retimed(timing));
+	CHECK(Retime::get_curve_param(timing) == "source_time" && Retime::get_curve_param(group) == "time_offset");
+	CHECK(model.reload() && model.graph().nodes.size() == nodes + 1);
+	const std::vector<LullabyGraphLink> image = model.graph().outgoing_links(drawing, "image");
+	CHECK(image.size() == 1);
+	const LullabyGraphNode* retime = model.graph().find_node(image.front().to);
+	CHECK(retime && retime->type == "effect" && retime->effect_type == "retime" && !model.graph().outgoing_links(retime->id, "image").empty());
+	CHECK((*animated(timing, "source_time"))(frame(10)).get(Time()).is_equal(frame(20)));
+	// Again: the same node
+	CHECK(Retime::apply(ci, { arm }, 0, 40, 0, 40) == timing);
+	CHECK(instance->undo());
+
+	// The frames that the curve asks for move with what comes into the node
+	CHECK(Frames::insert(ci, 30, 5));
+	CHECK(animated(timing, "source_time")->waypoint_list().back().get_value().get(Time()).is_equal(frame(45)));
+	CHECK(animated(timing, "source_time")->waypoint_list().back().get_time().is_equal(frame(20)));
+	CHECK(Frames::remove(ci, 30, 5));
+	CHECK(animated(timing, "source_time")->waypoint_list().back().get_value().get(Time()).is_equal(frame(40)));
+	CHECK(Frames::remove(ci, 38, 10));
+	CHECK(animated(timing, "source_time")->waypoint_list().back().get_value().get(Time()).is_equal(frame(38)));
+	CHECK(instance->undo() && instance->undo() && instance->undo());
+
+	// A Peg gets one for its movement, between it and the drawing
+	LinkableValueNode::Handle placement = ValueNode_Composite::create(peg_layer->get_param("transformation"));
+	ValueNode_Animated::Handle path = ValueNode_Animated::create(type_vector);
+	path->new_waypoint(frame(0), ValueBase(Vector(0, 0)));
+	path->new_waypoint(frame(24), ValueBase(Vector(1, 0)));
+	placement->set_link("offset", path);
+	peg_layer->connect_dynamic_param("transformation", ValueNode::LooseHandle(placement));
+	const Layer::Handle movement = Retime::apply(ci, { peg_layer }, 0, 20, 0, 40);
+	CHECK(movement && movement != timing && model.reload());
+	const std::vector<LullabyGraphLink> down = model.graph().outgoing_links(peg, "transform");
+	CHECK(down.size() == 1 && model.graph().find_node(down.front().to)->type == "retime_transform");
+	const std::vector<LullabyGraphLink> up = model.graph().incoming_links(drawing, "transform");
+	CHECK(up.size() == 1 && up.front().from == down.front().to);
+	CHECK(arm->get_canvas() == Layer_PasteCanvas::Handle::cast_dynamic(peg_layer)->get_sub_canvas());
+
+	// Removing it gives the drawing back to the Peg; from the menu it starts with every frame in its place
+	CHECK(model.remove_nodes({ down.front().to }));
+	CHECK(model.graph().incoming_links(drawing, "transform").front().from == peg);
+	const String plain = model.add_node_on_link("retime_transform", "", 0, 0, "", model.graph().incoming_links(drawing, "transform").front());
+	CHECK(!plain.empty() && model.graph().incoming_links(plain, "transform").front().from == peg);
+	const ValueNode_Animated::Handle curve = animated(model.find_layer_for_node(plain), "source_time");
+	CHECK(curve && curve->waypoint_list().size() == 2 && (*curve)(frame(50)).get(Time()).is_equal(frame(50)));
+	CHECK(model.can_connect(peg, plain, "transform") && !model.can_connect(plain, drawing, "image"));
+
+	// Copies have their own curve
+	const std::vector<String> copies = model.copy_items({ drawing, plain }, NodeViewModel::COPY_DUPLICATE);
+	CHECK(copies.size() == 2);
+
+	// A classic stack keeps no node parameters
+	CHECK(model.flatten_node_graph_to_stack());
+	CHECK(!arm->get_canvas()->empty());
+	for (const Layer::Handle& layer : *arm->get_canvas())
+		CHECK(layer->get_name() != "lullaby_node_params");
 
 	std::cout << "OK" << std::endl;
 	return 0;

@@ -33,6 +33,7 @@
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/localization.h>
+#include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_bline.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
@@ -94,10 +95,16 @@ static bool uses_layer(const LullabyGraphNode& n)
 	return n.type == "peg" || n.type == "deformer" || n.type == "drawing";
 }
 
-//! Effects and Cutters can keep their parameters in a layer.
+//! Nodes that pass a movement on
+static bool has_transform(const LullabyGraphNode& n)
+{
+	return uses_layer(n) || n.type == "retime_transform";
+}
+
+//! Effects, Cutters and Retimes can keep their parameters in a layer.
 static bool has_params(const LullabyGraphNode& n)
 {
-	return n.type == "effect" || n.type == "cutter";
+	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform";
 }
 
 static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
@@ -298,6 +305,10 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.has_transform_in = true;
 		item.has_transform_out = true;
 		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Curve Deformer";
+	} else if (n.type == "retime_transform") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.sublabel = "Retime-Transformation";
 	} else if (n.type == "drawing") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
@@ -348,17 +359,17 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 
 static bool node_accepts_transform_out(const LullabyGraphNode& n)
 {
-	return n.type == "peg" || n.type == "deformer" || n.type == "drawing" || n.type == "group";
+	return has_transform(n) || n.type == "group";
 }
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return n.type == "peg" || n.type == "deformer" || n.type == "drawing" || n.type == "apply_peg" || n.type == "group";
+	return has_transform(n) || n.type == "apply_peg" || n.type == "group";
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
 {
-	return n.type != "peg" && n.type != "deformer" && n.type != "display";
+	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "display";
 }
 
 static bool node_accepts_image_in(const LullabyGraphNode& n)
@@ -778,6 +789,18 @@ NodeViewModel::flatten_node_graph_to_stack()
 	Action::PassiveGrouper group(
 		canvas_interface_->get_instance().get(),
 		_("Flatten Node View to Stack") );
+
+	// A stack has no use for the parameters of the nodes, not even for the ones inside of a Peg
+	for (const auto& entry : index_layers_of(active_layer_)) {
+		const Layer::Handle& layer = entry.second;
+		if (layer->get_name() != "lullaby_node_params" || layer->get_canvas() == sub_canvas)
+			continue;
+		Action::Handle action = Action::create("LayerRemove");
+		action->set_param("canvas", layer->get_canvas());
+		action->set_param("canvas_interface", canvas_interface_);
+		action->set_param("layer", layer);
+		canvas_interface_->get_instance()->perform_action(action);
+	}
 
 	// Determine front-to-back order using Composite port order if available, then append any remaining child layers
 	std::vector<Layer::Handle> ordered;
@@ -1239,6 +1262,8 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"), _("Effects"),   "Transparency" });
 	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),      _("Effects"),     "ColourOverride" });
 	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),       _("Rigging"),     "SelectionLock" });
+	cat.push_back({ "effect",    "retime",          _("Retime"),               _("Timing"),      "Retime" });
+	cat.push_back({ "retime_transform", "",         _("Retime-Transformation"), _("Timing"),     "RetimeTransformation" });
 	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
 	return cat;
 }
@@ -1317,7 +1342,7 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 	if (!layer)
 		return Layer::Handle();
 
-	const String effect = node.type == "cutter" ? String("cutter") : node.effect_type;
+	const String effect = node.type == "effect" ? node.effect_type : node.type;
 	const bool glow = effect == "glow", highlight = effect == "highlight", shade = effect == "tone" || highlight;
 	auto real = [&](const String& key, Real fallback) {
 		std::map<String, String>::const_iterator it = node.params.find(key);
@@ -1366,6 +1391,17 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 	layer->set_param("color", ValueBase(color));
 	if (palette)
 		layer->connect_dynamic_param("color", ValueNode::LooseHandle(palette));
+	if (effect == "retime" || effect == "retime_transform") {
+		// Every frame in its place, ready to be changed
+		ValueNode_Animated::Handle curve = ValueNode_Animated::create(type_time);
+		const RendDesc& desc = canvas_interface_->get_canvas()->rend_desc();
+		for (const Time& time : std::set<Time> { desc.get_time_start(), desc.get_time_end() }) {
+			ValueNode_Animated::WaypointList::iterator waypoint = curve->new_waypoint(time, ValueBase(time));
+			waypoint->set_before(INTERPOLATION_LINEAR);
+			waypoint->set_after(INTERPOLATION_LINEAR);
+		}
+		layer->connect_dynamic_param("source_time", ValueNode::LooseHandle(curve));
+	}
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
 
@@ -1494,7 +1530,7 @@ NodeViewModel::add_node(
 	if (selected && type == "peg" && selected->type == "drawing")
 		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
 	node.id = updated.make_unique_id(base_name);
-	const bool creates_params = type == "effect" && layer_desc.empty();
+	const bool creates_params = (type == "effect" || type == "retime_transform") && layer_desc.empty();
 	if (creates_layer || creates_params) {
 		// Nodes find their layer by name, so it has to be new in both places.
 		const LayerIndex index = index_layers_of(active_layer_);
@@ -1569,7 +1605,7 @@ NodeViewModel::add_node(
 			added->x = selected->x;
 			added->y = selected->y + 60.0;
 		}
-	} else if (selected && uses_layer(*selected)) {
+	} else if (selected && has_transform(*selected)) {
 		// The Peg goes above the deformers of the drawing.
 		const LullabyGraphNode* target = selected;
 		for (const LullabyGraphNode* up = graph_.find_node(transform_parent(graph_, target->id));
@@ -1912,6 +1948,57 @@ NodeViewModel::attach_drawing(const String& deformer_id)
 		return String();
 	}
 	return add_node("drawing", "Attached", x, y, String(), String(), peg_id);
+}
+
+Layer::Handle
+NodeViewModel::insert_retime(const Layer::Handle& layer)
+{
+	const Layer::Handle graph_layer = find_graph_layer_of(layer);
+	if (!graph_layer || !canvas_interface_)
+		return Layer::Handle();
+	if (graph_layer != active_layer_)
+		set_active_layer(graph_layer);
+	const LayerIndex index = index_layers_of(graph_layer);
+	const LullabyGraphNode* source = nullptr;
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (!source && uses_layer(n) && find_node_layer(index, n) == layer)
+			source = &n;
+	if (!source)
+		return Layer::Handle();
+
+	const bool image = source->type == "drawing";
+	const String source_id = source->id, kind = image ? "image" : "transform", name = source->name + "-R";
+	const Point place(source->x, source->y + 60.0);
+	const std::vector<LullabyGraphLink> links = graph_.outgoing_links(source_id, kind);
+	if (links.size() == 1) {
+		const LullabyGraphNode* next = graph_.find_node(links.front().to);
+		if (next && (image ? next->effect_type == "retime" : next->type == "retime_transform"))
+			return open_properties(next->id);
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Insert Node"));
+	current_group_ = source->group;
+	const String id = add_node(image ? "effect" : "retime_transform", name, place[0], place[1], image ? "retime" : "");
+	LullabyNodeGraph updated = graph_;
+	std::vector<String> moved;
+	for (LullabyGraphLink& link : updated.links)
+		if (!id.empty() && link.from == source_id && link.kind == kind) {
+			link.from = id;
+			link.from_port = 0;
+			link.bends.clear();
+			moved.push_back(link.to);
+		}
+	if (id.empty() || !updated.add_link({ source_id, 0, id, 0, kind }) || !commit_graph(updated, _("Insert Node"))) {
+		group.cancel();
+		reload();
+		return Layer::Handle();
+	}
+	if (!image) {
+		nest_node_layer(updated, id);
+		for (const String& child : moved)
+			nest_node_layer(updated, child);
+	}
+	return find_layer_for_node(id);
 }
 
 String
@@ -2843,7 +2930,7 @@ NodeViewModel::can_insert(const String& node_id, const LullabyGraphLink& link) c
 	if (!n || link.from == node_id || link.to == node_id)
 		return false;
 	if (link.kind == "transform")
-		return n->type == "peg" || n->type == "deformer";
+		return n->type == "peg" || n->type == "deformer" || n->type == "retime_transform";
 	if (n->type == "composite" || n->type == "auto_patch")
 		return graph_.outgoing_links(node_id, "image").empty();
 	return n->type == "cutter" || n->type == "effect" || n->type == "apply_peg" || n->type == "art_layer";
@@ -2866,10 +2953,10 @@ NodeViewModel::rewire_node(const String& node_id, const Point& position, const L
 			for (const LullabyGraphLink& l : w.links)
 				if (l.from == link->from && l.to == link->to && l.to_port == link->to_port && l.kind == link->kind)
 					same_wire = w.links;
-	if (image || uses_layer(*n)) {
+	if (image || has_transform(*n)) {
 		// The matte and the Peg of an Apply-Peg stay with the node.
 		bypass_image(updated, node_id);
-		if (uses_layer(*n)) {
+		if (has_transform(*n)) {
 			moved = bypass_transform(updated, node_id);
 			moved.push_back(node_id);
 		}
@@ -2931,7 +3018,7 @@ String
 NodeViewModel::add_node_on_link(
 	const String& type, const String& name, Real x, Real y, const String& effect_type, const LullabyGraphLink& link )
 {
-	if (!canvas_interface_ || type == "drawing" || type == "display" || (type == "peg") != (link.kind == "transform"))
+	if (!canvas_interface_ || type == "drawing" || type == "display" || (type == "peg" || type == "retime_transform") != (link.kind == "transform"))
 		return String();
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Insert Node"));
 	const String id = add_node(type, name, x, y, effect_type);
@@ -3210,7 +3297,7 @@ NodeViewModel::copy_items(const std::vector<String>& item_ids, CopyMode mode)
 	if (mode == COPY_MIRROR) {
 		for (const String& id : chosen) {
 			const String parent = transform_parent(graph_, id);
-			if (uses_layer(*graph_.find_node(id)) && !chosen.count(parent))
+			if (has_transform(*graph_.find_node(id)) && !chosen.count(parent))
 				flipped[parent].push_back(id + suffix);
 		}
 		for (const auto& entry : flipped) {
@@ -3297,7 +3384,7 @@ NodeViewModel::copy_items(const std::vector<String>& item_ids, CopyMode mode)
 	for (const String& id : pegs)
 		nest_node_layer(updated, id);
 	for (const String& id : chosen)
-		if (uses_layer(*graph_.find_node(id + suffix)))
+		if (has_transform(*graph_.find_node(id + suffix)))
 			nest_node_layer(updated, id + suffix);
 	return items;
 }
