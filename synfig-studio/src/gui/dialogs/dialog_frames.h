@@ -66,6 +66,7 @@ private:
 	int last_frame_;
 	Gtk::SpinButton count_;
 	Gtk::SpinButton from_;
+	Gtk::SpinButton to_;
 	Gtk::ComboBoxText where_;
 };
 

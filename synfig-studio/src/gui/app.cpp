@@ -1130,6 +1130,7 @@ DEFINE_ACTION("steps-on-3",          _("Steps On: Threes"))
 DEFINE_ACTION("steps-on-4",          _("Steps On: Fours"))
 DEFINE_ACTION("steps-on-n",          _("Steps On..."))
 DEFINE_ACTION("motion-keys",         _("Motion Keyframes"))
+DEFINE_ACTION("separate-position",   _("Separate Position (X, Y)"))
 DEFINE_ACTION("remove-range-frames", _("Remove Frames in Playback Range"))
 
 // actions in Layer menu
@@ -1301,6 +1302,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='reset-all'/>"
 "		<menuitem action='reset-all-except-z'/>"
 "		<menuitem action='clear-all-values'/>"
+"		<menuitem action='separate-position'/>"
 "		<separator/>"
 "		<menuitem action='flip-animation-h'/>"
 "		<menuitem action='flip-animation-v'/>"

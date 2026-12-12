@@ -66,6 +66,13 @@ Dialog_Frames::open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface>
 	dialog->layers_ = layers;
 	dialog->range_from_ = range_from;
 	dialog->range_to_ = range_to;
+	if (mode == STEPS) {
+		const float fps = canvas_interface->get_canvas()->rend_desc().get_frame_rate();
+		if (range_from != Time::begin())
+			dialog->from_.set_value(std::round(range_from * fps));
+		if (range_to != Time::end())
+			dialog->to_.set_value(std::round(range_to * fps));
+	}
 	dialog->present();
 }
 
@@ -125,6 +132,18 @@ Dialog_Frames::Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 	add_button(mode_ == INSERT ? _("_Insert") : mode_ == REMOVE ? _("_Remove") : _("_Apply"), Gtk::RESPONSE_OK);
 	set_default_response(Gtk::RESPONSE_OK);
 
+	if (mode_ == STEPS) {
+		from_.set_range(first_frame_, last_frame_);
+		from_.set_increments(1, 10);
+		to_.set_range(first_frame_, last_frame_);
+		to_.set_increments(1, 10);
+		// Starts with the playback range when it is on, else the whole scene
+		from_.set_value(first_frame_);
+		to_.set_value(last_frame_);
+		add_row(_("F_rom frame"), from_);
+		add_row(_("_To frame"), to_);
+	}
+
 	signal_response().connect(sigc::mem_fun(*this, &Dialog_Frames::on_dialog_response));
 	get_content_area()->show_all();
 }
@@ -144,7 +163,8 @@ Dialog_Frames::on_dialog_response(int response)
 			}
 			synfigapp::Frames::insert(canvas_interface_, frame, count);
 		} else if (mode_ == STEPS) {
-			synfigapp::WaypointEase::steps_on(canvas_interface_, layers_, count, range_from_, range_to_);
+			const float fps = canvas_interface_->get_canvas()->rend_desc().get_frame_rate();
+			synfigapp::WaypointEase::steps_on(canvas_interface_, layers_, count, Time(from_.get_value_as_int()) / fps, Time(to_.get_value_as_int()) / fps);
 		} else {
 			synfigapp::Frames::remove(canvas_interface_, from_.get_value_as_int(), count);
 		}
