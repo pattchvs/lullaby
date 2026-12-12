@@ -242,6 +242,7 @@ private:
 	bool onion_skin;
 	//! stores the future [1] and past [0] onion skins based on keyframes
 	int onion_skins[2];
+	bool show_motion_path;
 	// Onion Skin on Keyframes or Frames
 	bool onion_skin_keyframes;
 
@@ -361,6 +362,9 @@ public:
 	int const * get_onion_skins() const { return onion_skins; }
 	//! In Animate mode, edits also move the waypoints of the frames (or keyframes) set for the onion skin
 	void set_animate_range(bool on);
+	//! Path of the selected layer over the stage
+	void set_show_motion_path(bool on);
+	bool get_show_motion_path() const { return show_motion_path; }
 	bool get_animate_range() const;
 	void set_onion_skin_keyframes(bool x);
 	bool get_onion_skin_keyframes() const { return onion_skin_keyframes; }

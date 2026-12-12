@@ -1734,6 +1734,7 @@ CanvasView::init_menus()
 		{"toggle-background-rendering", "background_rendering_icon", N_("Enable rendering in background"), "", &WorkArea::get_background_rendering, &CanvasView::toggle_background_rendering },
 		{"toggle-onion-skin",           "onion_skin_icon",           N_("Show Onion Skin"),         "", &WorkArea::get_onion_skin, &CanvasView::toggle_onion_skin },
 		{"toggle-onion-skin-keyframes", "keyframe_icon",             N_("Onion Skin on Keyframes"), "", &WorkArea::get_onion_skin_keyframes, &CanvasView::toggle_onion_skin_keyframes },
+		{"toggle-motion-path",          "",                          N_("Show Motion Path"),        N_("Show the path of the selected layer. Drag a keyframe to move it, click it to go to its frame, right-click it for its options."), &WorkArea::get_show_motion_path, &CanvasView::toggle_motion_path },
 		{"toggle-animate-range",        "",                          N_("Animate the Onion Skin Range"), N_("In Animate mode, an edit also moves the keyframes that the onion skin covers"), &WorkArea::get_animate_range, &CanvasView::toggle_animate_range },
 		{"toggle-shift-trace",          "tool_rotate_icon",          N_("Shift & Trace"),           "", &WorkArea::get_shift_trace_edit_mode, &CanvasView::toggle_shift_trace },
 		{"toggle-keyframe-lock-past",   "keyframe_lock_past_on_icon",   N_("Lock Past Keyframes"),    "", &WorkArea::get_keyframe_lock_past, &CanvasView::toggle_past_keyframe_button },
@@ -2681,6 +2682,12 @@ CanvasView::show_in_graphs(ValueDesc value_desc)
 	if (studio::LayerTree* tree = dynamic_cast<studio::LayerTree*>(get_ext_widget("layers_cmp")))
 		tree->select_param(value_desc);
 	App::dock_manager->find_dockable("curves").present();
+}
+
+void
+CanvasView::toggle_motion_path()
+{
+	work_area->set_show_motion_path(!work_area->get_show_motion_path());
 }
 
 void

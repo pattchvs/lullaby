@@ -1691,6 +1691,7 @@ Duckmatic::add_ducks_layers(synfig::Canvas::Handle canvas, std::set<synfig::Laye
 			{
 				curr_transform_stack_set=true;
 				curr_transform_stack=transform_stack;
+				selected_parent_transform_stack=transform_stack;
 				// Tools draw inside a selected drawing, so its deformers and its own transform count too.
 				push_drawing_deformers(layer, selected_layer_set, curr_transform_stack);
 				for (const Layer::Handle& inner : synfigapp::ArtLayers::path_to_exposure(layer))

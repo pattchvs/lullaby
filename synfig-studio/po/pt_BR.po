@@ -9785,3 +9785,15 @@ msgstr "Selecione camadas do mesmo grupo para mudar o ritmo delas juntas."
 
 msgid "This node has keyframes of its own. Retime the whole node graph, or put the animation inside a group."
 msgstr "Este nó tem keyframes próprios. Mude o ritmo do grafo inteiro ou ponha a animação dentro de um grupo."
+
+msgid "Show Motion Path"
+msgstr "Mostrar trajetória"
+
+msgid "Show the path of the selected layer. Drag a keyframe to move it, click it to go to its frame, right-click it for its options."
+msgstr "Mostra a trajetória da camada selecionada. Arraste um keyframe para movê-lo, clique para ir ao quadro dele, clique com o botão direito para ver as opções."
+
+msgid "Linear Motion"
+msgstr "Movimento linear"
+
+msgid "Move Keyframe"
+msgstr "Mover keyframe"

@@ -1123,6 +1123,7 @@ DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
 DEFINE_ACTION("toggle-animate-range", _("Animate the Onion Skin Range"))
+DEFINE_ACTION("toggle-motion-path", _("Show Motion Path"))
 DEFINE_ACTION("retime",              _("Retime..."))
 DEFINE_ACTION("ease-none",           _("No Ease"))
 DEFINE_ACTION("ease-fast",           _("Fast Ease"))
@@ -1311,6 +1312,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='seek-prev-layer-key'/>"
 "		<menuitem action='seek-next-layer-key'/>"
 "		<menuitem action='toggle-animate-range'/>"
+"		<menuitem action='toggle-motion-path'/>"
 "		<separator/>"
 "		<menuitem action='reset-transform'/>"
 "		<menuitem action='reset-all'/>"
@@ -1552,6 +1554,7 @@ App::get_default_accel_map()
 		{"<Mod1><Shift>Down",        "<Actions>/canvasview/select-child-node-all"},
 		{"F9",                      "<Actions>/canvasview/render"},
 		{"F11",                     "<Actions>/canvasview/preview"},
+		{"<Shift>F11",              "<Actions>/canvasview/toggle-motion-path"},
 		{"F8",                      "<Actions>/canvasview/properties"},
 		{"<control>i",              "<Actions>/canvasview/import"},
 		{"numbersign",              "<Actions>/canvasview/toggle-grid-show"},

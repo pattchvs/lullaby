@@ -64,6 +64,7 @@
 #include <gui/workarearenderer/renderer_frameerror.h>
 #include <gui/workarearenderer/renderer_grid.h>
 #include <gui/workarearenderer/renderer_guides.h>
+#include <gui/workarearenderer/renderer_motionpath.h>
 #include <gui/workarearenderer/renderer_shifttrace.h>
 #include <gui/workarearenderer/renderer_timecode.h>
 #include <gui/workarearenderer/renderer_toolshape.h>
@@ -71,6 +72,9 @@
 #include <synfig/blinepoint.h>
 #include <synfig/valuenodes/valuenode_bone.h>
 #include <synfig/valuenodes/valuenode_composite.h>
+
+#include <synfigapp/main.h>
+#include <synfigapp/settings.h>
 
 #endif
 
@@ -178,6 +182,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	// default onion
 	onion_skins[0] = 1;
 	onion_skins[1] = 0;
+	show_motion_path = synfigapp::Main::settings().get_value("workarea.motion_path", false);
 
 	renderer_canvas = new Renderer_Canvas();
 	renderer_brush_overlay = new Renderer_BrushOverlay();
@@ -189,6 +194,7 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	insert_renderer(renderer_brush_overlay,  250);
 	insert_renderer(new Renderer_BoneDeformArea, 299);
 	insert_renderer(new Renderer_Ducks,      300);
+	insert_renderer(new Renderer_MotionPath, 350);
 	insert_renderer(new Renderer_BBox,       399);
 	insert_renderer(new Renderer_Dragbox,    400);
 	insert_renderer(renderer_tool_shape,     420);
@@ -857,6 +863,14 @@ bool
 WorkArea::get_animate_range() const
 {
 	return canvas_interface && canvas_interface->get_animate_range();
+}
+
+void
+WorkArea::set_show_motion_path(bool on)
+{
+	show_motion_path = on;
+	synfigapp::Main::settings().set_value("workarea.motion_path", on);
+	queue_draw();
 }
 
 void
