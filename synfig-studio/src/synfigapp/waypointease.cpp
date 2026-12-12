@@ -42,6 +42,7 @@
 #include "instance.h"
 #include "layerkeys.h"
 #include "localization.h"
+#include "main.h"
 
 #endif
 
@@ -204,6 +205,41 @@ WaypointEase::steps_on(etl::handle<CanvasInterface> ci, const std::vector<Layer:
 			if (!hold(ci, node, from, to, changed)) {
 				group.cancel();
 				return 0;
+			}
+		}
+	}
+	if (!changed)
+		group.cancel();
+	return changed;
+}
+
+int
+WaypointEase::motion(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, const Time& from, const Time& to)
+{
+	if (!ci)
+		return 0;
+	// A constant default would keep the keys held
+	const Interpolation interpolation = synfigapp::Main::get_interpolation() == INTERPOLATION_CONSTANT
+		? INTERPOLATION_CLAMPED : synfigapp::Main::get_interpolation();
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Motion Keyframes"));
+	int changed = 0;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer)
+			continue;
+		for (const ValueDesc& value_desc : LayerKeys::animated_values(layer)) {
+			ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(value_desc.get_value_node());
+			for (Waypoint waypoint : node->waypoint_list()) {
+				if (!in_range(waypoint.get_time(), from, to))
+					continue;
+				if (waypoint.get_before() != INTERPOLATION_CONSTANT && waypoint.get_after() != INTERPOLATION_CONSTANT)
+					continue;
+				waypoint.set_before(interpolation);
+				waypoint.set_after(interpolation);
+				if (!perform_waypoint(ci, "WaypointSet", node, &waypoint, nullptr)) {
+					group.cancel();
+					return 0;
+				}
+				++changed;
 			}
 		}
 	}

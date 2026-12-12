@@ -294,6 +294,21 @@ Widget_Timeslider::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 	}
 	cr->restore();
 
+	// End of the scene: a red line after the last frame
+	{
+		const Time end = time_model->get_upper();
+		if (end >= time_plot_data->lower_ex && end <= time_plot_data->upper_ex) {
+			const double x = time_plot_data->get_pixel_t_coord(end) + 0.5;
+			cr->save();
+			cr->set_source_rgb(0.85, 0.1, 0.1);
+			cr->set_line_width(2.0);
+			cr->move_to(x, 0.0);
+			cr->line_to(x, fullheight);
+			cr->stroke();
+			cr->restore();
+		}
+	}
+
 	// Draw the time line
 	Gdk::Cairo::set_source_rgba(cr, Gdk::RGBA("#ffaf00"));
 	cr->set_line_width(3.0);

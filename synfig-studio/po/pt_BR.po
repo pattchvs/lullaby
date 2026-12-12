@@ -9587,3 +9587,15 @@ msgstr "Bias"
 
 msgid "Temporal tension"
 msgstr "Tensão temporal"
+
+msgid "Motion Keyframes"
+msgstr "Keyframes de movimento"
+
+msgid "Steps On..."
+msgstr "Passos..."
+
+msgid "_Frames per step"
+msgstr "_Quadros por passo"
+
+msgid "_Apply"
+msgstr "_Aplicar"
