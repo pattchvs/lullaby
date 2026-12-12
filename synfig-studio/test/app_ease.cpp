@@ -126,6 +126,26 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(std::fabs(tension_at(node, 120) - 0.6) < 1e-9);
 	CHECK(std::fabs(tension_at(animated(other, "origin"), 24) - 0.6) < 1e-9);
 
+	// Stop motion: every waypoint of the layer holds its value, the other layer is untouched
+	CHECK(WaypointEase::stop_motion(ci, { circle }, Time::begin(), Time::end()) == 4);
+	for (const Waypoint& w : node->waypoint_list())
+		CHECK(w.get_before() == INTERPOLATION_CONSTANT && w.get_after() == INTERPOLATION_CONSTANT);
+	for (const Waypoint& w : animated(other, "origin")->waypoint_list())
+		CHECK(w.get_after() != INTERPOLATION_CONSTANT);
+	CHECK(WaypointEase::stop_motion(ci, { circle }, Time::begin(), Time::end()) == 0);
+	CHECK(instance->undo());
+	for (const Waypoint& w : node->waypoint_list())
+		CHECK(w.get_after() != INTERPOLATION_CONSTANT);
+
+	// Steps On twos: a held key every 2 frames between the existing keys, one undo step
+	CHECK(WaypointEase::steps_on(ci, { circle }, 0, Time::begin(), Time::end()) == 0);
+	CHECK(WaypointEase::steps_on(ci, { circle }, 2, Time::begin(), Time::end()) > 0);
+	CHECK(node->waypoint_list().size() == 4 + 9 + 11 + 35);
+	for (const Waypoint& w : node->waypoint_list())
+		CHECK(w.get_after() == INTERPOLATION_CONSTANT);
+	CHECK(instance->undo());
+	CHECK(node->waypoint_list().size() == 4);
+
 	std::cout << "OK" << std::endl;
 	return 0;
 }

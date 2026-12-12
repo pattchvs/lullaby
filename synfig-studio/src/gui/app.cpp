@@ -1124,6 +1124,10 @@ DEFINE_ACTION("ease-none",           _("No Ease"))
 DEFINE_ACTION("ease-fast",           _("Fast Ease"))
 DEFINE_ACTION("ease-medium",         _("Medium Ease"))
 DEFINE_ACTION("ease-slow",           _("Slow Ease"))
+DEFINE_ACTION("stop-motion-keys",    _("Stop Motion Keyframes"))
+DEFINE_ACTION("steps-on-2",          _("Steps On: Twos"))
+DEFINE_ACTION("steps-on-3",          _("Steps On: Threes"))
+DEFINE_ACTION("steps-on-4",          _("Steps On: Fours"))
 
 // actions in Layer menu
 DEFINE_ACTION("amount-inc", _("Increase Layer Amount"))
@@ -1301,6 +1305,11 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='ease-fast'/>"
 "		<menuitem action='ease-medium'/>"
 "		<menuitem action='ease-slow'/>"
+"		<separator/>"
+"		<menuitem action='stop-motion-keys'/>"
+"		<menuitem action='steps-on-2'/>"
+"		<menuitem action='steps-on-3'/>"
+"		<menuitem action='steps-on-4'/>"
 "	</menu>"
 "	<menu action='menu-toolbox'>"
 "	</menu>"

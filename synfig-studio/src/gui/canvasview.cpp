@@ -1593,6 +1593,10 @@ CanvasView::init_menus()
 		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST); } },
 		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM); } },
 		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW); } },
+		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfig::Time::begin(), synfig::Time::end()); } },
+		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, synfig::Time::begin(), synfig::Time::end()); } },
+		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, synfig::Time::begin(), synfig::Time::end()); } },
+		{"steps-on-4",         "",                    N_("Steps On: Fours"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 4, synfig::Time::begin(), synfig::Time::end()); } },
 		{"insert-frames",       "",                    N_("Insert Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::INSERT); } },
 		{"remove-frames",       "",                    N_("Remove Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::REMOVE); } },
 
