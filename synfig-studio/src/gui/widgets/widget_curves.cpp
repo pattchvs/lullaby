@@ -581,8 +581,11 @@ Widget_Curves::clear() {
 		value_desc_changed.back().disconnect();
 		value_desc_changed.pop_back();
 	}
+	active_handle.invalidate();
+	dragging_handle = false;
 	curve_list.clear();
 	channel_point_sd.clear();
+	signal_ease_changed_.emit();
 }
 
 void
@@ -592,6 +595,7 @@ Widget_Curves::refresh()
 		i->clear_all_values();
 	channel_point_sd.refresh();
 	queue_draw();
+	signal_ease_changed_.emit();
 }
 
 void Widget_Curves::select_all_points()
@@ -679,7 +683,7 @@ bool
 Widget_Curves::on_event(GdkEvent *event)
 {
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
-	if (channel_point_sd.process_event(event))
+	if (process_handle_event(event) || channel_point_sd.process_event(event))
 		return true;
 
 	switch (event->type) {
@@ -946,6 +950,8 @@ Widget_Curves::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 		}
 	}
 
+	draw_ease_handles(cr);
+
 	// Draw selection rectangle
 	if (channel_point_sd.get_state() == ChannelPointSD::State::POINTER_SELECTING) {
 		// set up a dashed solid-color stroke
@@ -1032,7 +1038,286 @@ void
 Widget_Curves::on_channel_point_selection_changed()
 {
 	overlapped_waypoints.clear();
+	active_handle.invalidate();
+	dragging_handle = false;
 	queue_draw();
+	signal_ease_changed_.emit();
+}
+
+Real
+Widget_Curves::get_fps() const
+{
+	return canvas_interface->get_canvas()->rend_desc().get_frame_rate();
+}
+
+WaypointEase::Key
+Widget_Curves::get_key(const ChannelPoint& point) const
+{
+	return { point.curve_it->value_desc.get_value_node(), point.time_point.get_time() };
+}
+
+std::vector<WaypointEase::Key>
+Widget_Curves::get_selected_keys()
+{
+	std::vector<WaypointEase::Key> keys;
+	for (const ChannelPoint* point : channel_point_sd.get_selected_items())
+		keys.push_back(get_key(*point));
+	return keys;
+}
+
+void
+Widget_Curves::set_handle_mode(WaypointEase::HandleMode mode)
+{
+	if (canvas_interface)
+		WaypointEase::set_handle_mode(canvas_interface, get_selected_keys(), mode);
+}
+
+bool
+Widget_Curves::get_selected_ease(Real& ease_in, Real& ease_out)
+{
+	if (!canvas_interface)
+		return false;
+	for (const WaypointEase::Key& key : get_selected_keys()) {
+		const Real fps = get_fps();
+		if (WaypointEase::max_ease_frames(key, WaypointEase::EASE_IN, fps) <= 0 && WaypointEase::max_ease_frames(key, WaypointEase::EASE_OUT, fps) <= 0)
+			continue;
+		ease_in = WaypointEase::ease_frames(key, WaypointEase::EASE_IN, fps);
+		ease_out = WaypointEase::ease_frames(key, WaypointEase::EASE_OUT, fps);
+		return true;
+	}
+	return false;
+}
+
+void
+Widget_Curves::set_selected_ease(WaypointEase::Side side, Real frames)
+{
+	if (canvas_interface)
+		WaypointEase::set_ease_frames(canvas_interface, get_selected_keys(), frames, side);
+	// Also when nothing changed: the caller may show a value above the limit
+	signal_ease_changed_.emit();
+}
+
+void
+Widget_Curves::select_neighbour_point(bool next)
+{
+	if (channel_point_sd.get_state() != ChannelPointSD::POINTER_NONE || curve_list.empty())
+		return;
+	const std::vector<ChannelPoint*> selected = channel_point_sd.get_selected_items();
+	ChannelPoint target;
+	if (selected.empty()) {
+		target.curve_it = curve_list.begin();
+		target.channel_idx = 0;
+	} else {
+		target = *selected.front();
+	}
+	const Time time = selected.empty() ? time_plot_data->time_model->get_time() : target.time_point.get_time();
+	bool found = false;
+	for (const TimePoint& tp : WaypointRenderer::get_times_from_valuedesc(target.curve_it->value_desc)) {
+		const Time& t = tp.get_time();
+		if (t.is_equal(time) || (next ? t < time : t > time))
+			continue;
+		if (!found || (next ? t < target.time_point.get_time() : t > target.time_point.get_time()))
+			target.time_point = tp;
+		found = true;
+	}
+	if (!found)
+		return;
+	std::vector<ChannelPoint> old;
+	for (const ChannelPoint* point : selected)
+		old.push_back(*point);
+	for (const ChannelPoint& point : old)
+		channel_point_sd.deselect(point);
+	channel_point_sd.select(target);
+}
+
+void
+Widget_Curves::select_handle(WaypointEase::Side side)
+{
+	active_handle.invalidate();
+	for (const ChannelPoint* point : channel_point_sd.get_selected_items()) {
+		if (WaypointEase::max_ease_frames(get_key(*point), side, get_fps()) <= 0)
+			continue;
+		active_handle.point = *point;
+		active_handle.side = side;
+		break;
+	}
+	queue_draw();
+}
+
+Real
+Widget_Curves::get_handle_frames(const EaseHandle& handle) const
+{
+	return WaypointEase::ease_frames(get_key(handle.point), handle.side, get_fps());
+}
+
+bool
+Widget_Curves::get_handle_position(const EaseHandle& handle, Real frames, Gdk::Point& origin, Gdk::Point& position) const
+{
+	const Real longest = WaypointEase::max_ease_frames(get_key(handle.point), handle.side, get_fps());
+	if (longest <= 0)
+		return false;
+	const Time time = handle.point.time_point.get_time();
+	origin.set_x(time_plot_data->get_pixel_t_coord(time));
+	origin.set_y(time_plot_data->get_pixel_y_coord(handle.point.get_value(time_plot_data->dt)));
+	// Starts outside the waypoint, so a handle without ease can still be picked
+	const Real length = waypoint_edge_length + std::max(0.0, std::min(longest, frames)) / get_fps() * time_plot_data->k;
+	position.set_x(origin.get_x() + (int)std::round(handle.side == WaypointEase::EASE_IN ? -length : length));
+	position.set_y(origin.get_y());
+	return true;
+}
+
+bool
+Widget_Curves::find_handle_at_position(int x, int y, EaseHandle& handle)
+{
+	const int reach = std::max(4, waypoint_edge_length / 2);
+	for (const ChannelPoint* point : channel_point_sd.get_selected_items())
+		for (WaypointEase::Side side : { WaypointEase::EASE_IN, WaypointEase::EASE_OUT }) {
+			EaseHandle candidate;
+			candidate.point = *point;
+			candidate.side = side;
+			Gdk::Point origin, position;
+			if (get_handle_position(candidate, get_handle_frames(candidate), origin, position)
+			 && std::abs(position.get_x() - x) <= reach && std::abs(position.get_y() - y) <= reach) {
+				handle = candidate;
+				return true;
+			}
+		}
+	return false;
+}
+
+bool
+Widget_Curves::process_handle_event(GdkEvent* event)
+{
+	if (!canvas_interface)
+		return false;
+	switch (event->type) {
+	case GDK_BUTTON_PRESS:
+		if (dragging_handle) {
+			// Any other button gives up, as when dragging waypoints
+			dragging_handle = false;
+			queue_draw();
+			return true;
+		}
+		if (event->button.button != 1 || channel_point_sd.get_state() != ChannelPointSD::POINTER_NONE)
+			return false;
+		{
+			// A waypoint under the pointer wins over a handle
+			ChannelPoint point;
+			EaseHandle handle;
+			if (channel_point_sd.find_item_at_position(event->button.x, event->button.y, point)
+			 || !find_handle_at_position(event->button.x, event->button.y, handle)) {
+				if (active_handle.is_valid()) {
+					active_handle.invalidate();
+					queue_draw();
+				}
+				return false;
+			}
+			grab_focus();
+			active_handle = handle;
+			handle_frames = get_handle_frames(handle);
+			dragging_handle = true;
+			queue_draw();
+			return true;
+		}
+	case GDK_2BUTTON_PRESS: {
+		EaseHandle handle;
+		return find_handle_at_position(event->button.x, event->button.y, handle);
+	}
+	case GDK_MOTION_NOTIFY:
+		if (!dragging_handle)
+			return false;
+		{
+			const int origin = time_plot_data->get_pixel_t_coord(active_handle.point.time_point.get_time());
+			const Real distance = active_handle.side == WaypointEase::EASE_IN ? origin - event->motion.x : event->motion.x - origin;
+			const Real longest = WaypointEase::max_ease_frames(get_key(active_handle.point), active_handle.side, get_fps());
+			const Real frames = std::round((distance - waypoint_edge_length) / time_plot_data->k * get_fps());
+			handle_frames = std::max(0.0, std::min(longest, frames));
+			queue_draw();
+		}
+		return true;
+	case GDK_BUTTON_RELEASE:
+		if (!dragging_handle || event->button.button != 1)
+			return dragging_handle;
+		dragging_handle = false;
+		if (std::fabs(handle_frames - get_handle_frames(active_handle)) > 1e-6)
+			set_selected_ease(active_handle.side, handle_frames);
+		queue_draw();
+		return true;
+	case GDK_KEY_PRESS: {
+		const guint key = event->key.keyval;
+		const bool left = key == GDK_KEY_Left;
+		if (dragging_handle) {
+			if (key == GDK_KEY_Escape) {
+				dragging_handle = false;
+				queue_draw();
+			}
+			return true;
+		}
+		if (key == GDK_KEY_Escape && active_handle.is_valid()) {
+			active_handle.invalidate();
+			queue_draw();
+			return true;
+		}
+		if (!left && key != GDK_KEY_Right)
+			return false;
+		const guint modifiers = event->key.state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK | GDK_MOD1_MASK);
+		if (modifiers == GDK_MOD1_MASK) {
+			select_neighbour_point(!left);
+			return true;
+		}
+		if (modifiers == (GDK_MOD1_MASK | GDK_SHIFT_MASK)) {
+			select_handle(left ? WaypointEase::EASE_IN : WaypointEase::EASE_OUT);
+			return true;
+		}
+		if (modifiers || !active_handle.is_valid())
+			return false;
+		// Away from the waypoint makes the ease longer
+		const int step = left == (active_handle.side == WaypointEase::EASE_IN) ? 1 : -1;
+		set_selected_ease(active_handle.side, std::max(0.0, std::round(get_handle_frames(active_handle)) + step));
+		queue_draw();
+		return true;
+	}
+	default:
+		return false;
+	}
+}
+
+void
+Widget_Curves::draw_ease_handles(const Cairo::RefPtr<Cairo::Context>& cr)
+{
+	if (!canvas_interface || channel_point_sd.get_state() == ChannelPointSD::POINTER_DRAGGING)
+		return;
+	cr->save();
+	cr->set_line_width(1.0);
+	for (const ChannelPoint* point : channel_point_sd.get_selected_items())
+		for (WaypointEase::Side side : { WaypointEase::EASE_IN, WaypointEase::EASE_OUT }) {
+			EaseHandle handle;
+			handle.point = *point;
+			handle.side = side;
+			// While dragging, every selected point shows what it is about to get
+			const Real frames = dragging_handle && side == active_handle.side ? handle_frames : get_handle_frames(handle);
+			Gdk::Point origin, position;
+			if (!get_handle_position(handle, frames, origin, position))
+				continue;
+			Gdk::Cairo::set_source_rgba(cr, point->curve_it->channels[point->channel_idx].get_color());
+			cr->move_to(origin.get_x(), origin.get_y() + 0.5);
+			cr->line_to(position.get_x(), position.get_y() + 0.5);
+			cr->stroke();
+			const bool active = active_handle.is_valid() && active_handle.side == side && active_handle.point == *point;
+			cr->arc(position.get_x(), position.get_y() + 0.5, active ? 5 : 3.5, 0, 6.2832);
+			cr->fill();
+		}
+	if (active_handle.is_valid()) {
+		const Real frames = dragging_handle ? handle_frames : get_handle_frames(active_handle);
+		Gdk::Point origin, position;
+		if (get_handle_position(active_handle, frames, origin, position)) {
+			Tooltip tooltip(this);
+			tooltip.text = strprintf(active_handle.side == WaypointEase::EASE_IN ? _("<b>Ease in:</b> %.1f frames") : _("<b>Ease out:</b> %.1f frames"), frames);
+			tooltip.popup_margin = waypoint_edge_length;
+			tooltip.draw(cr, position.get_x(), position.get_y());
+		}
+	}
+	cr->restore();
 }
 
 void

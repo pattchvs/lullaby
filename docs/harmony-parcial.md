@@ -105,7 +105,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Scene Marker view and Marker List:** Painel Keyframes lista os keyframes; sem busca nem cor
 - [x] **Set Ease Type presets (slow, medium, fast ease-in/out):** Animation > Fast, Medium e Slow Ease (entrada e saída juntas)
 - [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
-- [ ] **Ease handles on function curves:** Painel de curvas com tangentes dos waypoints; sem alças de ease em vários parâmetros juntos
+- [x] **Ease handles on function curves:** painel Graphs: alças de entrada e saída nos pontos selecionados, de vários parâmetros juntos
 - [ ] **Animate Mode (Off, Current Frame, Onion Skin Range):** Há modo de animação liga/desliga que grava waypoints; sem modo de faixa do onion skin
 - [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
 - [x] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
@@ -118,7 +118,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
 - [ ] **Centre on Selection (O):** Tecla F enquadra a seleção no Node View (T4.3); na Timeline não
 - [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
-- [ ] **Select Next / Previous Keyframe, Select Left / Right Handle:** Painel de grafo de valores e curvas (T2.6 e dock_curves); atalhos de seleção não confirmados
+- [x] **Select Next / Previous Keyframe, Select Left / Right Handle:** painel Graphs: Alt+seta escolhe o keyframe, Alt+Shift+seta escolhe a alça, e as setas mudam a alça quadro a quadro
 - [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
 - [x] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** botões de filtro, grade e quadro atual no painel Graphs
 - [x] **Hold Value Editor (stepped velocity):** Animation > Steps On..., com quadro inicial, final e passo
@@ -134,16 +134,16 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Bezier function:** Painel Graphs mostra as curvas dos parâmetros animados
 - [x] **Interpolation display (black = motion, red = stop-motion):** a timeline desenha o waypoint Constant em vermelho e os de movimento em outras cores
 - [ ] **Constant Z:** Waypoint Constant no Z Depth ordena as peças; sem opção automática
-- [ ] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** Alças de tangente do waypoint no painel Graphs; sem os três modos de continuidade das alças
-- [ ] **Adjust Ease curve velocity (ease-in and ease-out frames):** Ease In/Out do waypoint e tangentes no Graphs; sem medir em quadros
+- [x] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** painel Graphs: botões Reta, Canto e Suave
+- [x] **Adjust Ease curve velocity (ease-in and ease-out frames):** painel Graphs: campos Entrada e Saída, em quadros, ou arraste da alça
 - [x] **Animate mode: Animate Off:** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
-- [ ] **Function editor and Function view:** Painel Graphs mostra e edita as curvas; Value Graph (T2.6) mostra o grafo de conversores, não a curva
+- [x] **Function editor and Function view:** painel Graphs: curvas, alças, ease em quadros, velocidade e filtros
 - [x] **Create Steps On (stepped values for multiple parameters):** Animation > Steps On (2, 3, 4 ou N quadros) em todos os parâmetros das camadas selecionadas
 - [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
 - [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
 - [ ] **Enable Constant Z in Function view:** Waypoint Constant no Z Depth
 - [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
-- [ ] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** Painel Curves do Synfig e painel de grafo de valores (T2.6); filtros por tipo de função e curva de velocidade não confirmados
+- [x] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** painel Graphs, com o botão Vista para filtros por tipo, velocidade e grade
 - [ ] **Linear Motion (ponto da trajetória):** Interpolação do waypoint (linear, TCB, clamped); sem edição da curva da trajetória como no Harmony
 - [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução
 - [x] **Motion Keyframe:** Animation > Motion Keyframes, na faixa de reprodução

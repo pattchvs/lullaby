@@ -35,6 +35,7 @@
 #include <gui/widgets/widget_timegraphbase.h>
 #include <list>
 #include <synfigapp/value_desc.h>
+#include <synfigapp/waypointease.h>
 
 /* === M A C R O S ========================================================= */
 
@@ -104,6 +105,30 @@ private:
 
 	std::vector<std::pair<synfig::Waypoint, std::list<CurveStruct>::iterator> > overlapped_waypoints;
 
+	//! The ease handle of one side of a selected point: how far the ease goes, in frames
+	struct EaseHandle {
+		ChannelPoint point;
+		synfigapp::WaypointEase::Side side = synfigapp::WaypointEase::EASE_BOTH;
+		bool is_valid() const { return side != synfigapp::WaypointEase::EASE_BOTH && point.is_valid(); }
+		void invalidate() { side = synfigapp::WaypointEase::EASE_BOTH; point.invalidate(); }
+	};
+	//! The handle picked with the pointer or the keyboard
+	EaseHandle active_handle;
+	bool dragging_handle = false;
+	synfig::Real handle_frames = 0;
+
+	synfigapp::WaypointEase::Key get_key(const ChannelPoint& point) const;
+	std::vector<synfigapp::WaypointEase::Key> get_selected_keys();
+	synfig::Real get_fps() const;
+	//! Where the handle is drawn when its ease lasts \a frames; false when that side has no other waypoint
+	bool get_handle_position(const EaseHandle& handle, synfig::Real frames, Gdk::Point& origin, Gdk::Point& position) const;
+	synfig::Real get_handle_frames(const EaseHandle& handle) const;
+	bool find_handle_at_position(int x, int y, EaseHandle& handle);
+	bool process_handle_event(GdkEvent* event);
+	void draw_ease_handles(const Cairo::RefPtr<Cairo::Context>& cr);
+
+	sigc::signal<void> signal_ease_changed_;
+
 	void on_waypoint_clicked(const ChannelPoint &cp, unsigned int button, Gdk::Point /*point*/);
 	void on_waypoint_double_clicked(const ChannelPoint &cp, unsigned int button, Gdk::Point /*point*/);
 
@@ -135,6 +160,17 @@ public:
 	void refresh();
 
 	void select_all_points();
+	//! Select the waypoint after (or before) the selected one
+	void select_neighbour_point(bool next);
+	//! Pick the ease-in (left) or ease-out (right) handle of the selected point; the arrow keys then change it frame by frame
+	void select_handle(synfigapp::WaypointEase::Side side);
+
+	void set_handle_mode(synfigapp::WaypointEase::HandleMode mode);
+	//! Ease of the first selected point in frames; false when nothing that can be eased is selected
+	bool get_selected_ease(synfig::Real& ease_in, synfig::Real& ease_out);
+	void set_selected_ease(synfigapp::WaypointEase::Side side, synfig::Real frames);
+	//! The selection, or the ease of the selected points, changed
+	sigc::signal<void>& signal_ease_changed() { return signal_ease_changed_; }
 
 	sigc::signal<void, synfigapp::ValueDesc,std::set<synfig::Waypoint,std::less<synfig::UniqueID> >, int>& signal_waypoint_clicked() { return signal_waypoint_clicked_; }
 	sigc::signal<void, synfigapp::ValueDesc,std::set<synfig::Waypoint,std::less<synfig::UniqueID> >, int>& signal_waypoint_double_clicked() { return signal_waypoint_double_clicked_; }

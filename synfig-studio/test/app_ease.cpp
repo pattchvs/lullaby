@@ -155,6 +155,36 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(!WaypointEase::first_strength({ circle }, frame(25), frame(30), ease_in, ease_out));
 	CHECK(instance->undo());
 
+	// Curve handles and ease in frames, on keys of several values at once
+	{
+		const std::vector<WaypointEase::Key> keys = {
+			{ ValueNode::Handle(node), frame(24) }, { ValueNode::Handle(node), frame(24) }, { ValueNode::Handle(animated(other, "origin")), frame(48) } };
+		CHECK(WaypointEase::set_handle_mode(ci, keys, WaypointEase::HANDLE_STRAIGHT) == 2);
+		CHECK(node->find(frame(24))->get_before() == INTERPOLATION_LINEAR && node->find(frame(24))->get_after() == INTERPOLATION_LINEAR);
+		CHECK(WaypointEase::set_handle_mode(ci, keys, WaypointEase::HANDLE_CORNER) == 2);
+		CHECK(node->find(frame(24))->get_before() == INTERPOLATION_TCB && node->find(frame(24))->get_continuity() == -1);
+		CHECK(WaypointEase::set_handle_mode(ci, keys, WaypointEase::HANDLE_SMOOTH) == 2);
+		CHECK(node->find(frame(24))->get_continuity() == 0);
+		CHECK(WaypointEase::set_handle_mode(ci, keys, WaypointEase::HANDLE_SMOOTH) == 0);
+
+		// Keys at 5, 24, 48 and 120: the ease goes at most half the way
+		CHECK(std::fabs(WaypointEase::max_ease_frames(keys[0], WaypointEase::EASE_IN, fps) - 9.5) < 1e-4);
+		CHECK(std::fabs(WaypointEase::max_ease_frames(keys[0], WaypointEase::EASE_OUT, fps) - 12) < 1e-4);
+		CHECK(WaypointEase::max_ease_frames({ ValueNode::Handle(node), frame(5) }, WaypointEase::EASE_IN, fps) == 0);
+		CHECK(WaypointEase::max_ease_frames({ ValueNode::Handle(node), frame(6) }, WaypointEase::EASE_OUT, fps) == 0);
+		CHECK(WaypointEase::set_ease_frames(ci, keys, 6, WaypointEase::EASE_OUT) == 2);
+		CHECK(std::fabs(tension_at(node, 24) - 0.5) < 1e-6);
+		CHECK(std::fabs(tension_in_at(node, 24) - 1.0) < 1e-9);
+		CHECK(std::fabs(WaypointEase::ease_frames(keys[0], WaypointEase::EASE_OUT, fps) - 6) < 1e-4);
+		CHECK(std::fabs(WaypointEase::ease_frames(keys[2], WaypointEase::EASE_OUT, fps) - 6) < 1e-4);
+		CHECK(WaypointEase::set_ease_frames(ci, keys, 1000, WaypointEase::EASE_OUT) == 2);
+		CHECK(tension_at(node, 24) == 1.0);
+		for (int i = 0; i < 5; ++i)
+			CHECK(instance->undo());
+		CHECK(std::fabs(tension_at(node, 24) - 1.0) < 1e-9);
+		CHECK(std::fabs(tension_at(animated(other, "origin"), 48) - 0.6) < 1e-9);
+	}
+
 	// Stop motion: every waypoint of the layer holds its value, the other layer is untouched
 	CHECK(WaypointEase::stop_motion(ci, { circle }, Time::begin(), Time::end()) == 4);
 	for (const Waypoint& w : node->waypoint_list())

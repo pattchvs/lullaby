@@ -32,7 +32,9 @@
 
 #include "waypointease.h"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include <synfig/valuenodes/valuenode_animated.h>
 
@@ -96,6 +98,43 @@ hold(etl::handle<CanvasInterface> ci, ValueNode_Animated::Handle node, const Tim
 		++changed;
 	}
 	return true;
+}
+
+//! The waypoint \a key names, or null
+const Waypoint*
+find_key(const WaypointEase::Key& key)
+{
+	if (ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(key.first))
+		for (const Waypoint& w : node->waypoint_list())
+			if (w.get_time().is_equal(key.second))
+				return &w;
+	return nullptr;
+}
+
+//! Run \a edit on a copy of each waypoint of \a keys and store the ones it changed (it returns true).
+int
+edit_keys(etl::handle<CanvasInterface> ci, const std::vector<WaypointEase::Key>& keys, const char* name, const std::function<bool(const WaypointEase::Key&, Waypoint&)>& edit)
+{
+	if (!ci)
+		return 0;
+	Action::PassiveGrouper group(ci->get_instance().get(), name);
+	int changed = 0;
+	for (const WaypointEase::Key& key : keys) {
+		const Waypoint* found = find_key(key);
+		if (!found)
+			continue;
+		Waypoint waypoint(*found);
+		if (!edit(key, waypoint))
+			continue;
+		if (!perform_waypoint(ci, "WaypointSet", ValueNode_Animated::Handle::cast_dynamic(key.first), &waypoint, nullptr)) {
+			group.cancel();
+			return 0;
+		}
+		++changed;
+	}
+	if (!changed)
+		group.cancel();
+	return changed;
 }
 
 } // END of anonymous namespace
@@ -274,4 +313,68 @@ WaypointEase::motion(etl::handle<CanvasInterface> ci, const std::vector<Layer::H
 	if (!changed)
 		group.cancel();
 	return changed;
+}
+
+int
+WaypointEase::set_handle_mode(etl::handle<CanvasInterface> ci, const std::vector<Key>& keys, HandleMode mode)
+{
+	const Interpolation interpolation = mode == HANDLE_STRAIGHT ? INTERPOLATION_LINEAR : INTERPOLATION_TCB;
+	// Continuity -1 makes each tangent follow its own side
+	const Real continuity = mode == HANDLE_CORNER ? -1.0 : 0.0;
+	return edit_keys(ci, keys, _("Set Curve Handles"), [=](const Key&, Waypoint& waypoint) {
+		if (waypoint.get_before() == interpolation && waypoint.get_after() == interpolation && waypoint.get_continuity() == continuity)
+			return false;
+		waypoint.set_before(interpolation);
+		waypoint.set_after(interpolation);
+		waypoint.set_continuity(continuity);
+		return true;
+	});
+}
+
+Real
+WaypointEase::max_ease_frames(const Key& key, Side side, Real fps)
+{
+	ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(key.first);
+	if (!node || !find_key(key))
+		return 0;
+	Real nearest = 0;
+	for (const Waypoint& w : node->waypoint_list()) {
+		const Real distance = (side == EASE_IN ? key.second - w.get_time() : w.get_time() - key.second) * fps;
+		if (!w.get_time().is_equal(key.second) && distance > 0 && (nearest == 0 || distance < nearest))
+			nearest = distance;
+	}
+	return nearest / 2;
+}
+
+Real
+WaypointEase::ease_frames(const Key& key, Side side, Real fps)
+{
+	const Waypoint* w = find_key(key);
+	return w ? max_ease_frames(key, side, fps) * (side == EASE_IN ? w->get_temporal_tension_in() : w->get_temporal_tension()) : 0;
+}
+
+int
+WaypointEase::set_ease_frames(etl::handle<CanvasInterface> ci, const std::vector<Key>& keys, Real frames, Side side)
+{
+	if (!ci)
+		return 0;
+	const Real fps = ci->get_canvas()->rend_desc().get_frame_rate();
+	return edit_keys(ci, keys, _("Set Ease"), [=](const Key& key, Waypoint& waypoint) {
+		bool changed = false;
+		for (Side s : { EASE_IN, EASE_OUT }) {
+			const Real longest = max_ease_frames(key, s, fps);
+			if ((side != EASE_BOTH && side != s) || longest <= 0)
+				continue;
+			const Real strength = std::max(0.0, std::min(1.0, frames / longest));
+			const Real old = s == EASE_IN ? waypoint.get_temporal_tension_in() : waypoint.get_temporal_tension();
+			if (std::fabs(old - strength) < 1e-9)
+				continue;
+			if (s == EASE_IN)
+				waypoint.set_temporal_tension_in(strength);
+			else
+				waypoint.set_temporal_tension_out(strength);
+			changed = true;
+		}
+		return changed;
+	});
 }

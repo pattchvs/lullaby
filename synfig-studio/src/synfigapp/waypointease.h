@@ -28,7 +28,9 @@
 #include <synfig/handle.h>
 #include <synfig/layer.h>
 #include <synfig/time.h>
+#include <synfig/valuenode.h>
 
+#include <utility>
 #include <vector>
 
 namespace synfigapp {
@@ -75,6 +77,28 @@ int steps_on(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::H
 
 //! Motion keys: held waypoints in [\a from, \a to] move again, with the default interpolation. Returns how many changed.
 int motion(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to);
+
+//! How the curve passes through a waypoint
+enum HandleMode {
+	HANDLE_STRAIGHT, //!< linear on both sides
+	HANDLE_CORNER,   //!< curved, each side aims at its own neighbour
+	HANDLE_SMOOTH    //!< curved, same direction on both sides
+};
+
+//! A waypoint picked by its animated value and its time
+typedef std::pair<synfig::ValueNode::Handle, synfig::Time> Key;
+
+//! Set the handles of the waypoints \a keys, one undo step. Returns how many changed.
+int set_handle_mode(etl::handle<CanvasInterface> ci, const std::vector<Key>& keys, HandleMode mode);
+
+//! Longest ease of one side of \a key, in frames: half the way to the next waypoint on that side, 0 when there is none.
+synfig::Real max_ease_frames(const Key& key, Side side, synfig::Real fps);
+
+//! Ease of one side of \a key in frames (EASE_IN or EASE_OUT)
+synfig::Real ease_frames(const Key& key, Side side, synfig::Real fps);
+
+//! Set the ease of \a keys in frames, up to max_ease_frames() of each one, one undo step. Returns how many changed.
+int set_ease_frames(etl::handle<CanvasInterface> ci, const std::vector<Key>& keys, synfig::Real frames, Side side);
 
 }; // END of namespace WaypointEase
 

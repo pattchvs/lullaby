@@ -34,6 +34,12 @@
 
 #include "dock_curves.h"
 
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/label.h>
+#include <gtkmm/menubutton.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/separator.h>
+
 #include <gui/canvasview.h>
 #include <gui/localization.h>
 #include <gui/trees/layerparamtreestore.h>
@@ -70,18 +76,88 @@ Dock_Curves::Dock_Curves():
 		{ Widget_Curves::SHOW_GRID,          N_("Grid") },
 		{ Widget_Curves::SHOW_CURRENT_FRAME, N_("Current Frame") },
 	};
+	Gtk::Box* view_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+	view_box->set_border_width(12);
 	for (const auto& option : options) {
-		Gtk::ToggleButton* button = manage(new Gtk::ToggleButton(_(option.second)));
-		button->set_relief(Gtk::RELIEF_NONE);
-		button->set_focus_on_click(false);
+		Gtk::CheckButton* button = manage(new Gtk::CheckButton(_(option.second)));
 		const Widget_Curves::ViewOption id = option.first;
 		button->signal_toggled().connect([this, button, id]() {
 			if (!updating_view_bar_ && last_widget_curves_)
 				last_widget_curves_->set_view_option(id, button->get_active());
 		});
-		view_bar_.pack_start(*button, false, false, 0);
+		view_box->pack_start(*button, false, false, 0);
 		view_buttons_.push_back({ id, button });
 	}
+	view_box->show_all();
+	Gtk::Popover* view_popover = manage(new Gtk::Popover());
+	view_popover->add(*view_box);
+	Gtk::MenuButton* view_button = manage(new Gtk::MenuButton());
+	view_button->set_label(_("View"));
+	view_button->set_tooltip_text(_("What the graphs show"));
+	view_button->set_relief(Gtk::RELIEF_NONE);
+	view_button->set_focus_on_click(false);
+	view_button->set_popover(*view_popover);
+	view_bar_.pack_start(*view_button, false, false, 0);
+
+	// What acts on the selected points
+	view_bar_.pack_start(*manage(new Gtk::Separator(Gtk::ORIENTATION_VERTICAL)), false, false, 6);
+	const struct { synfigapp::WaypointEase::HandleMode mode; const char* label; const char* tooltip; } modes[] = {
+		{ synfigapp::WaypointEase::HANDLE_STRAIGHT, N_("Straight"), N_("Straight lines to and from the selected keyframes") },
+		{ synfigapp::WaypointEase::HANDLE_CORNER,   N_("Corner"),   N_("Curves that may change direction at the selected keyframes") },
+		{ synfigapp::WaypointEase::HANDLE_SMOOTH,   N_("Smooth"),   N_("Curves that keep their direction at the selected keyframes") },
+	};
+	for (const auto& item : modes) {
+		Gtk::Button* button = manage(new Gtk::Button(_(item.label)));
+		button->set_relief(Gtk::RELIEF_NONE);
+		button->set_focus_on_click(false);
+		button->set_tooltip_text(_(item.tooltip));
+		const synfigapp::WaypointEase::HandleMode mode = item.mode;
+		button->signal_clicked().connect([this, mode]() {
+			if (last_widget_curves_)
+				last_widget_curves_->set_handle_mode(mode);
+		});
+		view_bar_.pack_start(*button, false, false, 0);
+		point_widgets_.push_back(button);
+	}
+	const struct { synfigapp::WaypointEase::Side side; Gtk::SpinButton& spin; const char* label; const char* tooltip; } eases[] = {
+		{ synfigapp::WaypointEase::EASE_IN,  ease_in_,  N_("Ease in"), N_("How many frames the ease into the selected keyframes lasts") },
+		{ synfigapp::WaypointEase::EASE_OUT, ease_out_, N_("Ease out"), N_("How many frames the ease out of the selected keyframes lasts") },
+	};
+	for (const auto& item : eases) {
+		Gtk::SpinButton& spin = item.spin;
+		spin.set_range(0, 100000);
+		spin.set_increments(1, 5);
+		spin.set_digits(1);
+		spin.set_width_chars(5);
+		spin.set_tooltip_text(_(item.tooltip));
+		const synfigapp::WaypointEase::Side side = item.side;
+		spin.signal_value_changed().connect([this, &spin, side]() {
+			if (!updating_view_bar_ && last_widget_curves_)
+				last_widget_curves_->set_selected_ease(side, spin.get_value());
+		});
+		view_bar_.pack_start(*manage(new Gtk::Label(_(item.label))), false, false, 6);
+		view_bar_.pack_start(spin, false, false, 0);
+		point_widgets_.push_back(&spin);
+	}
+
+	// The bar may be wider than the panel
+	view_scroll_.set_policy(Gtk::POLICY_EXTERNAL, Gtk::POLICY_NEVER);
+	view_scroll_.add(view_bar_);
+	update_ease();
+}
+
+void
+Dock_Curves::update_ease()
+{
+	Real ease_in = 0, ease_out = 0;
+	const bool selected = last_widget_curves_ && last_widget_curves_->get_selected_ease(ease_in, ease_out);
+	const bool was_updating = updating_view_bar_;
+	updating_view_bar_ = true;
+	ease_in_.set_value(ease_in);
+	ease_out_.set_value(ease_out);
+	for (Gtk::Widget* widget : point_widgets_)
+		widget->set_sensitive(selected);
+	updating_view_bar_ = was_updating;
 }
 
 Dock_Curves::~Dock_Curves()
@@ -189,7 +265,8 @@ Dock_Curves::changed_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 {
 	if(table_)
 	{
-		table_->remove(view_bar_);
+		ease_changed_connection_.disconnect();
+		table_->remove(view_scroll_);
 		delete table_;
 		table_ = 0;
 
@@ -224,6 +301,8 @@ Dock_Curves::changed_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 		for (const auto& item : view_buttons_)
 			item.second->set_active(last_widget_curves_->get_view_option(item.first));
 		updating_view_bar_ = false;
+		ease_changed_connection_ = last_widget_curves_->signal_ease_changed().connect(sigc::mem_fun(*this, &Dock_Curves::update_ease));
+		update_ease();
 
 		table_=new Gtk::Table(3, 2);
 		table_->attach(widget_kf_list_,      0, 1, 0, 1, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
@@ -231,7 +310,7 @@ Dock_Curves::changed_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 		table_->attach(*last_widget_curves_, 0, 1, 2, 3, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::EXPAND);
 		table_->attach(hscrollbar_,          0, 1, 3, 4, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->attach(vscrollbar_,          1, 2, 0, 3, Gtk::FILL|Gtk::SHRINK, Gtk::FILL|Gtk::EXPAND);
-		table_->attach(view_bar_,            0, 2, 4, 5, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
+		table_->attach(view_scroll_,            0, 2, 4, 5, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->show_all();
 		add(*table_);
 	}
