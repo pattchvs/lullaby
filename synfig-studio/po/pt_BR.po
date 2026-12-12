@@ -9674,3 +9674,47 @@ msgstr "Tensão te_mporal de saída"
 
 msgid "Tem_poral Tension In"
 msgstr "Tensão tem_poral de entrada"
+
+msgid "Straight"
+msgstr "Reta"
+
+msgid "Corner"
+msgstr "Canto"
+
+msgid "Smooth"
+msgstr "Suave"
+
+msgid "Straight lines to and from the selected keyframes"
+msgstr "Linhas retas antes e depois dos keyframes selecionados"
+
+msgid "Curves that may change direction at the selected keyframes"
+msgstr "Curvas que podem mudar de direção nos keyframes selecionados"
+
+msgid "Curves that keep their direction at the selected keyframes"
+msgstr "Curvas que mantêm a direção nos keyframes selecionados"
+
+msgid "Ease in"
+msgstr "Entrada"
+
+msgid "How many frames the ease into the selected keyframes lasts"
+msgstr "Quantos quadros dura a suavização de entrada nos keyframes selecionados"
+
+msgid "Ease out"
+msgstr "Saída"
+
+msgid "How many frames the ease out of the selected keyframes lasts"
+msgstr "Quantos quadros dura a suavização de saída nos keyframes selecionados"
+
+#, c-format
+msgid "<b>Ease in:</b> %.1f frames"
+msgstr "<b>Entrada:</b> %.1f quadros"
+
+#, c-format
+msgid "<b>Ease out:</b> %.1f frames"
+msgstr "<b>Saída:</b> %.1f quadros"
+
+msgid "Set Curve Handles"
+msgstr "Definir alças da curva"
+
+msgid "What the graphs show"
+msgstr "O que os gráficos mostram"

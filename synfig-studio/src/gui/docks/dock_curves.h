@@ -31,8 +31,10 @@
 /* === H E A D E R S ======================================================= */
 
 #include <gtkmm/scrollbar.h>
+#include <gtkmm/scrolledwindow.h>
 #include <gtkmm/table.h>
 #include <gtkmm/box.h>
+#include <gtkmm/spinbutton.h>
 #include <gtkmm/togglebutton.h>
 
 #include <gui/docks/dock_canvasspecific.h>
@@ -60,9 +62,15 @@ class Dock_Curves : public Dock_CanvasSpecific
 	Widget_Curves* last_widget_curves_;
 
 	//! View options of the graph (velocity, grid, filters)
+	Gtk::ScrolledWindow view_scroll_;
 	Gtk::Box view_bar_;
 	std::vector<std::pair<Widget_Curves::ViewOption, Gtk::ToggleButton*>> view_buttons_;
 	bool updating_view_bar_ = false;
+	//! Ease of the selected points, in frames
+	Gtk::SpinButton ease_in_, ease_out_;
+	std::vector<Gtk::Widget*> point_widgets_;
+	sigc::connection ease_changed_connection_;
+	void update_ease();
 
 protected:
 	virtual void init_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view);
