@@ -60,6 +60,28 @@ Dock_Curves::Dock_Curves():
 	last_widget_curves_()
 {
 	vscrollbar_.set_orientation(Gtk::ORIENTATION_VERTICAL);
+
+	const std::pair<Widget_Curves::ViewOption, const char*> options[] = {
+		{ Widget_Curves::SHOW_MOTION,        N_("Motion") },
+		{ Widget_Curves::SHOW_ROTATION,      N_("Rotation") },
+		{ Widget_Curves::SHOW_SCALE,         N_("Scale") },
+		{ Widget_Curves::SHOW_SKEW,          N_("Skew") },
+		{ Widget_Curves::SHOW_VELOCITY,      N_("Velocity") },
+		{ Widget_Curves::SHOW_GRID,          N_("Grid") },
+		{ Widget_Curves::SHOW_CURRENT_FRAME, N_("Current Frame") },
+	};
+	for (const auto& option : options) {
+		Gtk::ToggleButton* button = manage(new Gtk::ToggleButton(_(option.second)));
+		button->set_relief(Gtk::RELIEF_NONE);
+		button->set_focus_on_click(false);
+		const Widget_Curves::ViewOption id = option.first;
+		button->signal_toggled().connect([this, button, id]() {
+			if (!updating_view_bar_ && last_widget_curves_)
+				last_widget_curves_->set_view_option(id, button->get_active());
+		});
+		view_bar_.pack_start(*button, false, false, 0);
+		view_buttons_.push_back({ id, button });
+	}
 }
 
 Dock_Curves::~Dock_Curves()
@@ -167,6 +189,7 @@ Dock_Curves::changed_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 {
 	if(table_)
 	{
+		table_->remove(view_bar_);
 		delete table_;
 		table_ = 0;
 
@@ -197,12 +220,18 @@ Dock_Curves::changed_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 		widget_kf_list_.set_time_model(canvas_view->time_model());
 		widget_kf_list_.set_canvas_interface(canvas_view->canvas_interface());
 
+		updating_view_bar_ = true;
+		for (const auto& item : view_buttons_)
+			item.second->set_active(last_widget_curves_->get_view_option(item.first));
+		updating_view_bar_ = false;
+
 		table_=new Gtk::Table(3, 2);
 		table_->attach(widget_kf_list_,      0, 1, 0, 1, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->attach(widget_timeslider_,   0, 1, 1, 2, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->attach(*last_widget_curves_, 0, 1, 2, 3, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::EXPAND);
 		table_->attach(hscrollbar_,          0, 1, 3, 4, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->attach(vscrollbar_,          1, 2, 0, 3, Gtk::FILL|Gtk::SHRINK, Gtk::FILL|Gtk::EXPAND);
+		table_->attach(view_bar_,            0, 2, 4, 5, Gtk::FILL|Gtk::EXPAND, Gtk::FILL|Gtk::SHRINK);
 		table_->show_all();
 		add(*table_);
 	}

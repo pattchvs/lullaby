@@ -97,6 +97,11 @@ private:
 
 	int waypoint_edge_length;
 
+	int view_options = DEFAULT_OPTIONS;
+	//! The values last given to set_value_descs, to rebuild the curves when a filter changes
+	std::list< std::pair<std::string, synfigapp::ValueDesc> > shown_data;
+	bool is_filtered_out(const synfigapp::ValueDesc& value_desc) const;
+
 	std::vector<std::pair<synfig::Waypoint, std::list<CurveStruct>::iterator> > overlapped_waypoints;
 
 	void on_waypoint_clicked(const ChannelPoint &cp, unsigned int button, Gdk::Point /*point*/);
@@ -106,6 +111,20 @@ private:
 	sigc::signal<void, synfigapp::ValueDesc, std::set<synfig::Waypoint,std::less<synfig::UniqueID> >, int> signal_waypoint_double_clicked_;
 
 public:
+	//! What the Graphs panel shows, as in Harmony's Function view
+	enum ViewOption {
+		SHOW_VELOCITY      = 1 << 0,
+		SHOW_GRID          = 1 << 1,
+		SHOW_CURRENT_FRAME = 1 << 2,
+		SHOW_MOTION        = 1 << 3,
+		SHOW_ROTATION      = 1 << 4,
+		SHOW_SCALE         = 1 << 5,
+		SHOW_SKEW          = 1 << 6,
+		DEFAULT_OPTIONS    = SHOW_CURRENT_FRAME | SHOW_MOTION | SHOW_ROTATION | SHOW_SCALE | SHOW_SKEW
+	};
+	void set_view_option(ViewOption option, bool on);
+	bool get_view_option(ViewOption option) const { return (view_options & option) != 0; }
+
 	Widget_Curves();
 	~Widget_Curves();
 

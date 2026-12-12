@@ -32,9 +32,12 @@
 
 #include <gtkmm/scrollbar.h>
 #include <gtkmm/table.h>
+#include <gtkmm/box.h>
+#include <gtkmm/togglebutton.h>
 
 #include <gui/docks/dock_canvasspecific.h>
 #include <gui/widgets/widget_canvastimeslider.h>
+#include <gui/widgets/widget_curves.h>
 #include <gui/widgets/widget_keyframe_list.h>
 
 /* === M A C R O S ========================================================= */
@@ -44,8 +47,6 @@
 /* === C L A S S E S & S T R U C T S ======================================= */
 
 namespace studio {
-
-class Widget_Curves;
 
 class Dock_Curves : public Dock_CanvasSpecific
 {
@@ -57,6 +58,11 @@ class Dock_Curves : public Dock_CanvasSpecific
 	
 	Gtk::Table* table_;
 	Widget_Curves* last_widget_curves_;
+
+	//! View options of the graph (velocity, grid, filters)
+	Gtk::Box view_bar_;
+	std::vector<std::pair<Widget_Curves::ViewOption, Gtk::ToggleButton*>> view_buttons_;
+	bool updating_view_bar_ = false;
 
 protected:
 	virtual void init_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view);

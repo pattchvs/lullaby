@@ -9602,3 +9602,21 @@ msgstr "_Aplicar"
 
 msgid "Remove Frames in Playback Range"
 msgstr "Remover quadros da faixa de reprodução"
+
+msgid "Motion"
+msgstr "Movimento"
+
+msgid "Rotation"
+msgstr "Rotação"
+
+msgid "Scale"
+msgstr "Escala"
+
+msgid "Skew"
+msgstr "Inclinação"
+
+msgid "Velocity"
+msgstr "Velocidade"
+
+msgid "Current Frame"
+msgstr "Quadro atual"
