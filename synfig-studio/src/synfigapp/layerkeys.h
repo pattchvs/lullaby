@@ -32,6 +32,8 @@
 #include <synfig/layer.h>
 #include <synfig/time.h>
 
+#include "value_desc.h"
+
 namespace synfigapp {
 
 class CanvasInterface;
@@ -40,6 +42,9 @@ class CanvasInterface;
 namespace LayerKeys {
 
 typedef std::vector<synfig::Layer::Handle> LayerList;
+
+//! Animated values of \a layer, through converted values; each node once.
+std::vector<synfigapp::ValueDesc> animated_values(synfig::Layer::Handle layer);
 
 //! Time of the previous (or next) waypoint or activepoint of \a layers, their contents included; \a time itself when there is none.
 synfig::Time neighbour_key(const LayerList& layers, const synfig::Time& time, bool next);

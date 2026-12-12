@@ -156,6 +156,7 @@ Action::WaypointAdd::calc_waypoint()
 	Interpolation interp=value_node->get_interpolation();
 	waypoint.set_before(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
 	waypoint.set_after(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
+	synfigapp::Main::apply_default_tcb(waypoint);
 
 /*
 	ValueNode_Animated::WaypointList &waypoint_list(value_node->waypoint_list());

@@ -9542,3 +9542,48 @@ msgstr "Espelhar na horizontal"
 
 msgid "Flip Vertical"
 msgstr "Espelhar na vertical"
+
+msgid "No Ease"
+msgstr "Sem suavização"
+
+msgid "Fast Ease"
+msgstr "Suavização rápida"
+
+msgid "Medium Ease"
+msgstr "Suavização média"
+
+msgid "Slow Ease"
+msgstr "Suavização lenta"
+
+msgid "Set Ease"
+msgstr "Definir suavização"
+
+msgid "Stop Motion Keyframes"
+msgstr "Keyframes de stop-motion"
+
+msgid "Steps On"
+msgstr "Passos ligados"
+
+msgid "Steps On: Twos"
+msgstr "Passos: de dois em dois"
+
+msgid "Steps On: Threes"
+msgstr "Passos: de três em três"
+
+msgid "Steps On: Fours"
+msgstr "Passos: de quatro em quatro"
+
+msgid "Default TCB of New Waypoints"
+msgstr "TCB padrão dos novos waypoints"
+
+msgid "Tension"
+msgstr "Tensão"
+
+msgid "Continuity"
+msgstr "Continuidade"
+
+msgid "Bias"
+msgstr "Bias"
+
+msgid "Temporal tension"
+msgstr "Tensão temporal"
