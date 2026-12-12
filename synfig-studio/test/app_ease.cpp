@@ -137,6 +137,15 @@ int main(int /*argc*/, const char* argv[])
 	for (const Waypoint& w : node->waypoint_list())
 		CHECK(w.get_after() != INTERPOLATION_CONSTANT);
 
+	// Motion keys: held waypoints move again
+	CHECK(WaypointEase::stop_motion(ci, { circle }, Time::begin(), Time::end()) == 4);
+	CHECK(WaypointEase::motion(ci, { circle }, Time::begin(), Time::end()) == 4);
+	for (const Waypoint& w : node->waypoint_list())
+		CHECK(w.get_before() != INTERPOLATION_CONSTANT && w.get_after() != INTERPOLATION_CONSTANT);
+	CHECK(WaypointEase::motion(ci, { circle }, Time::begin(), Time::end()) == 0);
+	CHECK(instance->undo());
+	CHECK(instance->undo());
+
 	// Steps On twos: a held key every 2 frames between the existing keys, one undo step
 	CHECK(WaypointEase::steps_on(ci, { circle }, 0, Time::begin(), Time::end()) == 0);
 	CHECK(WaypointEase::steps_on(ci, { circle }, 2, Time::begin(), Time::end()) > 0);

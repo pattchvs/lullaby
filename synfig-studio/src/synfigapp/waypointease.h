@@ -60,6 +60,9 @@ int stop_motion(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer
 //! Steps On: bake the animation in [\a from, \a to] into a held value every \a step_frames frames. Returns how many waypoints were added or changed.
 int steps_on(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, int step_frames, const synfig::Time& from, const synfig::Time& to);
 
+//! Motion keys: held waypoints in [\a from, \a to] move again, with the default interpolation. Returns how many changed.
+int motion(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to);
+
 }; // END of namespace WaypointEase
 
 }; // END of namespace synfigapp

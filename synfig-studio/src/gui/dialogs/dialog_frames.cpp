@@ -45,6 +45,7 @@
 #include <synfig/canvas.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/frames.h>
+#include <synfigapp/waypointease.h>
 
 #endif
 
@@ -56,17 +57,18 @@ enum Where { BEFORE_CURRENT, AFTER_CURRENT, AT_START, AT_END };
 }
 
 void
-Dialog_Frames::open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode)
+Dialog_Frames::open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<Layer::Handle>& layers)
 {
 	if (!canvas_interface)
 		return;
 	// Deletes itself in on_dialog_response
 	Dialog_Frames* dialog = new Dialog_Frames(parent, canvas_interface, mode);
+	dialog->layers_ = layers;
 	dialog->present();
 }
 
 Dialog_Frames::Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode):
-	Gtk::Dialog(mode == INSERT ? _("Insert Frames") : _("Remove Frames"), parent, true),
+	Gtk::Dialog(mode == INSERT ? _("Insert Frames") : mode == REMOVE ? _("Remove Frames") : _("Steps On"), parent, true),
 	canvas_interface_(canvas_interface),
 	mode_(mode)
 {
@@ -98,9 +100,9 @@ Dialog_Frames::Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 
 	count_.set_range(1, 100000);
 	count_.set_increments(1, 10);
-	count_.set_value(1);
+	count_.set_value(mode_ == STEPS ? 2 : 1);
 	count_.set_activates_default(true);
-	add_row(_("_Frames"), count_);
+	add_row(mode_ == STEPS ? _("_Frames per step") : _("_Frames"), count_);
 
 	if (mode_ == INSERT) {
 		where_.append(_("Before the current frame"));
@@ -109,7 +111,7 @@ Dialog_Frames::Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 		where_.append(_("At the end of the scene"));
 		where_.set_active(BEFORE_CURRENT);
 		add_row(_("_Where"), where_);
-	} else {
+	} else if (mode_ == REMOVE) {
 		from_.set_range(first_frame_, std::max(first_frame_, last_frame_ - 1));
 		from_.set_increments(1, 10);
 		from_.set_value(current_frame_);
@@ -118,7 +120,7 @@ Dialog_Frames::Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 	}
 
 	add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
-	add_button(mode_ == INSERT ? _("_Insert") : _("_Remove"), Gtk::RESPONSE_OK);
+	add_button(mode_ == INSERT ? _("_Insert") : mode_ == REMOVE ? _("_Remove") : _("_Apply"), Gtk::RESPONSE_OK);
 	set_default_response(Gtk::RESPONSE_OK);
 
 	signal_response().connect(sigc::mem_fun(*this, &Dialog_Frames::on_dialog_response));
@@ -139,6 +141,8 @@ Dialog_Frames::on_dialog_response(int response)
 			default: break;
 			}
 			synfigapp::Frames::insert(canvas_interface_, frame, count);
+		} else if (mode_ == STEPS) {
+			synfigapp::WaypointEase::steps_on(canvas_interface_, layers_, count, Time::begin(), Time::end());
 		} else {
 			synfigapp::Frames::remove(canvas_interface_, from_.get_value_as_int(), count);
 		}

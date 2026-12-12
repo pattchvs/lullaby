@@ -113,11 +113,11 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
 - [x] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
 - [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
-- [ ] **Create Function Step On dialog:** Waypoints em interpolação Constant dão o passo; sem comando que aplica em várias funções
+- [x] **Create Function Step On dialog:** Animation > Steps On..., com o número de quadros por passo
 - [ ] **Set Ease on Keyframes dialog:** Waypoints têm TCB e ease; sem diálogo que ajusta a proporção em lote
 - [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
 - [ ] **Centre on Selection (O):** Tecla F enquadra a seleção no Node View (T4.3); na Timeline não
-- [ ] **Animate Off mode (offset the whole animation):** Animation Mode desligado edita o valor estático; não desloca todos os waypoints
+- [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [ ] **Select Next / Previous Keyframe, Select Left / Right Handle:** Painel de grafo de valores e curvas (T2.6 e dock_curves); atalhos de seleção não confirmados
 - [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
 - [ ] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** Curvas por parâmetro no painel de curvas; sem filtro por tipo de movimento
@@ -125,7 +125,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Set Ease for Multiple Parameters:** Selecionar waypoints e trocar o tipo na Timetrack; sem valor numérico comum
 - [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
 - [ ] **Coordinates and Control Points view:** Diálogo de waypoint do Synfig edita tensão, continuidade, viés e tensão temporal; sem painel fixo
-- [ ] **Default Continuity, Bias and Tension preferences:** Interpolação padrão de waypoint nas preferências; sem os três valores padrão
+- [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
 - [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
 - [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro
 - [ ] **Create 3D Path / Create Bezier / Create Ease function:** Animar o parâmetro cria waypoints com interpolação à escolha (TCB, Linear, Ease, Constant, Clamped)
@@ -136,9 +136,9 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Constant Z:** Waypoint Constant no Z Depth ordena as peças; sem opção automática
 - [ ] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** Alças de tangente do waypoint no painel Graphs; sem os três modos de continuidade das alças
 - [ ] **Adjust Ease curve velocity (ease-in and ease-out frames):** Ease In/Out do waypoint e tangentes no Graphs; sem medir em quadros
-- [ ] **Animate mode: Animate Off:** Animation Mode desligado muda o valor estático; não desloca todos os waypoints juntos
+- [x] **Animate mode: Animate Off:** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [ ] **Function editor and Function view:** Painel Graphs mostra e edita as curvas; Value Graph (T2.6) mostra o grafo de conversores, não a curva
-- [ ] **Create Steps On (stepped values for multiple parameters):** Conversor Step e waypoints Constant; sem comando para vários parâmetros
+- [x] **Create Steps On (stepped values for multiple parameters):** Animation > Steps On (2, 3, 4 ou N quadros) em todos os parâmetros das camadas selecionadas
 - [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
 - [ ] **Display velocity curve (Position:Velocity):** Painel Graphs mostra curva do valor; sem curva de velocidade
 - [ ] **Enable Constant Z in Function view:** Waypoint Constant no Z Depth
@@ -150,7 +150,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Set Keyframe at Frame One on First Transform:** Keyframe lock do Synfig trava o quadro anterior e o seguinte
 - [ ] **Function Editor: show grid and constant Z:** Painel Value Graph (T2.6); sem Z constante
 - [ ] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Painel de camadas mostra tudo; onda do som tem painel próprio; sem filtros
-- [ ] **Show End of Scene Marker:** Fim do tempo nas Propriedades do canvas; sem marcador na timeline. Não confirmado
+- [x] **Show End of Scene Marker:** linha vermelha na régua de tempo
 
 ## 6. T8.3 · Transformar, selecionar e fazer breakdown (41)
 

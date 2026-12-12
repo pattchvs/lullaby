@@ -31,7 +31,10 @@
 #include <gtkmm/dialog.h>
 #include <gtkmm/spinbutton.h>
 
+#include <vector>
+
 #include <synfig/handle.h>
+#include <synfig/layer.h>
 
 namespace synfigapp { class CanvasInterface; }
 
@@ -44,10 +47,10 @@ namespace studio {
 class Dialog_Frames : public Gtk::Dialog
 {
 public:
-	enum Mode { INSERT, REMOVE };
+	enum Mode { INSERT, REMOVE, STEPS };
 
-	//! Show the dialog for \a canvas_interface, starting from its current frame
-	static void open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode);
+	//! Show the dialog for \a canvas_interface, starting from its current frame; STEPS acts on \a layers
+	static void open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<synfig::Layer::Handle>& layers = {});
 
 private:
 	Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode);
@@ -56,6 +59,7 @@ private:
 
 	etl::handle<synfigapp::CanvasInterface> canvas_interface_;
 	Mode mode_;
+	std::vector<synfig::Layer::Handle> layers_;
 	int current_frame_;
 	int first_frame_;
 	int last_frame_;
