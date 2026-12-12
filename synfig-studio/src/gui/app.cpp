@@ -1106,6 +1106,8 @@ DEFINE_ACTION("canvas-zoom-fit-2",  Gtk::StockID("gtk-zoom-fit"))
 // actions in Canvas menu
 DEFINE_ACTION("properties",     _("Properties..."))
 DEFINE_ACTION("resize-canvas",  _("Resize..."))
+DEFINE_ACTION("insert-frames",  _("Insert Frames..."))
+DEFINE_ACTION("remove-frames",  _("Remove Frames..."))
 
 // actions in Layer menu
 DEFINE_ACTION("amount-inc", _("Increase Layer Amount"))
@@ -1262,6 +1264,9 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "	<menu action='menu-canvas'>"
 "		<menuitem action='properties'/>"
 "		<menuitem action='resize-canvas'/>"
+"		<separator/>"
+"		<menuitem action='insert-frames'/>"
+"		<menuitem action='remove-frames'/>"
 "	</menu>"
 "	<menu action='menu-toolbox'>"
 "	</menu>"

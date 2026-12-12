@@ -2869,3 +2869,26 @@ XsheetModel::prepare_raster_frame_for_paint(
 	layer->ensure_cel_surface(new_cel, w, h);
 	return new_cel;
 }
+
+bool
+XsheetModel::shift_annotations(int frame, int delta)
+{
+	XsheetData data = get_data();
+	bool changed = false;
+	for (auto& note : data.notes) {
+		std::map<int, String> text;
+		for (const auto& cell : note.second.text) {
+			int f = cell.first;
+			if (f >= frame) {
+				changed = true;
+				// Text in removed frames goes away
+				if (delta < 0 && f < frame - delta)
+					continue;
+				f += delta;
+			}
+			text[f] = cell.second;
+		}
+		note.second.text = text;
+	}
+	return !changed || set_data(data, _("Edit Annotation"));
+}

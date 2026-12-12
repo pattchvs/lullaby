@@ -9473,3 +9473,39 @@ msgstr "Apagar desenhos sem uso"
 
 msgid "Brush: could not read a brush file in JSON format"
 msgstr "Pincel: não foi possível ler um arquivo de pincel no formato JSON"
+
+msgid "Insert Frames..."
+msgstr "Inserir quadros..."
+
+msgid "Remove Frames..."
+msgstr "Remover quadros..."
+
+msgid "Before the current frame"
+msgstr "Antes do quadro atual"
+
+msgid "After the current frame"
+msgstr "Depois do quadro atual"
+
+msgid "At the start of the scene"
+msgstr "No início da cena"
+
+msgid "At the end of the scene"
+msgstr "No fim da cena"
+
+msgid "_Where"
+msgstr "_Onde"
+
+msgid "F_rom frame"
+msgstr "_A partir do quadro"
+
+msgid "Insert Frames"
+msgstr "Inserir quadros"
+
+msgid "Remove Frames"
+msgstr "Remover quadros"
+
+msgid "_Frames"
+msgstr "_Quadros"
+
+msgid "_Insert"
+msgstr "_Inserir"
