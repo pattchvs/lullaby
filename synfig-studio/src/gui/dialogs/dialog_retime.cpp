@@ -30,6 +30,8 @@
 #	include <config.h>
 #endif
 
+#include <cstdlib>
+
 #include <gui/dialogs/dialog_retime.h>
 
 #include <glibmm/main.h>
@@ -83,7 +85,8 @@ Dialog_Retime::Dialog_Retime(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 			spin->set_increments(1, 10);
 			spin->set_value(value);
 			spin->set_activates_default(true);
-			spin->signal_value_changed().connect(sigc::mem_fun(*this, &Dialog_Retime::refresh));
+			// While typing too: the value itself changes only when the field is left
+			spin->signal_changed().connect(sigc::mem_fun(*this, &Dialog_Retime::refresh));
 			grid->attach(*spin, column, row, 1, 1);
 			value = to;
 			column += 2;
@@ -112,8 +115,9 @@ Dialog_Retime::Dialog_Retime(Gtk::Window& parent, etl::handle<synfigapp::CanvasI
 void
 Dialog_Retime::refresh()
 {
-	const int length = to_.get_value_as_int() - from_.get_value_as_int();
-	const int source_length = source_to_.get_value_as_int() - source_from_.get_value_as_int();
+	const auto shown = [](const Gtk::SpinButton& spin) { return std::atoi(spin.get_text().c_str()); };
+	const int length = shown(to_) - shown(from_);
+	const int source_length = shown(source_to_) - shown(source_from_);
 	speed_.set_text(length > 0 ? strprintf("%.0f%%", 100.0 * source_length / length) : String("-"));
 	set_response_sensitive(Gtk::RESPONSE_OK, length > 0);
 }

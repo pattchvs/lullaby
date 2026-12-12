@@ -9900,3 +9900,18 @@ msgstr "Em uso"
 
 msgid "Exported values to show"
 msgstr "Valores exportados que aparecem"
+
+msgid "Add Control Point"
+msgstr "Adicionar ponto de controle"
+
+msgid "Move Control Point"
+msgstr "Mover ponto de controle"
+
+msgid "Set Control Point"
+msgstr "Mudar ponto de controle"
+
+msgid "Remove Control Point"
+msgstr "Remover ponto de controle"
+
+msgid "Control points need a position with X and Y together and at least two keyframes."
+msgstr "Pontos de controle pedem uma posição com X e Y juntos e pelo menos dois keyframes."

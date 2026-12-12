@@ -45,6 +45,7 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/main.h>
 #include <synfigapp/motionpath.h>
+#include <synfigapp/motionspline.h>
 #include <synfigapp/settings.h>
 
 #endif
@@ -197,6 +198,11 @@ Dock_Coordinates::find_value()
 		const synfigapp::SelectionManager::LayerList layers = canvas_view->get_selection_manager()->get_selected_layers();
 		if (!layers.empty())
 			found = synfigapp::MotionPath::position_value(layers.front());
+		// On a path with control points, the keys are in the place along the path
+		if (found.is_valid() && synfigapp::MotionSpline::is_spline(found.get_value_node())) {
+			const LinkableValueNode::Handle spline = LinkableValueNode::Handle::cast_dynamic(found.get_value_node());
+			found = ValueDesc(spline, spline->get_link_index_from_name("amount"), found);
+		}
 	}
 
 	const ValueNode_Animated::Handle node = found.is_valid() ? ValueNode_Animated::Handle::cast_dynamic(found.get_value_node()) : ValueNode_Animated::Handle();

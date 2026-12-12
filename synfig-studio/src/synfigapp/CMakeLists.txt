@@ -31,6 +31,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/retime.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/functions.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/motionpath.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/motionspline.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/waypointease.cpp"
 )
 
