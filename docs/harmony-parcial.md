@@ -109,7 +109,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Animate Mode (Off, Current Frame, Onion Skin Range):** botão de animação (desligado ou quadro atual) e Animação > Animar a faixa do onion skin: a edição também move os keyframes que o onion skin cobre
 - [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
 - [x] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
-- [x] **Separate Position (X, Y, Z independentes):** Animation > Separate Position (X, Y), mantendo as chaves; Z já é separado (Z Depth)
+- [x] **Separate Position (X, Y, Z independentes):** Animation > Tipos de valor > Posição: X e Y separados, mantendo as chaves; Z já é separado (Z Depth)
 - [x] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
 - [x] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
 - [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
@@ -128,10 +128,10 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
 - [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
 - [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro
-- [ ] **Create 3D Path / Create Bezier / Create Ease function:** Animar o parâmetro cria waypoints com interpolação à escolha (TCB, Linear, Ease, Constant, Clamped)
-- [ ] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** Painel Library lista valores exportados; sem filtro por tipo de função
-- [ ] **Ease function:** Waypoint Ease In/Out do Synfig; sem roda de ease
-- [ ] **Bezier function:** Painel Graphs mostra as curvas dos parâmetros animados
+- [x] **Create 3D Path / Create Bezier / Create Ease function:** menu do parâmetro > Função: nova trajetória, Bezier ou suavidade, já com nome para outros parâmetros usarem
+- [x] **Shared function lists (3D Path, Bezier, Ease, Velobased, Expression, Connected):** filtro no painel Library (trajetórias, Bezier, suavidade, convertidos, em uso); menu do parâmetro > Função > Usar... liga a uma função do mesmo tipo. Velobased fica com a curva de Mudar ritmo
+- [x] **Ease function:** Função > Nova suavidade: as chaves novas já nascem com ease; duração da entrada e da saída em quadros no painel Graphs, por alça ou número
+- [x] **Bezier function:** Função > Nova Bezier: curva moldada pelas alças do painel Graphs (reta, canto, suave)
 - [x] **Interpolation display (black = motion, red = stop-motion):** a timeline desenha o waypoint Constant em vermelho e os de movimento em outras cores
 - [x] **Constant Z:** preferência em Edição: keyframes novos da Profundidade Z são constantes
 - [x] **Adjust Bezier curve velocity (Straight, Corner, Smooth handles):** painel Graphs: botões Reta, Canto e Suave
@@ -142,7 +142,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Show Control button and Show Control command:** Animação > Mostrar trajetória (Shift+F11): caminho da camada no palco, com um ponto por quadro e os keyframes para arrastar; as alças dos parâmetros já apareciam
 - [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
 - [x] **Enable Constant Z in Function view:** opção Z constante no botão Ver do painel Graphs
-- [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
+- [x] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Animation > Tipos de valor: posição com X e Y juntos ou separados; escala travada (Y acompanha X na mesma proporção), junta ou separada; as chaves ficam
 - [x] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** painel Graphs, com o botão Vista para filtros por tipo, velocidade e grade
 - [x] **Linear Motion (ponto da trajetória):** botão direito no keyframe da trajetória: Movimento linear, Canto ou Suave
 - [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução

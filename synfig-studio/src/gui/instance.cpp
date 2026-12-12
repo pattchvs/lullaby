@@ -71,6 +71,7 @@
 #include <synfig/widthpoint.h>
 #include <synfig/zstreambuf.h>
 
+#include <synfigapp/functions.h>
 #include <synfigapp/main.h>
 #include <synfigapp/python_engine.h>
 
@@ -1170,6 +1171,49 @@ Instance::process_action(synfig::String name, synfigapp::Action::ParamList param
 	perform_action(action);
 }
 
+//! Create a function from this value, or make it follow one that exists; null when nothing applies
+static Gtk::Menu*
+make_function_menu(const etl::handle<synfigapp::CanvasInterface>& canvas_interface, const synfigapp::ValueDesc& value_desc)
+{
+	using namespace synfigapp;
+	Gtk::Menu* menu = nullptr;
+	const auto append = [&menu](Gtk::MenuItem* item) {
+		if (!menu)
+			menu = Gtk::manage(new Gtk::Menu());
+		item->show();
+		menu->append(*item);
+	};
+
+	const std::pair<Functions::Kind, const char*> kinds[] = {
+		{ Functions::PATH,   N_("New Path") },
+		{ Functions::BEZIER, N_("New Bezier") },
+		{ Functions::EASE,   N_("New Ease") },
+	};
+	for (const auto& kind : kinds) {
+		if (!Functions::can_create(value_desc, kind.first))
+			continue;
+		Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(_(kind.second)));
+		const Functions::Kind type = kind.first;
+		item->signal_activate().connect([canvas_interface, value_desc, type]() {
+			Functions::create(canvas_interface, value_desc, canvas_interface->get_time(), type);
+		});
+		append(item);
+	}
+
+	const std::vector<ValueNode::Handle> candidates = value_desc.parent_is_canvas()
+		? std::vector<ValueNode::Handle>() : Functions::candidates(canvas_interface->get_canvas(), value_desc);
+	if (menu && !candidates.empty())
+		append(Gtk::manage(new Gtk::SeparatorMenuItem()));
+	for (const ValueNode::Handle& node : candidates) {
+		Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(strprintf(_("Use %s"), node->get_id().c_str())));
+		item->signal_activate().connect([canvas_interface, value_desc, node]() {
+			Functions::connect(canvas_interface, value_desc, node);
+		});
+		append(item);
+	}
+	return menu;
+}
+
 void
 Instance::make_param_menu(Gtk::Menu *menu,synfig::Canvas::Handle canvas, synfigapp::ValueDesc value_desc, float location, bool bezier)
 {
@@ -1321,6 +1365,13 @@ Instance::make_param_menu(Gtk::Menu *menu,synfig::Canvas::Handle canvas, synfiga
 		add_actions_to_menu(&parammenu, param_list,categories);
 	else
 		add_actions_to_menu(&parammenu, param_list2,param_list,categories);
+
+	if (Gtk::Menu* functions = make_function_menu(canvas_interface, value_desc)) {
+		item = Gtk::manage(new Gtk::MenuItem(_("Function")));
+		item->set_submenu(*functions);
+		item->show();
+		parammenu.append(*item);
+	}
 
 	if (value_desc.is_value_node()) {
 		item = Gtk::manage(new Gtk::MenuItem(_("Show in Graphs")));

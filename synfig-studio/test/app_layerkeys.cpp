@@ -161,6 +161,77 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(instance->undo());
 	CHECK(animated(group, "transformation"));
 
+	// 6. Value types: the motion and the keys stay when X and Y are split or joined
+	{
+		Layer::Handle other = Layer::create("group");
+		other->set_param("canvas", ValueBase(Canvas::create_inline(canvas)));
+		canvas->push_back(other);
+		const LayerKeys::LayerList one = { other };
+		const auto scale_node = [&other]() -> ValueNode::Handle {
+			auto composite = ValueNode_Composite::Handle::cast_dynamic(other->dynamic_param_list().find("transformation")->second);
+			return composite ? ValueNode::Handle(composite->get_link("scale")) : ValueNode::Handle();
+		};
+		const auto set_scale = [&](int f, const Vector& v) {
+			Transformation t = transformation_at(other, f);
+			t.scale = v;
+			Action::Handle action = Action::create("ValueDescSet");
+			action->set_param("canvas", ci->get_canvas());
+			action->set_param("canvas_interface", ci);
+			action->set_param("time", frame(f));
+			action->set_param("value_desc", ValueDesc(other, "transformation"));
+			action->set_param("new_value", ValueBase(t));
+			return action->is_ready() && instance->perform_action(action);
+		};
+		const auto scale_at = [&other](int f, Real x, Real y) { return (transformation_at(other, f).scale - Vector(x, y)).mag() < 1e-6; };
+
+		CHECK(!LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_LOCKED));
+		CHECK(!LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+		CHECK(LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_LOCKED));
+		CHECK(!LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_LOCKED));
+		CHECK(scale_at(0, 1, 1));
+
+		// Locked: whatever axis is pulled, the proportion stays
+		ci->set_mode(MODE_ANIMATE);
+		CHECK(set_scale(0, Vector(1, 1)));
+		CHECK(set_scale(24, Vector(3, 1)));
+		CHECK(scale_at(24, 3, 3));
+		CHECK(set_scale(24, Vector(3, 2)));
+		CHECK(scale_at(24, 2, 2));
+		CHECK(scale_at(0, 1, 1));
+		const Vector middle = transformation_at(other, 12).scale;
+
+		CHECK(LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_SEPARATE));
+		auto split = ValueNode_Composite::Handle::cast_dynamic(scale_node());
+		CHECK(split);
+		auto y = ValueNode_Animated::Handle::cast_dynamic(split->get_link(1));
+		CHECK(y && y->waypoint_list().size() == 2);
+		CHECK(scale_at(12, middle[0], middle[1]) && scale_at(24, 2, 2));
+
+		// Only X changes, then both are joined with every key
+		CHECK(set_scale(36, Vector(5, 2)));
+		CHECK(scale_at(36, 5, 2));
+		CHECK(LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+		auto joined = ValueNode_Animated::Handle::cast_dynamic(scale_node());
+		CHECK(joined && joined->get_type() == type_vector && joined->waypoint_list().size() == 3);
+		CHECK(scale_at(0, 1, 1) && scale_at(24, 2, 2) && scale_at(36, 5, 2));
+
+		// Locked where Y is half of X, and mirrored by Flip
+		CHECK(set_scale(0, Vector(2, 1)));
+		CHECK(LayerKeys::set_scale_type(ci, one, frame(0), LayerKeys::PAIR_LOCKED));
+		CHECK(scale_at(0, 2, 1) && scale_at(36, 5, 2.5));
+		ci->set_mode(MODE_NORMAL);
+		CHECK(LayerKeys::flip(ci, one, frame(0), true));
+		CHECK(scale_at(0, -2, 1));
+		CHECK(instance->undo());
+		CHECK(scale_at(0, 2, 1));
+
+		// Position: split and joined again
+		CHECK(LayerKeys::key_all(ci, one, frame(48)));
+		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_SEPARATE));
+		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+		CHECK(!LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+	}
+
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;
 	return 0;
 }

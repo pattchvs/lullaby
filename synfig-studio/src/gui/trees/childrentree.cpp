@@ -35,6 +35,7 @@
 
 #include <gui/trees/childrentree.h>
 
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/scrolledwindow.h>
 
 #include <gui/cellrenderer/cellrenderer_value.h>
@@ -43,6 +44,8 @@
 #include <gui/localization.h>
 
 #include <synfig/timepointcollect.h>
+
+#include <synfigapp/functions.h>
 
 #endif
 
@@ -163,6 +166,28 @@ ChildrenTree::ChildrenTree()
 
 	tree_view.set_reorderable(true);
 
+	const std::pair<int, const char*> filters[] = {
+		{ ChildrenTreeStore::SHOW_ALL,       N_("All Values") },
+		{ synfigapp::Functions::PATH,        N_("Paths") },
+		{ synfigapp::Functions::BEZIER,      N_("Bezier") },
+		{ synfigapp::Functions::EASE,        N_("Ease") },
+		{ synfigapp::Functions::EXPRESSION,  N_("Converted") },
+		{ ChildrenTreeStore::SHOW_CONNECTED, N_("Connected") },
+	};
+	Gtk::ComboBoxText* filter = manage(new Gtk::ComboBoxText());
+	for (const auto& item : filters)
+		filter->append(std::to_string(item.first), _(item.second));
+	filter->set_active(0);
+	filter->set_tooltip_text(_("Exported values to show"));
+	filter->signal_changed().connect([this, filter]() {
+		if (!children_tree_store_)
+			return;
+		children_tree_store_->set_filter(std::stoi(filter->get_active_id()));
+		// The rows are new: show them
+		tree_view.expand_row(children_tree_store_->get_path(children_tree_store_->get_value_node_row()), false);
+	});
+	filter->show();
+	hbox->pack_start(*filter, false, false);
 	hbox->show();
 	tree_view.show();
 

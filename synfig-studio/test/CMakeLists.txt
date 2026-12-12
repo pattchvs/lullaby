@@ -88,6 +88,11 @@ target_link_libraries(test_app_retime PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_retime PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_retime COMMAND test_app_retime)
 
+add_executable(test_app_functions app_functions.cpp)
+target_link_libraries(test_app_functions PRIVATE synfigapp libsynfig)
+target_include_directories(test_app_functions PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_app_functions COMMAND test_app_functions)
+
 add_executable(test_app_motionpath app_motionpath.cpp)
 target_link_libraries(test_app_motionpath PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_motionpath PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -106,7 +111,7 @@ add_test(NAME test_app_raster_anim COMMAND test_app_raster_anim)
 
 if (NOT WIN32)
 set_target_properties(
-        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_app_onion_shift_trace test_app_valuegraph test_app_nodeview test_app_vectorcut test_app_pivots test_app_stack_to_nodes test_app_raster_anim test_app_brush test_app_frames test_app_layerkeys test_app_animatemode test_app_retime test_app_motionpath test_app_ease test_smach
+        test_app_layerduplicate test_app_createik test_app_settings_import test_app_xsheet test_app_python test_app_onion_shift_trace test_app_valuegraph test_app_nodeview test_app_vectorcut test_app_pivots test_app_stack_to_nodes test_app_raster_anim test_app_brush test_app_frames test_app_layerkeys test_app_animatemode test_app_retime test_app_functions test_app_motionpath test_app_ease test_smach
         PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
 )

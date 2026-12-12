@@ -53,6 +53,9 @@ class ChildrenTreeStore : public CanvasTreeStore
 
 public:
 
+	//! Which exported values show: all, one synfigapp::Functions::Kind (0 and above), or the ones in use
+	enum { SHOW_ALL = -1, SHOW_CONNECTED = -2 };
+
 	/*
  -- ** -- P U B L I C  D A T A ------------------------------------------------
 	*/
@@ -74,6 +77,8 @@ private:
 	std::set<synfig::ValueNode::Handle> changed_set_;
 
 	std::set<synfig::ValueNode::Handle> replaced_set_;
+
+	int filter_ = SHOW_ALL;
 
 	/*
  -- ** -- P R I V A T E   M E T H O D S ---------------------------------------
@@ -114,6 +119,9 @@ public:
 	void rebuild();
 
 	void refresh();
+
+	void set_filter(int filter);
+	bool is_shown(const synfig::ValueNode::Handle& value_node) const;
 
 	void rebuild_value_nodes();
 

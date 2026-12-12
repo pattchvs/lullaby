@@ -113,7 +113,7 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(near(MotionPath::position(path, frame(10)), Vector(10, 0)));
 
 	// Position split in X and Y: only what changed gets a key, in one undo step
-	CHECK(LayerKeys::separate_position(ci, { circle }, frame(0)));
+	CHECK(LayerKeys::set_position_type(ci, { circle }, frame(0), LayerKeys::PAIR_SEPARATE));
 	const ValueDesc split = MotionPath::position_value(circle);
 	CHECK(split.is_valid() && MotionPath::keys(split).size() == 3);
 	CHECK(MotionPath::move_key(ci, split, frame(10), Vector(12, 3)));
