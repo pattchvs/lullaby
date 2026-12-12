@@ -45,6 +45,9 @@
 #include <gui/trees/layerparamtreestore.h>
 #include <gui/widgets/widget_curves.h>
 
+#include <synfigapp/main.h>
+#include <synfigapp/settings.h>
+
 #endif
 
 /* === U S I N G =========================================================== */
@@ -88,6 +91,15 @@ Dock_Curves::Dock_Curves():
 		view_box->pack_start(*button, false, false, 0);
 		view_buttons_.push_back({ id, button });
 	}
+	Gtk::CheckButton* constant_z = manage(new Gtk::CheckButton(_("Constant Z")));
+	constant_z->set_tooltip_text(_("New keyframes of Z Depth hold their value until the next one, so layers change order at once."));
+	constant_z->signal_toggled().connect([constant_z]() {
+		synfigapp::Main::settings().set_value("pref.constant_z", constant_z->get_active());
+	});
+	// The preference can also change in the Preferences window
+	view_box->signal_map().connect([constant_z]() { constant_z->set_active(synfigapp::Main::get_constant_z()); });
+	view_box->pack_start(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), false, false, 0);
+	view_box->pack_start(*constant_z, false, false, 0);
 	view_box->show_all();
 	Gtk::Popover* view_popover = manage(new Gtk::Popover());
 	view_popover->add(*view_box);

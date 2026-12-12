@@ -343,6 +343,7 @@ Action::KeyframeSet::process_value_desc(const synfigapp::ValueDesc& value_desc)
 					waypoint.set_before(synfigapp::Main::get_interpolation());
 					waypoint.set_after(synfigapp::Main::get_interpolation());
 					synfigapp::Main::apply_default_tcb(waypoint);
+					synfigapp::Main::apply_constant_z(waypoint, value_node_animated);
 				}
 				action->set_param("waypoint",waypoint);
 

@@ -473,6 +473,18 @@ Dialog_Setup::create_editing_page(PageInfo pi)
 	toggle_animation_thumbnail_preview.set_halign(Gtk::ALIGN_START);
 	toggle_animation_thumbnail_preview.set_hexpand(false);
 
+	attach_label(pi.grid, _("Keyframe at the first frame on the first change"), ++row);
+	pi.grid->attach(toggle_key_first_frame, 1, row, 1, 1);
+	toggle_key_first_frame.set_tooltip_text(_("When an edit starts the animation of a value, the first frame of the scene keeps the old value in its own keyframe."));
+	toggle_key_first_frame.set_halign(Gtk::ALIGN_START);
+	toggle_key_first_frame.set_hexpand(false);
+
+	attach_label(pi.grid, _("Constant Z"), ++row);
+	pi.grid->attach(toggle_constant_z, 1, row, 1, 1);
+	toggle_constant_z.set_tooltip_text(_("New keyframes of Z Depth hold their value until the next one, so layers change order at once."));
+	toggle_constant_z.set_halign(Gtk::ALIGN_START);
+	toggle_constant_z.set_hexpand(false);
+
 	// Editing - TCB defaults of new waypoints
 	attach_label_section(pi.grid, _("Default TCB of New Waypoints"), ++row);
 	struct { const char* label; Glib::RefPtr<Gtk::Adjustment>* adj; } tcb_rows[] = {
@@ -1080,6 +1092,8 @@ Dialog_Setup::on_apply_pressed()
 	App::animation_thumbnail_preview  = toggle_animation_thumbnail_preview.get_active();
 
 	// Default TCB of new waypoints
+	synfigapp::Main::settings().set_value("pref.key_first_frame", toggle_key_first_frame.get_active());
+	synfigapp::Main::settings().set_value("pref.constant_z", toggle_constant_z.get_active());
 	synfigapp::Main::settings().set_value("pref.default_tcb_tension", adj_tcb_tension->get_value());
 	synfigapp::Main::settings().set_value("pref.default_tcb_continuity", adj_tcb_continuity->get_value());
 	synfigapp::Main::settings().set_value("pref.default_tcb_bias", adj_tcb_bias->get_value());
@@ -1398,6 +1412,8 @@ Dialog_Setup::refresh()
 	// Refresh the status of animation_thumbnail_preview flag
 	toggle_animation_thumbnail_preview.set_active(App::animation_thumbnail_preview);
 
+	toggle_key_first_frame.set_active(synfigapp::Main::settings().get_value("pref.key_first_frame", false));
+	toggle_constant_z.set_active(synfigapp::Main::get_constant_z());
 	adj_tcb_tension->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_tension", 0.0));
 	adj_tcb_continuity->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_continuity", 0.0));
 	adj_tcb_bias->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_bias", 0.0));

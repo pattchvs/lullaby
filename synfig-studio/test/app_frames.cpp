@@ -31,6 +31,7 @@
 #include <synfig/keyframe.h>
 #include <synfig/layer.h>
 #include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_const.h>
 
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/frames.h>
@@ -184,6 +185,38 @@ int main(int /*argc*/, const char* argv[])
 	// 5. Nothing to do
 	CHECK(!Frames::insert(ci, 10, 0));
 	CHECK(!Frames::remove(ci, 48, 3));
+
+	// 6. Sounds from the edited frame on move with the animation, also inside groups and in Animate mode
+	{
+		auto sound = [](Canvas::Handle where, int frame) {
+			Layer::Handle layer = Layer::create("sound");
+			layer->set_param("delay", ValueBase(Time(frame) / fps));
+			where->push_back(layer);
+			return layer;
+		};
+		auto start = [](Layer::Handle layer) { return (int)std::round(layer->get_param("delay").get(Time()) * fps); };
+		Layer::Handle music = sound(canvas, 0), voice = sound(canvas, 12), step = sound(inner, 30);
+		for (int animate_mode = 0; animate_mode < 2; ++animate_mode) {
+			if (animate_mode)
+				ci->set_mode(ci->get_mode() | MODE_ANIMATE);
+			CHECK(Frames::insert(ci, 10, 5));
+			CHECK(start(music) == 0 && start(voice) == 17 && start(step) == 35);
+			CHECK(instance->undo());
+			CHECK(start(music) == 0 && start(voice) == 12 && start(step) == 30);
+			CHECK(Frames::remove(ci, 4, 3));
+			CHECK(start(music) == 0 && start(voice) == 9 && start(step) == 27);
+			CHECK(instance->undo());
+			CHECK(start(voice) == 12 && start(step) == 30);
+			CHECK(voice->dynamic_param_list().empty());
+		}
+		// An exported delay shared by two sounds moves once
+		ValueNode::Handle shared = ValueNode_Const::create(ValueBase(Time(20) / fps));
+		CHECK(voice->connect_dynamic_param("delay", shared) && step->connect_dynamic_param("delay", shared));
+		CHECK(Frames::insert(ci, 10, 5));
+		CHECK((int)std::round((*shared)(Time()).get(Time()) * fps) == 25);
+		CHECK(instance->undo());
+		CHECK((int)std::round((*shared)(Time()).get(Time()) * fps) == 20);
+	}
 
 	std::cout << "test_app_frames: all checks passed" << std::endl;
 	return 0;

@@ -1122,6 +1122,7 @@ DEFINE_ACTION("reset-all-except-z",  _("Reset All Except Z"))
 DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
+DEFINE_ACTION("toggle-animate-range", _("Animate the Onion Skin Range"))
 DEFINE_ACTION("ease-none",           _("No Ease"))
 DEFINE_ACTION("ease-fast",           _("Fast Ease"))
 DEFINE_ACTION("ease-medium",         _("Medium Ease"))
@@ -1308,6 +1309,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='add-keyframe-all'/>"
 "		<menuitem action='seek-prev-layer-key'/>"
 "		<menuitem action='seek-next-layer-key'/>"
+"		<menuitem action='toggle-animate-range'/>"
 "		<separator/>"
 "		<menuitem action='reset-transform'/>"
 "		<menuitem action='reset-all'/>"

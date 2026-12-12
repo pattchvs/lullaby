@@ -9736,3 +9736,24 @@ msgstr "O que a linha do tempo mostra"
 
 msgid "Center on Selection"
 msgstr "Centralizar na seleção"
+
+msgid "Animate the Onion Skin Range"
+msgstr "Animar a faixa do onion skin"
+
+msgid "In Animate mode, an edit also moves the keyframes that the onion skin covers"
+msgstr "No modo de animação, uma edição também move os keyframes que o onion skin cobre"
+
+msgid "Show in Graphs"
+msgstr "Mostrar nos gráficos"
+
+msgid "Keyframe at the first frame on the first change"
+msgstr "Keyframe no primeiro quadro na primeira mudança"
+
+msgid "When an edit starts the animation of a value, the first frame of the scene keeps the old value in its own keyframe."
+msgstr "Quando uma edição começa a animação de um valor, o primeiro quadro da cena guarda o valor antigo em um keyframe próprio."
+
+msgid "Constant Z"
+msgstr "Z constante"
+
+msgid "New keyframes of Z Depth hold their value until the next one, so layers change order at once."
+msgstr "Keyframes novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."

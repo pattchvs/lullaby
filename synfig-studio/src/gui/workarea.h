@@ -359,6 +359,9 @@ public:
 	bool get_onion_skin() const { return onion_skin; }
 	void set_onion_skins(int *onions);
 	int const * get_onion_skins() const { return onion_skins; }
+	//! In Animate mode, edits also move the waypoints of the frames (or keyframes) set for the onion skin
+	void set_animate_range(bool on);
+	bool get_animate_range() const;
 	void set_onion_skin_keyframes(bool x);
 	bool get_onion_skin_keyframes() const { return onion_skin_keyframes; }
 

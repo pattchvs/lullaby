@@ -36,7 +36,8 @@ class CanvasInterface;
 /*!	Frame editing over the whole scene, like Harmony's Add Frames and
 **	Remove Frames: every waypoint, activepoint, Xsheet exposure and keyframe
 **	of the canvas (inside groups too) moves, and the scene gets longer or
-**	shorter. Each call is a single undo step.
+**	shorter. Sounds that start at the edited frame or later move too, to stay
+**	in sync. Each call is a single undo step.
 */
 namespace Frames {
 

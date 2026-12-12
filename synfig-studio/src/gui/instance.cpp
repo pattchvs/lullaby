@@ -52,9 +52,11 @@
 #include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/docks/dock_toolbox.h>
+#include <gui/docks/dockmanager.h>
 #include <gui/iconcontroller.h>
 #include <gui/localization.h>
 #include <gui/onemoment.h>
+#include <gui/trees/layertree.h>
 #include <gui/widgets/widget_waypointmodel.h>
 #include <gui/workarea.h>
 
@@ -1321,6 +1323,18 @@ Instance::make_param_menu(Gtk::Menu *menu,synfig::Canvas::Handle canvas, synfiga
 		add_actions_to_menu(&parammenu, param_list,categories);
 	else
 		add_actions_to_menu(&parammenu, param_list2,param_list,categories);
+
+	if (value_desc.is_value_node()) {
+		item = Gtk::manage(new Gtk::MenuItem(_("Show in Graphs")));
+		item->signal_activate().connect([canvas_view, value_desc]() {
+			// The panel shows the selected parameter
+			if (LayerTree* layer_tree = dynamic_cast<LayerTree*>(canvas_view->get_ext_widget("layers_cmp")))
+				layer_tree->select_param(value_desc);
+			App::dock_manager->find_dockable("curves").present();
+		});
+		item->show();
+		parammenu.append(*item);
+	}
 
 	if((value_desc2.get_value_type()==type_bline_point || value_desc2.get_value_type()==type_width_point)
 	 && value_desc2.is_value_node() && ValueNode_Composite::Handle::cast_dynamic(value_desc2.get_value_node()))

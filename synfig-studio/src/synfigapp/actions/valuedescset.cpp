@@ -92,6 +92,31 @@ ACTION_SET_VERSION(Action::ValueDescSet,"0.0");
 
 /* === P R O C E D U R E S ================================================= */
 
+//! Values that can move by a difference
+static bool
+can_offset(const Type& type)
+{
+	return type == type_integer || type == type_angle || type == type_time || type == type_real || type == type_vector;
+}
+
+//! \a base + \a to - \a from, for the types of can_offset()
+static ValueBase
+offset_value(const ValueBase& base, const ValueBase& from, const ValueBase& to)
+{
+	const Type& type = base.get_type();
+	if (type == type_integer)
+		return ValueBase(base.get(int()) + to.get(int()) - from.get(int()));
+	if (type == type_angle)
+		return ValueBase(base.get(Angle()) + to.get(Angle()) - from.get(Angle()));
+	if (type == type_time)
+		return ValueBase(base.get(Time()) + to.get(Time()) - from.get(Time()));
+	if (type == type_real)
+		return ValueBase(base.get(Real()) + to.get(Real()) - from.get(Real()));
+	if (type == type_vector)
+		return ValueBase(base.get(Vector()) + to.get(Vector()) - from.get(Vector()));
+	return base;
+}
+
 /* === M E T H O D S ======================================================= */
 
 Action::ValueDescSet::ValueDescSet():
@@ -810,6 +835,7 @@ Action::ValueDescSet::prepare()
 	if((animate || (get_edit_mode()&MODE_ANIMATE)) && !value_desc.get_static())
 	{
 		ValueNode_Animated::Handle& value_node(value_node_animated);
+		const bool constant_z = value_desc.parent_is_layer() && value_desc.get_param_name() == "z_depth" && synfigapp::Main::get_constant_z();
 		// If this value isn't a ValueNode_Animated, but
 		// it is somewhat constant, then go ahead and convert
 		// it to a ValueNode_Animated.
@@ -828,6 +854,22 @@ Action::ValueDescSet::prepare()
 			iter->set_before(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
 			iter->set_after(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
 			synfigapp::Main::apply_default_tcb(*iter);
+			if (constant_z) {
+				iter->set_before(INTERPOLATION_CONSTANT);
+				iter->set_after(INTERPOLATION_CONSTANT);
+			}
+			// Keep what the first frame showed
+			const Time first_time = get_canvas()->get_root()->rend_desc().get_time_start();
+			if (first_time < time && !first_time.is_equal(time)
+			 && (can_offset(value.get_type()) || value.get_type() == type_transformation)
+			 && synfigapp::Main::settings().get_value("pref.key_first_frame", false))
+			{
+				Waypoint first_waypoint(*iter);
+				first_waypoint.make_unique();
+				first_waypoint.set_time(first_time);
+				first_waypoint.set_value(value);
+				value_node->add(first_waypoint);
+			}
 			value_node->set_interpolation(interp);
 			Action::Handle action;
 			if(!value_desc.is_value_node())
@@ -870,6 +912,32 @@ Action::ValueDescSet::prepare()
 			waypoint.set_before(inter==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():inter);
 			waypoint.set_after(inter==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():inter);
 			synfigapp::Main::apply_default_tcb(waypoint);
+			if (constant_z) {
+				waypoint.set_before(INTERPOLATION_CONSTANT);
+				waypoint.set_after(INTERPOLATION_CONSTANT);
+			}
+		}
+		// The other waypoints of the range move by the same difference
+		const CanvasInterface::AnimateRange& animate_range = get_canvas_interface()->get_animate_range();
+		if (animate_range && value.get_type() == value_node->get_type() && can_offset(value.get_type())) {
+			const std::pair<Time, Time> range = animate_range(time);
+			const ValueBase old_value = (*value_node)(time);
+			for (const Waypoint& other : value_node->waypoint_list()) {
+				const Time& t = other.get_time();
+				if (t.is_equal(time) || !other.is_static()
+				 || (t < range.first && !t.is_equal(range.first)) || (t > range.second && !t.is_equal(range.second)))
+					continue;
+				Waypoint moved(other);
+				moved.set_value(offset_value(other.get_value(), old_value, value));
+				Action::Handle move_action(WaypointSet::create());
+				move_action->set_param("canvas",get_canvas());
+				move_action->set_param("canvas_interface",get_canvas_interface());
+				move_action->set_param("value_node",ValueNode::Handle(value_node));
+				move_action->set_param("waypoint",moved);
+				if(!move_action->is_ready())
+					throw Error(Error::TYPE_NOTREADY);
+				add_action(move_action);
+			}
 		}
 		waypoint.set_value(value);
 		action->set_param("canvas",get_canvas());
@@ -906,13 +974,7 @@ Action::ValueDescSet::prepare()
 				Waypoint waypoint;
 				Type &type=animated->get_type();
 				Type &value_type=value.get_type();
-				if(value_type==type &&
-					(  type == type_integer
-					|| type == type_angle
-					|| type == type_time
-					|| type == type_real
-					|| type == type_vector)
-					)
+				if (value_type == type && can_offset(type))
 				{
 					if (!lock_animation)
 					{
@@ -933,20 +995,7 @@ Action::ValueDescSet::prepare()
 					for (iter = animated->waypoint_list().begin(); iter < animated->waypoint_list().end(); ++iter) {
 						waypoint=*iter;
 						ValueBase waypoint_value(waypoint.get_value());
-						if (type == type_integer)
-							waypoint_value=ValueBase(waypoint_value.get(int())+value.get(int())-(*animated)(time).get(int()));
-						else
-						if (type == type_angle)
-							waypoint_value=ValueBase(waypoint_value.get(Angle())+value.get(Angle())-(*animated)(time).get(Angle()));
-						else
-						if (type == type_time)
-							waypoint_value=ValueBase(waypoint_value.get(Time())+value.get(Time())-(*animated)(time).get(Time()));
-						else
-						if (type == type_real)
-							waypoint_value=ValueBase(waypoint_value.get(Real())+value.get(Real())-(*animated)(time).get(Real()));
-						else
-						if (type == type_vector)
-							waypoint_value=ValueBase(waypoint_value.get(Vector())+value.get(Vector())-(*animated)(time).get(Vector()));
+						waypoint_value = offset_value(waypoint_value, (*animated)(time), value);
 
 						waypoint.set_value(waypoint_value);
 						Action::Handle action(WaypointSet::create());
