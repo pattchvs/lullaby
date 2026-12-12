@@ -337,6 +337,10 @@ public:
 	std::vector<synfig::String> nodes_using_layers(const std::vector<synfig::Layer::Handle>& layers) const;
 	//! Color of the node of each layer that has one.
 	std::map<synfig::Layer::Handle, synfig::String> get_layer_colors() const;
+	//! Layers that only nodes without a way to the output of the graph use. Empty when the graph has no output.
+	std::vector<synfig::Layer::Handle> get_unconnected_layers() const;
+	//! Blurs, distortions, colour filters and the like: layers that change what is under them
+	static bool is_effect_layer(const synfig::Layer::Handle& layer);
 	//! Like set_color(), for nodes in any group.
 	bool set_node_colors(const std::vector<synfig::String>& node_ids, const synfig::String& color);
 	//! A backdrop of the current group. Returns its index, or -1.

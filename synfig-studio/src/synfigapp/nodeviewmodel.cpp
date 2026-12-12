@@ -2655,6 +2655,54 @@ NodeViewModel::get_layer_colors() const
 	return colors;
 }
 
+std::vector<Layer::Handle>
+NodeViewModel::get_unconnected_layers() const
+{
+	std::vector<Layer::Handle> layers;
+	if (!active_layer_ || !graph_.find_node(graph_.output_node_id))
+		return layers;
+	std::map<String, std::vector<String> > sources;
+	for (const LullabyGraphLink& link : graph_.links)
+		sources[link.to].push_back(link.from);
+	std::set<String> reached = { graph_.output_node_id };
+	std::vector<String> queue = { graph_.output_node_id };
+	while (!queue.empty()) {
+		const String id = queue.back();
+		queue.pop_back();
+		for (const String& from : sources[id])
+			if (reached.insert(from).second)
+				queue.push_back(from);
+	}
+	const LayerIndex index = index_layers_of(active_layer_);
+	std::set<Layer::Handle> connected;
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (reached.count(n.id))
+			if (Layer::Handle layer = find_node_layer(index, n))
+				connected.insert(layer);
+	for (const LullabyGraphNode& n : graph_.nodes)
+		if (!reached.count(n.id))
+			if (Layer::Handle layer = find_node_layer(index, n))
+				if (connected.insert(layer).second) // once, when two loose nodes share it
+					layers.push_back(layer);
+	return layers;
+}
+
+bool
+NodeViewModel::is_effect_layer(const Layer::Handle& layer)
+{
+	if (!layer)
+		return false;
+	if (layer->get_name() == "lullaby_node_params")
+		return true;
+	const Layer::Book::const_iterator entry = Layer::book().find(layer->get_name());
+	if (entry == Layer::book().end())
+		return false;
+	for (const char* category : { "Blurs", "Distortions", "Filters", "Stylize", "Time", "Transform" })
+		if (entry->second.category == category)
+			return true;
+	return false;
+}
+
 bool
 NodeViewModel::set_node_colors(const std::vector<String>& node_ids, const String& color)
 {

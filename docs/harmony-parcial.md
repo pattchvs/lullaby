@@ -116,7 +116,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Create Function Step On dialog:** Animation > Steps On..., com o número de quadros por passo
 - [x] **Set Ease on Keyframes dialog:** menu Animação > Definir suavização..., em todos os keyframes da seleção ou do intervalo de reprodução
 - [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
-- [ ] **Centre on Selection (O):** Tecla F enquadra a seleção no Node View (T4.3); na Timeline não
+- [x] **Centre on Selection (O):** Linha do tempo: tecla O ou menu Centralizar na seleção; abre os grupos em volta da camada
 - [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [x] **Select Next / Previous Keyframe, Select Left / Right Handle:** painel Graphs: Alt+seta escolhe o keyframe, Alt+Shift+seta escolhe a alça, e as setas mudam a alça quadro a quadro
 - [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
@@ -149,7 +149,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Motion Keyframe:** Animation > Motion Keyframes, na faixa de reprodução
 - [ ] **Set Keyframe at Frame One on First Transform:** Keyframe lock do Synfig trava o quadro anterior e o seguinte
 - [ ] **Function Editor: show grid and constant Z:** Painel Value Graph (T2.6); sem Z constante
-- [ ] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Painel de camadas mostra tudo; onda do som tem painel próprio; sem filtros
+- [x] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Linha do tempo: botão Mostrar, com grupos, efeitos, som, ondas do som e nós desconectados
 - [x] **Show End of Scene Marker:** linha vermelha na régua de tempo
 
 ## 6. T8.3 · Transformar, selecionar e fazer breakdown (41)

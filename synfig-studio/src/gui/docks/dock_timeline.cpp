@@ -33,11 +33,14 @@
 #include "dock_timeline.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <set>
 #include <vector>
 
+#include <glibmm/convert.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
@@ -47,6 +50,7 @@
 #include <gtkmm/grid.h>
 #include <gtkmm/label.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scale.h>
@@ -58,10 +62,16 @@
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
+#include <gui/dialogs/dialog_frames.h>
 #include <gui/layerthumbnail.h>
 #include <gui/localization.h>
 #include <gui/timemodel.h>
 
+#ifndef WITHOUT_MLT
+#include <Mlt.h>
+#endif
+
+#include <synfig/canvasfilenaming.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_switch.h>
 
@@ -90,8 +100,101 @@ const double kMinEdgeZoom = 8.0;  // pixels of a frame; under it the ends are to
 const size_t kMaxThumbs = 300;    // 4 bytes a pixel, so about 3 MB
 const char* const kDefaultColor = "#73A7B3";
 
+const int kWaveRate = 100;            // peaks of a second of sound
+const int kMaxWaveSeconds = 3600;     // so one sound takes at most 360 kB
+
+//! The loudness of a sound file along the time, read little by little so the window does not stop.
+class Waveform
+{
+	std::vector<unsigned char> peaks_;
+	int loudest_ = 12; // quiet files are drawn taller, but not plain noise
+#ifndef WITHOUT_MLT
+	Mlt::Profile profile_;
+	std::unique_ptr<Mlt::Producer> producer_;
+	int frame_ = 0;
+	int length_ = 0;
+
+	bool open(const std::string& uri)
+	{
+		producer_.reset(new Mlt::Producer(profile_, uri.c_str()));
+		length_ = producer_->is_valid() ? producer_->get_length() : 0;
+		// INT_MAX is what MLT says of a file it cannot measure
+		if (length_ <= 0 || length_ == INT_MAX)
+			producer_.reset();
+		return bool(producer_);
+	}
+#endif
+
+public:
+	explicit Waveform(const String& filename)
+	{
+#ifndef WITHOUT_MLT
+		const std::string name = Glib::filename_from_utf8(filename);
+		if (open("avformat:" + name) || open("vorbis:" + name))
+			length_ = std::min<int>(length_, kMaxWaveSeconds*profile_.fps());
+#endif
+	}
+
+	//! Read for some milliseconds. Returns false when there is nothing left to read.
+	bool read_more()
+	{
+#ifndef WITHOUT_MLT
+		const gint64 limit = g_get_monotonic_time() + 8000;
+		while (producer_ && g_get_monotonic_time() < limit) {
+			std::unique_ptr<Mlt::Frame> frame(frame_ < length_ ? producer_->get_frame() : nullptr);
+			if (!frame || !frame->is_valid()) {
+				producer_.reset();
+				break;
+			}
+			mlt_audio_format format = mlt_audio_s16;
+			int frequency = 48000, channels = 2;
+			int samples = int(std::round(frequency/profile_.fps()));
+			const void* data = frame->get_audio(format, frequency, channels, samples);
+			const double start = frame_/profile_.fps();
+			++frame_;
+			if (!data || format != mlt_audio_s16 || frequency <= 0 || channels <= 0)
+				continue;
+			const int16_t* sample = static_cast<const int16_t*>(data);
+			for (int i = 0; i < samples; ++i) {
+				int loudest = 0;
+				for (int c = 0; c < channels; ++c)
+					loudest = std::max(loudest, std::abs(int(*sample++)));
+				const size_t place = size_t((start + double(i)/frequency)*kWaveRate);
+				if (place >= peaks_.size())
+					peaks_.resize(place + 1, 0);
+				peaks_[place] = std::max<int>(peaks_[place], std::min(255, loudest >> 7));
+				loudest_ = std::max<int>(loudest_, peaks_[place]);
+			}
+		}
+		return bool(producer_);
+#else
+		return false;
+#endif
+	}
+
+	//! The loudest point between two times in seconds; 1 is the loudest of the file
+	double peak(double from, double to) const
+	{
+		const int first = std::max(0, int(std::floor(from*kWaveRate)));
+		const int last = std::min(int(peaks_.size()) - 1, int(std::floor(to*kWaveRate)));
+		int loudest = 0;
+		for (int i = first; i <= last; ++i)
+			loudest = std::max<int>(loudest, peaks_[i]);
+		return loudest/double(loudest_);
+	}
+};
+
 class TimelinePanel : public Gtk::Box
 {
+	//! What the panel leaves out
+	enum Hidden {
+		HIDE_GROUPS      = 1 << 0,
+		HIDE_EFFECTS     = 1 << 1,
+		HIDE_SOUND       = 1 << 2,
+		HIDE_WAVEFORMS   = 1 << 3,
+		HIDE_UNCONNECTED = 1 << 4
+	};
+
 	struct Row {
 		Layer::Handle layer;
 		int depth;
@@ -119,6 +222,9 @@ class TimelinePanel : public Gtk::Box
 	std::set<GUID> with_thumbs_;
 	std::map<Layer::Handle, String> colors_;
 	std::map<std::pair<GUID, String>, Thumb> thumbs_;
+	std::set<Layer::Handle> unconnected_; //!< used only by loose nodes
+	std::map<String, std::unique_ptr<Waveform> > waves_; //!< by file name
+	int hidden_ = synfigapp::Main::settings().get_value("timeline.hidden", 0);
 
 	double zoom_ = synfigapp::Main::settings().get_value("timeline.zoom", 12.0); //!< pixels of a frame
 	int names_w_ = synfigapp::Main::settings().get_value("timeline.names_width", 260);
@@ -131,6 +237,9 @@ class TimelinePanel : public Gtk::Box
 	Gtk::Box toolbar_;
 	Gtk::Button open_all_, close_all_, unused_;
 	Gtk::ToggleButton all_thumbs_;
+	Gtk::MenuButton show_;
+	Gtk::Popover show_popover_;
+	Gtk::Box show_box_;
 	Gtk::DrawingArea area_;
 	Gtk::Grid grid_;
 	Glib::RefPtr<Gtk::Adjustment> hadj_, vadj_;
@@ -140,7 +249,7 @@ class TimelinePanel : public Gtk::Box
 	Gtk::SpinButton opacity_spin_;
 	Layer::Handle opacity_layer_;
 
-	sigc::connection conn_refresh_, conn_thumbs_;
+	sigc::connection conn_refresh_, conn_thumbs_, conn_waves_;
 	std::vector<sigc::connection> connections_;
 
 	CanvasInterface& ci() const { return *canvas_view_->canvas_interface(); }
@@ -183,11 +292,14 @@ class TimelinePanel : public Gtk::Box
 			rescan_ = false;
 			model_.refresh();
 			colors_.clear();
+			unconnected_.clear();
 			NodeViewModel nodes(canvas_view_->canvas_interface());
 			for (const Layer::Handle& graph : nodes.find_node_graph_layers()) {
 				nodes.set_active_layer(graph);
 				const std::map<Layer::Handle, String> colors = nodes.get_layer_colors();
 				colors_.insert(colors.begin(), colors.end());
+				const std::vector<Layer::Handle> loose = nodes.get_unconnected_layers();
+				unconnected_.insert(loose.begin(), loose.end());
 			}
 			update_rows();
 		}
@@ -212,12 +324,91 @@ class TimelinePanel : public Gtk::Box
 		if (drag_end_ < 0)
 			edge_ = Edge();
 		update_scroll();
+		update_waves();
+	}
+
+	void set_hidden(Hidden what, bool hide)
+	{
+		hidden_ = hide ? hidden_ | what : hidden_ & ~what;
+		synfigapp::Main::settings().set_value("timeline.hidden", hidden_);
+		update_rows();
+		queue_thumbs();
+	}
+
+	bool is_hidden(const Layer::Handle& layer) const
+	{
+		return ((hidden_ & HIDE_SOUND) && layer->get_name() == "sound")
+		    || ((hidden_ & HIDE_EFFECTS) && NodeViewModel::is_effect_layer(layer))
+		    || ((hidden_ & HIDE_UNCONNECTED) && unconnected_.count(layer));
+	}
+
+	// Sound
+
+	static String sound_file(const Layer::Handle& layer)
+	{
+		if (layer->get_name() != "sound" || !layer->get_canvas())
+			return String();
+		const String name = layer->get_param("filename").get(String());
+		return name.empty() ? name : CanvasFileNaming::make_full_filename(layer->get_canvas()->get_file_name(), name);
+	}
+
+	//! Keep the sounds of the rows, and start to read the new ones.
+	void update_waves()
+	{
+		std::map<String, std::unique_ptr<Waveform> > old;
+		old.swap(waves_);
+		if (hidden_ & HIDE_WAVEFORMS)
+			return;
+		for (const Row& row : rows_) {
+			const String file = sound_file(row.layer);
+			if (file.empty() || waves_.count(file))
+				continue;
+			const auto found = old.find(file);
+			waves_[file] = found != old.end() ? std::move(found->second) : std::unique_ptr<Waveform>(new Waveform(file));
+		}
+		if (!waves_.empty() && !conn_waves_.connected())
+			conn_waves_ = Glib::signal_timeout().connect([this]() { return read_waves(); }, 20, Glib::PRIORITY_LOW);
+	}
+
+	bool read_waves()
+	{
+		if (!get_mapped())
+			return false; // starts again when the panel shows up
+		if (canvas_view_->is_playing())
+			return true;
+		for (auto& wave : waves_)
+			if (wave.second->read_more()) {
+				area_.queue_draw();
+				return true;
+			}
+		area_.queue_draw();
+		return false;
+	}
+
+	void draw_wave(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& color, double width)
+	{
+		const auto found = waves_.find(sound_file(row.layer));
+		if (found == waves_.end())
+			return;
+		const double delay = row.layer->get_param("delay").get(Time());
+		const double second = 1.0/(zoom_*ci().get_canvas()->rend_desc().get_frame_rate()); // of a pixel
+		const double start = double(model_.time_of_frame(model_.first_frame())) + (hadj_->get_value() - names_w_)*second - delay;
+		set_color(cr, color, 0.8);
+		for (int x = names_w_; x < width; ++x) {
+			const double peak = found->second->peak(start + x*second, start + (x + 1)*second);
+			const double size = peak*(h - 4.0);
+			if (size > 0.0)
+				cr->rectangle(x, y + (h - size)*0.5, 1.0, size);
+		}
+		cr->fill();
 	}
 
 	void add_rows(const Canvas::Handle& canvas, int depth, const std::map<Layer::Handle, int>& columns, const std::set<Layer::Handle>& around)
 	{
 		for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
 			const Layer::Handle layer = *it;
+			if (is_hidden(layer))
+				continue;
 			const std::map<Layer::Handle, int>::const_iterator column = columns.find(layer);
 			const Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(layer);
 			Row row;
@@ -225,6 +416,11 @@ class TimelinePanel : public Gtk::Box
 			row.depth = depth;
 			row.column = column == columns.end() ? -1 : column->second;
 			row.is_group = row.column < 0 && group && group->get_sub_canvas() && group->get_sub_canvas()->is_inline() && !group->get_sub_canvas()->empty();
+			if (row.is_group && (hidden_ & HIDE_GROUPS)) {
+				// Only what is inside
+				add_rows(group->get_sub_canvas(), depth, columns, around);
+				continue;
+			}
 			const std::map<GUID, bool>::const_iterator open = open_.find(layer->get_guid());
 			row.is_open = row.is_group && (open == open_.end() ? around.count(layer) > 0 : open->second);
 			rows_.push_back(row);
@@ -348,7 +544,7 @@ class TimelinePanel : public Gtk::Box
 
 	void on_layer_changed(const Layer::Handle& layer, const String& param)
 	{
-		queue_refresh(param == "graph_xml");
+		queue_refresh(param == "graph_xml" || (param == "filename" && layer && layer->get_name() == "sound"));
 		if (thumbs_.empty() || param == "layer_name" || param == "drawing")
 			return;
 		for (auto& thumb : thumbs_) {
@@ -502,6 +698,8 @@ class TimelinePanel : public Gtk::Box
 				cr->clip();
 				if (row.column >= 0)
 					draw_exposures(cr, row, i, y, h, color, text, width);
+				else if (!waves_.empty())
+					draw_wave(cr, row, y, h, color, width);
 				draw_keys(cr, row, y, h, text, width);
 				cr->restore();
 
@@ -746,7 +944,29 @@ class TimelinePanel : public Gtk::Box
 		return true;
 	}
 
-	//! Up and Down go to another layer, Left and Right to another frame.
+	//! Bring the selected layer and the current frame to the middle, opening the groups around the layer.
+	void center_on_selection()
+	{
+		const std::vector<Layer::Handle> selected = selected_layers();
+		if (!selected.empty()) {
+			for (Layer::Handle l(selected.front()->get_parent_paste_canvas_layer()); l; l = Layer::Handle(l->get_parent_paste_canvas_layer()))
+				open_[l->get_guid()] = true;
+			update_rows();
+			double top = 0.0;
+			for (const Row& row : rows_) {
+				const int h = height_of(row);
+				if (row.layer == selected.front()) {
+					vadj_->set_value(top + h*0.5 - vadj_->get_page_size()*0.5);
+					break;
+				}
+				top += h;
+			}
+		}
+		hadj_->set_value((frame_now() - model_.first_frame() + 0.5)*zoom_ - hadj_->get_page_size()*0.5);
+		queue_thumbs();
+	}
+
+	//! Up and Down go to another layer, Left and Right to another frame, O centers the selection.
 	bool on_area_key(GdkEventKey* event)
 	{
 		if ((event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SHIFT_MASK)) || canvas_view_->is_playing())
@@ -756,6 +976,10 @@ class TimelinePanel : public Gtk::Box
 		if (right) {
 			const int frame = std::max(model_.first_frame(), std::min(model_.last_frame(), frame_now() + right));
 			canvas_view_->time_model()->set_time(model_.time_of_frame(frame));
+			return true;
+		}
+		if (event->keyval == GDK_KEY_o || event->keyval == GDK_KEY_O) {
+			center_on_selection();
 			return true;
 		}
 		if (!down || rows_.empty())
@@ -888,6 +1112,10 @@ class TimelinePanel : public Gtk::Box
 		add(_("Collapse"), row.is_group, [this, layer]() { set_open(layer, false, true); });
 		add(_("Expand All"), true, [this]() { set_open(Layer::Handle(), true, true); });
 		add(_("Collapse All"), true, [this]() { set_open(Layer::Handle(), false, true); });
+		add(_("Center on Selection"), true, [this]() { center_on_selection(); });
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(_("Insert Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::INSERT); });
+		add(_("Remove Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::REMOVE); });
 		menu_.show_all();
 		menu_.popup(event->button, event->time);
 	}
@@ -898,6 +1126,7 @@ public:
 		canvas_view_(canvas_view),
 		model_(etl::loose_handle<CanvasInterface>(canvas_view->canvas_interface())),
 		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 4),
+		show_box_(Gtk::ORIENTATION_VERTICAL, 6),
 		hadj_(Gtk::Adjustment::create(0, 0, 1)),
 		vadj_(Gtk::Adjustment::create(0, 0, 1)),
 		hscroll_(hadj_, Gtk::ORIENTATION_HORIZONTAL),
@@ -920,9 +1149,29 @@ public:
 		});
 		unused_.set_label(_("Unused Drawings..."));
 		unused_.signal_clicked().connect([this]() { ask_unused(); });
+		const std::pair<Hidden, const char*> filters[] = {
+			{ HIDE_GROUPS,      N_("Groups") },
+			{ HIDE_EFFECTS,     N_("Effects") },
+			{ HIDE_SOUND,       N_("Sound") },
+			{ HIDE_WAVEFORMS,   N_("Waveforms") },
+			{ HIDE_UNCONNECTED, N_("Unconnected Nodes") },
+		};
+		for (const auto& filter : filters) {
+			Gtk::CheckButton* check = Gtk::manage(new Gtk::CheckButton(_(filter.second)));
+			check->set_active(!(hidden_ & filter.first));
+			const Hidden what = filter.first;
+			check->signal_toggled().connect([this, check, what]() { set_hidden(what, !check->get_active()); });
+			show_box_.pack_start(*check, Gtk::PACK_SHRINK);
+		}
+		show_box_.set_border_width(12);
+		show_box_.show_all();
+		show_popover_.add(show_box_);
+		show_.set_label(_("Show"));
+		show_.set_tooltip_text(_("What the timeline shows"));
+		show_.set_popover(show_popover_);
 		toolbar_.set_margin_start(4);
 		toolbar_.set_margin_top(2);
-		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ &open_all_, &close_all_, &all_thumbs_, &unused_ })
+		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ &open_all_, &close_all_, &all_thumbs_, &show_, &unused_ })
 			toolbar_.pack_start(*widget, Gtk::PACK_SHRINK);
 		pack_start(toolbar_, Gtk::PACK_SHRINK);
 
@@ -981,6 +1230,7 @@ public:
 	{
 		conn_refresh_.disconnect();
 		conn_thumbs_.disconnect();
+		conn_waves_.disconnect();
 		for (sigc::connection& connection : connections_)
 			connection.disconnect();
 	}
