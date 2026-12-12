@@ -120,7 +120,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [ ] **Select Next / Previous Keyframe, Select Left / Right Handle:** Painel de grafo de valores e curvas (T2.6 e dock_curves); atalhos de seleção não confirmados
 - [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
-- [ ] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** Curvas por parâmetro no painel de curvas; sem filtro por tipo de movimento
+- [x] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** botões de filtro, grade e quadro atual no painel Graphs
 - [ ] **Hold Value Editor (stepped velocity):** Conversor Step do Synfig e Bake de valor; sem editor de início, fim e passo
 - [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
 - [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
@@ -140,7 +140,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Function editor and Function view:** Painel Graphs mostra e edita as curvas; Value Graph (T2.6) mostra o grafo de conversores, não a curva
 - [x] **Create Steps On (stepped values for multiple parameters):** Animation > Steps On (2, 3, 4 ou N quadros) em todos os parâmetros das camadas selecionadas
 - [ ] **Show Control button and Show Control command:** Ducks e alças do Synfig na área de trabalho; trajetória não confirmada
-- [ ] **Display velocity curve (Position:Velocity):** Painel Graphs mostra curva do valor; sem curva de velocidade
+- [x] **Display velocity curve (Position:Velocity):** painel Graphs, botão Velocity: curva de velocidade pontilhada
 - [ ] **Enable Constant Z in Function view:** Waypoint Constant no Z Depth
 - [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
 - [ ] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** Painel Curves do Synfig e painel de grafo de valores (T2.6); filtros por tipo de função e curva de velocidade não confirmados

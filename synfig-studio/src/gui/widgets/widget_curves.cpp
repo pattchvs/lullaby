@@ -602,13 +602,15 @@ void Widget_Curves::select_all_points()
 void
 Widget_Curves::set_value_descs(etl::handle<synfigapp::CanvasInterface> canvas_interface_, const std::list< std::pair<std::string, ValueDesc> > &data)
 {
+	const std::list< std::pair<std::string, ValueDesc> > new_data = data;
 	if (canvas_interface_ != canvas_interface) {
 		canvas_interface = canvas_interface_;
 		channel_point_sd.set_canvas_interface(canvas_interface_);
 	}
 	clear();
+	shown_data = new_data;
 	CurveStruct curve_struct;
-	for(const auto& item : data) {
+	for(const auto& item : new_data) {
 
 		std::vector<std::pair<std::string, ValueDesc>> curve_descs;
 
@@ -617,7 +619,7 @@ Widget_Curves::set_value_descs(etl::handle<synfigapp::CanvasInterface> canvas_in
 			// add curves to be drawn
 			curve_struct.name = curve_desc.first;
 			curve_struct.init(curve_desc.second);
-			if (curve_struct.channels.empty())
+			if (curve_struct.channels.empty() || is_filtered_out(curve_desc.second))
 				continue;
 
 			curve_list.push_back(curve_struct);
@@ -637,6 +639,38 @@ Widget_Curves::set_value_descs(etl::handle<synfigapp::CanvasInterface> canvas_in
 					i->get_layer()->signal_changed().connect(
 						sigc::mem_fun(*this, &Widget_Curves::refresh )));
 		}
+	}
+	queue_draw();
+}
+
+bool
+Widget_Curves::is_filtered_out(const ValueDesc& value_desc) const
+{
+	String name;
+	if (value_desc.parent_is_linkable_value_node()) {
+		if (auto parent = LinkableValueNode::Handle::cast_dynamic(value_desc.get_parent_value_node()))
+			name = parent->link_name(value_desc.get_index());
+	} else if (value_desc.parent_is_layer()) {
+		name = value_desc.get_param_name();
+	}
+	if (name == "offset" || name == "origin")
+		return !get_view_option(SHOW_MOTION);
+	if (name == "angle")
+		return !get_view_option(SHOW_ROTATION);
+	if (name == "scale")
+		return !get_view_option(SHOW_SCALE);
+	if (name == "skew_angle")
+		return !get_view_option(SHOW_SKEW);
+	return false;
+}
+
+void
+Widget_Curves::set_view_option(ViewOption option, bool on)
+{
+	view_options = on ? view_options | option : view_options & ~option;
+	if (canvas_interface) {
+		const auto data = shown_data;
+		set_value_descs(canvas_interface, data);
 	}
 	queue_draw();
 }
@@ -715,8 +749,37 @@ Widget_Curves::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 		}
 	}
 
+	if (get_view_option(SHOW_GRID)) {
+		// One line every 40 pixels or so, on round frames and values
+		cr->save();
+		cr->set_source_rgba(0.5, 0.5, 0.5, 0.25);
+		cr->set_line_width(1.0);
+		const double fps = time_plot_data->time_model->get_frame_rate();
+		const double seconds_per_pixel = double(time_plot_data->dt);
+		const int frame_step = std::max(1, (int)std::ceil(40.0 * seconds_per_pixel * fps));
+		for (int f = (int)std::floor(double(time_plot_data->lower_ex) * fps / frame_step) * frame_step; f <= double(time_plot_data->upper_ex) * fps; f += frame_step) {
+			const double x = time_plot_data->get_pixel_t_coord(Time(f / fps)) + 0.5;
+			cr->move_to(x, 0);
+			cr->line_to(x, h);
+		}
+		const Real top = time_plot_data->get_y_from_pixel_coord(0);
+		const Real bottom = time_plot_data->get_y_from_pixel_coord(h);
+		const Real span = std::fabs(top - bottom) * 40.0 / std::max(1, h);
+		if (span > 0) {
+			const Real value_step = std::pow(10.0, std::ceil(std::log10(span)));
+			for (Real v = std::floor(std::min(top, bottom) / value_step) * value_step; v <= std::max(top, bottom); v += value_step) {
+				const double y = time_plot_data->get_pixel_y_coord(v) + 0.5;
+				cr->move_to(0, y);
+				cr->line_to(w, y);
+			}
+		}
+		cr->stroke();
+		cr->restore();
+	}
+
 	// Draw current time
-	draw_current_time(cr);
+	if (get_view_option(SHOW_CURRENT_FRAME))
+		draw_current_time(cr);
 
 	// reserve arrays for maximum number of channels
 	size_t max_channels = 0;
@@ -823,6 +886,32 @@ Widget_Curves::on_draw(const Cairo::RefPtr<Cairo::Context> &cr)
 
 			cr->move_to(1, points[c][0].get_y() + 1);
 			layout->show_in_cairo_context(cr);
+		}
+
+		// Velocity of each channel (value per second), dashed, on the same axis
+		if (get_view_option(SHOW_VELOCITY)) {
+			const double fps = time_plot_data->time_model->get_frame_rate();
+			const Time frame_time(1.0 / fps);
+			cr->save();
+			cr->set_line_width(1.0);
+			cr->set_dash(std::vector<double>{2.0, 3.0}, 0);
+			for (size_t c = 0; c < channels; ++c) {
+				Time time = time_plot_data->lower_ex;
+				for (int j = 0; j < w; ++j, time += time_plot_data->dt) {
+					const Real speed = (curve_it->value_desc.get_value(time + frame_time).get_type() == type_bool)
+						? 0.0 : (curve_it->get_value(c, time + frame_time, 0) - curve_it->get_value(c, time, 0)) * fps;
+					range_max = std::max(range_max, speed);
+					range_min = std::min(range_min, speed);
+					const double y = time_plot_data->get_pixel_y_coord(speed);
+					if (j)
+						cr->line_to(j, y);
+					else
+						cr->move_to(j, y);
+				}
+				Gdk::Cairo::set_source_rgba(cr, curve_it->channels[c].get_color());
+				cr->stroke();
+			}
+			cr->restore();
 		}
 
 		// Draw waypoints
