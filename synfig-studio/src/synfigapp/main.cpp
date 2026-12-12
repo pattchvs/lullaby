@@ -314,6 +314,19 @@ synfigapp::Main::set_interpolation(synfig::Waypoint::Interpolation x)
 	}
 }
 
+void
+synfigapp::Main::apply_default_tcb(synfig::Waypoint& waypoint)
+{
+	const double tension = settings().get_value("pref.default_tcb_tension", 0.0);
+	const double continuity = settings().get_value("pref.default_tcb_continuity", 0.0);
+	const double bias = settings().get_value("pref.default_tcb_bias", 0.0);
+	const double temporal = settings().get_value("pref.default_tcb_temporal", 0.0);
+	if (tension != 0.0) waypoint.set_tension(tension);
+	if (continuity != 0.0) waypoint.set_continuity(continuity);
+	if (bias != 0.0) waypoint.set_bias(bias);
+	if (temporal != 0.0) waypoint.set_temporal_tension(temporal);
+}
+
 const synfig::Distance&
 synfigapp::Main::get_bline_width()
 {

@@ -74,6 +74,9 @@ public:
 
 
 	static void set_interpolation(synfig::Waypoint::Interpolation x);
+
+	//! Give a new waypoint the default TCB tension, continuity, bias and temporal tension (Preferences, Editing)
+	static void apply_default_tcb(synfig::Waypoint& waypoint);
 	static void set_bline_width(synfig::Distance x);
 	static void set_outline_color(synfig::Color color);
 	static void set_fill_color(synfig::Color color);

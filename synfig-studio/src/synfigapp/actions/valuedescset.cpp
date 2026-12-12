@@ -827,6 +827,7 @@ Action::ValueDescSet::prepare()
 			synfig::ValueNode_Animated::WaypointList::iterator iter(value_node->find(time));
 			iter->set_before(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
 			iter->set_after(interp==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():interp);
+			synfigapp::Main::apply_default_tcb(*iter);
 			value_node->set_interpolation(interp);
 			Action::Handle action;
 			if(!value_desc.is_value_node())
@@ -868,6 +869,7 @@ Action::ValueDescSet::prepare()
 			Interpolation inter=value_node->get_interpolation();
 			waypoint.set_before(inter==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():inter);
 			waypoint.set_after(inter==INTERPOLATION_UNDEFINED?synfigapp::Main::get_interpolation():inter);
+			synfigapp::Main::apply_default_tcb(waypoint);
 		}
 		waypoint.set_value(value);
 		action->set_param("canvas",get_canvas());

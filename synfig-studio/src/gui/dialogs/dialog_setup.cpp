@@ -93,6 +93,10 @@ Dialog_Setup::Dialog_Setup(Gtk::Window& parent):
 	adj_pref_x_size(Gtk::Adjustment::create(480,1,10000,1,10,0)),
 	adj_pref_y_size(Gtk::Adjustment::create(270,1,10000,1,10,0)),
 	adj_pref_fps(Gtk::Adjustment::create(24.0,1.0,100,0.1,1,0)),
+	adj_tcb_tension(Gtk::Adjustment::create(0,-20,20,0.1,1,0)),
+	adj_tcb_continuity(Gtk::Adjustment::create(0,-20,20,0.1,1,0)),
+	adj_tcb_bias(Gtk::Adjustment::create(0,-20,20,0.1,1,0)),
+	adj_tcb_temporal(Gtk::Adjustment::create(0,-20,20,0.1,1,0)),
 	adj_number_of_threads(Gtk::Adjustment::create(App::number_of_threads,2,std::thread::hardware_concurrency(),1,10,0)),
 	adj_preview_quality(Gtk::Adjustment::create(0.5,0.1,5.0,0.1,0.2,0)),
 	adj_preview_fps(Gtk::Adjustment::create(12,1,120,1,5,0)),
@@ -468,6 +472,19 @@ Dialog_Setup::create_editing_page(PageInfo pi)
 	toggle_animation_thumbnail_preview.set_tooltip_text(_("Turn on/off animation thumbnail preview when you hover your mouse over the timetrack panel."));
 	toggle_animation_thumbnail_preview.set_halign(Gtk::ALIGN_START);
 	toggle_animation_thumbnail_preview.set_hexpand(false);
+
+	// Editing - TCB defaults of new waypoints
+	attach_label_section(pi.grid, _("Default TCB of New Waypoints"), ++row);
+	struct { const char* label; Glib::RefPtr<Gtk::Adjustment>* adj; } tcb_rows[] = {
+		{ N_("Tension"), &adj_tcb_tension }, { N_("Continuity"), &adj_tcb_continuity },
+		{ N_("Bias"), &adj_tcb_bias }, { N_("Temporal tension"), &adj_tcb_temporal } };
+	for (auto& r : tcb_rows) {
+		attach_label(pi.grid, _(r.label), ++row);
+		Gtk::SpinButton* spin = Gtk::manage(new Gtk::SpinButton(*r.adj, 0.1, 2));
+		spin->set_halign(Gtk::ALIGN_START);
+		spin->signal_value_changed().connect(sigc::bind<int>(sigc::mem_fun(*this, &Dialog_Setup::on_value_change), CHANGE_AUTOBACKUP));
+		pi.grid->attach(*spin, 1, row, 1, 1);
+	}
 
 	// Editing Other section
 	attach_label_section(pi.grid, _("Other"), ++row);
@@ -1062,6 +1079,12 @@ Dialog_Setup::on_apply_pressed()
 	// Set the animation_thumbnail_preview flag
 	App::animation_thumbnail_preview  = toggle_animation_thumbnail_preview.get_active();
 
+	// Default TCB of new waypoints
+	synfigapp::Main::settings().set_value("pref.default_tcb_tension", adj_tcb_tension->get_value());
+	synfigapp::Main::settings().set_value("pref.default_tcb_continuity", adj_tcb_continuity->get_value());
+	synfigapp::Main::settings().set_value("pref.default_tcb_bias", adj_tcb_bias->get_value());
+	synfigapp::Main::settings().set_value("pref.default_tcb_temporal", adj_tcb_temporal->get_value());
+
 	// Set the experimental features flag
 	App::enable_experimental_features = toggle_enable_experimental_features.get_active();
 
@@ -1374,6 +1397,11 @@ Dialog_Setup::refresh()
 
 	// Refresh the status of animation_thumbnail_preview flag
 	toggle_animation_thumbnail_preview.set_active(App::animation_thumbnail_preview);
+
+	adj_tcb_tension->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_tension", 0.0));
+	adj_tcb_continuity->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_continuity", 0.0));
+	adj_tcb_bias->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_bias", 0.0));
+	adj_tcb_temporal->set_value(synfigapp::Main::settings().get_value("pref.default_tcb_temporal", 0.0));
 
 	// Refresh the status of the experimental features flag
 	toggle_enable_experimental_features.set_active(App::enable_experimental_features);

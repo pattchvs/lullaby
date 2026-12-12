@@ -136,6 +136,7 @@ class Dialog_Setup : public Dialog_Template
 
 	Gtk::Switch toggle_restrict_radius_ducks;
 	Gtk::Switch toggle_animation_thumbnail_preview;
+	Glib::RefPtr<Gtk::Adjustment> adj_tcb_tension, adj_tcb_continuity, adj_tcb_bias, adj_tcb_temporal;
 	Gtk::Switch toggle_enable_experimental_features;
 	Gtk::Switch toggle_clear_redo_stack_on_new_action;
 	Gtk::ComboBoxText brush_undo_mode_combo;
