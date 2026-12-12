@@ -1,0 +1,68 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file synfigapp/layerkeys.h
+**	\brief Animation menu commands on the selected layers: keys, reset, flip.
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#ifndef __SYNFIG_APP_LAYERKEYS_H
+#define __SYNFIG_APP_LAYERKEYS_H
+
+#include <vector>
+
+#include <synfig/handle.h>
+#include <synfig/layer.h>
+#include <synfig/time.h>
+
+namespace synfigapp {
+
+class CanvasInterface;
+
+//! Harmony's Animation menu over Synfig layers. Each edit is one undo step.
+namespace LayerKeys {
+
+typedef std::vector<synfig::Layer::Handle> LayerList;
+
+//! Time of the previous (or next) waypoint or activepoint of \a layers, their contents included; \a time itself when there is none.
+synfig::Time neighbour_key(const LayerList& layers, const synfig::Time& time, bool next);
+
+//! Add a waypoint at \a time to every animated value of \a layers; static position or transformation gets animated.
+bool key_all(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+
+enum ResetMode {
+	RESET_TRANSFORM,   //!< position, rotation, scale and skew
+	RESET_ALL,         //!< also the pivot (origin) and Z depth
+	RESET_ALL_EXCEPT_Z //!< also the pivot, not the Z depth
+};
+//! Set the transformation values of \a layers back to their defaults at \a time (a waypoint in Animation mode).
+bool reset(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, ResetMode mode);
+
+//! Remove every animation of \a layers: each animated value keeps its value at \a time.
+bool clear_values(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+
+//! Mirror the transformation of \a layers at \a time (a waypoint in Animation mode).
+bool flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, bool horizontal);
+
+}; // END of namespace LayerKeys
+
+}; // END of namespace synfigapp
+
+#endif

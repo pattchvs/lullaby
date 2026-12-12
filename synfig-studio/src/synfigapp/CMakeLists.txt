@@ -27,6 +27,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/valuegraphmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/xsheetmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/frames.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/layerkeys.cpp"
 )
 
 target_link_libraries(synfigapp PUBLIC libsynfig Python3::Python PkgConfig::MYPAINT)

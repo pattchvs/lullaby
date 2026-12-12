@@ -107,12 +107,12 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Set Ease for Multiple Parameters:** Waypoints selecionados trocam de interpolação juntos; sem diálogo Bezier com filtros
 - [ ] **Ease handles on function curves:** Painel de curvas com tangentes dos waypoints; sem alças de ease em vários parâmetros juntos
 - [ ] **Animate Mode (Off, Current Frame, Onion Skin Range):** Há modo de animação liga/desliga que grava waypoints; sem modo de faixa do onion skin
-- [ ] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
-- [ ] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
+- [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
+- [x] **Clear All Values:** Desconectar parâmetro tira a animação, um parâmetro por vez
 - [ ] **Separate Position (X, Y, Z independentes):** Em Synfig a posição é um vetor; dá para separar X e Y com o conversor Compose
-- [ ] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
-- [ ] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
-- [ ] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
+- [x] **Add Keyframe on all parameters (F6):** Keyframes do Synfig são da cena e travam waypoints vizinhos; não gravam todos os parâmetros do rig
+- [x] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
+- [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
 - [ ] **Create Function Step On dialog:** Waypoints em interpolação Constant dão o passo; sem comando que aplica em várias funções
 - [ ] **Set Ease on Keyframes dialog:** Waypoints têm TCB e ease; sem diálogo que ajusta a proporção em lote
 - [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
