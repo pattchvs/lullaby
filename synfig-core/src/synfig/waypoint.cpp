@@ -60,7 +60,8 @@ Waypoint::Waypoint(ValueBase value, Time time):
 	tension(0),
 	continuity(0),
 	bias(0),
-	time_tension(0)
+	time_tension(0),
+	time_tension_in(0)
 {
 	//!Writeme
 	if(value.get_type()==type_angle)
@@ -76,7 +77,8 @@ Waypoint::Waypoint(ValueNode::Handle value_node, Time time):
 	tension(0),
 	continuity(0),
 	bias(0),
-	time_tension(0)
+	time_tension(0),
+	time_tension_in(0)
 {
 	if(value_node->get_type()==type_angle)
 		after=before=INTERPOLATION_LINEAR;
@@ -89,7 +91,8 @@ Waypoint::Waypoint():
 	tension(0),
 	continuity(0),
 	bias(0),
-	time_tension(0)
+	time_tension(0),
+	time_tension_in(0)
 {
 }
 

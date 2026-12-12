@@ -112,11 +112,17 @@ WaypointEase::tension_of(Preset preset)
 }
 
 int
-WaypointEase::apply(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, Preset preset, const Time& from, const Time& to)
+WaypointEase::apply(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, Preset preset, const Time& from, const Time& to, Side side)
+{
+	const Real tension = tension_of(preset);
+	return apply_strength(ci, layers, tension, tension, from, to, side);
+}
+
+int
+WaypointEase::apply_strength(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, Real ease_in, Real ease_out, const Time& from, const Time& to, Side side)
 {
 	if (!ci)
 		return 0;
-	const Real tension = tension_of(preset);
 	Action::PassiveGrouper group(ci->get_instance().get(), _("Set Ease"));
 	int changed = 0;
 	for (const Layer::Handle& layer : layers) {
@@ -128,9 +134,12 @@ WaypointEase::apply(etl::handle<CanvasInterface> ci, const std::vector<Layer::Ha
 				const Time& t = waypoint.get_time();
 				if ((t < from && !t.is_equal(from)) || (t > to && !t.is_equal(to)))
 					continue;
-				if (std::fabs(waypoint.get_temporal_tension() - tension) < 1e-9)
+				const Real new_in = side == EASE_OUT ? waypoint.get_temporal_tension_in() : ease_in;
+				const Real new_out = side == EASE_IN ? waypoint.get_temporal_tension() : ease_out;
+				if (std::fabs(waypoint.get_temporal_tension_in() - new_in) < 1e-9 && std::fabs(waypoint.get_temporal_tension() - new_out) < 1e-9)
 					continue;
-				waypoint.set_temporal_tension(tension);
+				waypoint.set_temporal_tension_in(new_in);
+				waypoint.set_temporal_tension_out(new_out);
 				Action::Handle action = Action::create("WaypointSet");
 				action->set_param("canvas", ci->get_canvas());
 				action->set_param("canvas_interface", ci);
@@ -153,6 +162,25 @@ int
 WaypointEase::apply(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, Preset preset)
 {
 	return apply(ci, layers, preset, Time::begin(), Time::end());
+}
+
+bool
+WaypointEase::first_strength(const std::vector<Layer::Handle>& layers, const Time& from, const Time& to, Real& ease_in, Real& ease_out)
+{
+	for (const Layer::Handle& layer : layers) {
+		if (!layer)
+			continue;
+		for (const ValueDesc& value_desc : LayerKeys::animated_values(layer)) {
+			ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(value_desc.get_value_node());
+			for (const Waypoint& waypoint : node->waypoint_list())
+				if (in_range(waypoint.get_time(), from, to)) {
+					ease_in = waypoint.get_temporal_tension_in();
+					ease_out = waypoint.get_temporal_tension();
+					return true;
+				}
+		}
+	}
+	return false;
 }
 
 int

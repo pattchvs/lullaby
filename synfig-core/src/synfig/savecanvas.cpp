@@ -484,6 +484,9 @@ xmlpp::Element* encode_animated(xmlpp::Element* root,ValueNode_Animated::ConstHa
 			waypoint_node->set_attribute("tension",strprintf("%f",iter->get_tension()));
 		if(iter->get_temporal_tension()!=0.0)
 			waypoint_node->set_attribute("temporal-tension",strprintf("%f",iter->get_temporal_tension()));
+		// Synfig ignores this one and uses temporal-tension on both sides
+		if(iter->get_temporal_tension_in()!=iter->get_temporal_tension())
+			waypoint_node->set_attribute("lullaby_temporal_tension_in",strprintf("%f",iter->get_temporal_tension_in()));
 		if(iter->get_continuity()!=0.0)
 			waypoint_node->set_attribute("continuity",strprintf("%f",iter->get_continuity()));
 		if(iter->get_bias()!=0.0)

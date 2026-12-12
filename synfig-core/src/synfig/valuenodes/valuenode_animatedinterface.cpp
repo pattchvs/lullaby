@@ -627,7 +627,7 @@ public:
 				curve.first.p1()=iter->get_time();
 				curve.first.p2()=next->get_time();
 				curve.first.t1()=(curve.first.p2()-curve.first.p1())*(1.0-iter->get_temporal_tension());
-				curve.first.t2()=(curve.first.p2()-curve.first.p1())*(1.0-next->get_temporal_tension());
+				curve.first.t2()=(curve.first.p2()-curve.first.p1())*(1.0-next->get_temporal_tension_in());
 
 
 				curve.first.sync();

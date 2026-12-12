@@ -973,6 +973,8 @@ init_ui_manager()
 	menus_action_group->add( Gtk::Action::create("menu-animation",       _("_Animation")));
 
 	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Layer")));
+	menus_action_group->add( Gtk::Action::create("menu-ease-in",         _("Ease In")));
+	menus_action_group->add( Gtk::Action::create("menu-ease-out",        _("Ease Out")));
 	menus_action_group->add( Gtk::Action::create("menu-layer-new",       _("New Layer")));
 	menus_action_group->add( Gtk::Action::create("menu-toolbox",         _("Toolbox")));
 	menus_action_group->add( Gtk::Action::create("menu-plugins",         _("Plug-Ins")));
@@ -1124,6 +1126,15 @@ DEFINE_ACTION("ease-none",           _("No Ease"))
 DEFINE_ACTION("ease-fast",           _("Fast Ease"))
 DEFINE_ACTION("ease-medium",         _("Medium Ease"))
 DEFINE_ACTION("ease-slow",           _("Slow Ease"))
+DEFINE_ACTION("ease-in-none",       _("No Ease In"))
+DEFINE_ACTION("ease-in-fast",       _("Fast Ease In"))
+DEFINE_ACTION("ease-in-medium",     _("Medium Ease In"))
+DEFINE_ACTION("ease-in-slow",       _("Slow Ease In"))
+DEFINE_ACTION("ease-out-none",      _("No Ease Out"))
+DEFINE_ACTION("ease-out-fast",      _("Fast Ease Out"))
+DEFINE_ACTION("ease-out-medium",    _("Medium Ease Out"))
+DEFINE_ACTION("ease-out-slow",      _("Slow Ease Out"))
+DEFINE_ACTION("ease-set",           _("Set Ease..."))
 DEFINE_ACTION("stop-motion-keys",    _("Stop Motion Keyframes"))
 DEFINE_ACTION("steps-on-2",          _("Steps On: Twos"))
 DEFINE_ACTION("steps-on-3",          _("Steps On: Threes"))
@@ -1311,6 +1322,19 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='ease-fast'/>"
 "		<menuitem action='ease-medium'/>"
 "		<menuitem action='ease-slow'/>"
+"		<menu action='menu-ease-in'>"
+"			<menuitem action='ease-in-none'/>"
+"			<menuitem action='ease-in-fast'/>"
+"			<menuitem action='ease-in-medium'/>"
+"			<menuitem action='ease-in-slow'/>"
+"		</menu>"
+"		<menu action='menu-ease-out'>"
+"			<menuitem action='ease-out-none'/>"
+"			<menuitem action='ease-out-fast'/>"
+"			<menuitem action='ease-out-medium'/>"
+"			<menuitem action='ease-out-slow'/>"
+"		</menu>"
+"		<menuitem action='ease-set'/>"
 "		<separator/>"
 "		<menuitem action='stop-motion-keys'/>"
 "		<menuitem action='motion-keys'/>"

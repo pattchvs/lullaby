@@ -352,7 +352,8 @@ LayerKeys::separate_position(etl::handle<CanvasInterface> ci, const LayerList& l
 					copy.set_tension(w.get_tension());
 					copy.set_continuity(w.get_continuity());
 					copy.set_bias(w.get_bias());
-					copy.set_temporal_tension(w.get_temporal_tension());
+					copy.set_temporal_tension_out(w.get_temporal_tension());
+					copy.set_temporal_tension_in(w.get_temporal_tension_in());
 					*channel->find(w.get_time()) = copy;
 				}
 				channel->changed();

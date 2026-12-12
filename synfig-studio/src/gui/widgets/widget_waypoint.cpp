@@ -63,7 +63,8 @@ Widget_Waypoint::Widget_Waypoint(Canvas::Handle canvas):
 	adj_tension(Gtk::Adjustment::create(0.0,-20,20,0.1,1)),
 	adj_continuity(Gtk::Adjustment::create(0.0,-20,20,0.1,1)),
 	adj_bias(Gtk::Adjustment::create(0.0,-20,20,0.1,1)),
-	adj_temporal_tension(Gtk::Adjustment::create(0.0,-20,20,0.1,1))
+	adj_temporal_tension(Gtk::Adjustment::create(0.0,-20,20,0.1,1)),
+	adj_temporal_tension_in(Gtk::Adjustment::create(0.0,-20,20,0.1,1))
 {
 	get_style_context()->add_class("dialog-main-content");
 	set_spacing(12);
@@ -90,10 +91,12 @@ Widget_Waypoint::Widget_Waypoint(Canvas::Handle canvas):
 	spin_continuity=manage(new class Gtk::SpinButton(adj_continuity,0.1,3));
 	spin_bias=manage(new class Gtk::SpinButton(adj_bias,0.1,3));
 	spin_temporal_tension=manage(new class Gtk::SpinButton(adj_temporal_tension,0.1,3));
+	spin_temporal_tension_in=manage(new class Gtk::SpinButton(adj_temporal_tension_in,0.1,3));
 	spin_tension         ->set_hexpand();
 	spin_continuity      ->set_hexpand();
 	spin_bias            ->set_hexpand();
 	spin_temporal_tension->set_hexpand();
+	spin_temporal_tension_in->set_hexpand();
 
 	Gtk::Frame *waypointFrame = manage(new Gtk::Frame(_("Waypoint")));
 	waypointFrame->set_shadow_type(Gtk::SHADOW_NONE);
@@ -163,11 +166,17 @@ Widget_Waypoint::Widget_Waypoint(Canvas::Handle canvas):
 	tcbGrid->attach(*biasLabel, 0, 3, 1, 1);
 	tcbGrid->attach(*spin_bias, 1, 3, 1, 1);
 
-	Gtk::Label *temporalTensionLabel = manage(new Gtk::Label(_("Te_mporal Tension"), true));
+	Gtk::Label *temporalTensionLabel = manage(new Gtk::Label(_("Te_mporal Tension Out"), true));
 	temporalTensionLabel->set_halign(Gtk::ALIGN_START);
 	temporalTensionLabel->set_mnemonic_widget(*spin_temporal_tension);
-	tcbGrid->attach(*temporalTensionLabel,  0, 4, 1, 1);
-	tcbGrid->attach(*spin_temporal_tension, 1, 4, 1, 1);
+	tcbGrid->attach(*temporalTensionLabel,  0, 5, 1, 1);
+	tcbGrid->attach(*spin_temporal_tension, 1, 5, 1, 1);
+
+	Gtk::Label *temporalTensionInLabel = manage(new Gtk::Label(_("Tem_poral Tension In"), true));
+	temporalTensionInLabel->set_halign(Gtk::ALIGN_START);
+	temporalTensionInLabel->set_mnemonic_widget(*spin_temporal_tension_in);
+	tcbGrid->attach(*temporalTensionInLabel,   0, 4, 1, 1);
+	tcbGrid->attach(*spin_temporal_tension_in, 1, 4, 1, 1);
 
 	tcbFrame->add(*tcbGrid);
 
@@ -218,7 +227,14 @@ Widget_Waypoint::set_waypoint(synfig::Waypoint &x)
 
 	before_options->set_value((Waypoint::Interpolation)waypoint.get_before());
 	after_options->set_value((Waypoint::Interpolation)waypoint.get_after());
-	
+
+	// Always loaded, even when hidden: get_waypoint() writes them back
+	adj_tension->set_value(waypoint.get_tension());
+	adj_continuity->set_value(waypoint.get_continuity());
+	adj_bias->set_value(waypoint.get_bias());
+	adj_temporal_tension->set_value(waypoint.get_temporal_tension());
+	adj_temporal_tension_in->set_value(waypoint.get_temporal_tension_in());
+
 	update_tcb_params_visibility();
 }
 
@@ -248,21 +264,14 @@ Widget_Waypoint::get_waypoint()const
 	waypoint.set_tension(adj_tension->get_value());
 	waypoint.set_continuity(adj_continuity->get_value());
 	waypoint.set_bias(adj_bias->get_value());
-	waypoint.set_temporal_tension(adj_temporal_tension->get_value());
+	waypoint.set_temporal_tension_out(adj_temporal_tension->get_value());
+	waypoint.set_temporal_tension_in(adj_temporal_tension_in->get_value());
 	return waypoint;
 }
 
 void
 Widget_Waypoint::config_tcb_params(bool show_params)
 {
-	if (show_params) {
-		// set the adjustment value
-		adj_tension->set_value(waypoint.get_tension());
-		adj_continuity->set_value(waypoint.get_continuity());
-		adj_bias->set_value(waypoint.get_bias());
-		adj_temporal_tension->set_value(waypoint.get_temporal_tension());
-	}
-
 	tcbFrame->set_visible(show_params);
 }
 void

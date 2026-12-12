@@ -70,6 +70,14 @@ Real tension_at(ValueNode_Animated::Handle node, int f)
 			return w.get_temporal_tension();
 	return -1;
 }
+
+Real tension_in_at(ValueNode_Animated::Handle node, int f)
+{
+	for (const Waypoint& w : node->waypoint_list())
+		if (w.get_time().is_equal(frame(f)))
+			return w.get_temporal_tension_in();
+	return -1;
+}
 } // END of anonymous namespace
 
 int main(int /*argc*/, const char* argv[])
@@ -126,6 +134,26 @@ int main(int /*argc*/, const char* argv[])
 	CHECK(std::fabs(tension_at(node, 48) - 1.0) < 1e-9);
 	CHECK(std::fabs(tension_at(node, 120) - 0.6) < 1e-9);
 	CHECK(std::fabs(tension_at(animated(other, "origin"), 24) - 0.6) < 1e-9);
+
+	// One side only: the other side keeps its strength, one undo step
+	CHECK(WaypointEase::apply(ci, { circle }, WaypointEase::FAST, Time::begin(), Time::end(), WaypointEase::EASE_IN) == 4);
+	CHECK(std::fabs(tension_in_at(node, 24) - 0.3) < 1e-9);
+	CHECK(std::fabs(tension_at(node, 24) - 1.0) < 1e-9);
+	CHECK(instance->undo());
+	CHECK(std::fabs(tension_in_at(node, 24) - 1.0) < 1e-9);
+	CHECK(WaypointEase::apply(ci, { circle }, WaypointEase::NONE, Time::begin(), Time::end(), WaypointEase::EASE_OUT) == 4);
+	CHECK(std::fabs(tension_in_at(node, 24) - 1.0) < 1e-9);
+	CHECK(std::fabs(tension_at(node, 24)) < 1e-9);
+	CHECK(instance->undo());
+
+	// A free strength for each side
+	CHECK(WaypointEase::apply_strength(ci, { circle }, 0.25, 0.75, frame(20), frame(30)) == 1);
+	CHECK(WaypointEase::apply_strength(ci, { circle }, 0.25, 0.75, frame(20), frame(30)) == 0);
+	Real ease_in = -1, ease_out = -1;
+	CHECK(WaypointEase::first_strength({ circle }, frame(20), frame(30), ease_in, ease_out));
+	CHECK(std::fabs(ease_in - 0.25) < 1e-9 && std::fabs(ease_out - 0.75) < 1e-9);
+	CHECK(!WaypointEase::first_strength({ circle }, frame(25), frame(30), ease_in, ease_out));
+	CHECK(instance->undo());
 
 	// Stop motion: every waypoint of the layer holds its value, the other layer is untouched
 	CHECK(WaypointEase::stop_motion(ci, { circle }, Time::begin(), Time::end()) == 4);

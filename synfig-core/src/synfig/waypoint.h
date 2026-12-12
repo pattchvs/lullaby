@@ -196,7 +196,9 @@ private:
 	Real continuity;
 	Real bias;
 
+	//! Temporal tension after the waypoint (ease-out) and before it (ease-in)
 	Real time_tension;
+	Real time_tension_in;
 
 	/*
  --	** -- C O N S T R U C T O R S ---------------------------------------------
@@ -273,10 +275,16 @@ public:
 	//! \true if the Value Node is constant, not null and not exported
 	bool is_static()const;
 
-	//!! Gets temporal tension
+	//! Gets temporal tension after the waypoint (ease-out); the same on both sides unless they were set apart
 	Real get_temporal_tension()const { return time_tension; }
-	//!! Sets temporal tension
-	void set_temporal_tension(const Real& x) { time_tension=x; }
+	//! Gets temporal tension before the waypoint (ease-in)
+	Real get_temporal_tension_in()const { return time_tension_in; }
+	//! Sets temporal tension on both sides of the waypoint
+	void set_temporal_tension(const Real& x) { time_tension=time_tension_in=x; }
+	//! Sets temporal tension before the waypoint (ease-in) only
+	void set_temporal_tension_in(const Real& x) { time_tension_in=x; }
+	//! Sets temporal tension after the waypoint (ease-out) only
+	void set_temporal_tension_out(const Real& x) { time_tension=x; }
 
 	//! True if the current waypoint's time is earlier than the compared waypoint's time
 	bool operator<(const Waypoint &rhs)const

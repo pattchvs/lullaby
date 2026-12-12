@@ -45,14 +45,27 @@ enum Preset {
 	SLOW    //!< the speed drops to zero at each waypoint
 };
 
+//! Which side of each waypoint to change
+enum Side {
+	EASE_BOTH,
+	EASE_IN,   //!< arriving at the waypoint
+	EASE_OUT   //!< leaving the waypoint
+};
+
 //! The temporal tension saved in the scene for \a preset (0, 0.3, 0.6 or 1).
 synfig::Real tension_of(Preset preset);
 
 //! Set the ease of every waypoint of every animated value of \a layers whose time is in [\a from, \a to]. Returns how many waypoints changed.
-int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, Preset preset, const synfig::Time& from, const synfig::Time& to);
+int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, Preset preset, const synfig::Time& from, const synfig::Time& to, Side side = EASE_BOTH);
+
+//! Same, with a free strength for each side (0 no ease, 1 stops at the waypoint).
+int apply_strength(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, synfig::Real ease_in, synfig::Real ease_out, const synfig::Time& from, const synfig::Time& to, Side side = EASE_BOTH);
 
 //! Same, over the whole animation.
 int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, Preset preset);
+
+//! Read the strengths of the first waypoint of \a layers in [\a from, \a to]. Returns false, and changes nothing, when there is none.
+bool first_strength(const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to, synfig::Real& ease_in, synfig::Real& ease_out);
 
 //! Stop-motion keys: every waypoint in [\a from, \a to] holds its value until the next one. Returns how many changed.
 int stop_motion(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to);

@@ -67,8 +67,8 @@ class Widget_Waypoint : public Gtk::Box
 	// TCB Parameter members
 	Gtk::Grid  *tcbGrid;
 	Gtk::Frame *tcbFrame;
-	Gtk::SpinButton *spin_tension, *spin_continuity, *spin_bias, *spin_temporal_tension;
-	Glib::RefPtr<Gtk::Adjustment> adj_tension, adj_continuity, adj_bias, adj_temporal_tension;
+	Gtk::SpinButton *spin_tension, *spin_continuity, *spin_bias, *spin_temporal_tension, *spin_temporal_tension_in;
+	Glib::RefPtr<Gtk::Adjustment> adj_tension, adj_continuity, adj_bias, adj_temporal_tension, adj_temporal_tension_in;
 
 public:
 	Widget_Waypoint(synfig::Canvas::Handle canvas);
