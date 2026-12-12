@@ -9599,3 +9599,6 @@ msgstr "_Quadros por passo"
 
 msgid "_Apply"
 msgstr "_Aplicar"
+
+msgid "Remove Frames in Playback Range"
+msgstr "Remover quadros da faixa de reprodução"

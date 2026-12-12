@@ -1130,6 +1130,7 @@ DEFINE_ACTION("steps-on-3",          _("Steps On: Threes"))
 DEFINE_ACTION("steps-on-4",          _("Steps On: Fours"))
 DEFINE_ACTION("steps-on-n",          _("Steps On..."))
 DEFINE_ACTION("motion-keys",         _("Motion Keyframes"))
+DEFINE_ACTION("remove-range-frames", _("Remove Frames in Playback Range"))
 
 // actions in Layer menu
 DEFINE_ACTION("amount-inc", _("Increase Layer Amount"))
@@ -1289,6 +1290,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='insert-frames'/>"
 "		<menuitem action='remove-frames'/>"
+"		<menuitem action='remove-range-frames'/>"
 "	</menu>"
 "	<menu action='menu-animation'>"
 "		<menuitem action='add-keyframe-all'/>"
