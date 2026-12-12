@@ -9629,3 +9629,48 @@ msgstr "Separar posição (X, Y)"
 
 msgid "_To frame"
 msgstr "_Até o quadro"
+
+msgid "No Ease In"
+msgstr "Sem suavização de entrada"
+
+msgid "Fast Ease In"
+msgstr "Suavização de entrada rápida"
+
+msgid "Medium Ease In"
+msgstr "Suavização de entrada média"
+
+msgid "Slow Ease In"
+msgstr "Suavização de entrada lenta"
+
+msgid "No Ease Out"
+msgstr "Sem suavização de saída"
+
+msgid "Fast Ease Out"
+msgstr "Suavização de saída rápida"
+
+msgid "Medium Ease Out"
+msgstr "Suavização de saída média"
+
+msgid "Slow Ease Out"
+msgstr "Suavização de saída lenta"
+
+msgid "Set Ease..."
+msgstr "Definir suavização..."
+
+msgid "Ease In"
+msgstr "Suavização de entrada"
+
+msgid "Ease Out"
+msgstr "Suavização de saída"
+
+msgid "Ease _in (%)"
+msgstr "Suavização de _entrada (%)"
+
+msgid "Ease _out (%)"
+msgstr "Suavização de _saída (%)"
+
+msgid "Te_mporal Tension Out"
+msgstr "Tensão te_mporal de saída"
+
+msgid "Tem_poral Tension In"
+msgstr "Tensão tem_poral de entrada"

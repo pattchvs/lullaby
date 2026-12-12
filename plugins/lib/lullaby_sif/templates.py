@@ -7,7 +7,7 @@ _SKIP_ATTRS = frozenset({
     "id", "guid", "type", "name", "desc", "version", "active", "time", "before", "after",
     "value", "loop", "exclude_from_rendering", "static", "width", "height", "xres", "yres",
     "view-box", "antialias", "fps", "begin-time", "end-time", "bgcolor", "tension", "bias",
-    "continuity", "temporal-tension", "pos",
+    "continuity", "temporal-tension", "lullaby_temporal_tension_in", "pos",
 })
 
 

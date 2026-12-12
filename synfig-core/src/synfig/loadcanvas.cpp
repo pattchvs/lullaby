@@ -1801,6 +1801,12 @@ CanvasParser::parse_animated(xmlpp::Element *element,Canvas::Handle canvas)
 				synfig::String str(child->get_attribute("temporal-tension")->get_value());
 				waypoint->set_temporal_tension(atof(str.c_str()));
 			}
+			// After temporal-tension, which sets both sides
+			if(child->get_attribute("lullaby_temporal_tension_in"))
+			{
+				synfig::String str(child->get_attribute("lullaby_temporal_tension_in")->get_value());
+				waypoint->set_temporal_tension_in(atof(str.c_str()));
+			}
 			if(child->get_attribute("continuity"))
 			{
 				synfig::String str(child->get_attribute("continuity")->get_value());

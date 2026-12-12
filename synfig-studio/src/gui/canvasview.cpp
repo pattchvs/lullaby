@@ -61,6 +61,7 @@
 
 #include <gui/app.h>
 #include <gui/dialogs/dialog_canvasdependencies.h>
+#include <gui/dialogs/dialog_ease.h>
 #include <gui/dialogs/dialog_frames.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/waypointease.h>
@@ -1594,6 +1595,15 @@ CanvasView::init_menus()
 		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); } },
 		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); } },
 		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to()); } },
+		{"ease-in-none", "", N_("No Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
+		{"ease-in-fast", "", N_("Fast Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
+		{"ease-in-medium", "", N_("Medium Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
+		{"ease-in-slow", "", N_("Slow Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
+		{"ease-out-none", "", N_("No Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
+		{"ease-out-fast", "", N_("Fast Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
+		{"ease-out-medium", "", N_("Medium Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
+		{"ease-out-slow", "", N_("Slow Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
+		{"ease-set", "", N_("Set Ease..."), "", [this]() { Dialog_Ease::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, edit_range_from(), edit_range_to()); } },
 		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, edit_range_from(), edit_range_to()); } },

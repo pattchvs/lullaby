@@ -89,7 +89,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 5. T8.2 · Timeline, keyframes e curvas (62)
 
-- [ ] **Set Ease Type (Slow, Medium, Fast ease-in, ease-out e ease-in/out):** Waypoints têm interpolação ease e clamped; sem presets lento, médio e rápido em um clique
+- [x] **Set Ease Type (Slow, Medium, Fast ease-in, ease-out e ease-in/out):** menu Animação: presets nos dois lados, ou só em Suavização de entrada / de saída
 - [ ] **Retime / Retime Transformation node:** Camada Time Offset do Synfig faz o deslocamento; sem nó Retime na Node View
 - [x] **Remove Frames dialog:** Dá para apagar e mover keyframes e waypoints; sem comando que remove quadros em todas as camadas
 - [x] **Timeline Scene Marker dialog:** Keyframes do Synfig têm nome e descrição; sem duração nem cor
@@ -114,7 +114,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Go to Previous / Next Keyframe (flip through poses):** Ir ao keyframe anterior e seguinte da cena; não só os da camada selecionada
 - [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
 - [x] **Create Function Step On dialog:** Animation > Steps On..., com o número de quadros por passo
-- [ ] **Set Ease on Keyframes dialog:** Waypoints têm TCB e ease; sem diálogo que ajusta a proporção em lote
+- [x] **Set Ease on Keyframes dialog:** menu Animação > Definir suavização..., em todos os keyframes da seleção ou do intervalo de reprodução
 - [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
 - [ ] **Centre on Selection (O):** Tecla F enquadra a seleção no Node View (T4.3); na Timeline não
 - [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
