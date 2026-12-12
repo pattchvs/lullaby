@@ -123,7 +123,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** botões de filtro, grade e quadro atual no painel Graphs
 - [x] **Hold Value Editor (stepped velocity):** Animation > Steps On..., com quadro inicial, final e passo
 - [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
-- [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
+- [x] **Keyframes versus control points:** botão direito no caminho de movimento > Adicionar ponto de controle: molda a trajetória sem ter quadro; os keyframes ficam onde estão
 - [x] **Coordinates and Control Points view:** Painel Coordenadas: valor, tempo, interpolação, tensão, continuidade, viés e ease do keyframe no quadro atual; anterior, próximo, adicionar e remover
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
 - [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão

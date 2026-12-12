@@ -48,6 +48,7 @@
 #include "canvasinterface.h"
 #include "instance.h"
 #include "localization.h"
+#include "motionspline.h"
 #include "value_desc.h"
 
 #endif
@@ -316,6 +317,8 @@ pair_keys(ValueNode::Handle node, std::map<Time, Waypoint>& keys)
 		if (!ValueNode_Const::Handle::cast_dynamic(ValueNode::Handle(scale->get_link("link"))))
 			return false;
 		channels = { ValueNode::Handle(scale->get_link("scalar")) };
+	} else if (MotionSpline::is_spline(node)) {
+		channels = { ValueNode::Handle(MotionSpline::amount(node)) };
 	} else if (node) {
 		channels = { node };
 	}
@@ -359,13 +362,16 @@ make_channel(Type& type, const std::map<Time, Waypoint>& keys, const Time& time,
 	return ValueNode::Handle(channel);
 }
 
-LayerKeys::PairType
+//! A LayerKeys::PairType, or -1 for a converter that is none of them
+int
 pair_type(ValueNode::Handle node)
 {
 	if (ValueNode_Composite::Handle::cast_dynamic(node))
 		return LayerKeys::PAIR_SEPARATE;
 	if (ValueNode_Scale::Handle::cast_dynamic(node))
 		return LayerKeys::PAIR_LOCKED;
+	if (LinkableValueNode::Handle::cast_dynamic(node))
+		return -1;
 	return LayerKeys::PAIR_TOGETHER;
 }
 

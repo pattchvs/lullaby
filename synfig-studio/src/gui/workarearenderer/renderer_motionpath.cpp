@@ -44,7 +44,9 @@
 #include <gui/localization.h>
 #include <gui/workarea.h>
 
+#include <synfigapp/instance.h>
 #include <synfigapp/motionpath.h>
+#include <synfigapp/motionspline.h>
 
 #endif
 
@@ -62,7 +64,8 @@ const int max_points = 2000;
 
 Renderer_MotionPath::Renderer_MotionPath():
 	dragging_(false),
-	moved_(false)
+	moved_(false),
+	drag_point_(-1)
 { }
 
 bool
@@ -85,6 +88,58 @@ Point
 Renderer_MotionPath::to_screen(const Vector& position) const
 {
 	return comp_to_screen_coords(get_work_area()->get_selected_parent_transform_stack().perform(position));
+}
+
+Vector
+Renderer_MotionPath::to_position(const Point& pos) const
+{
+	return get_work_area()->get_selected_parent_transform_stack().unperform(screen_to_comp_coords(pos));
+}
+
+int
+Renderer_MotionPath::find_control_point(const ValueDesc& path, const Point& pos) const
+{
+	int found = -1;
+	double best = hit_radius;
+	for (const std::pair<int, Vector>& point : synfigapp::MotionSpline::control_points(path.get_value_node())) {
+		const double distance = (to_screen(point.second) - pos).mag();
+		if (distance < best) {
+			best = distance;
+			found = point.first;
+		}
+	}
+	return found;
+}
+
+std::vector<Point>
+Renderer_MotionPath::screen_points(const ValueDesc& path, int& step) const
+{
+	std::vector<Point> points;
+	const std::vector<Time> keys = synfigapp::MotionPath::keys(path);
+	const float fps = get_work_area()->get_canvas_view()->get_canvas()->rend_desc().get_frame_rate();
+	if (keys.empty() || fps <= 0)
+		return points;
+	const int first = (int)std::round(keys.front() * fps), last = (int)std::round(keys.back() * fps);
+	step = std::max(1, (last - first + max_points - 1) / max_points);
+	for (int frame = first; frame < last; frame += step)
+		points.push_back(to_screen(synfigapp::MotionPath::position(path, Time(frame) / fps)));
+	points.push_back(to_screen(synfigapp::MotionPath::position(path, keys.back())));
+	return points;
+}
+
+bool
+Renderer_MotionPath::is_on_path(const ValueDesc& path, const Point& pos) const
+{
+	int step = 1;
+	const std::vector<Point> points = screen_points(path, step);
+	for (size_t i = 1; i < points.size(); ++i) {
+		const Vector line = points[i] - points[i - 1];
+		const double length = line.mag_squared();
+		const double at = length > 0 ? std::max(0.0, std::min(1.0, (pos - points[i - 1])*line/length)) : 0;
+		if ((points[i - 1] + line*at - pos).mag() < hit_radius)
+			return true;
+	}
+	return false;
 }
 
 bool
@@ -113,16 +168,10 @@ Renderer_MotionPath::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, con
 	if (!path.is_valid())
 		return;
 	const std::vector<Time> keys = synfigapp::MotionPath::keys(path);
-	const float fps = get_work_area()->get_canvas_view()->get_canvas()->rend_desc().get_frame_rate();
-	if (keys.empty() || fps <= 0)
+	int step = 1;
+	const std::vector<Point> points = screen_points(path, step);
+	if (points.empty())
 		return;
-
-	const int first = (int)std::round(keys.front() * fps), last = (int)std::round(keys.back() * fps);
-	const int step = std::max(1, (last - first + max_points - 1) / max_points);
-	std::vector<Point> points;
-	for (int frame = first; frame < last; frame += step)
-		points.push_back(to_screen(synfigapp::MotionPath::position(path, Time(frame) / fps)));
-	points.push_back(to_screen(synfigapp::MotionPath::position(path, keys.back())));
 
 	Cairo::RefPtr<Cairo::Context> cr = drawable->create_cairo_context();
 	cr->save();
@@ -150,9 +199,21 @@ Renderer_MotionPath::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, con
 			cr->stroke();
 		}
 
+	for (const std::pair<int, Vector>& control : synfigapp::MotionSpline::control_points(path.get_value_node())) {
+		Point point = to_screen(control.second);
+		if (dragging_ && moved_ && control.first == drag_point_)
+			point += pointer_ - press_;
+		cr->arc(point[0], point[1], key_radius, 0, 6.2832);
+		cr->set_source_rgb(0.45, 0.65, 0.70);
+		cr->fill_preserve();
+		cr->set_source_rgb(0.12, 0.23, 0.26);
+		cr->set_line_width(1.2);
+		cr->stroke();
+	}
+
 	const Time now = get_work_area()->get_canvas_view()->get_time();
 	for (const Time& key : keys) {
-		const bool dragged = dragging_ && moved_ && key.is_equal(drag_time_);
+		const bool dragged = dragging_ && moved_ && drag_point_ < 0 && key.is_equal(drag_time_);
 		const Point point = to_screen(synfigapp::MotionPath::position(path, key));
 		const Point shown = dragged ? point + (pointer_ - press_) : point;
 		if (dragged) {
@@ -176,31 +237,64 @@ Renderer_MotionPath::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, con
 }
 
 void
-Renderer_MotionPath::open_menu(const ValueDesc& path, const Time& time, const Point& pos)
+Renderer_MotionPath::open_menu(const Point& pos, const MenuItems& items)
 {
-	WorkArea* work_area = get_work_area();
-	const etl::handle<synfigapp::CanvasInterface> ci = work_area->get_canvas_view()->canvas_interface();
-	menu_.reset(new Gtk::Popover(*work_area->get_drawing_area()));
+	menu_.reset(new Gtk::Popover(*get_work_area()->get_drawing_area()));
 	menu_->set_pointing_to(Gdk::Rectangle((int)pos[0], (int)pos[1], 1, 1));
-
 	Gtk::Box* box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL));
 	box->set_border_width(6);
-	auto add = [&](const Glib::ustring& text, const std::function<void()>& run) {
+	for (const auto& item : items) {
 		Gtk::ModelButton* button = Gtk::manage(new Gtk::ModelButton());
-		button->property_text() = text;
-		button->signal_clicked().connect(run);
+		button->property_text() = item.first;
+		button->signal_clicked().connect(item.second);
 		box->pack_start(*button, false, false, 0);
-	};
-	auto handle = [ci, path, time](synfigapp::WaypointEase::HandleMode mode) {
-		return [ci, path, time, mode]() { synfigapp::MotionPath::set_handle_mode(ci, path, time, mode); };
-	};
-	add(_("Linear Motion"), handle(synfigapp::WaypointEase::HANDLE_STRAIGHT));
-	add(_("Corner"), handle(synfigapp::WaypointEase::HANDLE_CORNER));
-	add(_("Smooth"), handle(synfigapp::WaypointEase::HANDLE_SMOOTH));
-	add(_("Remove Keyframe"), [ci, path, time]() { synfigapp::MotionPath::remove_key(ci, path, time); });
+	}
 	menu_->add(*box);
 	box->show_all();
 	menu_->popup();
+}
+
+void
+Renderer_MotionPath::open_key_menu(const ValueDesc& path, const Time& time, const Point& pos)
+{
+	const etl::handle<synfigapp::CanvasInterface> ci = get_work_area()->get_canvas_view()->canvas_interface();
+	auto handle = [ci, path, time](synfigapp::WaypointEase::HandleMode mode) {
+		return [ci, path, time, mode]() { synfigapp::MotionPath::set_handle_mode(ci, path, time, mode); };
+	};
+	open_menu(pos, {
+		{ _("Linear Motion"), handle(synfigapp::WaypointEase::HANDLE_STRAIGHT) },
+		{ _("Corner"), handle(synfigapp::WaypointEase::HANDLE_CORNER) },
+		{ _("Smooth"), handle(synfigapp::WaypointEase::HANDLE_SMOOTH) },
+		{ _("Remove Keyframe"), [ci, path, time]() { synfigapp::MotionPath::remove_key(ci, path, time); } },
+	});
+}
+
+void
+Renderer_MotionPath::open_control_point_menu(const ValueDesc& path, int index, const Point& pos)
+{
+	const etl::handle<synfigapp::CanvasInterface> ci = get_work_area()->get_canvas_view()->canvas_interface();
+	auto handle = [ci, path, index](synfigapp::WaypointEase::HandleMode mode) {
+		return [ci, path, index, mode]() { synfigapp::MotionSpline::set_point_mode(ci, path, index, mode); };
+	};
+	open_menu(pos, {
+		{ _("Corner"), handle(synfigapp::WaypointEase::HANDLE_CORNER) },
+		{ _("Smooth"), handle(synfigapp::WaypointEase::HANDLE_SMOOTH) },
+		{ _("Remove Control Point"), [ci, path, index]() { synfigapp::MotionSpline::remove_point(ci, path, index); } },
+	});
+}
+
+void
+Renderer_MotionPath::open_path_menu(const ValueDesc& path, const Point& pos)
+{
+	const etl::handle<synfigapp::CanvasInterface> ci = get_work_area()->get_canvas_view()->canvas_interface();
+	const Vector position = to_position(pos);
+	open_menu(pos, { { _("Add Control Point"), [ci, path, position]() {
+		synfigapp::Action::PassiveGrouper group(ci->get_instance().get(), _("Add Control Point"));
+		if (synfigapp::MotionSpline::is_spline(path.get_value_node()) || synfigapp::MotionSpline::convert(ci, path))
+			synfigapp::MotionSpline::add_point(ci, path, position);
+		else
+			ci->get_ui_interface()->error(_("Control points need a position with X and Y together and at least two keyframes."));
+	} } });
 }
 
 bool
@@ -213,13 +307,24 @@ Renderer_MotionPath::event_vfunc(GdkEvent* event)
 	case GDK_BUTTON_PRESS: {
 		const Point pos(event->button.x, event->button.y);
 		const ValueDesc path = get_path();
-		Time time;
-		if ((event->button.button != 1 && event->button.button != 3) || !path.is_valid() || !find_key(path, pos, time))
+		if ((event->button.button != 1 && event->button.button != 3) || !path.is_valid())
 			return false;
-		if (event->button.button == 3) {
-			open_menu(path, time, pos);
-			return true;
+		const bool menu = event->button.button == 3;
+		Time time;
+		drag_point_ = -1;
+		if (find_key(path, pos, time)) {
+			if (menu)
+				open_key_menu(path, time, pos);
+		} else if ((drag_point_ = find_control_point(path, pos)) >= 0) {
+			if (menu)
+				open_control_point_menu(path, drag_point_, pos);
+		} else if (menu && is_on_path(path, pos)) {
+			open_path_menu(path, pos);
+		} else {
+			return false;
 		}
+		if (menu)
+			return true;
 		dragging_ = true;
 		moved_ = false;
 		drag_time_ = time;
@@ -240,12 +345,18 @@ Renderer_MotionPath::event_vfunc(GdkEvent* event)
 		dragging_ = false;
 		const etl::handle<synfigapp::CanvasInterface> ci = work_area->get_canvas_view()->canvas_interface();
 		const ValueDesc path = get_path();
-		if (!moved_) {
+		if (drag_point_ >= 0) {
+			// The scene may have changed during the drag
+			for (const std::pair<int, Vector>& control : path.is_valid() ? synfigapp::MotionSpline::control_points(path.get_value_node()) : std::vector<std::pair<int, Vector>>())
+				if (moved_ && control.first == drag_point_) {
+					synfigapp::MotionSpline::move_point(ci, path, drag_point_, to_position(to_screen(control.second) + Point(event->button.x, event->button.y) - press_));
+					break;
+				}
+		} else if (!moved_) {
 			ci->set_time(drag_time_);
 		} else if (path.is_valid()) {
 			const Point target = to_screen(synfigapp::MotionPath::position(path, drag_time_)) + Point(event->button.x, event->button.y) - press_;
-			synfigapp::MotionPath::move_key(ci, path, drag_time_,
-				work_area->get_selected_parent_transform_stack().unperform(screen_to_comp_coords(target)));
+			synfigapp::MotionPath::move_key(ci, path, drag_time_, to_position(target));
 		}
 		work_area->queue_draw();
 		return true;

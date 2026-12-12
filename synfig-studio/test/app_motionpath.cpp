@@ -23,6 +23,7 @@
 */
 /* ========================================================================= */
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -38,6 +39,7 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/motionpath.h>
+#include <synfigapp/motionspline.h>
 #include <synfigapp/waypointease.h>
 #include <synfigapp/main.h>
 #include <synfigapp/value_desc.h>
@@ -135,6 +137,79 @@ int main(int /*argc*/, const char* argv[])
 	// The last key stays
 	CHECK(MotionPath::remove_key(ci, MotionPath::position_value(parts), frame(0)));
 	CHECK(!MotionPath::remove_key(ci, MotionPath::position_value(parts), frame(10)));
+
+	// Control points: the same motion over a spline
+	Layer::Handle other = Layer::create("circle");
+	canvas->push_back(other);
+	ValueNode_Animated::Handle moves = ValueNode_Animated::create(type_vector);
+	const Vector corners[] = { Vector(0, 0), Vector(4, 3), Vector(8, 0) };
+	for (int i = 0; i < 3; ++i) {
+		moves->new_waypoint(frame(10*i), ValueBase(corners[i]));
+		Waypoint& w = *moves->find(frame(10*i));
+		w.set_before(INTERPOLATION_TCB);
+		w.set_after(INTERPOLATION_TCB);
+	}
+	other->connect_dynamic_param("origin", ValueNode::Handle(moves));
+	const ValueDesc curve = MotionPath::position_value(other);
+	std::vector<Vector> old_path;
+	for (int f = 0; f <= 20; ++f)
+		old_path.push_back(MotionPath::position(curve, frame(f)));
+	const auto at = [&curve](int f) { return MotionPath::position(curve, frame(f)); };
+	const auto close = [](const Vector& a, const Vector& b) { return (a - b).mag() < 0.01; };
+
+	CHECK(MotionSpline::convert(ci, curve) && !MotionSpline::convert(ci, curve));
+	CHECK(MotionPath::position_value(other).is_valid() && MotionPath::keys(curve).size() == 3);
+	CHECK(MotionSpline::control_points(curve.get_value_node()).empty());
+	for (int f : { 0, 10, 20 })
+		CHECK(close(at(f), old_path[f]));
+	// Between the keys it passes near the old path
+	for (int f = 0; f <= 20; ++f) {
+		Real best = 1e9;
+		for (int i = 0; i < 20; ++i)
+			for (int j = 0; j <= 20; ++j)
+				best = std::min(best, (old_path[i] + (old_path[i + 1] - old_path[i])*(j/20.0) - at(f)).mag());
+		CHECK(best < 0.15);
+	}
+
+	// A control point has no time: the keys and the shape stay
+	const Vector quarter = at(5);
+	const int added = MotionSpline::add_point(ci, curve, quarter + Vector(0.1, -0.1));
+	CHECK(added == 1 && MotionPath::keys(curve).size() == 3);
+	CHECK(MotionSpline::control_points(curve.get_value_node()).size() == 1);
+	CHECK((at(5) - quarter).mag() < 0.05);
+	for (int f : { 0, 10, 20 })
+		CHECK(close(at(f), old_path[f]));
+
+	// Moving it bends the path, not the keys
+	CHECK(MotionSpline::move_point(ci, curve, added, Vector(0, 5)));
+	CHECK(close(MotionSpline::control_points(curve.get_value_node()).front().second, Vector(0, 5)));
+	for (int f : { 0, 10, 20 })
+		CHECK(close(at(f), old_path[f]));
+	Real highest = 0;
+	for (int f = 0; f <= 10; ++f)
+		highest = std::max(highest, at(f)[1]);
+	CHECK(highest > 4);
+	CHECK(instance->undo());
+	CHECK((at(5) - quarter).mag() < 0.05);
+	CHECK(instance->redo());
+
+	// A key moves its vertex; the others stay
+	CHECK(MotionPath::move_key(ci, curve, frame(10), Vector(5, 2)));
+	CHECK(close(at(10), Vector(5, 2)) && close(at(0), old_path[0]) && close(at(20), old_path[20]));
+	CHECK(MotionPath::set_handle_mode(ci, curve, frame(10), WaypointEase::HANDLE_SMOOTH));
+	CHECK(close(at(10), Vector(5, 2)));
+
+	// Without its key, the vertex is a control point that can go; the one with a key cannot
+	CHECK(!MotionSpline::remove_point(ci, curve, MotionSpline::key_vertex(curve.get_value_node(), frame(10))));
+	CHECK(MotionPath::remove_key(ci, curve, frame(10)));
+	CHECK(MotionSpline::control_points(curve.get_value_node()).size() == 2);
+	CHECK(MotionSpline::remove_point(ci, curve, 1) && MotionSpline::remove_point(ci, curve, 1));
+	CHECK(close(at(0), old_path[0]) && close(at(20), old_path[20]));
+
+	// Back to one animated vector
+	CHECK(LayerKeys::set_position_type(ci, { other }, frame(0), LayerKeys::PAIR_TOGETHER));
+	CHECK(animated(other, "origin") && animated(other, "origin")->waypoint_list().size() == 2);
+	CHECK(close(at(20), old_path[20]));
 
 	std::cout << "OK" << std::endl;
 	return 0;

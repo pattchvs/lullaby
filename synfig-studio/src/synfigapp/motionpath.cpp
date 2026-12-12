@@ -31,6 +31,7 @@
 #endif
 
 #include "motionpath.h"
+#include "motionspline.h"
 
 #include <set>
 
@@ -67,12 +68,14 @@ perform(etl::handle<CanvasInterface> ci, Action::Handle action)
 	return action->is_ready() && ci->get_instance()->perform_action(action);
 }
 
-//! An animated vector, or X and Y in a composite with at least one of them animated
+//! An animated vector, a spline, or X and Y in a composite with at least one of them animated
 bool
 is_path(const ValueNode::Handle& node)
 {
 	if (ValueNode_Animated::Handle::cast_dynamic(node))
 		return node->get_type() == type_vector;
+	if (MotionSpline::is_spline(node))
+		return true;
 	const ValueNode_Composite::Handle composite = ValueNode_Composite::Handle::cast_dynamic(node);
 	if (!composite || composite->get_type() != type_vector)
 		return false;
@@ -87,7 +90,7 @@ is_path(const ValueNode::Handle& node)
 	return animated;
 }
 
-//! The animated nodes of the path: itself, or X and Y
+//! The animated nodes of the path: itself, the amount of a spline, or X and Y
 std::vector<ValueNode_Animated::Handle>
 channels(const ValueDesc& value)
 {
@@ -95,6 +98,8 @@ channels(const ValueDesc& value)
 	const ValueNode::Handle node = value.get_value_node();
 	if (ValueNode_Animated::Handle animated = ValueNode_Animated::Handle::cast_dynamic(node))
 		out.push_back(animated);
+	else if (ValueNode_Animated::Handle amount = MotionSpline::amount(node))
+		out.push_back(amount);
 	else if (const ValueNode_Composite::Handle composite = ValueNode_Composite::Handle::cast_dynamic(node))
 		for (int axis = 0; axis < 2; ++axis)
 			if (ValueNode_Animated::Handle link = ValueNode_Animated::Handle::cast_dynamic(composite->get_link(axis)))
@@ -174,6 +179,8 @@ MotionPath::move_key(etl::handle<CanvasInterface> ci, const ValueDesc& value, co
 {
 	if (!ci || !value.is_valid() || !is_path(value.get_value_node()))
 		return false;
+	if (MotionSpline::is_spline(value.get_value_node()))
+		return MotionSpline::move_key(ci, value, time, position);
 	Action::PassiveGrouper group(ci->get_instance().get(), _("Move Keyframe"));
 	bool done = true;
 	if (ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(value.get_value_node())) {
@@ -204,6 +211,8 @@ MotionPath::set_handle_mode(etl::handle<CanvasInterface> ci, const ValueDesc& va
 {
 	if (!ci || !value.is_valid())
 		return false;
+	if (MotionSpline::is_spline(value.get_value_node()))
+		return MotionSpline::set_key_mode(ci, value, time, mode);
 	std::vector<WaypointEase::Key> picked;
 	for (const ValueNode_Animated::Handle& node : channels(value))
 		if (const Waypoint* key = find_key(node, time))
