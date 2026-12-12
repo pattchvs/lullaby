@@ -51,6 +51,7 @@
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
+#include <gui/dialogs/dialog_expression.h>
 #include <gui/docks/dock_toolbox.h>
 #include <gui/iconcontroller.h>
 #include <gui/localization.h>
@@ -1196,6 +1197,15 @@ make_function_menu(const etl::handle<synfigapp::CanvasInterface>& canvas_interfa
 		const Functions::Kind type = kind.first;
 		item->signal_activate().connect([canvas_interface, value_desc, type]() {
 			Functions::create(canvas_interface, value_desc, canvas_interface->get_time(), type);
+		});
+		append(item);
+	}
+
+	if (Functions::can_have_expression(value_desc)) {
+		const bool exists = static_cast<bool>(Functions::get_expression(value_desc));
+		Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(exists ? _("Edit Expression...") : _("New Expression...")));
+		item->signal_activate().connect([canvas_interface, value_desc]() {
+			Dialog_Expression::open(*App::main_window, canvas_interface, value_desc);
 		});
 		append(item);
 	}

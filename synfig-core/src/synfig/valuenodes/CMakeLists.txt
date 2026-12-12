@@ -64,6 +64,7 @@ target_sources(libsynfig
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_staticlist.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_bone.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_boneweightpair.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/valuenode_lullaby_expression.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_wplist.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_bonelink.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuenode_average.cpp"

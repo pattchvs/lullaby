@@ -171,7 +171,8 @@ ChildrenTree::ChildrenTree()
 		{ synfigapp::Functions::PATH,        N_("Paths") },
 		{ synfigapp::Functions::BEZIER,      N_("Bezier") },
 		{ synfigapp::Functions::EASE,        N_("Ease") },
-		{ synfigapp::Functions::EXPRESSION,  N_("Converted") },
+		{ synfigapp::Functions::EXPRESSION,  N_("Expressions") },
+		{ synfigapp::Functions::CONVERTED,   N_("Converted") },
 		{ ChildrenTreeStore::SHOW_CONNECTED, N_("Connected") },
 	};
 	Gtk::ComboBoxText* filter = manage(new Gtk::ComboBoxText());

@@ -7,6 +7,7 @@ target_sources(synfigstudio
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_color.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_ease.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_frames.cpp"
+		"${CMAKE_CURRENT_LIST_DIR}/dialog_expression.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_retime.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_gradient.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/dialog_input.cpp"

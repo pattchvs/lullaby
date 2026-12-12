@@ -5680,3 +5680,83 @@ msgstr "Camada original"
 
 msgid "Layer with the drawings"
 msgstr "Camada com os desenhos"
+
+msgid "Expression"
+msgstr "Expressão"
+
+msgid "Formula that gives the value, such as base + sin(currentFrame / 10)"
+msgstr "Fórmula que dá o valor, como base + sin(currentFrame / 10)"
+
+msgid "Value that the formula reads as base. It is also the result while the formula has a mistake"
+msgstr "Valor que a fórmula lê como base. Também é o resultado enquanto a fórmula tem um erro"
+
+msgid "The formula is too deep"
+msgstr "A fórmula tem níveis demais"
+
+msgid "The formula is too long"
+msgstr "A fórmula é longa demais"
+
+#, c-format
+msgid "Expected '%s'"
+msgstr "Falta '%s'"
+
+msgid "Bad number"
+msgstr "Número inválido"
+
+msgid "Expected the name of a value between quotes"
+msgstr "Falta o nome de um valor entre aspas"
+
+msgid "The name has no closing quote"
+msgstr "Falta fechar as aspas do nome"
+
+msgid "Expected .x or .y"
+msgstr "Falta .x ou .y"
+
+#, c-format
+msgid "Use %s(%s)"
+msgstr "Use %s(%s)"
+
+#, c-format
+msgid "Unknown name '%s'. Exported values are read with value(\"name\")"
+msgstr "Nome desconhecido: '%s'. Valores exportados são lidos com value(\"nome\")"
+
+msgid "The formula is not complete"
+msgstr "A fórmula está incompleta"
+
+msgid "Expected a number, a name or '('"
+msgstr "Falta um número, um nome ou '('"
+
+#, c-format
+msgid "Unexpected text '%s'"
+msgstr "Texto inesperado: '%s'"
+
+msgid "The frame is not a number"
+msgstr "O quadro não é um número"
+
+msgid "Division by zero"
+msgstr "Divisão por zero"
+
+msgid "The result is not a number"
+msgstr "O resultado não é um número"
+
+msgid "The value is a position: add .x or .y"
+msgstr "O valor é uma posição: acrescente .x ou .y"
+
+msgid "Only positions have .x and .y"
+msgstr "Só posições têm .x e .y"
+
+msgid "The value is not a number or a position"
+msgstr "O valor não é um número nem uma posição"
+
+#, c-format
+msgid "There is no exported value '%s' that can be read here"
+msgstr "Não há um valor exportado '%s' que possa ser lido aqui"
+
+msgid "A position needs two formulas with a comma between them"
+msgstr "Uma posição pede duas fórmulas separadas por vírgula"
+
+msgid "This value is a single number, without a comma"
+msgstr "Este valor é um número só, sem vírgula"
+
+msgid "The expression reads itself"
+msgstr "A expressão lê a si mesma"

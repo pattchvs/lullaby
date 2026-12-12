@@ -9915,3 +9915,54 @@ msgstr "Remover ponto de controle"
 
 msgid "Control points need a position with X and Y together and at least two keyframes."
 msgstr "Pontos de controle pedem uma posição com X e Y juntos e pelo menos dois keyframes."
+
+msgid "Expression"
+msgstr "Expressão"
+
+msgid "Expressions"
+msgstr "Expressões"
+
+msgid "New Expression..."
+msgstr "Nova expressão..."
+
+msgid "Edit Expression..."
+msgstr "Editar expressão..."
+
+msgid "Create Expression"
+msgstr "Criar expressão"
+
+msgid "Insert Value"
+msgstr "Inserir valor"
+
+msgid "Insert Function"
+msgstr "Inserir função"
+
+msgid "base: the value before the expression"
+msgstr "base: o valor antes da expressão"
+
+msgid "currentFrame: the current frame"
+msgstr "currentFrame: o quadro atual"
+
+msgid "numFrames: length of the scene in frames"
+msgstr "numFrames: duração da cena em quadros"
+
+msgid "fps: frames per second"
+msgstr "fps: quadros por segundo"
+
+#, c-format
+msgid "Frame %d: %s"
+msgstr "Quadro %d: %s"
+
+#, c-format
+msgid "Frame %d: %s (%s)"
+msgstr "Quadro %d: %s (%s)"
+
+#, c-format
+msgid "frame %s"
+msgstr "quadro %s"
+
+msgid "on"
+msgstr "ligado"
+
+msgid "off"
+msgstr "desligado"
