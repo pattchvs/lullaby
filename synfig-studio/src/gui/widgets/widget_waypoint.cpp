@@ -187,6 +187,14 @@ Widget_Waypoint::Widget_Waypoint(Canvas::Handle canvas):
 	add(*interpolationFrame);
 	add(*interpolationGrid);
 	add(*tcbFrame);
+
+	const sigc::slot<void> changed = [this]() { signal_changed_.emit(); };
+	value_widget->signal_value_changed().connect(changed);
+	time_widget->signal_value_changed().connect(changed);
+	before_options->signal_changed().connect(changed);
+	after_options->signal_changed().connect(changed);
+	for (const auto& adjustment : { adj_tension, adj_continuity, adj_bias, adj_temporal_tension, adj_temporal_tension_in })
+		adjustment->signal_value_changed().connect(changed);
 }
 
 void

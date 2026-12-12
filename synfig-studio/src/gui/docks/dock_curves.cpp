@@ -100,6 +100,31 @@ Dock_Curves::Dock_Curves():
 	view_box->signal_map().connect([constant_z]() { constant_z->set_active(synfigapp::Main::get_constant_z()); });
 	view_box->pack_start(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), false, false, 0);
 	view_box->pack_start(*constant_z, false, false, 0);
+	view_box->pack_start(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), false, false, 0);
+	Gtk::CheckButton* auto_load = manage(new Gtk::CheckButton(_("Auto Load Selection")));
+	auto_load->set_tooltip_text(_("Show the parameters selected in the Parameters panel. When off, the graphs stay until you load others."));
+	auto_load->set_active(auto_load_);
+	auto_load->signal_toggled().connect([this, auto_load]() {
+		auto_load_ = auto_load->get_active();
+		if (auto_load_)
+			edit_shown(LOAD_SELECTION);
+		for (Gtk::Widget* widget : selection_buttons_)
+			widget->set_sensitive(!auto_load_);
+	});
+	view_box->pack_start(*auto_load, false, false, 0);
+	const std::pair<SelectionEdit, const char*> edits[] = {
+		{ LOAD_SELECTION,   N_("Load Selection") },
+		{ ADD_SELECTION,    N_("Add Selection") },
+		{ REMOVE_SELECTION, N_("Remove Selection") },
+	};
+	for (const auto& item : edits) {
+		Gtk::Button* button = manage(new Gtk::Button(_(item.second)));
+		const SelectionEdit edit = item.first;
+		button->signal_clicked().connect([this, edit]() { edit_shown(edit); });
+		button->set_sensitive(!auto_load_);
+		view_box->pack_start(*button, false, false, 0);
+		selection_buttons_.push_back(button);
+	}
 	view_box->show_all();
 	Gtk::Popover* view_popover = manage(new Gtk::Popover());
 	view_popover->add(*view_box);
@@ -177,18 +202,10 @@ Dock_Curves::~Dock_Curves()
 	if (table_) delete table_;
 }
 
-static void
-_curve_selection_changed(Gtk::TreeView* param_tree_view, Widget_Curves* curves, Dock_Curves* dock)
+static std::list< std::pair<std::string, synfigapp::ValueDesc> >
+selected_params(Gtk::TreeView* param_tree_view)
 {
 	LayerParamTreeStore::Model param_model;
-	Gtk::TreeIter iter;
-	if(!param_tree_view->get_selection()->count_selected_rows())
-	{
-		curves->clear();
-		curves->refresh();
-		return;
-	}
-
 	std::list< std::pair<std::string, synfigapp::ValueDesc> > value_descs;
 
 	auto path_list = param_tree_view->get_selection()->get_selected_rows();
@@ -209,7 +226,43 @@ _curve_selection_changed(Gtk::TreeView* param_tree_view, Widget_Curves* curves, 
 
 		value_descs.push_back( std::pair<std::string, synfigapp::ValueDesc> (name, (*iter)[param_model.value_desc]));
 	}
-	curves->set_value_descs(dock->get_canvas_interface(), value_descs);
+	return value_descs;
+}
+
+Dock_Curves::ValueList
+Dock_Curves::get_selected_params()
+{
+	const CanvasView::LooseHandle canvas_view = get_canvas_view();
+	Gtk::TreeView* params = canvas_view ? dynamic_cast<Gtk::TreeView*>(canvas_view->get_ext_widget("params")) : nullptr;
+	return params ? selected_params(params) : ValueList();
+}
+
+void
+Dock_Curves::edit_shown(SelectionEdit edit)
+{
+	if (!last_widget_curves_)
+		return;
+	const ValueList selected = get_selected_params();
+	ValueList shown;
+	if (edit != LOAD_SELECTION)
+		shown = last_widget_curves_->get_value_descs();
+	for (const auto& item : selected) {
+		// Added again, a value moves to the end
+		shown.remove_if([&item](const ValueList::value_type& other) { return other.second == item.second; });
+		if (edit != REMOVE_SELECTION)
+			shown.push_back(item);
+	}
+	last_widget_curves_->set_value_descs(get_canvas_interface(), shown);
+	last_widget_curves_->refresh();
+}
+
+void
+Dock_Curves::on_param_selection_changed(Gtk::TreeView* param_tree_view, Widget_Curves* curves)
+{
+	if (auto_load_) {
+		curves->set_value_descs(get_canvas_interface(), selected_params(param_tree_view));
+		curves->refresh();
+	}
 }
 
 void
@@ -227,15 +280,7 @@ Dock_Curves::init_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 	);
 
 	param_tree_view->get_selection()->signal_changed().connect(
-		sigc::bind(
-			sigc::bind(
-				sigc::bind(
-					sigc::ptr_fun(
-						_curve_selection_changed
-					),this
-				),curves
-			),param_tree_view
-		)
+		sigc::bind(sigc::mem_fun(*this, &Dock_Curves::on_param_selection_changed), param_tree_view, curves)
 	);
 
 	if (studio::LayerTree* tree_layer = dynamic_cast<studio::LayerTree*>(canvas_view->get_ext_widget("layers_cmp"))) {

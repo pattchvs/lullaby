@@ -36,6 +36,7 @@
 #include <gtkmm/box.h>
 #include <gtkmm/spinbutton.h>
 #include <gtkmm/togglebutton.h>
+#include <gtkmm/treeview.h>
 
 #include <gui/docks/dock_canvasspecific.h>
 #include <gui/widgets/widget_canvastimeslider.h>
@@ -72,17 +73,29 @@ class Dock_Curves : public Dock_CanvasSpecific
 	sigc::connection ease_changed_connection_;
 	void update_ease();
 
+	typedef std::list< std::pair<std::string, synfigapp::ValueDesc> > ValueList;
+	//! The graphs follow the parameters selected in the Parameters panel
+	bool auto_load_ = true;
+	std::vector<Gtk::Widget*> selection_buttons_;
+	ValueList get_selected_params();
+	enum SelectionEdit { LOAD_SELECTION, ADD_SELECTION, REMOVE_SELECTION };
+	void edit_shown(SelectionEdit edit);
+
 protected:
 	virtual void init_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view);
 	virtual void changed_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_view);
 
 	void refresh_selected_param();
+	void on_param_selection_changed(Gtk::TreeView* param_tree_view, Widget_Curves* curves);
 
 public:
 
 
 	Dock_Curves();
 	~Dock_Curves();
+
+	//! Show the selected parameters too, also when the graphs do not follow the selection
+	void add_selection() { if (!auto_load_) edit_shown(ADD_SELECTION); }
 
 private:
 	//! Signal handler for studio::LayerTree::signal_param_tree_header_height_changed

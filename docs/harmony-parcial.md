@@ -115,16 +115,16 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Flip Horizontal-Animation / Flip Vertical-Animation:** Escala negativa animável no Synfig; sem botão que já cria o keyframe de espelho
 - [x] **Create Function Step On dialog:** Animation > Steps On..., com o número de quadros por passo
 - [x] **Set Ease on Keyframes dialog:** menu Animação > Definir suavização..., em todos os keyframes da seleção ou do intervalo de reprodução
-- [ ] **Auto-Apply preference:** Painel Params aplica sempre na hora; sem modo manual
+- [x] **Auto-Apply preference:** Painel Coordenadas: "Aplicar na hora" ligado muda a cena a cada edição; desligado, espera o botão Aplicar. O painel Params aplica sempre na hora
 - [x] **Centre on Selection (O):** Linha do tempo: tecla O ou menu Centralizar na seleção; abre os grupos em volta da camada
 - [x] **Animate Off mode (offset the whole animation):** com o Animation Mode desligado, editar um valor animado pergunta se desloca a animação inteira
 - [x] **Select Next / Previous Keyframe, Select Left / Right Handle:** painel Graphs: Alt+seta escolhe o keyframe, Alt+Shift+seta escolhe a alça, e as setas mudam a alça quadro a quadro
-- [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
+- [x] **Auto Load Selection / Load / Add / Remove Selection:** Painel Graphs, botão View: carregar a seleção sozinho, ou carregar, adicionar e remover os parâmetros selecionados
 - [x] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** botões de filtro, grade e quadro atual no painel Graphs
 - [x] **Hold Value Editor (stepped velocity):** Animation > Steps On..., com quadro inicial, final e passo
 - [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
 - [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
-- [ ] **Coordinates and Control Points view:** Diálogo de waypoint do Synfig edita tensão, continuidade, viés e tensão temporal; sem painel fixo
+- [x] **Coordinates and Control Points view:** Painel Coordenadas: valor, tempo, interpolação, tensão, continuidade, viés e ease do keyframe no quadro atual; anterior, próximo, adicionar e remover
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
 - [ ] **Expression columns:** Conversores matemáticos do Synfig (Linear, Scale, Add, Time Loop) ligam valores; sem texto de expressão
 - [ ] **Expression API (value, currentFrame, numFrames, math functions):** Conversores Sine, Cosine, Scale, Add e Derivative do Synfig; sem ler valor de outra curva em outro quadro

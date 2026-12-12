@@ -127,6 +127,12 @@ void Widget_Vector::init() {
 	//distance_x->signal_activate().connect(sigc::mem_fun(*distance_y,&Gtk::SpinButton::grab_focus));
 	entry_x->signal_activate().connect(sigc::mem_fun(*entry_y,&Gtk::SpinButton::grab_focus));
 	entry_y->signal_activate().connect(sigc::mem_fun(*this,&studio::Widget_Vector::activate));
+
+	for (Gtk::Entry* entry : { entry_x, entry_y })
+		entry->property_has_focus().signal_changed().connect(sigc::track_obj([this, entry]() {
+			if (!entry->has_focus())
+				signal_edited_.emit();
+		}, *this));
 }
 
 Widget_Vector::~Widget_Vector()
