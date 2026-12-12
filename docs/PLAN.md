@@ -809,6 +809,12 @@ Pedido do estúdio em 2026-12-08: antes de abrir funções novas, deixar complet
 
 **Aceite:** andar um personagem com os pés presos, sem o joelho dobrar ao contrário.
 
+### T8.16 · Novidades da versão
+
+**Faz:** janela "Novidades" que abre na primeira execução de cada versão nova (e na primeira instalação), com a lista de mudanças e a caixa "Não mostrar de novo"; o mesmo conteúdo no menu Ajuda; texto vindo de um `CHANGELOG` do repositório, em português e inglês, empacotado nos três sistemas; a última versão vista fica nas preferências. Segue o que o Harmony faz.
+
+**Aceite:** atualizar de uma versão para outra abre a janela uma vez só; o menu Ajuda abre sempre; um teste falha se faltar seção para a versão atual.
+
 **Portão 8:** o estúdio confere no Mac uma amostra de cada tarefa.
 
 ## Versões 1.0 e 2.0
@@ -978,6 +984,7 @@ O Sonnet faz a maior parte do trabalho. O Opus entra só onde a decisão é cara
 | T8.13 Exportar, render e jogos | S | 3 | Muitos itens pequenos na mesma área |
 | T8.14 Interface, preferências, atalhos e scripts | S | 4 | Muitos itens pequenos na mesma área |
 | T8.15 IK e esqueleto | O, depois P | 1 + 3 | Matemática e ordem de avaliação |
+| T8.16 Novidades da versão | S | 1 | Janela simples e um arquivo de texto |
 | Revisão de cada portão | O | 1 por portão | Ler os PRs da fase com olhos novos |
 
 O Haiku pode cuidar de tarefas mecânicas dentro das sessões S (trocar strings no rebrand, traduzir textos de interface), pelo `/model haiku`. O Fable não entra no plano: no Pro ele é pago com créditos de uso à parte.
