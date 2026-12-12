@@ -1,0 +1,61 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file synfigapp/waypointease.h
+**	\brief Ease presets for the waypoints of the selected layers.
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+#ifndef __SYNFIG_APP_WAYPOINTEASE_H
+#define __SYNFIG_APP_WAYPOINTEASE_H
+
+#include <synfig/handle.h>
+#include <synfig/layer.h>
+#include <synfig/time.h>
+
+#include <vector>
+
+namespace synfigapp {
+
+class CanvasInterface;
+
+//! Ease presets in batch: one temporal tension on many waypoints, one undo step.
+namespace WaypointEase {
+
+enum Preset {
+	NONE,   //!< no ease: constant speed between waypoints
+	FAST,   //!< short ease in and out
+	MEDIUM,
+	SLOW    //!< the speed drops to zero at each waypoint
+};
+
+//! The temporal tension saved in the scene for \a preset (0, 0.3, 0.6 or 1).
+synfig::Real tension_of(Preset preset);
+
+//! Set the ease of every waypoint of every animated value of \a layers whose time is in [\a from, \a to]. Returns how many waypoints changed.
+int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, Preset preset, const synfig::Time& from, const synfig::Time& to);
+
+//! Same, over the whole animation.
+int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, Preset preset);
+
+}; // END of namespace WaypointEase
+
+}; // END of namespace synfigapp
+
+#endif

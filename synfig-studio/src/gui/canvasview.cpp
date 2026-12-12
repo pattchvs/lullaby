@@ -63,6 +63,7 @@
 #include <gui/dialogs/dialog_canvasdependencies.h>
 #include <gui/dialogs/dialog_frames.h>
 #include <synfigapp/layerkeys.h>
+#include <synfigapp/waypointease.h>
 #include <gui/dials/keyframedial.h>
 #include <gui/dials/resolutiondial.h>
 #include <gui/docks/dockbook.h>
@@ -1588,6 +1589,10 @@ CanvasView::init_menus()
 		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { synfigapp::LayerKeys::clear_values(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
 		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true); } },
 		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false); } },
+		{"ease-none",         "",                    N_("No Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE); } },
+		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST); } },
+		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM); } },
+		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW); } },
 		{"insert-frames",       "",                    N_("Insert Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::INSERT); } },
 		{"remove-frames",       "",                    N_("Remove Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::REMOVE); } },
 

@@ -1,0 +1,131 @@
+/* === L U L L A B Y ======================================================= */
+/*!	\file test/app_ease.cpp
+**	\brief Tests for synfigapp::LayerKeys (Animation menu: keys, reset, flip, clear).
+**
+**	\legal
+**	Copyright (c) 2026 Lullaby Contributors
+**
+**	This file is part of Lullaby (a fork of Synfig).
+**
+**	Lullaby is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 2 of the License, or
+**	(at your option) any later version.
+**
+**	Lullaby is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with Lullaby.  If not, see <https://www.gnu.org/licenses/>.
+**	\endlegal
+*/
+/* ========================================================================= */
+
+#include <cmath>
+#include <iostream>
+
+#include <synfig/canvas.h>
+#include <synfig/filesystem_path.h>
+#include <synfig/layer.h>
+#include <synfig/transformation.h>
+#include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_composite.h>
+
+#include <synfigapp/canvasinterface.h>
+#include <synfigapp/instance.h>
+#include <synfigapp/layerkeys.h>
+#include <synfigapp/waypointease.h>
+#include <synfigapp/main.h>
+#include <synfigapp/value_desc.h>
+
+using namespace synfig;
+using namespace synfigapp;
+
+#define CHECK(cond) \
+	do { \
+		if (!(cond)) { \
+			std::cerr << "FAIL at line " << __LINE__ << ": " #cond << std::endl; \
+			return 1; \
+		} \
+	} while (0)
+
+namespace {
+const float fps = 24.0f;
+Time frame(int f) { return Time(f) / fps; }
+
+ValueNode_Animated::Handle
+animated(Layer::Handle layer, const char* param)
+{
+	auto it = layer->dynamic_param_list().find(param);
+	return it == layer->dynamic_param_list().end() ? nullptr : ValueNode_Animated::Handle::cast_dynamic(it->second);
+}
+
+Real tension_at(ValueNode_Animated::Handle node, int f)
+{
+	for (const Waypoint& w : node->waypoint_list())
+		if (w.get_time().is_equal(frame(f)))
+			return w.get_temporal_tension();
+	return -1;
+}
+} // END of anonymous namespace
+
+int main(int /*argc*/, const char* argv[])
+{
+#ifdef _WIN32
+	const std::string root_path = synfig::filesystem::Path::absolute_path(std::string(argv[0]) + "/../../");
+#else
+	const std::string root_path = synfig::filesystem::Path::absolute_path(std::string(argv[0]) + "/../../../");
+#endif
+	synfigapp::Main main_app(root_path);
+
+	Canvas::Handle canvas = Canvas::create();
+	canvas->rend_desc().set_frame_rate(fps);
+	canvas->rend_desc().set_time_end(frame(120));
+
+	Layer::Handle circle = Layer::create("circle");
+	canvas->push_back(circle);
+	Layer::Handle other = Layer::create("circle");
+	canvas->push_back(other);
+
+	auto instance = Instance::create(canvas, nullptr);
+	auto ci = instance->find_canvas_interface(canvas);
+	CHECK(ci);
+	const LayerKeys::LayerList both = { circle, other };
+
+	for (int f : { 5, 24, 48, 120 })
+		CHECK(LayerKeys::key_all(ci, both, frame(f)));
+	auto node = animated(circle, "origin");
+	CHECK(node && node->waypoint_list().size() == 4);
+
+	// Presets map to fixed tensions
+	CHECK(WaypointEase::tension_of(WaypointEase::NONE) == 0.0);
+	CHECK(WaypointEase::tension_of(WaypointEase::FAST) < WaypointEase::tension_of(WaypointEase::MEDIUM));
+	CHECK(WaypointEase::tension_of(WaypointEase::MEDIUM) < WaypointEase::tension_of(WaypointEase::SLOW));
+
+	// Whole animation, many layers, one undo step
+	CHECK(WaypointEase::apply(ci, both, WaypointEase::MEDIUM) == 8);
+	for (int f : { 5, 24, 48, 120 }) {
+		CHECK(std::fabs(tension_at(node, f) - 0.6) < 1e-9);
+		CHECK(std::fabs(tension_at(animated(other, "origin"), f) - 0.6) < 1e-9);
+	}
+	// Same preset again: nothing to change
+	CHECK(WaypointEase::apply(ci, both, WaypointEase::MEDIUM) == 0);
+	CHECK(instance->undo());
+	for (int f : { 5, 24, 48, 120 })
+		CHECK(std::fabs(tension_at(node, f)) < 1e-9);
+	CHECK(instance->redo());
+	CHECK(std::fabs(tension_at(node, 24) - 0.6) < 1e-9);
+
+	// A time range only touches the waypoints inside it, other layers stay
+	CHECK(WaypointEase::apply(ci, { circle }, WaypointEase::SLOW, frame(20), frame(50)) == 2);
+	CHECK(std::fabs(tension_at(node, 5) - 0.6) < 1e-9);
+	CHECK(std::fabs(tension_at(node, 24) - 1.0) < 1e-9);
+	CHECK(std::fabs(tension_at(node, 48) - 1.0) < 1e-9);
+	CHECK(std::fabs(tension_at(node, 120) - 0.6) < 1e-9);
+	CHECK(std::fabs(tension_at(animated(other, "origin"), 24) - 0.6) < 1e-9);
+
+	std::cout << "OK" << std::endl;
+	return 0;
+}

@@ -148,6 +148,12 @@ set_value(etl::handle<CanvasInterface> ci, const ValueDesc& value_desc, const Va
 
 } // END of anonymous namespace
 
+std::vector<ValueDesc>
+LayerKeys::animated_values(Layer::Handle layer)
+{
+	return ::animated_values(layer);
+}
+
 Time
 LayerKeys::neighbour_key(const LayerList& layers, const Time& time, bool next)
 {
