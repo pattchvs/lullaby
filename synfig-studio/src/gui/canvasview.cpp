@@ -64,6 +64,7 @@
 #include <gui/dialogs/dialog_frames.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/waypointease.h>
+#include <synfigapp/frames.h>
 #include <gui/dials/keyframedial.h>
 #include <gui/dials/resolutiondial.h>
 #include <gui/docks/dockbook.h>
@@ -1589,17 +1590,26 @@ CanvasView::init_menus()
 		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { synfigapp::LayerKeys::clear_values(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
 		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true); } },
 		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false); } },
-		{"ease-none",         "",                    N_("No Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE); } },
-		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST); } },
-		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM); } },
-		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW); } },
-		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfig::Time::begin(), synfig::Time::end()); } },
-		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, synfig::Time::begin(), synfig::Time::end()); } },
-		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, synfig::Time::begin(), synfig::Time::end()); } },
-		{"steps-on-4",         "",                    N_("Steps On: Fours"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 4, synfig::Time::begin(), synfig::Time::end()); } },
-		{"motion-keys",        "",                    N_("Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfig::Time::begin(), synfig::Time::end()); } },
-		{"steps-on-n",         "",                    N_("Steps On..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::STEPS, layer_vector(get_selection_manager()->get_selected_layers())); } },
+		{"ease-none",         "",                    N_("No Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to()); } },
+		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); } },
+		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); } },
+		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to()); } },
+		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
+		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, edit_range_from(), edit_range_to()); } },
+		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, edit_range_from(), edit_range_to()); } },
+		{"steps-on-4",         "",                    N_("Steps On: Fours"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 4, edit_range_from(), edit_range_to()); } },
+		{"motion-keys",        "",                    N_("Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
+		{"steps-on-n",         "",                    N_("Steps On..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::STEPS, layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"insert-frames",       "",                    N_("Insert Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::INSERT); } },
+		{"remove-range-frames", "",                    N_("Remove Frames in Playback Range"), "", [this]() {
+			if (!time_model()->get_play_bounds_enabled())
+				return;
+			const float fps = get_canvas()->rend_desc().get_frame_rate();
+			const int from = (int)std::round(time_model()->get_play_bounds_lower() * fps);
+			const int to = (int)std::round(time_model()->get_play_bounds_upper() * fps);
+			time_model()->set_play_bounds_enabled(false);
+			synfigapp::Frames::remove(canvas_interface(), from, to - from + 1);
+		} },
 		{"remove-frames",       "",                    N_("Remove Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::REMOVE); } },
 
 		{"decrease-low-res-pixel-size", "", N_("Decrease Low-Res Pixel Size"), "", sigc::mem_fun(this, &CanvasView::decrease_low_res_pixel_size) },

@@ -99,12 +99,12 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Mark Current Frame:** Adicionar keyframe no quadro atual
 - [x] **Delete Scene Markers:** Remover keyframe
 - [x] **Add Frames (start, end, before, after selection):** Keyframes com deslocamento de tempo; sem diálogo que insere quadros em todas as camadas
-- [ ] **Remove Selected Frames:** Remover keyframe e deslocar tempo; sem remover quadros de todas as camadas
+- [x] **Remove Selected Frames:** a faixa de reprodução é a seleção; Canvas > Remove Frames in Playback Range tira os quadros de todas as camadas
 - [x] **Edit Scene Marker:** Keyframe tem tempo e descrição; sem cor nem duração
 - [x] **Move Scene Markers by dragging:** Arrastar keyframes na régua de tempo
 - [x] **Scene Marker view and Marker List:** Painel Keyframes lista os keyframes; sem busca nem cor
-- [ ] **Set Ease Type presets (slow, medium, fast ease-in/out):** Existe interpolação Ease In/Out, sem os níveis de porcentagem prontos
-- [ ] **Set Ease for Multiple Parameters:** Waypoints selecionados trocam de interpolação juntos; sem diálogo Bezier com filtros
+- [x] **Set Ease Type presets (slow, medium, fast ease-in/out):** Animation > Fast, Medium e Slow Ease (entrada e saída juntas)
+- [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
 - [ ] **Ease handles on function curves:** Painel de curvas com tangentes dos waypoints; sem alças de ease em vários parâmetros juntos
 - [ ] **Animate Mode (Off, Current Frame, Onion Skin Range):** Há modo de animação liga/desliga que grava waypoints; sem modo de faixa do onion skin
 - [x] **Reset / Reset All / Reset All Except Z:** Só existe Redefinir Pose para ossos; para camadas é preciso desligar o parâmetro à mão
@@ -122,7 +122,7 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Auto Load Selection / Load / Add / Remove Selection:** Painel de valores mostra o parâmetro da camada ou valor selecionado (T2.6)
 - [ ] **Show Motion / Rotation / Scale / Skew, Show Current Frame, Toggle Grid:** Curvas por parâmetro no painel de curvas; sem filtro por tipo de movimento
 - [ ] **Hold Value Editor (stepped velocity):** Conversor Step do Synfig e Bake de valor; sem editor de início, fim e passo
-- [ ] **Set Ease for Multiple Parameters:** Selecionar waypoints e trocar o tipo na Timetrack; sem valor numérico comum
+- [x] **Set Ease for Multiple Parameters:** os presets de ease valem para todos os parâmetros das camadas selecionadas, na faixa de reprodução
 - [ ] **Keyframes versus control points:** Waypoints do Synfig fazem o papel dos keyframes; não há pontos de controle de trajetória sem tempo
 - [ ] **Coordinates and Control Points view:** Diálogo de waypoint do Synfig edita tensão, continuidade, viés e tensão temporal; sem painel fixo
 - [x] **Default Continuity, Bias and Tension preferences:** Preferências > Edição: TCB padrão dos waypoints novos
@@ -145,8 +145,8 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Set layer parameter types (Position 3D Path or Separate, Scale Locked or Separate):** Composite separa X e Y; padrão é vetor único; não há opção na camada
 - [ ] **Function view (curvas de função, alças de Bezier, keyframes, velocidade, tipos de função):** Painel Curves do Synfig e painel de grafo de valores (T2.6); filtros por tipo de função e curva de velocidade não confirmados
 - [ ] **Linear Motion (ponto da trajetória):** Interpolação do waypoint (linear, TCB, clamped); sem edição da curva da trajetória como no Harmony
-- [ ] **Stop-Motion Keyframe:** Waypoints em interpolação Constant; sem comando que converte keyframes selecionados de uma vez
-- [ ] **Motion Keyframe:** Waypoints com interpolação linear, TCB ou clamped do Synfig; sem tipo de keyframe separado
+- [x] **Stop-Motion Keyframe:** Animation > Stop Motion Keyframes, na faixa de reprodução
+- [x] **Motion Keyframe:** Animation > Motion Keyframes, na faixa de reprodução
 - [ ] **Set Keyframe at Frame One on First Transform:** Keyframe lock do Synfig trava o quadro anterior e o seguinte
 - [ ] **Function Editor: show grid and constant Z:** Painel Value Graph (T2.6); sem Z constante
 - [ ] **Timeline filters (groups, effects, sound, waveforms, unconnected nodes):** Painel de camadas mostra tudo; onda do som tem painel próprio; sem filtros

@@ -584,6 +584,9 @@ public:
 	Mode get_mode()const { return canvas_interface()->get_mode(); }
 
 	etl::handle<TimeModel> time_model() { return time_model_; }
+	//! Where the Animation menu commands act: the playback range when it is on, else everywhere
+	synfig::Time edit_range_from() { return time_model()->get_play_bounds_enabled() ? time_model()->get_play_bounds_lower() : synfig::Time::begin(); }
+	synfig::Time edit_range_to() { return time_model()->get_play_bounds_enabled() ? time_model()->get_play_bounds_upper() : synfig::Time::end(); }
 
 	etl::handle<synfigapp::UIInterface> get_ui_interface() { return ui_interface_;}
 

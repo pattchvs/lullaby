@@ -57,13 +57,15 @@ enum Where { BEFORE_CURRENT, AFTER_CURRENT, AT_START, AT_END };
 }
 
 void
-Dialog_Frames::open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<Layer::Handle>& layers)
+Dialog_Frames::open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<Layer::Handle>& layers, Time range_from, Time range_to)
 {
 	if (!canvas_interface)
 		return;
 	// Deletes itself in on_dialog_response
 	Dialog_Frames* dialog = new Dialog_Frames(parent, canvas_interface, mode);
 	dialog->layers_ = layers;
+	dialog->range_from_ = range_from;
+	dialog->range_to_ = range_to;
 	dialog->present();
 }
 
@@ -142,7 +144,7 @@ Dialog_Frames::on_dialog_response(int response)
 			}
 			synfigapp::Frames::insert(canvas_interface_, frame, count);
 		} else if (mode_ == STEPS) {
-			synfigapp::WaypointEase::steps_on(canvas_interface_, layers_, count, Time::begin(), Time::end());
+			synfigapp::WaypointEase::steps_on(canvas_interface_, layers_, count, range_from_, range_to_);
 		} else {
 			synfigapp::Frames::remove(canvas_interface_, from_.get_value_as_int(), count);
 		}

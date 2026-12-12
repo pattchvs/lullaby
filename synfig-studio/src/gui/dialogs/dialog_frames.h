@@ -50,7 +50,7 @@ public:
 	enum Mode { INSERT, REMOVE, STEPS };
 
 	//! Show the dialog for \a canvas_interface, starting from its current frame; STEPS acts on \a layers
-	static void open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<synfig::Layer::Handle>& layers = {});
+	static void open(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode, const std::vector<synfig::Layer::Handle>& layers = {}, synfig::Time range_from = synfig::Time::begin(), synfig::Time range_to = synfig::Time::end());
 
 private:
 	Dialog_Frames(Gtk::Window& parent, etl::handle<synfigapp::CanvasInterface> canvas_interface, Mode mode);
@@ -60,6 +60,7 @@ private:
 	etl::handle<synfigapp::CanvasInterface> canvas_interface_;
 	Mode mode_;
 	std::vector<synfig::Layer::Handle> layers_;
+	synfig::Time range_from_, range_to_;
 	int current_frame_;
 	int first_frame_;
 	int last_frame_;
