@@ -78,6 +78,7 @@ Resumo rápido no Linux (Ubuntu 24.04):
 | Guia | Conteúdo |
 | --- | --- |
 | [docs/build.md](docs/build.md) | Como compilar e gerar pacotes no Linux, Windows e macOS |
+| [docs/changelog/CHANGELOG.pt_BR.md](docs/changelog/CHANGELOG.pt_BR.md) | Novidades de cada versão do Lullaby |
 | [plugins/README.md](plugins/README.md) | Como criar e testar plugins Python com `lullaby_sif` |
 | [docs/render-farm.md](docs/render-farm.md) | Render em lote, Git LFS e configuração da render farm no Flamenco |
 | [bench/README.md](bench/README.md) | Como rodar o benchmark de desempenho e gargalos conhecidos |

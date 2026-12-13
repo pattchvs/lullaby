@@ -9972,3 +9972,24 @@ msgstr "Mudar ritmo da transformação"
 
 msgid "Timing"
 msgstr "Ritmo"
+
+msgid "What's New"
+msgstr "Novidades"
+
+msgid "What's New in Lullaby %s"
+msgstr "Novidades do Lullaby %s"
+
+msgid "CHANGELOG.en.md"
+msgstr "CHANGELOG.pt_BR.md"
+
+msgid "_Don't show again after updates"
+msgstr "_Não mostrar de novo nas próximas versões"
+
+msgid "The news are always in Help > What's New."
+msgstr "As novidades ficam sempre em Ajuda > Novidades."
+
+msgid "The list of changes was not found in this installation."
+msgstr "A lista de mudanças não foi encontrada nesta instalação."
+
+msgid "_Close"
+msgstr "_Fechar"

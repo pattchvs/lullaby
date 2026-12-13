@@ -1,0 +1,119 @@
+# Novidades do Lullaby
+
+<!-- Aparece em Ajuda > Novidades. Uma seção por versão, a mais nova primeiro, com a versão de LULLABY_VERSION no CMakeLists.txt. CHANGELOG.en.md tem os mesmos itens na mesma ordem. Escreva para quem anima: nomes de menu, não de código. -->
+
+## 0.8.2 · Linha do tempo, keyframes e curvas
+
+### Quadros
+- **Inserir e remover quadros** em todas as camadas de uma vez (Tela > Inserir quadros... e Remover quadros...): antes ou depois do quadro atual, no começo ou no fim. Keyframes, desenhos, marcadores, anotações e sons andam juntos.
+- **Remover quadros da faixa de reprodução** (menu Tela): tira da cena o que está dentro da faixa.
+- Os dois comandos também estão no menu da Linha do tempo.
+- Uma **linha vermelha** na régua de tempo mostra onde a cena acaba.
+
+### Marcadores de cena
+- Os quadros-chave da cena agora são **marcadores com cor, duração e nota**. A régua mostra a cor, uma faixa com a duração e, ao passar o mouse, a nota.
+- O painel Quadros-chave lista os marcadores com cor e nota.
+
+### Keyframes
+- Novo **menu Animação**. Os comandos valem para todos os valores animados das camadas selecionadas, na faixa de reprodução se ela estiver ligada, ou na cena inteira.
+- **Adicionar Quadro-chave (F6)**: grava todos os valores animados da seleção.
+- **Keyframe anterior e próximo da seleção**: teclas ; e '.
+- **Keyframes de stop-motion** e **Keyframes de movimento**: seguram a pose até o próximo keyframe ou voltam ao movimento.
+- **Passos**: de dois em dois, três em três, quatro em quatro ou qualquer número de quadros, com quadro inicial e final.
+- **Redefinir**, **Resetar tudo** e **Resetar tudo exceto Z** devolvem a pose. **Limpar todos os valores** tira a animação.
+- **Espelhar na horizontal** e **Espelhar na vertical**.
+- **Animar a faixa do onion skin**: uma edição move também os keyframes que o onion skin cobre.
+- Com o modo de animação desligado, editar um valor animado pergunta se você quer **deslocar a animação inteira**.
+- Preferências > Edição: guardar o valor antigo em um keyframe no primeiro quadro, keyframes constantes na Profundidade Z e os padrões de tensão, continuidade e viés.
+
+### Suavização
+- **Suavização rápida, média, lenta ou nenhuma** com um clique, em vários valores de uma vez.
+- Entrada e saída são **independentes**: use os menus Suavização de entrada e Suavização de saída, ou **Definir suavização...** para a força exata.
+
+### Mudar ritmo
+- **Animação > Mudar ritmo...**: escolha quais quadros tocar e em quantos quadros da cena. Uma curva só muda o ritmo de camadas inteiras, e nenhum keyframe de dentro delas sai do lugar.
+- Novo nó **Mudar ritmo** na Visualização de Nós: muda o ritmo de tudo que entra nele (desenhos, Pegs e efeitos). Os outros ramos seguem no tempo normal.
+- Novo nó **Mudar ritmo da transformação**: muda só o ritmo do movimento de um Peg ou deformador.
+- Mudar ritmo... em um desenho ou Peg de um grafo de nós cria o nó já ligado e abre a curva dele.
+
+### Trajetória
+- **Mostrar trajetória (Shift+F11)**: o caminho da camada no palco, com um ponto por quadro e um quadrado por keyframe. Arraste um keyframe, ou clique nele para ir ao quadro.
+- Botão direito em um keyframe do caminho: **Movimento linear**, **Canto** ou **Suave**.
+- **Pontos de controle**: botão direito no caminho > Adicionar ponto de controle. Eles moldam a trajetória sem ficar presos a um quadro.
+
+### Painel Gráficos
+- **Alças de suavização** nos pontos selecionados e campos com a entrada e a saída em quadros.
+- Botões **Reta**, **Canto** e **Suave**.
+- Botão **Exibir**: filtros de movimento, rotação, escala e inclinação, curva de velocidade, grade, quadro atual e Z constante.
+- Escolha o que o painel mostra: carregar a seleção sozinho, ou carregar, adicionar e remover valores.
+- **Mostrar nos gráficos** no menu de qualquer valor.
+- Teclado: Alt+seta para os lados escolhe o keyframe, Alt+Shift+seta escolhe a alça e as setas mudam a alça.
+
+### Painel Coordenadas
+- Painel novo (Janela > Coordenadas) com o keyframe do quadro atual: valor, tempo, interpolação, tensão, continuidade, viés e suavização. Vai ao anterior ou ao próximo, adiciona e remove.
+- **Aplicar na hora**: muda a cena a cada edição ou espera o botão Aplicar.
+
+### Tipos de valor e funções
+- **Animação > Tipos de valor**: posição com X e Y juntos ou separados; escala travada, junta ou separada. Os keyframes ficam.
+- Menu de um valor > **Função**: crie uma trajetória, uma Bezier ou uma suavidade e use a mesma em vários valores.
+- O painel Biblioteca lista as funções, com filtro por tipo.
+- **Expressões**: Função > Nova expressão... calcula um valor com uma fórmula, como `base + sin(currentFrame * 10)`. As fórmulas leem outros valores em qualquer quadro, e a janela mostra o resultado, ou o erro, enquanto você digita.
+
+### Linha do tempo
+- Botão **Mostrar**: mostra ou esconde grupos, efeitos, sons e nós desconectados.
+- **Ondas do som** nas linhas dos sons.
+- **Centralizar na seleção (O)**: acha a camada selecionada, mesmo dentro de grupos fechados.
+
+### Sobre o Lullaby
+- Esta janela: abre uma vez a cada versão nova e fica sempre em Ajuda > Novidades.
+
+### Bom saber
+- No Mudar ritmo, as alças no palco e os keyframes novos usam o tempo da cena, não o quadro que está aparecendo.
+- Depois do último keyframe de uma curva de Mudar ritmo, a imagem fica parada. Estenda a curva se a cena crescer.
+- Nós → Pilha descarta os nós de Mudar ritmo e os efeitos.
+- Cenas com os nós de Mudar ritmo ou com expressões precisam do Lullaby. O Synfig não conhece esses recursos.
+
+## 0.8.1 · Tudo desde o Synfig
+
+### Xsheet e Linha do tempo
+- Painel **Xsheet**: exposições, sequências, ciclos, modo de inserção, desenhos novos e células para arrastar.
+- Colunas de anotação, som, função e desenho bitmap, colunas em sincronia, clones que dividem os desenhos e impressão.
+- Painel **Linha do tempo** com blocos de exposição, miniaturas e lista de desenhos sem uso.
+- Painel **Troca de desenhos**: troque pela miniatura ou com Ctrl+[ e Ctrl+].
+
+### Visualização de Nós
+- **Visualização de Nós**: Pegs, desenhos, Composites, Cutters, deformadores e efeitos como desfoque, brilho, sombra, Tone, Highlight e troca de cores.
+- Criar um nó já cria a camada dele. Copie, clone, espelhe, insira em um fio e refaça ligações com o mouse.
+- Propriedades dos nós com keyframes.
+- Grupos com portas nomeadas, painéis de fundo, cores, dobras nos fios e busca.
+- **Pilha → Nós** e **Nós → Pilha** transformam uma cena comum em grafo de nós e de volta.
+- Selecione e mova as peças no palco. Alt e as setas vão ao pai, ao filho e aos irmãos.
+
+### Rigs
+- **Deformador de curva** criado clicando sobre o desenho, com outros desenhos presos na ponta.
+- **Junta rápida (J)** esconde a linha onde dois desenhos se encontram.
+- Um pivô para cada desenho, com a ferramenta Pivô (Shift+P).
+- IK para braços e pernas.
+- Salve rigs como modelos e insira em outras cenas.
+
+### Desenho
+- Camadas de arte de base, cor, linha e sobreposição.
+- **Borracha (Shift+E)** e **cortador (Shift+C)** vetoriais.
+- Pinte com um clique as áreas fechadas por linhas, mesmo com pequenas frestas.
+- Linhas com textura de lápis, giz, pincel seco e carvão.
+- Animação bitmap quadro a quadro. A ferramenta Pincel ainda depende dos recursos experimentais, nas preferências.
+- Onion skin com cores, atenuação e só contorno, e **Shift & Trace**.
+
+### Plugins
+- Lip sync a partir do áudio, câmera multiplano, controles, pose intermediária, troca de pai, paletas ligadas e troca de paleta.
+- **Importação de cenas do Toon Boom Harmony (.xstage)**, com nós e deformadores.
+- Xsheet em CSV, sprite sheets e limpeza de cena.
+- Painéis **Console Python** e **Grafo de Valores**.
+
+### Efeitos, velocidade e sistema
+- Partículas para chuva, neve e poeira.
+- Render na placa de vídeo (Metal, Direct3D 12 e Vulkan). Computadores sem placa usam o processador.
+- Área de trabalho mais rápida, com cópias leves das imagens grandes.
+- Zoom e deslocamento com o trackpad.
+- Render dividido e tarefas do Flamenco para render farm.
+- Pacotes para Windows, Linux e macOS, temas claro e escuro, em português e inglês.
