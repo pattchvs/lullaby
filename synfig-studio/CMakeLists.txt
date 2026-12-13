@@ -24,6 +24,12 @@ endif()
 configure_file(${CMAKE_SOURCE_DIR}/LICENSE ${SYNFIG_BUILD_ROOT}/share/synfig/LICENSE COPYONLY)
 install(FILES ${CMAKE_SOURCE_DIR}/LICENSE DESTINATION share/synfig)
 
+# Text of Help > What's New
+foreach(CHANGELOG CHANGELOG.en.md CHANGELOG.pt_BR.md)
+    configure_file(${CMAKE_SOURCE_DIR}/docs/changelog/${CHANGELOG} ${SYNFIG_BUILD_ROOT}/share/synfig/changelog/${CHANGELOG} COPYONLY)
+    install(FILES ${CMAKE_SOURCE_DIR}/docs/changelog/${CHANGELOG} DESTINATION share/synfig/changelog)
+endforeach()
+
 file(MAKE_DIRECTORY "${SYNFIG_BUILD_ROOT}/share/appdata")
 file(MAKE_DIRECTORY "${SYNFIG_BUILD_ROOT}/share/applications")
 

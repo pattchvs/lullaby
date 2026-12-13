@@ -42,6 +42,7 @@
 #include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/dialogs/dialog_input.h>
+#include <gui/dialogs/dialog_whatsnew.h>
 #include <gui/dialogs/dialog_workspaces.h>
 #include <gui/docks/dockable.h>
 #include <gui/docks/dockbook.h>
@@ -251,6 +252,10 @@ MainWindow::init_menus()
 	WIKI("help-reference",	_("Reference"),					_("Category:Reference"));
 	URL("help-faq",		_("Frequently Asked Questions"),	_("https://wiki.synfig.org/FAQ")				);
 	URL("help-support",		_("Get Support"),				_("https://forums.synfig.org/")	);
+
+	action_group->add( Gtk::Action::create("help-whats-new", _("What's New")),
+		sigc::track_obj([this]() { Dialog_WhatsNew::open(*this); }, this)
+	);
 
 	action_group->add( Gtk::Action::create_with_icon_name(
 			"about", "about_icon", _("About Synfig Studio"), _("About Synfig Studio")),

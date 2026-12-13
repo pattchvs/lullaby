@@ -80,6 +80,7 @@
 #include <gui/devicetracker.h>
 
 #include <gui/dialogs/about.h>
+#include <gui/dialogs/dialog_whatsnew.h>
 #include <gui/dialogs/dialog_color.h>
 #include <gui/dialogs/dialog_gradient.h>
 #include <gui/dialogs/dialog_input.h>
@@ -1198,6 +1199,7 @@ DEFINE_ACTION("help-tutorials", Gtk::Stock::HELP)
 DEFINE_ACTION("help-reference", Gtk::Stock::HELP)
 DEFINE_ACTION("help-faq",       Gtk::Stock::HELP)
 DEFINE_ACTION("help-support",   Gtk::Stock::HELP)
+DEFINE_ACTION("help-whats-new", _("What's New"))
 DEFINE_ACTION("about",          Gtk::StockID("synfig-about"))
 
 // actions: Keyframe
@@ -1432,6 +1434,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-help2'/>"
 "		<menuitem action='help-support'/>"
 "		<separator name='sep-help3'/>"
+"		<menuitem action='help-whats-new'/>"
 "		<menuitem action='about'/>"
 "	</menu>";
 
@@ -2102,6 +2105,12 @@ void App::init(const synfig::String& rootpath)
 		main_window->present();
 
 		splash_screen.hide();
+
+		// After the files of the command line, so the window stays in front
+		Glib::signal_timeout().connect_once([]() {
+			if (!shutdown_in_progress && main_window)
+				Dialog_WhatsNew::open_if_new(*main_window);
+		}, 500);
 	}
 	catch(String &x)
 	{

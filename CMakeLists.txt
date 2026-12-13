@@ -9,6 +9,8 @@ project(synfig-studio)
 set(STUDIO_VERSION_MAJOR 1)
 set(STUDIO_VERSION_MINOR 5)
 set(STUDIO_VERSION_PATCH 5)
+# Version of Lullaby. Each one needs its section in docs/changelog, shown in Help > What's New
+set(LULLABY_VERSION "0.8.2")
 
 option(ENABLE_TCMALLOC "Enable use of tcmalloc library" OFF)
 option(WITH_WGPU "Enable WebGPU (Metal/D3D12/Vulkan) hardware rendering backend" ON)
