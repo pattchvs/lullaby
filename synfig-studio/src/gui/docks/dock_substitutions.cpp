@@ -556,13 +556,16 @@ Dock_Substitutions::seek_exposure(CanvasView& canvas_view, int step)
 	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
 	// With several pieces, the nearest change.
 	int best = -1;
-	for (int column : find_selected_columns(canvas_view, model)) {
+	const std::vector<int> columns = find_selected_columns(canvas_view, model);
+	for (int column : columns) {
 		const int found = model.find_exposure(column, frame, step);
 		if (found >= 0 && (best < 0 || (step > 0 ? found < best : found > best)))
 			best = found;
 	}
 	if (best >= 0)
 		canvas_view.set_time(model.time_of_frame(best));
+	else if (!columns.empty())
+		canvas_view.get_ui_interface()->warning(step > 0 ? _("There is no exposure after this frame.") : _("There is no exposure before this frame."));
 }
 
 void

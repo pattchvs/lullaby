@@ -355,13 +355,29 @@ public:
 		return block;
 	}
 
-	//! One of the cell commands of the model, on the selected cells.
-	void edit(const std::function<bool(const XsheetBlock&)>& command)
+	void warn(const char* text) const
 	{
-		const XsheetBlock block = get_block();
-		if (block.columns.empty())
+		if (canvas_view_)
+			canvas_view_->get_ui_interface()->warning(text);
+	}
+
+	//! Tells the user to select cells when there are none
+	bool need_selection() const
+	{
+		if (has_selection())
+			return true;
+		warn(_("Select cells in the Xsheet first."));
+		return false;
+	}
+
+	//! One of the cell commands of the model, on the selected cells. \a tell: say so when nothing changes.
+	void edit(const std::function<bool(const XsheetBlock&)>& command, bool tell = true)
+	{
+		if (!need_selection())
 			return;
-		command(block);
+		const XsheetBlock block = get_block();
+		if (!command(block) && tell)
+			warn(_("There is nothing to change in the selected cells."));
 		clamp_selection();
 		update_adjustments();
 		queue_draw();
@@ -376,7 +392,7 @@ public:
 	void apply_drawing_to_selection(const String& drawing)
 	{
 		if (is_text_column()) {
-			edit([&](const XsheetBlock& block) { return model_.set_cell(active_model_column(), block.frame0, drawing); });
+			edit([&](const XsheetBlock& block) { return model_.set_cell(active_model_column(), block.frame0, drawing); }, false);
 			return;
 		}
 		edit([&](const XsheetBlock& block) {
@@ -388,7 +404,7 @@ public:
 			XsheetFill options;
 			options.insert = insert_mode_;
 			return model_.fill(filled, drawing, options);
-		});
+		}, false); // the same drawing again is fine
 	}
 
 	void change_exposure(int delta) { edit([&](const XsheetBlock& block) { return model_.change_exposure(block, delta); }); }
@@ -426,7 +442,7 @@ public:
 
 	void ask_fill()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		CellDialog dialog(_("Fill Selection"));
 		Gtk::Entry& value = dialog.add_entry(_("Drawing:"), model_.cell_at(get_block().columns.front(), get_block().frame0).drawing);
@@ -441,7 +457,7 @@ public:
 
 	void ask_sequence()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		const String current = model_.cell_at(get_block().columns.front(), get_block().frame0).drawing;
 		CellDialog dialog(_("Sequence Fill"));
@@ -474,9 +490,13 @@ public:
 
 	void ask_random()
 	{
-		const std::vector<String> names = model_.sorted_drawings(active_model_column());
-		if (names.empty())
+		if (!need_selection())
 			return;
+		const std::vector<String> names = model_.sorted_drawings(active_model_column());
+		if (names.empty()) {
+			warn(_("This column has no drawings."));
+			return;
+		}
 		CellDialog dialog(_("Fill Cells Randomly"));
 		Gtk::ComboBoxText& first = dialog.add_choice(_("First Drawing:"), names, 0);
 		Gtk::ComboBoxText& last = dialog.add_choice(_("Last Drawing:"), names, int(names.size()) - 1);
@@ -496,7 +516,7 @@ public:
 
 	void ask_extend()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		CellDialog dialog(_("Extend Exposure"));
 		Gtk::SpinButton& to = dialog.add_number(_("Extend to Frame:"), model_.last_frame(), get_block().frame0, 99999);
@@ -507,6 +527,8 @@ public:
 
 	void ask_exposure()
 	{
+		if (!need_selection())
+			return;
 		CellDialog dialog(_("Set Exposure"));
 		Gtk::SpinButton& length = dialog.add_number(_("Frames:"), 2, 1, 999);
 		if (dialog.ask())
@@ -515,11 +537,13 @@ public:
 
 	void ask_rename()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		const String name = model_.cell_at(active_model_column(), get_block().frame0).drawing;
-		if (name.empty())
+		if (name.empty()) {
+			warn(_("The selected cell has no drawing."));
 			return;
+		}
 		CellDialog dialog(_("Rename Drawing"));
 		Gtk::Entry& entry = dialog.add_entry(_("New Name:"), name);
 		if (dialog.ask() && !model_.rename_drawing(active_model_column(), name, entry.get_text().raw()) && entry.get_text().raw() != name)
@@ -529,6 +553,8 @@ public:
 
 	void ask_prefix()
 	{
+		if (!need_selection())
+			return;
 		CellDialog dialog(_("Rename Drawings with Prefix"));
 		Gtk::Entry& entry = dialog.add_entry(_("Prefix to Add:"), String());
 		if (dialog.ask())
@@ -540,9 +566,9 @@ public:
 		edit([&](const XsheetBlock& block) {
 			const bool ok = model_.rename_drawings_by_frame(block);
 			if (!ok)
-				canvas_view_->get_ui_interface()->warning(_("Another drawing of the column already has one of these numbers."));
+				warn(_("Another drawing of the column already has one of these numbers."));
 			return ok;
-		});
+		}, false);
 	}
 
 	//! A command on the selected columns, which may change the list of columns.
@@ -793,8 +819,10 @@ public:
 				parents.push_back(i);
 				names.push_back(model_.columns()[i].name);
 			}
-		if (parents.empty())
+		if (parents.empty()) {
+			warn(_("There is no other drawing column to sync with."));
 			return;
+		}
 		CellDialog dialog(_("Sync Layers With"));
 		Gtk::ComboBoxText& parent = dialog.add_choice(_("Parent column:"), names, 0);
 		parent.set_tooltip_text(_("The selected columns take the timing of this one"));
@@ -873,8 +901,10 @@ public:
 	//! Print the visible columns, or save them as PDF.
 	void print()
 	{
-		if (visible_cols_.empty())
+		if (visible_cols_.empty()) {
+			warn(_("There are no columns to print."));
 			return;
+		}
 		const double margin_w = 40.0, cell_w = 62.0, cell_h = 11.0, top = 30.0;
 		int rows = 1, cols = 1, down = 1;
 		Glib::RefPtr<Gtk::PrintOperation> operation = Gtk::PrintOperation::create();
@@ -1033,7 +1063,7 @@ public:
 
 	void copy_selection()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
@@ -1062,7 +1092,7 @@ public:
 
 	void paste_at_selection()
 	{
-		if (!has_selection())
+		if (!need_selection())
 			return;
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
@@ -1076,8 +1106,10 @@ public:
 					clip = std::move(parsed);
 			}
 		}
-		if (clip.empty())
+		if (clip.empty()) {
+			warn(_("There is nothing to paste. Copy some cells first."));
 			return;
+		}
 
 		Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Paste Xsheet Cells"));
 		if (insert_mode_) {

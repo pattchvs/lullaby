@@ -46,6 +46,8 @@
 #include <glibmm/uriutils.h>
 
 #include <gtkmm/eventbox.h>
+#include <gtkmm/frame.h>
+#include <gtkmm/overlay.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/imagemenuitem.h>
 #include <gtkmm/label.h>
@@ -248,6 +250,7 @@ public:
 	{
 		view->statusbar->pop();
 		view->statusbar->push(err);
+		view->show_notice(err);
 
 		//App::process_all_events();
 		if(view->cancel)return false;
@@ -689,6 +692,7 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 CanvasView::~CanvasView()
 {
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
+	notice_timeout.disconnect();
 
 	#ifdef WITH_JACK
 	set_jack_enabled(false);
@@ -1027,7 +1031,30 @@ CanvasView::create_work_area()
 	work_area->set_hexpand();
 	work_area->set_vexpand();
 	work_area->show();
-	return work_area;
+
+	// Short messages over the stage, such as why a command did nothing
+	notice_label = manage(new Gtk::Label());
+	notice_label->set_line_wrap(true);
+	notice_label->set_margin_start(14);
+	notice_label->set_margin_end(14);
+	notice_label->set_margin_top(8);
+	notice_label->set_margin_bottom(8);
+	Gtk::Frame* frame = manage(new Gtk::Frame());
+	frame->get_style_context()->add_class("stage-notice");
+	frame->add(*notice_label);
+	notice = manage(new Gtk::Revealer());
+	notice->set_transition_type(Gtk::REVEALER_TRANSITION_TYPE_CROSSFADE);
+	notice->set_halign(Gtk::ALIGN_CENTER);
+	notice->set_valign(Gtk::ALIGN_START);
+	notice->set_margin_top(36); // below the ruler
+	notice->add(*frame);
+	Gtk::Overlay* overlay = manage(new Gtk::Overlay());
+	overlay->add(*work_area);
+	overlay->add_overlay(*notice);
+	overlay->set_overlay_pass_through(*notice, true);
+	notice->show_all();
+	overlay->show();
+	return overlay;
 }
 
 Gtk::ToolButton*
@@ -1555,6 +1582,7 @@ CanvasView::init_menus()
 		std::function<void()> slot;
 	};
 
+	const Glib::ustring no_keys = _("There is no keyframe to change. The selected layers need keyframes, inside the playback range when it is on.");
 	const std::vector<ActionMetadata> action_list = {
 		{"save",    "action_doc_save_icon",   N_("Save"),      N_("Save"), sigc::hide_return(sigc::mem_fun(*get_instance(), &studio::Instance::save)) },
 		{"save-as", "action_doc_saveas_icon", N_("Save As..."), N_("Save As"), sigc::hide_return(sigc::mem_fun(*get_instance(), &studio::Instance::dialog_save_as)) },
@@ -1585,29 +1613,31 @@ CanvasView::init_menus()
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
 		{"properties",          "document-properties", N_("Properties..."), "", sigc::mem_fun0(canvas_properties, &CanvasProperties::present) },
 		{"resize-canvas",       "",                    N_("Resize..."), "", sigc::mem_fun0(canvas_resize, &CanvasResize::present)},
-		{"add-keyframe-all",    "",                    N_("Add Keyframe"), "", [this]() { synfigapp::LayerKeys::key_all(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
-		{"seek-prev-layer-key", "",                    N_("Previous Keyframe of Selection"), "", [this]() { canvas_interface()->set_time(synfigapp::LayerKeys::neighbour_key(layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false)); } },
-		{"seek-next-layer-key", "",                    N_("Next Keyframe of Selection"), "", [this]() { canvas_interface()->set_time(synfigapp::LayerKeys::neighbour_key(layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true)); } },
-		{"reset-transform",     "",                    N_("Reset"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_TRANSFORM); } },
-		{"reset-all",           "",                    N_("Reset All"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_ALL); } },
-		{"reset-all-except-z",  "",                    N_("Reset All Except Z"), "", [this]() { synfigapp::LayerKeys::reset(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::RESET_ALL_EXCEPT_Z); } },
-		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { synfigapp::LayerKeys::clear_values(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time()); } },
-		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), true); } },
-		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { synfigapp::LayerKeys::flip(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), false); } },
-		{"ease-none",         "",                    N_("No Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to()); } },
-		{"ease-fast",         "",                    N_("Fast Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); } },
-		{"ease-medium",       "",                    N_("Medium Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); } },
-		{"ease-slow",         "",                    N_("Slow Ease"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to()); } },
-		{"ease-in-none", "", N_("No Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
-		{"ease-in-fast", "", N_("Fast Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
-		{"ease-in-medium", "", N_("Medium Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
-		{"ease-in-slow", "", N_("Slow Ease In"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); } },
-		{"ease-out-none", "", N_("No Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
-		{"ease-out-fast", "", N_("Fast Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
-		{"ease-out-medium", "", N_("Medium Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
-		{"ease-out-slow", "", N_("Slow Ease Out"), "", [this]() { synfigapp::WaypointEase::apply(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); } },
-		{"ease-set", "", N_("Set Ease..."), "", [this]() { Dialog_Ease::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
+		{"add-keyframe-all",    "",                    N_("Add Keyframe"), "", [this]() { run_on_layers(_("Add Keyframe"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::key_all(canvas_interface(), layers, get_time()); }, _("The selected layers already have a keyframe at this frame.")); } },
+		{"seek-prev-layer-key", "",                    N_("Previous Keyframe of Selection"), "", [this]() { seek_layer_key(false); } },
+		{"seek-next-layer-key", "",                    N_("Next Keyframe of Selection"), "", [this]() { seek_layer_key(true); } },
+		{"reset-transform",     "",                    N_("Reset"), "", [this]() { run_on_layers(_("Reset"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::reset(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::RESET_TRANSFORM); }); } },
+		{"reset-all",           "",                    N_("Reset All"), "", [this]() { run_on_layers(_("Reset All"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::reset(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::RESET_ALL); }); } },
+		{"reset-all-except-z",  "",                    N_("Reset All Except Z"), "", [this]() { run_on_layers(_("Reset All Except Z"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::reset(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::RESET_ALL_EXCEPT_Z); }); } },
+		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { run_on_layers(_("Clear All Values"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::clear_values(canvas_interface(), layers, get_time()); }, _("The selected layers have no animation.")); } },
+		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { run_on_layers(_("Flip Horizontal"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), true); }); } },
+		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { run_on_layers(_("Flip Vertical"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), false); }); } },
+		{"ease-none",         "",                    N_("No Ease"), "", [this, no_keys]() { run_on_layers(_("No Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"ease-fast",         "",                    N_("Fast Ease"), "", [this, no_keys]() { run_on_layers(_("Fast Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"ease-medium",       "",                    N_("Medium Ease"), "", [this, no_keys]() { run_on_layers(_("Medium Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"ease-slow",         "",                    N_("Slow Ease"), "", [this, no_keys]() { run_on_layers(_("Slow Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"ease-in-none", "", N_("No Ease In"), "", [this, no_keys]() { run_on_layers(_("No Ease In"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); }, no_keys); } },
+		{"ease-in-fast", "", N_("Fast Ease In"), "", [this, no_keys]() { run_on_layers(_("Fast Ease In"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); }, no_keys); } },
+		{"ease-in-medium", "", N_("Medium Ease In"), "", [this, no_keys]() { run_on_layers(_("Medium Ease In"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); }, no_keys); } },
+		{"ease-in-slow", "", N_("Slow Ease In"), "", [this, no_keys]() { run_on_layers(_("Slow Ease In"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_IN); }, no_keys); } },
+		{"ease-out-none", "", N_("No Ease Out"), "", [this, no_keys]() { run_on_layers(_("No Ease Out"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); }, no_keys); } },
+		{"ease-out-fast", "", N_("Fast Ease Out"), "", [this, no_keys]() { run_on_layers(_("Fast Ease Out"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); }, no_keys); } },
+		{"ease-out-medium", "", N_("Medium Ease Out"), "", [this, no_keys]() { run_on_layers(_("Medium Ease Out"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); }, no_keys); } },
+		{"ease-out-slow", "", N_("Slow Ease Out"), "", [this, no_keys]() { run_on_layers(_("Slow Ease Out"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::SLOW, edit_range_from(), edit_range_to(), synfigapp::WaypointEase::EASE_OUT); }, no_keys); } },
+		{"ease-set", "", N_("Set Ease..."), "", [this]() { if (has_selected_layers()) Dialog_Ease::open(*App::main_window, canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"retime", "", N_("Retime..."), "", [this]() {
+			if (!has_selected_layers())
+				return;
 			const float fps = get_canvas()->rend_desc().get_frame_rate();
 			const bool range = time_model()->get_play_bounds_enabled();
 			const Time from = range ? time_model()->get_play_bounds_lower() : get_canvas()->rend_desc().get_time_start();
@@ -1621,21 +1651,23 @@ CanvasView::init_menus()
 					Glib::signal_timeout().connect_once(sigc::bind(sigc::mem_fun(*this, &CanvasView::show_in_graphs), ValueDesc(group, synfigapp::Retime::get_curve_param(group))), 250);
 				});
 		} },
-		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::stop_motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
-		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 2, edit_range_from(), edit_range_to()); } },
-		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 3, edit_range_from(), edit_range_to()); } },
-		{"steps-on-4",         "",                    N_("Steps On: Fours"), "", [this]() { synfigapp::WaypointEase::steps_on(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), 4, edit_range_from(), edit_range_to()); } },
-		{"join-position", "", N_("Position: X and Y Together"), "", [this]() { synfigapp::LayerKeys::set_position_type(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::PAIR_TOGETHER); } },
-		{"separate-position", "", N_("Position: X and Y Separate"), "", [this]() { synfigapp::LayerKeys::set_position_type(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::PAIR_SEPARATE); } },
-		{"lock-scale", "", N_("Scale: Locked"), "", [this]() { synfigapp::LayerKeys::set_scale_type(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::PAIR_LOCKED); } },
-		{"join-scale", "", N_("Scale: X and Y Together"), "", [this]() { synfigapp::LayerKeys::set_scale_type(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::PAIR_TOGETHER); } },
-		{"separate-scale", "", N_("Scale: X and Y Separate"), "", [this]() { synfigapp::LayerKeys::set_scale_type(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), get_time(), synfigapp::LayerKeys::PAIR_SEPARATE); } },
-		{"motion-keys",        "",                    N_("Motion Keyframes"), "", [this]() { synfigapp::WaypointEase::motion(canvas_interface(), layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
-		{"steps-on-n",         "",                    N_("Steps On..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::STEPS, layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
+		{"stop-motion-keys",   "",                    N_("Stop Motion Keyframes"), "", [this, no_keys]() { run_on_layers(_("Stop Motion Keyframes"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::stop_motion(canvas_interface(), layers, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"steps-on-2",         "",                    N_("Steps On: Twos"), "", [this, no_keys]() { run_on_layers(_("Steps On: Twos"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::steps_on(canvas_interface(), layers, 2, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"steps-on-3",         "",                    N_("Steps On: Threes"), "", [this, no_keys]() { run_on_layers(_("Steps On: Threes"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::steps_on(canvas_interface(), layers, 3, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"steps-on-4",         "",                    N_("Steps On: Fours"), "", [this, no_keys]() { run_on_layers(_("Steps On: Fours"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::steps_on(canvas_interface(), layers, 4, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"join-position", "", N_("Position: X and Y Together"), "", [this]() { run_on_layers(_("Position: X and Y Together"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::set_position_type(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::PAIR_TOGETHER); }); } },
+		{"separate-position", "", N_("Position: X and Y Separate"), "", [this]() { run_on_layers(_("Position: X and Y Separate"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::set_position_type(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::PAIR_SEPARATE); }); } },
+		{"lock-scale", "", N_("Scale: Locked"), "", [this]() { run_on_layers(_("Scale: Locked"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::set_scale_type(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::PAIR_LOCKED); }); } },
+		{"join-scale", "", N_("Scale: X and Y Together"), "", [this]() { run_on_layers(_("Scale: X and Y Together"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::set_scale_type(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::PAIR_TOGETHER); }); } },
+		{"separate-scale", "", N_("Scale: X and Y Separate"), "", [this]() { run_on_layers(_("Scale: X and Y Separate"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::set_scale_type(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::PAIR_SEPARATE); }); } },
+		{"motion-keys",        "",                    N_("Motion Keyframes"), "", [this, no_keys]() { run_on_layers(_("Motion Keyframes"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::motion(canvas_interface(), layers, edit_range_from(), edit_range_to()); }, no_keys); } },
+		{"steps-on-n",         "",                    N_("Steps On..."), "", [this]() { if (has_selected_layers()) Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::STEPS, layer_vector(get_selection_manager()->get_selected_layers()), edit_range_from(), edit_range_to()); } },
 		{"insert-frames",       "",                    N_("Insert Frames..."), "", [this]() { Dialog_Frames::open(*App::main_window, canvas_interface(), Dialog_Frames::INSERT); } },
 		{"remove-range-frames", "",                    N_("Remove Frames in Playback Range"), "", [this]() {
-			if (!time_model()->get_play_bounds_enabled())
+			if (!time_model()->get_play_bounds_enabled()) {
+				show_notice(_("Turn on the playback range first."));
 				return;
+			}
 			const float fps = get_canvas()->rend_desc().get_frame_rate();
 			const int from = (int)std::round(time_model()->get_play_bounds_lower() * fps);
 			const int to = (int)std::round(time_model()->get_play_bounds_upper() * fps);
@@ -1831,13 +1863,14 @@ CanvasView::on_unselect_layers()
 void
 CanvasView::on_select_parent_layer()
 {
+	if (!has_selected_layers())
+		return;
 	Layer::Handle layer = get_selection_manager()->get_selected_layer();
-	if (!layer)
+	Layer::Handle parent_layer = layer ? Layer::Handle(layer->get_parent_paste_canvas_layer()) : Layer::Handle();
+	if (!parent_layer) {
+		show_notice(_("The selected layer is not inside a group."));
 		return;
-
-	Layer::Handle parent_layer = layer->get_parent_paste_canvas_layer();
-	if (!parent_layer)
-		return;
+	}
 
 	get_selection_manager()->clear_selected_layers();
 	get_selection_manager()->set_selected_layer(parent_layer);
@@ -1846,10 +1879,14 @@ CanvasView::on_select_parent_layer()
 void
 CanvasView::select_related_node(synfigapp::NodeViewModel::Relation relation, bool skip_effects)
 {
+	if (!has_selected_layers())
+		return;
 	const SelectionManager::LayerList layers = synfigapp::NodeViewModel::find_related(
 		get_selection_manager()->get_selected_layers(), relation, skip_effects );
-	if (layers.empty())
+	if (layers.empty()) {
+		show_notice(_("There is no node to select in that direction."));
 		return;
+	}
 	get_selection_manager()->clear_selected_layers();
 	get_selection_manager()->set_selected_layers(layers);
 }
@@ -2698,6 +2735,52 @@ void
 CanvasView::toggle_motion_path()
 {
 	work_area->set_show_motion_path(!work_area->get_show_motion_path());
+	if (work_area->get_show_motion_path())
+		has_selected_layers();
+}
+
+void
+CanvasView::show_notice(const Glib::ustring& text)
+{
+	if (!notice) // still being created
+		return;
+	notice_label->set_text(text);
+	notice->set_reveal_child(true);
+	notice_timeout.disconnect();
+	notice_timeout = Glib::signal_timeout().connect([this]() { notice->set_reveal_child(false); return false; }, 4000);
+}
+
+bool
+CanvasView::has_selected_layers()
+{
+	if (!get_selection_manager()->get_selected_layers().empty())
+		return true;
+	show_notice(_("Select a layer first, on the stage or in the Layers panel."));
+	return false;
+}
+
+void
+CanvasView::run_on_layers(const Glib::ustring& name, const std::function<bool(const LayerVector&)>& command, const Glib::ustring& nothing)
+{
+	if (!has_selected_layers())
+		return;
+	// TRANSLATORS: %s is a command of the Animation menu
+	if (command(layer_vector(get_selection_manager()->get_selected_layers())))
+		show_notice(synfig::strprintf(_("%s: done"), name.c_str()));
+	else
+		show_notice(nothing.empty() ? Glib::ustring(synfig::strprintf(_("%s: nothing to change in the selected layers."), name.c_str())) : nothing);
+}
+
+void
+CanvasView::seek_layer_key(bool next)
+{
+	if (!has_selected_layers())
+		return;
+	const Time time = synfigapp::LayerKeys::neighbour_key(layer_vector(get_selection_manager()->get_selected_layers()), get_time(), next);
+	if (time.is_equal(get_time()))
+		show_notice(next ? _("There is no later keyframe in the selected layers.") : _("There is no earlier keyframe in the selected layers."));
+	else
+		canvas_interface()->set_time(time);
 }
 
 void
@@ -2707,6 +2790,8 @@ CanvasView::toggle_animate_range()
 	// Without the Animate mode it would do nothing
 	if (work_area->get_animate_range() && !(get_mode() & MODE_ANIMATE))
 		set_mode(get_mode() | MODE_ANIMATE);
+	if (work_area->get_animate_range() && !work_area->get_onion_skin())
+		show_notice(_("Turn on the onion skin too: its range is the one that gets animated."));
 }
 
 void

@@ -164,3 +164,11 @@ tooltip.background {
 tooltip * {
 	color: #FFF7EE;
 }
+
+/* Short messages over the stage */
+.stage-notice {
+	background-color: @lullaby_blue;
+	border-radius: 6px;
+}
+.stage-notice > border { border: none; background: none; }
+.stage-notice label { color: @lullaby_ink; font-weight: bold; }

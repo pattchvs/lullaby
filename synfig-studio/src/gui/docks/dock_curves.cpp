@@ -243,6 +243,10 @@ Dock_Curves::edit_shown(SelectionEdit edit)
 	if (!last_widget_curves_)
 		return;
 	const ValueList selected = get_selected_params();
+	if (selected.empty() && get_canvas_view()) {
+		get_canvas_view()->get_ui_interface()->warning(_("Select a value in the Parameters panel first."));
+		return;
+	}
 	ValueList shown;
 	if (edit != LOAD_SELECTION)
 		shown = last_widget_curves_->get_value_descs();
