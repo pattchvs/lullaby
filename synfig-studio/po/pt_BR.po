@@ -9993,3 +9993,114 @@ msgstr "A lista de mudanças não foi encontrada nesta instalação."
 
 msgid "_Close"
 msgstr "_Fechar"
+
+msgid "Select a layer first, on the stage or in the Layers panel."
+msgstr "Selecione uma camada primeiro, no palco ou no painel Camadas."
+
+msgid "There is no later keyframe in the selected layers."
+msgstr "Não há keyframe depois deste quadro nas camadas selecionadas."
+
+msgid "There is no earlier keyframe in the selected layers."
+msgstr "Não há keyframe antes deste quadro nas camadas selecionadas."
+
+msgid "%s: done"
+msgstr "%s: pronto"
+
+msgid "Turn on the playback range first."
+msgstr "Ligue a faixa de reprodução primeiro."
+
+msgid "The selected layer is not inside a group."
+msgstr "A camada selecionada não está dentro de um grupo."
+
+msgid "There is no node to select in that direction."
+msgstr "Não há nó para selecionar nessa direção."
+
+msgid "Turn on the onion skin too: its range is the one that gets animated."
+msgstr "Ligue também o onion skin: é a faixa dele que será animada."
+
+msgid "%s: nothing to change in the selected layers."
+msgstr "%s: nada a mudar nas camadas selecionadas."
+
+msgid "The selected layers already have a keyframe at this frame."
+msgstr "As camadas selecionadas já têm keyframe neste quadro."
+
+msgid "The selected layers have no animation."
+msgstr "As camadas selecionadas não têm animação."
+
+msgid "There is no keyframe to change. The selected layers need keyframes, inside the playback range when it is on."
+msgstr "Não há keyframe para mudar. As camadas selecionadas precisam ter keyframes, dentro da faixa de reprodução se ela estiver ligada."
+
+msgid "There is no scene keyframe after this frame."
+msgstr "Não há quadro-chave da cena depois deste quadro."
+
+msgid "There is no scene keyframe before this frame."
+msgstr "Não há quadro-chave da cena antes deste quadro."
+
+msgid "There is no exposure after this frame."
+msgstr "Não há exposição depois deste quadro."
+
+msgid "There is no exposure before this frame."
+msgstr "Não há exposição antes deste quadro."
+
+msgid "Select cells in the Xsheet first."
+msgstr "Selecione células no Xsheet primeiro."
+
+msgid "There is nothing to change in the selected cells."
+msgstr "Não há nada a mudar nas células selecionadas."
+
+msgid "This column has no drawings."
+msgstr "Esta coluna não tem desenhos."
+
+msgid "The selected cell has no drawing."
+msgstr "A célula selecionada não tem desenho."
+
+msgid "There is no other drawing column to sync with."
+msgstr "Não há outra coluna de desenho para sincronizar."
+
+msgid "There is nothing to paste. Copy some cells first."
+msgstr "Não há nada para colar. Copie algumas células primeiro."
+
+msgid "There are no columns to print."
+msgstr "Não há colunas para imprimir."
+
+msgid "Select nodes in the Node View first."
+msgstr "Selecione nós na Visualização de Nós primeiro."
+
+msgid "No node has this name."
+msgstr "Nenhum nó tem esse nome."
+
+msgid "These nodes cannot be copied."
+msgstr "Estes nós não podem ser copiados."
+
+msgid "There is nothing to paste. Copy some nodes first."
+msgstr "Não há nada para colar. Copie alguns nós primeiro."
+
+msgid "The selected nodes have no image to join."
+msgstr "Os nós selecionados não têm imagem para juntar."
+
+msgid "Select two or more nodes to align."
+msgstr "Selecione dois ou mais nós para alinhar."
+
+msgid "Select the two drawings that meet, in the Node View."
+msgstr "Selecione os dois desenhos que se encontram, na Visualização de Nós."
+
+msgid "This node has no properties to edit."
+msgstr "Este nó não tem propriedades para editar."
+
+msgid "These ports cannot be connected."
+msgstr "Estas portas não podem ser ligadas."
+
+msgid "Select a group in the Node View first."
+msgstr "Selecione um grupo na Visualização de Nós primeiro."
+
+msgid "These nodes cannot be deleted."
+msgstr "Estes nós não podem ser apagados."
+
+msgid "There are no layers to turn into nodes."
+msgstr "Não há camadas para transformar em nós."
+
+msgid "Select the part to cut first, with the Cutter."
+msgstr "Selecione primeiro a parte a cortar, com o Cortador."
+
+msgid "Select a value in the Parameters panel first."
+msgstr "Selecione um valor no painel Parâmetros primeiro."

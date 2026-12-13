@@ -16,6 +16,7 @@
 
 ### Keyframes
 - Novo **menu Animação**. Os comandos valem para todos os valores animados das camadas selecionadas, na faixa de reprodução se ela estiver ligada, ou na cena inteira.
+- Os comandos **avisam o que fizeram**, ou o que falta, em uma mensagem sobre o palco. Vale para o menu Animação, o Xsheet, a Visualização de Nós, os desenhos e o Cortador.
 - **Adicionar Quadro-chave (F6)**: grava todos os valores animados da seleção.
 - **Keyframe anterior e próximo da seleção**: teclas ; e '.
 - **Keyframes de stop-motion** e **Keyframes de movimento**: seguram a pose até o próximo keyframe ou voltam ao movimento.

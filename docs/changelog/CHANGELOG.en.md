@@ -16,6 +16,7 @@
 
 ### Keyframes
 - New **Animation menu**. Its commands work on all animated values of the selected layers, in the playback range when it is on, or else in the whole scene.
+- Commands **say what they did**, or what is missing, in a message over the stage. This goes for the Animation menu, the Xsheet, the Node View, the drawings and the Cutter.
 - **Add Keyframe (F6)**: keys every animated value of the selection.
 - **Previous and next keyframe of the selection**: keys ; and '.
 - **Stop Motion Keyframes** and **Motion Keyframes**: hold the pose until the next key, or go back to movement.

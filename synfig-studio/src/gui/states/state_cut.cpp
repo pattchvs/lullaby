@@ -496,8 +496,10 @@ class studio::StateCutter_Context : public CutTool
 
 	void on_duplicate()
 	{
-		if (selection.empty())
+		if (selection.empty()) {
+			canvas_view->get_ui_interface()->warning(_("Select the part to cut first, with the Cutter."));
 			return;
+		}
 		working = true;
 		{
 			KeepSelected keep(*this);
@@ -518,8 +520,10 @@ class studio::StateCutter_Context : public CutTool
 
 	void on_delete(VectorCut::Mode mode)
 	{
-		if (selection.empty())
+		if (selection.empty()) {
+			canvas_view->get_ui_interface()->warning(_("Select the part to cut first, with the Cutter."));
 			return;
+		}
 		working = true;
 		{
 			KeepSelected keep(*this);

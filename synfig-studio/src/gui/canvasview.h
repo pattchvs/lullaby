@@ -57,6 +57,10 @@
 #include <gtkmm/scale.h>
 #include <gtkmm/separatortoolitem.h>
 #include <gtkmm/spinbutton.h>
+#include <functional>
+
+#include <gtkmm/label.h>
+#include <gtkmm/revealer.h>
 #include <gtkmm/statusbar.h>
 #include <gtkmm/toggleaction.h>
 #include <gtkmm/toggletoolbutton.h>
@@ -280,6 +284,9 @@ private:
 	KeyframeTree *keyframe_tree;
 
 	Gtk::Statusbar *statusbar;
+	Gtk::Revealer *notice = nullptr;
+	Gtk::Label *notice_label = nullptr;
+	sigc::connection notice_timeout;
 	Gtk::ProgressBar *progressbar;
 
 	Gtk::Button *closebutton;
@@ -497,6 +504,15 @@ private:
 	void toggle_onion_skin_keyframes();
 	void toggle_animate_range();
 	void toggle_motion_path();
+
+	typedef std::vector<synfig::Layer::Handle> LayerVector;
+	//! Show a short message over the stage for a few seconds
+	void show_notice(const Glib::ustring& text);
+	//! Tells the user to select a layer when there is none
+	bool has_selected_layers();
+	//! Run the command \a name of the Animation menu and tell whether it changed something; \a nothing is the text when it did not
+	void run_on_layers(const Glib::ustring& name, const std::function<bool(const LayerVector&)>& command, const Glib::ustring& nothing = Glib::ustring());
+	void seek_layer_key(bool next);
 	void toggle_shift_trace();
 	void on_onion_options_changed();
 	void on_shift_trace_frame_selected();

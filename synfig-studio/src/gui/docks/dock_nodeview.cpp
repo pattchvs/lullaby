@@ -1084,14 +1084,31 @@ private:
 		area_.queue_draw();
 	}
 
+	void warn(const char* text) const
+	{
+		if (canvas_view_)
+			canvas_view_->get_ui_interface()->warning(text);
+	}
+
+	//! Tells the user to select nodes when there are none
+	bool need_nodes() const
+	{
+		if (!selected_items_.empty())
+			return true;
+		warn(_("Select nodes in the Node View first."));
+		return false;
+	}
+
 	void jump_to_next_search_hit()
 	{
 		const String q = search_entry_.get_text();
 		if (q.empty())
 			return;
 		search_hits_ = model_.search_nodes(q);
-		if (search_hits_.empty())
+		if (search_hits_.empty()) {
+			warn(_("No node has this name."));
 			return;
+		}
 		search_hit_idx_ = (search_hit_idx_ + 1) % static_cast<int>(search_hits_.size());
 		const NodeSearchHit& hit = search_hits_[search_hit_idx_];
 		if (model_.current_group() != hit.group) {
@@ -1296,9 +1313,15 @@ private:
 
 	void copy_items(const std::vector<String>& items, NodeViewModel::CopyMode mode)
 	{
-		const std::vector<String> copies = model_.copy_items(items, mode);
-		if (copies.empty())
+		if (items.empty()) {
+			need_nodes();
 			return;
+		}
+		const std::vector<String> copies = model_.copy_items(items, mode);
+		if (copies.empty()) {
+			warn(_("These nodes cannot be copied."));
+			return;
+		}
 		selected_items_ = std::set<String>(copies.begin(), copies.end());
 		selected_wire_idx_ = -1;
 		refresh_scene();
@@ -1308,7 +1331,7 @@ private:
 
 	void action_copy()
 	{
-		if (selected_items_.empty())
+		if (!need_nodes())
 			return;
 		copied_items_ = selected_ids();
 		copied_from_ = model_.get_active_layer();
@@ -1316,8 +1339,10 @@ private:
 
 	void action_paste()
 	{
-		if (copied_items_.empty())
+		if (copied_items_.empty()) {
+			warn(_("There is nothing to paste. Copy some nodes first."));
 			return;
+		}
 		if (copied_from_ != model_.get_active_layer()) {
 			if (canvas_view_)
 				canvas_view_->get_ui_interface()->error(_("Nodes can only be pasted in the Node Graph they came from. Use Plug-Ins > Save as Template for other scenes."));
@@ -1328,7 +1353,12 @@ private:
 
 	void action_composite()
 	{
-		select_new_node(model_.add_composite(selected_ids()));
+		if (!need_nodes())
+			return;
+		const String id = model_.add_composite(selected_ids());
+		if (id.empty())
+			warn(_("The selected nodes have no image to join."));
+		select_new_node(id);
 	}
 
 	//! Put the selected nodes in a row or in a column, without covering each other.
@@ -1339,8 +1369,10 @@ private:
 			if (const NodeViewItem* item = scene_.find_item(id))
 				if (!item->is_port_bar)
 					items.push_back(item);
-		if (items.size() < 2)
+		if (items.size() < 2) {
+			warn(_("Select two or more nodes to align."));
 			return;
+		}
 		std::sort(items.begin(), items.end(), [row](const NodeViewItem* a, const NodeViewItem* b) {
 			return row ? a->x < b->x : a->y < b->y;
 		});
@@ -1400,8 +1432,10 @@ private:
 	void action_quick_joint()
 	{
 		const std::vector<String> ids = selected_drawings();
-		if (ids.size() < 2 || !canvas_view_)
+		if (ids.size() < 2 || !canvas_view_) {
+			warn(_("Select the two drawings that meet, in the Node View."));
 			return;
+		}
 		if (model_.add_quick_joint(ids).empty())
 			canvas_view_->get_ui_interface()->error(_("Connect the drawings to the same Composite to create a joint."));
 		refresh_scene();
@@ -1436,8 +1470,10 @@ private:
 	//! Show the parameters of a node in the Parameters panel.
 	void action_properties(const String& node_id)
 	{
-		if (!model_.open_properties(node_id))
+		if (!model_.open_properties(node_id)) {
+			warn(_("This node has no properties to edit."));
 			return;
+		}
 		refresh_scene();
 		sync_studio_layer_selection(node_id);
 		try {
@@ -1455,8 +1491,10 @@ private:
 			if (item && !item->is_port_bar)
 				ids.push_back(item->id);
 		}
-		if (ids.empty())
+		if (ids.empty()) {
+			need_nodes();
 			return;
+		}
 
 		// Pick a clean unique group name
 		const std::vector<LullabyGraphNode>& nodes = model_.graph().nodes;
@@ -1664,6 +1702,8 @@ private:
 		if (!new_out && !new_in) {
 			if (model_.connect_items(src.item_id, src.port_index, dst.item_id, dst.port_index, dst.kind))
 				refresh_scene();
+			else
+				warn(_("These ports cannot be connected."));
 			return;
 		}
 		const String path = (new_out ? src : dst).item_id.substr(8);
@@ -1703,6 +1743,8 @@ private:
 				selected_items_.clear();
 				refresh_scene();
 			}
+		} else {
+			warn(_("Select a group in the Node View first."));
 		}
 	}
 
@@ -1719,10 +1761,14 @@ private:
 			action_remove_backdrop(selected_backdrop_);
 			return;
 		}
+		if (!need_nodes())
+			return;
 		const std::vector<String> ids = model_.nodes_of_items(selected_ids());
 		if (!ids.empty() && model_.remove_nodes(ids)) {
 			selected_items_.clear();
 			refresh_scene();
+		} else {
+			warn(_("These nodes cannot be deleted."));
 		}
 	}
 
@@ -3375,6 +3421,8 @@ public:
 				refresh_layer_combo();
 				first_fit_done_ = false;
 				refresh_scene();
+			} else {
+				warn(_("There are no layers to turn into nodes."));
 			}
 		});
 		btn_to_stack_.signal_clicked().connect([this]() {
