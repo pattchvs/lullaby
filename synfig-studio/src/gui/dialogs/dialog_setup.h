@@ -137,6 +137,7 @@ class Dialog_Setup : public Dialog_Template
 	Gtk::Switch toggle_restrict_radius_ducks;
 	Gtk::Switch toggle_rotation_lever;
 	Glib::RefPtr<Gtk::Adjustment> adj_nudge_factor;
+	Gtk::ComboBoxText paste_behaviour_combo;
 	Gtk::Switch toggle_animation_thumbnail_preview;
 	Gtk::Switch toggle_key_first_frame;
 	Gtk::Switch toggle_constant_z;

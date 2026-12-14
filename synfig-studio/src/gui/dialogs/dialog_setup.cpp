@@ -527,6 +527,16 @@ dragging the handle to the left bottom part of your 2D space."));
 	toggle_rotation_lever.set_hexpand(false);
 	toggle_rotation_lever.set_tooltip_text(_("Show an extended rotation lever arm on transformation handles for finer rotation control."));
 
+	// Editing - Paste Behaviour
+	attach_label(pi.grid, _("Paste behaviour"), ++row);
+	paste_behaviour_combo.append("0", _("Normal (Keep Original Position)"));
+	paste_behaviour_combo.append("1", _("Center if Outside View"));
+	paste_behaviour_combo.append("2", _("Always Center in View"));
+	paste_behaviour_combo.set_active_id(synfig::strprintf("%d", int(TransformPrefs::get_paste_behaviour())));
+	paste_behaviour_combo.set_halign(Gtk::ALIGN_START);
+	paste_behaviour_combo.set_tooltip_text(_("Where pasted layers and drawing objects are placed relative to the current camera view. Paste in Place always keeps original coordinates."));
+	pi.grid->attach(paste_behaviour_combo, 1, row, 1, 1);
+
 	attach_label_section(pi.grid, _("Edit in external"), ++row);
 
 	attach_label(pi.grid,_("Preferred image editor"), ++row);
@@ -1108,6 +1118,11 @@ Dialog_Setup::on_apply_pressed()
 	if (adj_nudge_factor)
 		TransformPrefs::set_nudge_factor(adj_nudge_factor->get_value());
 	TransformPrefs::set_rotation_lever(toggle_rotation_lever.get_active());
+	{
+		const int pb = std::atoi(paste_behaviour_combo.get_active_id().c_str());
+		if (pb >= 0 && pb <= 2)
+			TransformPrefs::set_paste_behaviour(static_cast<TransformPrefs::PasteBehaviour>(pb));
+	}
 	if (auto cv = App::get_selected_canvas_view())
 		cv->queue_rebuild_ducks();
 
@@ -1434,6 +1449,7 @@ Dialog_Setup::refresh()
 	if (adj_nudge_factor)
 		adj_nudge_factor->set_value(TransformPrefs::get_nudge_factor());
 	toggle_rotation_lever.set_active(TransformPrefs::get_rotation_lever());
+	paste_behaviour_combo.set_active_id(synfig::strprintf("%d", int(TransformPrefs::get_paste_behaviour())));
 
 	// Refresh the status of animation_thumbnail_preview flag
 	toggle_animation_thumbnail_preview.set_active(App::animation_thumbnail_preview);

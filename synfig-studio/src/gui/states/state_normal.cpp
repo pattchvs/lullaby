@@ -51,6 +51,8 @@
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/menubutton.h>
+#include <gtkmm/popover.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/spinbutton.h>
 #include <gtkmm/togglebutton.h>
@@ -140,6 +142,15 @@ class studio::StateNormal_Context : public sigc::trackable
 	Gtk::Button reset_pivot_btn_;
 	Gtk::CheckButton alt_z_check_;
 	Gtk::CheckButton rot_lever_check_;
+	Gtk::MenuButton reposition_menu_btn_;
+	Gtk::Popover reposition_popover_;
+	Gtk::SpinButton repos_dx_spin_;
+	Gtk::SpinButton repos_dy_spin_;
+	Gtk::SpinButton repos_angle_spin_;
+	Gtk::SpinButton repos_scale_spin_;
+	Gtk::CheckButton repos_synced_check_;
+	Gtk::Button repos_apply_btn_;
+	Gtk::Button breakdown_views_btn_;
 	Gtk::Label hint_label_;
 	TransformPrefs::ToolMode tool_mode_;
 	bool updating_ui_;
@@ -161,6 +172,8 @@ class studio::StateNormal_Context : public sigc::trackable
 	void on_mode_changed();
 	void on_flip(bool horizontal);
 	void on_nudge_z(int direction);
+	void on_reposition_all_drawings();
+	void on_breakdown_extra_views();
 	void on_selection_changed();
 
 public:
@@ -335,6 +348,10 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	reset_pivot_btn_(_("Reset Pivot")),
 	alt_z_check_(_("Alt+Up/Down nudges Z")),
 	rot_lever_check_(_("Rotation Lever")),
+	reposition_popover_(reposition_menu_btn_),
+	repos_synced_check_(_("Include synced layers")),
+	repos_apply_btn_(_("Apply to All Drawings")),
+	breakdown_views_btn_(_("Break Down Extra Views")),
 	tool_mode_(TransformPrefs::get_tool_mode()),
 	updating_ui_(false),
 	placing_temp_pivot_(false),
@@ -527,6 +544,42 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 		get_work_area()->queue_draw();
 	});
 
+	// Reposition All Drawings popover (GTK4-safe, no Dialog::run)
+	reposition_menu_btn_.set_label(_("Reposition All Drawings..."));
+	reposition_menu_btn_.set_tooltip_text(_("Translate, rotate, or scale artwork across every drawing inside selected Switch layers (and optionally synced layers)."));
+	reposition_menu_btn_.set_popover(reposition_popover_);
+	repos_dx_spin_.set_adjustment(Gtk::Adjustment::create(0.0, -50.0, 50.0, 0.1, 1.0, 0.0));
+	repos_dx_spin_.set_digits(2);
+	repos_dy_spin_.set_adjustment(Gtk::Adjustment::create(0.0, -50.0, 50.0, 0.1, 1.0, 0.0));
+	repos_dy_spin_.set_digits(2);
+	repos_angle_spin_.set_adjustment(Gtk::Adjustment::create(0.0, -360.0, 360.0, 1.0, 15.0, 0.0));
+	repos_angle_spin_.set_digits(1);
+	repos_scale_spin_.set_adjustment(Gtk::Adjustment::create(1.0, 0.05, 10.0, 0.05, 0.25, 0.0));
+	repos_scale_spin_.set_digits(2);
+	repos_synced_check_.set_tooltip_text(_("Apply the same reposition offset to sibling synced drawing layers."));
+	repos_apply_btn_.signal_clicked().connect(sigc::mem_fun(*this, &StateNormal_Context::on_reposition_all_drawings));
+
+	auto* pop_grid = manage(new Gtk::Grid());
+	pop_grid->set_border_width(8);
+	pop_grid->set_row_spacing(4);
+	pop_grid->set_column_spacing(6);
+	pop_grid->attach(*manage(new Gtk::Label(_("Delta X:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+	pop_grid->attach(repos_dx_spin_, 1, 0, 1, 1);
+	pop_grid->attach(*manage(new Gtk::Label(_("Delta Y:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+	pop_grid->attach(repos_dy_spin_, 1, 1, 1, 1);
+	pop_grid->attach(*manage(new Gtk::Label(_("Angle (°):"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+	pop_grid->attach(repos_angle_spin_, 1, 2, 1, 1);
+	pop_grid->attach(*manage(new Gtk::Label(_("Scale:"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+	pop_grid->attach(repos_scale_spin_, 1, 3, 1, 1);
+	pop_grid->attach(repos_synced_check_, 0, 4, 2, 1);
+	pop_grid->attach(repos_apply_btn_, 0, 5, 2, 1);
+	pop_grid->show_all();
+	reposition_popover_.add(*pop_grid);
+
+	// Break Down Extra Views button
+	breakdown_views_btn_.set_tooltip_text(_("Distribute extra view drawings from the selected layer into matching existing Switch/Group layers."));
+	breakdown_views_btn_.signal_clicked().connect(sigc::mem_fun(*this, &StateNormal_Context::on_breakdown_extra_views));
+
 	hint_label_.set_halign(Gtk::ALIGN_START);
 	hint_label_.set_line_wrap(true);
 	hint_label_.set_max_width_chars(28);
@@ -564,6 +617,9 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	options_grid.attach(control_sel_check_, 0, r++, 1, 1);
 	options_grid.attach(alt_z_check_, 0, r++, 1, 1);
 	options_grid.attach(rot_lever_check_, 0, r++, 1, 1);
+	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
+	options_grid.attach(reposition_menu_btn_, 0, r++, 1, 1);
+	options_grid.attach(breakdown_views_btn_, 0, r++, 1, 1);
 	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
 	options_grid.attach(hint_label_, 0, r++, 1, 1);
 
@@ -672,6 +728,46 @@ StateNormal_Context::on_nudge_z(int direction)
 		get_canvas_interface()->get_ui_interface()->task(dz < 0 ? _("Nudged forward on Z.") : _("Nudged backward on Z."));
 	else
 		get_canvas_interface()->get_ui_interface()->warning(_("The selected layers cannot be nudged on Z."));
+}
+
+void
+StateNormal_Context::on_reposition_all_drawings()
+{
+	const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+	if (sel.empty()) {
+		get_canvas_interface()->get_ui_interface()->warning(_("Select one or more layers first."));
+		return;
+	}
+	synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+	const Vector delta(repos_dx_spin_.get_value(), repos_dy_spin_.get_value());
+	const Real angle_deg = repos_angle_spin_.get_value();
+	const Real sc = repos_scale_spin_.get_value();
+	const bool synced = repos_synced_check_.get_active();
+	const int n = synfigapp::LayerKeys::reposition_all_drawings(
+		get_canvas_interface(), layers, canvas_view_->get_time(),
+		delta, angle_deg, Vector(sc, sc), synced );
+	reposition_popover_.popdown();
+	if (n > 0)
+		get_canvas_interface()->get_ui_interface()->task(synfig::strprintf(_("Repositioned %d drawing(s)."), n));
+	else
+		get_canvas_interface()->get_ui_interface()->warning(_("No unlocked drawings to reposition."));
+}
+
+void
+StateNormal_Context::on_breakdown_extra_views()
+{
+	const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+	if (sel.empty()) {
+		get_canvas_interface()->get_ui_interface()->warning(_("Select one or more layers first."));
+		return;
+	}
+	synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+	const int moved = synfigapp::LayerKeys::breakdown_extra_views(
+		get_canvas_interface(), layers, {}, canvas_view_->get_time() );
+	if (moved > 0)
+		get_canvas_interface()->get_ui_interface()->task(synfig::strprintf(_("Broke down %d view(s) into existing layers."), moved));
+	else
+		get_canvas_interface()->get_ui_interface()->warning(_("No matching existing layers found to receive extra views."));
 }
 
 void

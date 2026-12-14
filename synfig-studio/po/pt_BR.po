@@ -10479,3 +10479,81 @@ msgstr "Limpar o pivô temporário compartilhado e voltar ao centro da seleção
 
 msgid "Temporary pivot set."
 msgstr "Pivô temporário definido."
+
+msgid "Reposition All Drawings"
+msgstr "Reposicionar todos os desenhos"
+
+msgid "Reposition All Drawings (Synced)"
+msgstr "Reposicionar todos os desenhos (Sincronizados)"
+
+msgid "Break Down Extra Views into Existing Layers"
+msgstr "Distribuir vistas extras nas camadas existentes"
+
+msgid "Paste Drawing Object in _Place"
+msgstr "Colar objeto de desenho no _lugar"
+
+msgid "Paste copied layers at their exact original position"
+msgstr "Colar camadas copiadas na posição original exata"
+
+msgid "Paste Drawing Object in Place"
+msgstr "Colar objeto de desenho no lugar"
+
+msgid "Broke down %d view(s) into existing layers."
+msgstr "%d vista(s) distribuída(s) nas camadas existentes."
+
+msgid "No matching existing layers found to receive extra views."
+msgstr "Nenhuma camada existente compatível encontrada para receber vistas extras."
+
+msgid "Paste behaviour"
+msgstr "Comportamento ao colar"
+
+msgid "Normal (Keep Original Position)"
+msgstr "Normal (manter posição original)"
+
+msgid "Center if Outside View"
+msgstr "Centralizar se fora da vista"
+
+msgid "Always Center in View"
+msgstr "Sempre centralizar na vista"
+
+msgid "Where pasted layers and drawing objects are placed relative to the current camera view. Paste in Place always keeps original coordinates."
+msgstr "Onde camadas e objetos de desenho colados são posicionados em relação à vista da câmera atual. Colar no lugar sempre mantém as coordenadas originais."
+
+msgid "Include synced layers"
+msgstr "Incluir camadas sincronizadas"
+
+msgid "Apply to All Drawings"
+msgstr "Aplicar a todos os desenhos"
+
+msgid "Break Down Extra Views"
+msgstr "Distribuir vistas extras"
+
+msgid "Reposition All Drawings..."
+msgstr "Reposicionar todos os desenhos..."
+
+msgid "Translate, rotate, or scale artwork across every drawing inside selected Switch layers (and optionally synced layers)."
+msgstr "Transladar, rotacionar ou escalar a arte em todos os desenhos dentro das camadas Switch selecionadas (e opcionalmente camadas sincronizadas)."
+
+msgid "Apply the same reposition offset to sibling synced drawing layers."
+msgstr "Aplicar o mesmo deslocamento às camadas de desenho sincronizadas irmãs."
+
+msgid "Delta X:"
+msgstr "Delta X:"
+
+msgid "Delta Y:"
+msgstr "Delta Y:"
+
+msgid "Angle (°):"
+msgstr "Ângulo (°):"
+
+msgid "Scale:"
+msgstr "Escala:"
+
+msgid "Distribute extra view drawings from the selected layer into matching existing Switch/Group layers."
+msgstr "Distribuir desenhos de vistas extras da camada selecionada nas camadas Switch/Grupo existentes compatíveis."
+
+msgid "Repositioned %d drawing(s)."
+msgstr "%d desenho(s) reposicionado(s)."
+
+msgid "No unlocked drawings to reposition."
+msgstr "Nenhum desenho destravado para reposicionar."

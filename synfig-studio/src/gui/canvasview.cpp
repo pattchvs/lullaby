@@ -1619,6 +1619,19 @@ CanvasView::init_menus()
 		{"layer-lock-others", "", N_("Lock All Other Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), true, true) },
 		{"layer-enable-all", "", N_("Enable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), true) },
 		{"layer-disable-all", "", N_("Disable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), false) },
+		{"breakdown-extra-views", "", N_("Break Down Extra Views into Existing Layers"), "", [this]() {
+			if (!has_selected_layers()) {
+				show_notice(_("Select one or more layers first."));
+				return;
+			}
+			const auto sel = get_selection_manager()->get_selected_layers();
+			synfigapp::LayerKeys::LayerList src(sel.begin(), sel.end());
+			const int moved = synfigapp::LayerKeys::breakdown_extra_views(canvas_interface(), src, {}, get_time());
+			if (moved > 0)
+				show_notice(synfig::strprintf(_("Broke down %d view(s) into existing layers."), moved));
+			else
+				show_notice(_("No matching existing layers found to receive extra views."));
+		} },
 
 		{"pause",               "animate_pause_icon",  N_("Pause"), "", sigc::mem_fun(*this, &CanvasView::stop_async) },
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },

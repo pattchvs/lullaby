@@ -378,6 +378,79 @@ int main(int /*argc*/, const char* argv[])
 		// Batch 4: Peg Selection Mode resolution (child inside group resolves to enclosing Peg/Group; root resolves to self)
 		CHECK(LayerKeys::resolve_peg_target(child1) == group);
 		CHECK(LayerKeys::resolve_peg_target(other) == other);
+
+		// Batch 5: Reposition All Drawings (single + synced), Break Down Extra Views, Paste Behaviour
+		Layer::Handle sw1 = Layer::create("switch");
+		sw1->set_description("Hand");
+		Canvas::Handle sw1_sub = Canvas::create_inline(canvas);
+		Layer::Handle d1 = Layer::create("circle");
+		d1->set_description("Hand_1");
+		d1->set_param("origin", ValueBase(Vector(1.0, 0.0)));
+		Layer::Handle d2 = Layer::create("circle");
+		d2->set_description("Hand_2");
+		d2->set_param("origin", ValueBase(Vector(2.0, 0.0)));
+		sw1_sub->push_back(d1);
+		sw1_sub->push_back(d2);
+		sw1->set_param("canvas", ValueBase(sw1_sub));
+		canvas->push_back(sw1);
+
+		Layer::Handle sw2 = Layer::create("switch");
+		sw2->set_description("Sleeve");
+		Canvas::Handle sw2_sub = Canvas::create_inline(canvas);
+		Layer::Handle sd1 = Layer::create("circle");
+		sd1->set_description("Sleeve_1");
+		sd1->set_param("origin", ValueBase(Vector(0.0, 1.0)));
+		sw2_sub->push_back(sd1);
+		sw2->set_param("canvas", ValueBase(sw2_sub));
+		canvas->push_back(sw2);
+
+		// Reposition all drawings in sw1 only (sw2 stays untouched)
+		CHECK(LayerKeys::reposition_all_drawings(ci, { sw1 }, Time(0.0), Vector(0.5, 0.25), 0.0, Vector(1.0, 1.0), false) == 2);
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 1.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(d2, "origin").get_value(Time(0.0)).get(Vector())[0] - 2.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.0) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 1.0) < 1e-4);
+
+		// Reposition all drawings on synced sibling Switch layers (both sw1 and sw2 move in one undo step)
+		CHECK(LayerKeys::reposition_all_drawings(ci, { sw1 }, Time(0.0), Vector(-0.5, 0.0), 0.0, Vector(1.0, 1.0), true) == 3);
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - (-0.5)) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.0) < 1e-4);
+
+		// Break down extra views into existing matching Switch layer
+		Layer::Handle extra_group = Layer::create("group");
+		extra_group->set_description("ExtraViews");
+		Canvas::Handle extra_sub = Canvas::create_inline(canvas);
+		Layer::Handle extra_hand = Layer::create("circle");
+		extra_hand->set_description("Hand_3Q");
+		extra_sub->push_back(extra_hand);
+		extra_group->set_param("canvas", ValueBase(extra_sub));
+		canvas->push_back(extra_group);
+		CHECK(LayerKeys::breakdown_extra_views(ci, { extra_group }, { sw1, sw2 }, Time(0.0)) == 1);
+		CHECK(sw1_sub->size() == 3);
+		CHECK(extra_sub->size() == 0);
+		CHECK(instance->undo());
+		CHECK(sw1_sub->size() == 2);
+
+		// Paste Behaviour: 0=Normal, 1=Center if Outside, 2=Always Center
+		Layer::Handle pasted_in = Layer::create("circle");
+		pasted_in->set_param("origin", ValueBase(Vector(0.5, 0.5)));
+		pasted_in->set_param("radius", ValueBase(Real(0.2)));
+		canvas->push_back(pasted_in);
+		// Normal does nothing
+		CHECK(!LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 0));
+		// Center-if-outside leaves in-view layer untouched
+		CHECK(!LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 1));
+		// Always-center moves in-view layer to (0, 0)
+		CHECK(LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 2));
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[0]) < 1e-3);
+		// Center-if-outside moves far-away layer to viewport center (3, 1)
+		pasted_in->set_param("origin", ValueBase(Vector(50.0, 50.0)));
+		CHECK(LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(3.0, 1.0), Point(1.0, -1.0), Point(5.0, 3.0), 1));
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[0] - 3.0) < 1e-3);
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[1] - 1.0) < 1e-3);
 	}
 
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;

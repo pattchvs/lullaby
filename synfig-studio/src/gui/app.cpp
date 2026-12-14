@@ -1054,6 +1054,7 @@ DEFINE_ACTION("layer-unlock-all",         _("Unlock All Layers"))
 DEFINE_ACTION("layer-lock-others",        _("Lock All Other Layers"))
 DEFINE_ACTION("layer-enable-all",         _("Enable All Layers"))
 DEFINE_ACTION("layer-disable-all",        _("Disable All Layers"))
+DEFINE_ACTION("breakdown-extra-views",    _("Break Down Extra Views into Existing Layers"))
 DEFINE_ACTION("input-devices",            _("Input Devices..."))
 DEFINE_ACTION("preferences",              _("Preferences..."))
 
@@ -1405,6 +1406,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-layer-enable'/>"
 "		<menuitem action='layer-enable-all'/>"
 "		<menuitem action='layer-disable-all'/>"
+"		<separator/>"
+"		<menuitem action='breakdown-extra-views'/>"
 "	</menu>"
 "	<menu action='menu-plugins'>"
 ;
@@ -1591,6 +1594,7 @@ App::get_default_accel_map()
 		{"<Primary>x",              "<Actions>/action_group_layer_action_manager/cut"},
 		{"<Primary>c",              "<Actions>/action_group_layer_action_manager/copy"},
 		{"<Primary>v",              "<Actions>/action_group_layer_action_manager/paste"},
+		{"<Primary><Shift>v",       "<Actions>/action_group_layer_action_manager/paste-in-place"},
 
 		// Everything else
 		{"<Primary>q",              "<Actions>/mainwindow/quit"},

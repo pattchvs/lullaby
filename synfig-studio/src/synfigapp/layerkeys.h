@@ -113,6 +113,33 @@ bool scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfi
 //! Resolve \a layer to its controlling Peg (via Node Graph parent Peg or enclosing Group) for Peg Selection Mode.
 synfig::Layer::Handle resolve_peg_target(const synfig::Layer::Handle& layer);
 
+//! Translate, rotate, and/or scale artwork inside ALL drawings of Switch drawing layers (and optionally synced sibling layers) in one undo step.
+int reposition_all_drawings(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& layers,
+	const synfig::Time& time,
+	const synfig::Vector& delta,
+	synfig::Real angle_deg = 0.0,
+	const synfig::Vector& scale_xy = synfig::Vector(1.0, 1.0),
+	bool include_synced = false );
+
+//! Break down extra views from \a source_layers into existing Switch/Group \a target_layers (or matching existing Switch layers in canvas) in one undo step.
+int breakdown_extra_views(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& source_layers,
+	const LayerList& target_layers,
+	const synfig::Time& time );
+
+//! Shift pasted \a layers according to Paste Behaviour (0=normal, 1=center if outside viewport, 2=always center).
+bool apply_paste_behaviour(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& layers,
+	const synfig::Time& time,
+	const synfig::Point& viewport_center,
+	const synfig::Point& viewport_min,
+	const synfig::Point& viewport_max,
+	int behaviour );
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp
