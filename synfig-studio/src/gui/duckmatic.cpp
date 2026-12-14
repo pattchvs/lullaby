@@ -51,6 +51,7 @@
 #include <gui/ducktransform_translate.h>
 #include <gui/localization.h>
 #include <gui/onemoment.h>
+#include <gui/transform_prefs.h>
 
 #include <synfig/context.h>
 #include <synfig/curve_helper.h>
@@ -224,12 +225,67 @@ Duckmatic::refresh_selected_ducks()
 }
 
 bool
+Duckmatic::is_deformer_duck(const Duck::Handle& x)
+{
+	if (!x)
+		return false;
+	const synfigapp::ValueDesc vd(x->get_value_desc());
+	synfig::Layer::Handle layer;
+	if (vd.parent_is_layer()) {
+		layer = vd.get_layer();
+	} else if (vd.is_parent_desc_declared()) {
+		synfigapp::ValueDesc cur = vd;
+		for (int guard = 0; guard < 16 && cur.is_valid(); ++guard) {
+			if (cur.parent_is_layer()) {
+				layer = cur.get_layer();
+				break;
+			}
+			if (!cur.is_parent_desc_declared())
+				break;
+			cur = cur.get_parent_desc();
+		}
+	}
+	if (layer) {
+		const String name = layer->get_name();
+		if (name == "lullaby_curve_deform" || name == "skeleton" || name == "skeleton_deformation")
+			return true;
+	}
+	return (x->get_type() & (Duck::TYPE_BONE_RECURSIVE | Duck::TYPE_ANGLE | Duck::TYPE_TANGENT)) != 0
+		&& vd.is_valid()
+		&& vd.get_value_type() == type_bone_object;
+}
+
+bool
+Duckmatic::point_in_polygon(const synfig::Point& p, const std::vector<synfig::Point>& poly)
+{
+	const size_t n = poly.size();
+	if (n < 3)
+		return false;
+	bool inside = false;
+	for (size_t i = 0, j = n - 1; i < n; j = i++) {
+		const Real xi = poly[i][0], yi = poly[i][1];
+		const Real xj = poly[j][0], yj = poly[j][1];
+		const bool intersect = ((yi > p[1]) != (yj > p[1]))
+			&& (p[0] < (xj - xi) * (p[1] - yi) / ((yj - yi) != 0.0 ? (yj - yi) : 1e-12) + xi);
+		if (intersect)
+			inside = !inside;
+	}
+	return inside;
+}
+
+bool
 Duckmatic::is_duck_group_selectable(const Duck::Handle& x)const
 {
 	const Type type(get_type_mask());
 
 	if (((x->get_type() && (!(type & x->get_type()))) ||
 		 !x->get_editable()))
+		return false;
+
+	if (TransformPrefs::get_control_selection_mode())
+		return is_deformer_duck(x);
+
+	if (!TransformPrefs::get_mixed_manipulation() && is_deformer_duck(x))
 		return false;
 
 	synfigapp::ValueDesc value_desc(x->get_value_desc());
@@ -341,6 +397,43 @@ Duckmatic::select_ducks_in_box(const synfig::Vector& tl,const synfig::Vector& br
 			if(is_duck_group_selectable(iter->second))
 				select_duck(iter->second);
 		}
+	}
+}
+
+DuckList
+Duckmatic::get_ducks_in_polygon(const std::vector<synfig::Point>& polygon) const
+{
+	DuckList ret;
+	if (polygon.size() < 3)
+		return ret;
+	for (auto iter = duck_map.begin(); iter != duck_map.end(); ++iter) {
+		if (point_in_polygon(iter->second->get_trans_point(), polygon))
+			ret.push_back(iter->second);
+	}
+	return ret;
+}
+
+void
+Duckmatic::select_ducks_in_polygon(const std::vector<synfig::Point>& polygon)
+{
+	if (polygon.size() < 3)
+		return;
+	for (auto iter = duck_map.begin(); iter != duck_map.end(); ++iter) {
+		if (point_in_polygon(iter->second->get_trans_point(), polygon)
+			&& is_duck_group_selectable(iter->second))
+			select_duck(iter->second);
+	}
+}
+
+void
+Duckmatic::toggle_select_ducks_in_polygon(const std::vector<synfig::Point>& polygon)
+{
+	if (polygon.size() < 3)
+		return;
+	for (auto iter = duck_map.begin(); iter != duck_map.end(); ++iter) {
+		if (point_in_polygon(iter->second->get_trans_point(), polygon)
+			&& is_duck_group_selectable(iter->second))
+			toggle_select_duck(iter->second);
 	}
 }
 
@@ -2124,7 +2217,8 @@ Duckmatic::add_to_ducks(const synfigapp::ValueDesc& value_desc, CanvasView::Hand
 				duck = new Duck();
 				duck->set_type(Duck::TYPE_ANGLE);
 				set_duck_value_desc(*duck, value_desc, "angle", transform_stack);
-				duck->set_point(Point(0.8,transformation.angle));
+				const Real lever_len = TransformPrefs::get_rotation_lever() ? 1.85 : 0.8;
+				duck->set_point(Point(lever_len, transformation.angle));
 				duck->set_scalar(scalar_x);
 				duck->set_editable(editable);
 				duck->set_origin(origin_duck);

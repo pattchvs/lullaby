@@ -56,6 +56,7 @@ class LayerActionManager
 	Glib::RefPtr<Gtk::Action>	action_cut_;
 	Glib::RefPtr<Gtk::Action>	action_copy_;
 	Glib::RefPtr<Gtk::Action>	action_paste_;
+	Glib::RefPtr<Gtk::Action>	action_paste_in_place_;
 
 	Glib::RefPtr<Gtk::Action>	action_amount_inc_;
 	Glib::RefPtr<Gtk::Action>	action_amount_dec_;
@@ -75,6 +76,8 @@ class LayerActionManager
 	void cut();
 	void copy();
 	void paste();
+	void paste_in_place();
+	void paste_impl(bool in_place);
 	void export_dup_nodes(synfig::Layer::Handle, synfig::Canvas::Handle, int &);
 
 	void amount_inc();

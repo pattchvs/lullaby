@@ -37,6 +37,7 @@
 #endif
 
 #include <gui/canvasview.h>
+#include <gui/transform_prefs.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1601,13 +1602,36 @@ CanvasView::init_menus()
 		{"unselect-all-ducks",  "", N_("Unselect All Handles"), "", sigc::mem_fun(*work_area, &WorkArea::unselect_all_ducks) },
 		{"select-all-layers",   "", N_("Select All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_select_layers) },
 		{"unselect-all-layers", "", N_("Unselect All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_unselect_layers) },
+		{"select-invert-layers", "", N_("Invert Selection"), "", sigc::mem_fun(*this, &CanvasView::on_invert_layer_selection) },
 		{"select-parent-layer", "", N_("Select Parent Layer"), "", sigc::mem_fun(*this, &CanvasView::on_select_parent_layer) },
 		{"select-parent-node", "", N_("Select Parent Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, true) },
 		{"select-child-node", "", N_("Select Child Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, true) },
+		{"select-all-children-node", "", N_("Select All Children"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_ALL_CHILDREN, true) },
 		{"select-prev-node", "", N_("Select Previous Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PREVIOUS, true) },
 		{"select-next-node", "", N_("Select Next Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_NEXT, true) },
 		{"select-parent-node-all", "", N_("Select Parent Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, false) },
 		{"select-child-node-all", "", N_("Select Child Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, false) },
+		{"select-all-children-node-all", "", N_("Select All Children (incl. Effects)"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_ALL_CHILDREN, false) },
+		{"layer-lock", "", N_("Lock Selected Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock), true) },
+		{"layer-unlock", "", N_("Unlock Selected Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock), false) },
+		{"layer-lock-all", "", N_("Lock All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), true, false) },
+		{"layer-unlock-all", "", N_("Unlock All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), false, false) },
+		{"layer-lock-others", "", N_("Lock All Other Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), true, true) },
+		{"layer-enable-all", "", N_("Enable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), true) },
+		{"layer-disable-all", "", N_("Disable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), false) },
+		{"breakdown-extra-views", "", N_("Break Down Extra Views into Existing Layers"), "", [this]() {
+			if (!has_selected_layers()) {
+				show_notice(_("Select one or more layers first."));
+				return;
+			}
+			const auto sel = get_selection_manager()->get_selected_layers();
+			synfigapp::LayerKeys::LayerList src(sel.begin(), sel.end());
+			const int moved = synfigapp::LayerKeys::breakdown_extra_views(canvas_interface(), src, {}, get_time());
+			if (moved > 0)
+				show_notice(synfig::strprintf(_("Broke down %d view(s) into existing layers."), moved));
+			else
+				show_notice(_("No matching existing layers found to receive extra views."));
+		} },
 
 		{"pause",               "animate_pause_icon",  N_("Pause"), "", sigc::mem_fun(*this, &CanvasView::stop_async) },
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
@@ -1622,6 +1646,10 @@ CanvasView::init_menus()
 		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { run_on_layers(_("Clear All Values"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::clear_values(canvas_interface(), layers, get_time()); }, _("The selected layers have no animation.")); } },
 		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { run_on_layers(_("Flip Horizontal"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), true); }); } },
 		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { run_on_layers(_("Flip Vertical"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), false); }); } },
+		{"nudge-z-forward",     "",                    N_("Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), false); }); } },
+		{"nudge-z-back",        "",                    N_("Nudge Backward (Z)"), "", [this]() { run_on_layers(_("Nudge Backward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), TransformPrefs::get_z_nudge_step(), false); }); } },
+		{"nudge-z-maintain-forward", "",               N_("Maintain Size: Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Maintain Size: Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), true); }); } },
+		{"nudge-z-maintain-back",    "",               N_("Maintain Size: Nudge Backward (Z)"), "", [this]() { run_on_layers(_("Maintain Size: Nudge Backward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), TransformPrefs::get_z_nudge_step(), true); }); } },
 		{"ease-none",         "",                    N_("No Ease"), "", [this, no_keys]() { run_on_layers(_("No Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to()); }, no_keys); } },
 		{"ease-fast",         "",                    N_("Fast Ease"), "", [this, no_keys]() { run_on_layers(_("Fast Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); }, no_keys); } },
 		{"ease-medium",       "",                    N_("Medium Ease"), "", [this, no_keys]() { run_on_layers(_("Medium Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); }, no_keys); } },
@@ -1861,6 +1889,61 @@ CanvasView::on_unselect_layers()
 }
 
 void
+CanvasView::on_invert_layer_selection()
+{
+	const synfigapp::LayerKeys::LayerList inverted = synfigapp::LayerKeys::invert_layer_selection(canvas_interface());
+	get_selection_manager()->clear_selected_layers();
+	if (!inverted.empty()) {
+		SelectionManager::LayerList list(inverted.begin(), inverted.end());
+		get_selection_manager()->set_selected_layers(list);
+	}
+	show_notice(strprintf(_("Inverted selection: %d layer(s)"), int(inverted.size())));
+}
+
+void
+CanvasView::on_layers_lock(bool locked)
+{
+	if (!has_selected_layers())
+		return;
+	const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+	const synfigapp::LayerKeys::LayerList vec(sel.begin(), sel.end());
+	const int changed = synfigapp::LayerKeys::set_layers_locked(canvas_interface(), vec, locked);
+	if (changed == 0)
+		show_notice(locked ? _("Selected layer(s) are already locked.") : _("Selected layer(s) are already unlocked."));
+	else
+		show_notice(strprintf(locked ? _("Locked %d layer(s).") : _("Unlocked %d layer(s)."), changed));
+}
+
+void
+CanvasView::on_layers_lock_all(bool locked, bool others_only)
+{
+	synfigapp::LayerKeys::LayerList except;
+	if (others_only) {
+		if (!has_selected_layers())
+			return;
+		const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+		except.assign(sel.begin(), sel.end());
+	}
+	const int changed = synfigapp::LayerKeys::set_all_layers_locked(canvas_interface(), locked, except);
+	if (changed == 0)
+		show_notice(locked ? _("No layers needed locking.") : _("No locked layers found."));
+	else if (others_only)
+		show_notice(strprintf(_("Locked %d other layer(s)."), changed));
+	else
+		show_notice(strprintf(locked ? _("Locked %d layer(s).") : _("Unlocked %d layer(s)."), changed));
+}
+
+void
+CanvasView::on_layers_enable_all(bool enabled)
+{
+	const int changed = synfigapp::LayerKeys::set_all_layers_enabled(canvas_interface(), enabled);
+	if (changed == 0)
+		show_notice(enabled ? _("All layers are already enabled.") : _("All layers are already disabled."));
+	else
+		show_notice(strprintf(enabled ? _("Enabled %d layer(s).") : _("Disabled %d layer(s)."), changed));
+}
+
+void
 CanvasView::on_select_parent_layer()
 {
 	if (!has_selected_layers())
@@ -1881,6 +1964,22 @@ CanvasView::select_related_node(synfigapp::NodeViewModel::Relation relation, boo
 {
 	if (!has_selected_layers())
 		return;
+	if (skip_effects
+		&& TransformPrefs::get_alt_arrows_nudge_z()
+		&& (relation == synfigapp::NodeViewModel::RELATION_PARENT || relation == synfigapp::NodeViewModel::RELATION_CHILD))
+	{
+		const synfig::Real dz = (relation == synfigapp::NodeViewModel::RELATION_PARENT)
+			? TransformPrefs::get_z_nudge_step()
+			: -TransformPrefs::get_z_nudge_step();
+		const bool maintain = TransformPrefs::get_tool_mode() == TransformPrefs::MODE_MAINTAIN_SIZE;
+		const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+		synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+		if (synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), dz, maintain))
+			show_notice(dz < 0 ? _("Nudged forward on Z.") : _("Nudged backward on Z."));
+		else
+			show_notice(_("The selected layers cannot be nudged on Z."));
+		return;
+	}
 	const SelectionManager::LayerList layers = synfigapp::NodeViewModel::find_related(
 		get_selection_manager()->get_selected_layers(), relation, skip_effects );
 	if (layers.empty()) {
@@ -2526,6 +2625,51 @@ CanvasView::rebuild_ducks()
 	TransformStack transform_stack;
 	SelectionManager::LayerList selected_layers(get_selection_manager()->get_selected_layers());
 	std::set<Layer::Handle> layer_set(selected_layers.begin(), selected_layers.end());
+
+	// T8.3: expand duck layer set according to Selection Scope, Control Selection Mode, and Mixed Manipulation Mode
+	const bool control_sel = TransformPrefs::get_control_selection_mode();
+	const bool mixed_manip = TransformPrefs::get_mixed_manipulation();
+	const TransformPrefs::SelectLayerScope scope = TransformPrefs::get_select_layer_scope();
+
+	std::function<void(const Canvas::Handle&, bool, bool)> collect_scope_layers =
+		[&](const Canvas::Handle& c, bool only_deformers, bool recurse) {
+			if (!c)
+				return;
+			for (auto it = c->begin(); it != c->end(); ++it) {
+				Layer::Handle l(*it);
+				if (!l || !l->active() || synfigapp::LayerKeys::is_effectively_locked(l))
+					continue;
+				const String lname = l->get_name();
+				const bool is_deformer = (lname == "lullaby_curve_deform" || lname == "skeleton" || lname == "skeleton_deformation");
+				if (!only_deformers || is_deformer)
+					layer_set.insert(l);
+				if (recurse) {
+					if (auto paste = Layer_PasteCanvas::Handle::cast_dynamic(l))
+						collect_scope_layers(paste->get_sub_canvas(), only_deformers, true);
+				}
+			}
+		};
+
+	if (control_sel) {
+		collect_scope_layers(get_canvas(), true, true);
+	} else if (scope == TransformPrefs::SCOPE_ALL_VISIBLE) {
+		collect_scope_layers(get_canvas(), false, true);
+	} else if (scope == TransformPrefs::SCOPE_SYNCED && !selected_layers.empty()) {
+		// Include visible sibling layers in the same parent canvas (synced drawing/group column)
+		for (const Layer::Handle& l : selected_layers) {
+			if (l && l->get_canvas())
+				collect_scope_layers(l->get_canvas(), false, false);
+		}
+	}
+
+	if (mixed_manip && !control_sel && !selected_layers.empty()) {
+		// Include deformer layers inside selected Pegs/groups so Pegs + drawings + deformer controls move together
+		for (const Layer::Handle& l : selected_layers) {
+			if (auto paste = Layer_PasteCanvas::Handle::cast_dynamic(l))
+				collect_scope_layers(paste->get_sub_canvas(), true, true);
+		}
+	}
+
 	work_area->add_ducks_layers(get_canvas(), layer_set, this, transform_stack);
 
 	// Now do the children

@@ -51,6 +51,7 @@
 #include <synfig/rendering/software/surfacesw.h>
 
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfigapp/layerkeys.h>
 #include <synfig/layers/layer_bitmap.h>
 
 #include <synfig/valuenodes/valuenode_animatedfile.h>
@@ -1218,6 +1219,21 @@ bool CanvasInterface::change_value_at_time(ValueDesc value_desc, ValueBase new_v
 {
 	ValueBase old_value;
 	old_value = value_desc.get_value(time);
+
+	// Guard against editing parameters on locked layers (unlocked via LayerSetHitLocked, not change_value).
+	{
+		const ValueDesc* vd = &value_desc;
+		while (vd && !vd->parent_is_layer() && vd->is_parent_desc_declared())
+			vd = &vd->get_parent_desc();
+		if (vd && vd->parent_is_layer()) {
+			Layer::Handle owner = vd->get_layer();
+			if (owner && LayerKeys::is_effectively_locked(owner)
+			 && !(owner->get_name() == "lullaby_node_graph" && vd->get_param_name() == "graph_xml")) {
+				get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
+				return false;
+			}
+		}
+	}
 
 	// If this isn't really a change, then don't bother
 	if(new_value==old_value)

@@ -37,6 +37,8 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/selectionmanager.h>
 #include <synfigapp/value_desc.h>
 
 using namespace synfig;
@@ -230,6 +232,225 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_SEPARATE));
 		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
 		CHECK(!LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+	}
+
+	// T8.3 Batch 2: Lock / Unlock / Lock All / Unlock All / Lock All Others, edit guard, Enable/Disable All, Invert Selection, Select All Children
+	{
+		class LocalSel : public SelectionManager {
+		public:
+			LayerList sel;
+			int get_selected_layer_count() const override { return int(sel.size()); }
+			LayerList get_selected_layers() const override { return sel; }
+			Layer::Handle get_selected_layer() const override { return sel.empty() ? Layer::Handle() : sel.front(); }
+			void set_selected_layers(const LayerList& l) override { sel = l; }
+			void set_selected_layer(const Layer::Handle& l) override { sel.clear(); if (l) sel.push_back(l); }
+			void clear_selected_layers() override { sel.clear(); }
+			ChildrenList get_selected_children() const override { return {}; }
+			int get_selected_children_count() const override { return 0; }
+			ChildrenList::value_type get_selected_child() const override { return ChildrenList::value_type(); }
+			void set_selected_children(const ChildrenList&) override {}
+			void set_selected_child(const ChildrenList::value_type&) override {}
+			void clear_selected_children() override {}
+			LayerParamList get_selected_layer_parameters() const override { return {}; }
+			int get_selected_layer_parameter_count() const override { return 0; }
+			LayerParam get_selected_layer_parameter() const override { return LayerParam(); }
+			void set_selected_layer_parameters(const LayerParamList&) override {}
+			void set_selected_layer_param(const LayerParam&) override {}
+			void clear_selected_layer_parameters() override {}
+		};
+		etl::handle<LocalSel> sm(new LocalSel());
+		ci->set_selection_manager(sm);
+
+		Layer::Handle other = Layer::create("circle");
+		other->set_description("LockTarget");
+		canvas->push_back(other);
+
+		// Lock single layer blocks change_value; unlock restores editing!
+		CHECK(LayerKeys::set_layers_locked(ci, { other }, true) == 1);
+		CHECK(other->is_hit_locked() && LayerKeys::is_effectively_locked(other));
+		CHECK(!ci->change_value(ValueDesc(other, "amount"), ValueBase(Real(0.25))));
+		CHECK(std::fabs(other->get_param("amount").get(Real()) - 1.0) < 1e-4);
+
+		// Lock All Others keeps `other` unlocked when unlocked, locks all remaining layers
+		CHECK(LayerKeys::set_layers_locked(ci, { other }, false) == 1);
+		CHECK(!other->is_hit_locked());
+		CHECK(ci->change_value(ValueDesc(other, "amount"), ValueBase(Real(0.5))));
+		CHECK(std::fabs(other->get_param("amount").get(Real()) - 0.5) < 1e-4);
+
+		CHECK(LayerKeys::set_all_layers_locked(ci, true, { other }) >= 1);
+		CHECK(!other->is_hit_locked());
+		CHECK(group->is_hit_locked());
+
+		// Unlock All unlocks everything in one undoable step
+		CHECK(LayerKeys::set_all_layers_locked(ci, false) >= 1);
+		CHECK(!group->is_hit_locked() && !other->is_hit_locked());
+		CHECK(instance->undo());
+		CHECK(group->is_hit_locked());
+		CHECK(LayerKeys::set_all_layers_locked(ci, false) >= 1);
+
+		// Disable All / Enable All in one undo step
+		CHECK(LayerKeys::set_all_layers_enabled(ci, false) >= 2);
+		CHECK(!group->active() && !other->active());
+		CHECK(instance->undo());
+		CHECK(group->active() && other->active());
+
+		// Invert Selection
+		sm->set_selected_layer(other);
+		const LayerKeys::LayerList inv = LayerKeys::invert_layer_selection(ci);
+		CHECK(!inv.empty());
+		for (const Layer::Handle& l : inv)
+			CHECK(l != other);
+
+		// Select All Children on classic group layer
+		Canvas::Handle sub = Canvas::create_inline(canvas);
+		Layer::Handle child1 = Layer::create("circle");
+		Layer::Handle child2 = Layer::create("circle");
+		sub->push_back(child1);
+		sub->push_back(child2);
+		group->set_param("canvas", ValueBase(sub));
+		const SelectionManager::LayerList kids = NodeViewModel::find_related({ group }, NodeViewModel::RELATION_ALL_CHILDREN, true);
+		CHECK(kids.size() == 2);
+
+		// Batch 3: nudge_xy, nudge_z (normal & maintain_size), skew, rotate, scale + locked guard + single undo
+		ci->set_mode(MODE_NORMAL);
+		ci->set_time(Time(0.0));
+		auto read_xform = [](const Layer::Handle& l) {
+			return ValueDesc(l, "transformation").get_value(Time(0.0)).get(Transformation());
+		};
+		auto read_z = [](const Layer::Handle& l) {
+			return ValueDesc(l, "z_depth").get_value(Time(0.0)).get(Real());
+		};
+		const Vector orig_offset = read_xform(group).offset;
+		CHECK(LayerKeys::nudge_xy(ci, { group }, Time(0.0), Vector(0.5, -0.25)));
+		const Vector nudged_offset = read_xform(group).offset;
+		CHECK(std::fabs(nudged_offset[0] - (orig_offset[0] + 0.5)) < 1e-4);
+		CHECK(std::fabs(nudged_offset[1] - (orig_offset[1] - 0.25)) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(read_xform(group).offset[0] - orig_offset[0]) < 1e-4);
+
+		// Nudge XY on simple circle layer (origin param)
+		const Vector circle_orig = ValueDesc(other, "origin").get_value(Time(0.0)).get(Vector());
+		CHECK(LayerKeys::nudge_xy(ci, { other }, Time(0.0), Vector(0.25, 0.75)));
+		CHECK(std::fabs(ValueDesc(other, "origin").get_value(Time(0.0)).get(Vector())[0] - (circle_orig[0] + 0.25)) < 1e-4);
+		CHECK(instance->undo());
+
+		// Nudge Z normal + Maintain Size (reversible scale compensation)
+		const Real z0 = read_z(group);
+		const Vector s0 = read_xform(group).scale;
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), 0.5, false));
+		CHECK(std::fabs(read_z(group) - (z0 + 0.5)) < 1e-4);
+		CHECK(std::fabs(read_xform(group).scale[0] - s0[0]) < 1e-4);
+		CHECK(instance->undo());
+
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), 1.0, true));
+		CHECK(std::fabs(read_z(group) - (z0 + 1.0)) < 1e-4);
+		const Vector s_fwd = read_xform(group).scale;
+		CHECK(std::fabs(s_fwd[0] - s0[0] * std::exp(0.1)) < 1e-4);
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), -1.0, true));
+		CHECK(std::fabs(read_z(group) - z0) < 1e-4);
+		CHECK(std::fabs(read_xform(group).scale[0] - s0[0]) < 1e-4);
+
+		// Skew, Rotate, Scale
+		const Real skew0 = Angle::deg(read_xform(group).skew_angle).get();
+		CHECK(LayerKeys::skew(ci, { group }, Time(0.0), Angle::deg(15.0)));
+		CHECK(std::fabs(Angle::deg(read_xform(group).skew_angle).get() - (skew0 + 15.0)) < 1e-3);
+		CHECK(instance->undo());
+
+		const Real rot0 = Angle::deg(read_xform(group).angle).get();
+		CHECK(LayerKeys::rotate(ci, { group }, Time(0.0), Angle::deg(30.0)));
+		CHECK(std::fabs(Angle::deg(read_xform(group).angle).get() - (rot0 + 30.0)) < 1e-3);
+		CHECK(instance->undo());
+
+		CHECK(LayerKeys::scale(ci, { group }, Time(0.0), Vector(2.0, 0.5)));
+		const Vector s_scaled = read_xform(group).scale;
+		CHECK(std::fabs(s_scaled[0] - s0[0] * 2.0) < 1e-4);
+		CHECK(std::fabs(s_scaled[1] - s0[1] * 0.5) < 1e-4);
+		CHECK(instance->undo());
+
+		// Locked layer refuses nudge/skew/flip
+		CHECK(LayerKeys::set_layers_locked(ci, { group }, true) == 1);
+		CHECK(!LayerKeys::nudge_xy(ci, { group }, Time(0.0), Vector(1.0, 0.0)));
+		CHECK(!LayerKeys::nudge_z(ci, { group }, Time(0.0), 0.5, false));
+		CHECK(!LayerKeys::skew(ci, { group }, Time(0.0), Angle::deg(10.0)));
+		CHECK(!LayerKeys::flip(ci, { group }, Time(0.0), true));
+		CHECK(LayerKeys::set_layers_locked(ci, { group }, false) == 1);
+
+		// Batch 4: Peg Selection Mode resolution (child inside group resolves to enclosing Peg/Group; root resolves to self)
+		CHECK(LayerKeys::resolve_peg_target(child1) == group);
+		CHECK(LayerKeys::resolve_peg_target(other) == other);
+
+		// Batch 5: Reposition All Drawings (single + synced), Break Down Extra Views, Paste Behaviour
+		Layer::Handle sw1 = Layer::create("switch");
+		sw1->set_description("Hand");
+		Canvas::Handle sw1_sub = Canvas::create_inline(canvas);
+		Layer::Handle d1 = Layer::create("circle");
+		d1->set_description("Hand_1");
+		d1->set_param("origin", ValueBase(Vector(1.0, 0.0)));
+		Layer::Handle d2 = Layer::create("circle");
+		d2->set_description("Hand_2");
+		d2->set_param("origin", ValueBase(Vector(2.0, 0.0)));
+		sw1_sub->push_back(d1);
+		sw1_sub->push_back(d2);
+		sw1->set_param("canvas", ValueBase(sw1_sub));
+		canvas->push_back(sw1);
+
+		Layer::Handle sw2 = Layer::create("switch");
+		sw2->set_description("Sleeve");
+		Canvas::Handle sw2_sub = Canvas::create_inline(canvas);
+		Layer::Handle sd1 = Layer::create("circle");
+		sd1->set_description("Sleeve_1");
+		sd1->set_param("origin", ValueBase(Vector(0.0, 1.0)));
+		sw2_sub->push_back(sd1);
+		sw2->set_param("canvas", ValueBase(sw2_sub));
+		canvas->push_back(sw2);
+
+		// Reposition all drawings in sw1 only (sw2 stays untouched)
+		CHECK(LayerKeys::reposition_all_drawings(ci, { sw1 }, Time(0.0), Vector(0.5, 0.25), 0.0, Vector(1.0, 1.0), false) == 2);
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 1.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(d2, "origin").get_value(Time(0.0)).get(Vector())[0] - 2.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.0) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 1.0) < 1e-4);
+
+		// Reposition all drawings on synced sibling Switch layers (both sw1 and sw2 move in one undo step)
+		CHECK(LayerKeys::reposition_all_drawings(ci, { sw1 }, Time(0.0), Vector(-0.5, 0.0), 0.0, Vector(1.0, 1.0), true) == 3);
+		CHECK(std::fabs(ValueDesc(d1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.5) < 1e-4);
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - (-0.5)) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(ValueDesc(sd1, "origin").get_value(Time(0.0)).get(Vector())[0] - 0.0) < 1e-4);
+
+		// Break down extra views into existing matching Switch layer
+		Layer::Handle extra_group = Layer::create("group");
+		extra_group->set_description("ExtraViews");
+		Canvas::Handle extra_sub = Canvas::create_inline(canvas);
+		Layer::Handle extra_hand = Layer::create("circle");
+		extra_hand->set_description("Hand_3Q");
+		extra_sub->push_back(extra_hand);
+		extra_group->set_param("canvas", ValueBase(extra_sub));
+		canvas->push_back(extra_group);
+		CHECK(LayerKeys::breakdown_extra_views(ci, { extra_group }, { sw1, sw2 }, Time(0.0)) == 1);
+		CHECK(sw1_sub->size() == 3);
+		CHECK(extra_sub->size() == 0);
+		CHECK(instance->undo());
+		CHECK(sw1_sub->size() == 2);
+
+		// Paste Behaviour: 0=Normal, 1=Center if Outside, 2=Always Center
+		Layer::Handle pasted_in = Layer::create("circle");
+		pasted_in->set_param("origin", ValueBase(Vector(0.5, 0.5)));
+		pasted_in->set_param("radius", ValueBase(Real(0.2)));
+		canvas->push_back(pasted_in);
+		// Normal does nothing
+		CHECK(!LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 0));
+		// Center-if-outside leaves in-view layer untouched
+		CHECK(!LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 1));
+		// Always-center moves in-view layer to (0, 0)
+		CHECK(LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(0, 0), Point(-2, -2), Point(2, 2), 2));
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[0]) < 1e-3);
+		// Center-if-outside moves far-away layer to viewport center (3, 1)
+		pasted_in->set_param("origin", ValueBase(Vector(50.0, 50.0)));
+		CHECK(LayerKeys::apply_paste_behaviour(ci, { pasted_in }, Time(0.0), Point(3.0, 1.0), Point(1.0, -1.0), Point(5.0, 3.0), 1));
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[0] - 3.0) < 1e-3);
+		CHECK(std::fabs(ValueDesc(pasted_in, "origin").get_value(Time(0.0)).get(Vector())[1] - 1.0) < 1e-3);
 	}
 
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;

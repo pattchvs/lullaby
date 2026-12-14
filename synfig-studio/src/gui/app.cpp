@@ -1037,13 +1037,24 @@ DEFINE_ACTION("select-all-ducks",         _("Select All Handles"))
 DEFINE_ACTION("unselect-all-ducks",       _("Unselect All Handles"))
 DEFINE_ACTION("select-all-layers",        _("Select All Layers"))
 DEFINE_ACTION("unselect-all-layers",      _("Unselect All Layers"))
+DEFINE_ACTION("select-invert-layers",     _("Invert Selection"))
 DEFINE_ACTION("select-parent-layer",      _("Select Parent Layer"))
 DEFINE_ACTION("select-parent-node", _("Select Parent Node"))
 DEFINE_ACTION("select-child-node", _("Select Child Node"))
+DEFINE_ACTION("select-all-children-node", _("Select All Children"))
 DEFINE_ACTION("select-prev-node", _("Select Previous Sibling Node"))
 DEFINE_ACTION("select-next-node", _("Select Next Sibling Node"))
 DEFINE_ACTION("select-parent-node-all", _("Select Parent Node or Effect"))
 DEFINE_ACTION("select-child-node-all", _("Select Child Node or Effect"))
+DEFINE_ACTION("select-all-children-node-all", _("Select All Children (incl. Effects)"))
+DEFINE_ACTION("layer-lock",               _("Lock Selected Layers"))
+DEFINE_ACTION("layer-unlock",             _("Unlock Selected Layers"))
+DEFINE_ACTION("layer-lock-all",           _("Lock All Layers"))
+DEFINE_ACTION("layer-unlock-all",         _("Unlock All Layers"))
+DEFINE_ACTION("layer-lock-others",        _("Lock All Other Layers"))
+DEFINE_ACTION("layer-enable-all",         _("Enable All Layers"))
+DEFINE_ACTION("layer-disable-all",        _("Disable All Layers"))
+DEFINE_ACTION("breakdown-extra-views",    _("Break Down Extra Views into Existing Layers"))
 DEFINE_ACTION("input-devices",            _("Input Devices..."))
 DEFINE_ACTION("preferences",              _("Preferences..."))
 
@@ -1128,6 +1139,10 @@ DEFINE_ACTION("reset-all-except-z",  _("Reset All Except Z"))
 DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
+DEFINE_ACTION("nudge-z-forward",     _("Nudge Forward (Z)"))
+DEFINE_ACTION("nudge-z-back",        _("Nudge Backward (Z)"))
+DEFINE_ACTION("nudge-z-maintain-forward", _("Maintain Size: Nudge Forward (Z)"))
+DEFINE_ACTION("nudge-z-maintain-back",    _("Maintain Size: Nudge Backward (Z)"))
 DEFINE_ACTION("toggle-animate-range", _("Animate the Onion Skin Range"))
 DEFINE_ACTION("toggle-motion-path", _("Show Motion Path"))
 DEFINE_ACTION("retime",              _("Retime..."))
@@ -1249,15 +1264,18 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-edit2'/>"
 "		<menuitem action='select-all-layers'/>"
 "		<menuitem action='unselect-all-layers'/>"
+"		<menuitem action='select-invert-layers'/>"
 "		<menuitem action='select-all-ducks'/>"
 "		<menuitem action='unselect-all-ducks'/>"
 "		<menuitem action='select-parent-layer'/>"
 "		<menuitem action='select-parent-node'/>"
 "		<menuitem action='select-child-node'/>"
+"		<menuitem action='select-all-children-node'/>"
 "		<menuitem action='select-prev-node'/>"
 "		<menuitem action='select-next-node'/>"
 "		<menuitem action='select-parent-node-all'/>"
 "		<menuitem action='select-child-node-all'/>"
+"		<menuitem action='select-all-children-node-all'/>"
 "		<separator name='sep-edit3'/>"
 "		<menuitem action='input-devices' />"
 "		<menuitem action='preferences' />"
@@ -1342,6 +1360,10 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='flip-animation-h'/>"
 "		<menuitem action='flip-animation-v'/>"
+"		<menuitem action='nudge-z-forward'/>"
+"		<menuitem action='nudge-z-back'/>"
+"		<menuitem action='nudge-z-maintain-forward'/>"
+"		<menuitem action='nudge-z-maintain-back'/>"
 "		<separator/>"
 "		<menuitem action='retime'/>"
 "		<menuitem action='ease-none'/>"
@@ -1375,6 +1397,17 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menu action='menu-layer-new'></menu>"
 "		<menuitem action='amount-inc'/>"
 "		<menuitem action='amount-dec'/>"
+"		<separator name='sep-layer-lock'/>"
+"		<menuitem action='layer-lock'/>"
+"		<menuitem action='layer-unlock'/>"
+"		<menuitem action='layer-lock-all'/>"
+"		<menuitem action='layer-unlock-all'/>"
+"		<menuitem action='layer-lock-others'/>"
+"		<separator name='sep-layer-enable'/>"
+"		<menuitem action='layer-enable-all'/>"
+"		<menuitem action='layer-disable-all'/>"
+"		<separator/>"
+"		<menuitem action='breakdown-extra-views'/>"
 "	</menu>"
 "	<menu action='menu-plugins'>"
 ;
@@ -1561,6 +1594,7 @@ App::get_default_accel_map()
 		{"<Primary>x",              "<Actions>/action_group_layer_action_manager/cut"},
 		{"<Primary>c",              "<Actions>/action_group_layer_action_manager/copy"},
 		{"<Primary>v",              "<Actions>/action_group_layer_action_manager/paste"},
+		{"<Primary><Shift>v",       "<Actions>/action_group_layer_action_manager/paste-in-place"},
 
 		// Everything else
 		{"<Primary>q",              "<Actions>/mainwindow/quit"},
@@ -1568,6 +1602,7 @@ App::get_default_accel_map()
 		{"<Control>d",              "<Actions>/canvasview/unselect-all-ducks"},
 		{"<Control><Shift>a",       "<Actions>/canvasview/select-all-layers"},
 		{"<Control><Shift>d",       "<Actions>/canvasview/unselect-all-layers"},
+		{"<Control><Shift>i",       "<Actions>/canvasview/select-invert-layers"},
 		{"<Mod1>Page_Up",           "<Actions>/canvasview/select-parent-layer"},
 		{"<Mod1>Up",                 "<Actions>/canvasview/select-parent-node"},
 		{"<Mod1>Down",               "<Actions>/canvasview/select-child-node"},
@@ -1575,6 +1610,8 @@ App::get_default_accel_map()
 		{"<Mod1>Right",              "<Actions>/canvasview/select-next-node"},
 		{"<Mod1><Shift>Up",          "<Actions>/canvasview/select-parent-node-all"},
 		{"<Mod1><Shift>Down",        "<Actions>/canvasview/select-child-node-all"},
+		{"<Control><Mod1>Up",        "<Actions>/canvasview/nudge-z-back"},
+		{"<Control><Mod1>Down",      "<Actions>/canvasview/nudge-z-forward"},
 		{"F9",                      "<Actions>/canvasview/render"},
 		{"F11",                     "<Actions>/canvasview/preview"},
 		{"<Shift>F11",              "<Actions>/canvasview/toggle-motion-path"},

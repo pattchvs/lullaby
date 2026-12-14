@@ -10203,3 +10203,357 @@ msgstr "Opções do Breakdown (Overshoot, Alinhar, Tamanho, Aplicar automático,
 
 msgid "Nudge step:"
 msgstr "Passo do empurrão:"
+
+msgid "Invert Selection"
+msgstr "Inverter seleção"
+
+msgid "Select All Children (incl. Effects)"
+msgstr "Selecionar todos os filhos (incl. efeitos)"
+
+msgid "Lock Selected Layers"
+msgstr "Travar camadas selecionadas"
+
+msgid "Unlock Selected Layers"
+msgstr "Destravar camadas selecionadas"
+
+msgid "Lock Layer"
+msgstr "Travar camada"
+
+msgid "Unlock Layer"
+msgstr "Destravar camada"
+
+msgid "Lock Layers"
+msgstr "Travar camadas"
+
+msgid "Unlock Layers"
+msgstr "Destravar camadas"
+
+msgid "Lock All Layers"
+msgstr "Travar todas as camadas"
+
+msgid "Unlock All Layers"
+msgstr "Destravar todas as camadas"
+
+msgid "Lock All Other Layers"
+msgstr "Travar todas as outras camadas"
+
+msgid "Enable All Layers"
+msgstr "Ativar todas as camadas"
+
+msgid "Disable All Layers"
+msgstr "Desativar todas as camadas"
+
+msgid "The layer is locked. Unlock it before editing."
+msgstr "A camada está travada. Destrave antes de editar."
+
+msgid "Select a layer first to set opacity."
+msgstr "Selecione uma camada primeiro para definir a opacidade."
+
+msgid "The selected layer has no opacity parameter."
+msgstr "A camada selecionada não tem parâmetro de opacidade."
+
+msgid "Inverted selection: %d layer(s)"
+msgstr "Seleção invertida: %d camada(s)"
+
+msgid "Selected layer(s) are already locked."
+msgstr "A(s) camada(s) selecionada(s) já está(ão) travada(s)."
+
+msgid "Selected layer(s) are already unlocked."
+msgstr "A(s) camada(s) selecionada(s) já está(ão) destravada(s)."
+
+msgid "Locked %d layer(s)."
+msgstr "%d camada(s) travada(s)."
+
+msgid "Unlocked %d layer(s)."
+msgstr "%d camada(s) destravada(s)."
+
+msgid "No layers needed locking."
+msgstr "Nenhuma camada precisou ser travada."
+
+msgid "No locked layers found."
+msgstr "Nenhuma camada travada encontrada."
+
+msgid "Locked %d other layer(s)."
+msgstr "%d outra(s) camada(s) travada(s)."
+
+msgid "All layers are already enabled."
+msgstr "Todas as camadas já estão ativadas."
+
+msgid "All layers are already disabled."
+msgstr "Todas as camadas já estão desativadas."
+
+msgid "Enabled %d layer(s)."
+msgstr "%d camada(s) ativada(s)."
+
+msgid "Disabled %d layer(s)."
+msgstr "%d camada(s) desativada(s)."
+
+msgid "Maintain Size (Z)"
+msgstr "Manter tamanho (Z)"
+
+msgid "Nudge Z"
+msgstr "Empurrar em Z"
+
+msgid "Rotate"
+msgstr "Rotacionar"
+
+msgid "Transform"
+msgstr "Transformar"
+
+msgid "Translate (XYZ)"
+msgstr "Transladar (XYZ)"
+
+msgid "Maintain Size"
+msgstr "Manter tamanho"
+
+msgid "Flip H"
+msgstr "Espelhar H"
+
+msgid "Flip V"
+msgstr "Espelhar V"
+
+msgid "-Z"
+msgstr "-Z"
+
+msgid "+Z"
+msgstr "+Z"
+
+msgid "Nudge:"
+msgstr "Empurrão:"
+
+msgid "Alt+Up/Down nudges Z"
+msgstr "Alt+Cima/Baixo empurra em Z"
+
+msgid "Rotation Lever"
+msgstr "Alavanca de rotação"
+
+msgid "Advanced Animation tool mode: Transform, Translate (X/Y/Z), Rotate, Scale, Skew, or Maintain Size (Z with scale compensation)."
+msgstr "Modo da ferramenta de Animação Avançada: Transformar, Transladar (X/Y/Z), Rotacionar, Escalar, Inclinar ou Manter tamanho (Z com compensação de escala)."
+
+msgid "Flip selected layers horizontally"
+msgstr "Espelhar camadas selecionadas na horizontal"
+
+msgid "Flip selected layers vertically"
+msgstr "Espelhar camadas selecionadas na vertical"
+
+msgid "Nudging factor in pixels (Shift+Arrow multiplies by 10)."
+msgstr "Fator de empurrão em pixels (Shift+Seta multiplica por 10)."
+
+msgid "Nudge selected layers forward on Z (closer to camera)"
+msgstr "Empurrar camadas selecionadas para frente em Z (mais perto da câmera)"
+
+msgid "Nudge selected layers backward on Z (away from camera)"
+msgstr "Empurrar camadas selecionadas para trás em Z (mais longe da câmera)"
+
+msgid "Use Alt+Up/Down to nudge selected layers along the Z-axis instead of navigating parent/child nodes."
+msgstr "Usar Alt+Cima/Baixo para empurrar camadas selecionadas no eixo Z em vez de navegar entre nó pai e filho."
+
+msgid "Show an extended Harmony-style rotation lever arm on transformation handles."
+msgstr "Mostrar uma alavanca de rotação estendida estilo Harmony nas alças de transformação."
+
+msgid "Ctrl: rotate · Alt: scale · Shift: constrain · Arrows: nudge"
+msgstr "Ctrl: rotacionar · Alt: escalar · Shift: restringir · Setas: empurrar"
+
+msgid "Select one or more layers first."
+msgstr "Selecione uma ou mais camadas primeiro."
+
+msgid "Flipped horizontally."
+msgstr "Espelhado na horizontal."
+
+msgid "Flipped vertically."
+msgstr "Espelhado na vertical."
+
+msgid "The selected layers cannot be flipped."
+msgstr "As camadas selecionadas não podem ser espelhadas."
+
+msgid "Nudged forward on Z."
+msgstr "Empurrado para frente em Z."
+
+msgid "Nudged backward on Z."
+msgstr "Empurrado para trás em Z."
+
+msgid "The selected layers cannot be nudged on Z."
+msgstr "As camadas selecionadas não podem ser empurradas em Z."
+
+msgid "Nudge Forward (Z)"
+msgstr "Empurrar para frente (Z)"
+
+msgid "Nudge Backward (Z)"
+msgstr "Empurrar para trás (Z)"
+
+msgid "Maintain Size: Nudge Forward (Z)"
+msgstr "Manter tamanho: empurrar para frente (Z)"
+
+msgid "Maintain Size: Nudge Backward (Z)"
+msgstr "Manter tamanho: empurrar para trás (Z)"
+
+msgid "Nudging factor (pixels)"
+msgstr "Fator de empurrão (pixels)"
+
+msgid "Distance multiplier for arrow-key nudging (Shift multiplies by 10)."
+msgstr "Multiplicador de distância para empurrão com as setas (Shift multiplica por 10)."
+
+msgid "Rotation lever with transformation tools"
+msgstr "Alavanca de rotação nas ferramentas de transformação"
+
+msgid "Show an extended rotation lever arm on transformation handles for finer rotation control."
+msgstr "Mostrar uma alavanca de rotação estendida nas alças de transformação para controle mais fino da rotação."
+
+msgid "Peg Selection Mode"
+msgstr "Modo de seleção de Peg"
+
+msgid "When enabled, clicking a drawing on the stage selects its controlling Peg instead."
+msgstr "Quando ativado, clicar em um desenho no palco seleciona o Peg que o controla."
+
+msgid "Marquee"
+msgstr "Retângulo"
+
+msgid "Select:"
+msgstr "Seleção:"
+
+msgid "Selection region shape: rectangle Marquee or freehand Lasso."
+msgstr "Forma da região de seleção: retângulo ou laço à mão livre."
+
+msgid "Scope:"
+msgstr "Escopo:"
+
+msgid "All Visible Layers"
+msgstr "Todas as camadas visíveis"
+
+msgid "Synced Layers"
+msgstr "Camadas sincronizadas"
+
+msgid "Choose whether artwork selection targets selected layers, all visible unlocked layers, or synced sibling layers."
+msgstr "Escolha se a seleção de arte atinge as camadas selecionadas, todas as visíveis destravadas ou camadas irmãs sincronizadas."
+
+msgid "BBox:"
+msgstr "Caixa:"
+
+msgid "Solid Box"
+msgstr "Caixa sólida"
+
+msgid "Dashed Box"
+msgstr "Caixa tracejada"
+
+msgid "Corner Brackets"
+msgstr "Cantos"
+
+msgid "Hidden"
+msgstr "Oculta"
+
+msgid "Bounding box display style around selected artwork and rigs."
+msgstr "Estilo de exibição da caixa delimitadora ao redor da arte e rigs selecionados."
+
+msgid "Easy Drag"
+msgstr "Arrasto fácil"
+
+msgid "Drag selected layers directly by clicking anywhere on their artwork without grabbing a handle."
+msgstr "Arraste camadas selecionadas clicando em qualquer parte da arte sem precisar segurar uma alça."
+
+msgid "Snap & Align"
+msgstr "Alinhar e ajustar"
+
+msgid "Snap and align handles to the canvas grid and guides."
+msgstr "Ajustar e alinhar alças à grade e às guias da tela."
+
+msgid "Mixed Manipulation"
+msgstr "Manipulação mista"
+
+msgid "Allow transforming Pegs, drawings, and deformation controls together in one selection."
+msgstr "Permite transformar Pegs, desenhos e controles de deformação juntos em uma única seleção."
+
+msgid "Control Selection (Lasso)"
+msgstr "Seleção de controles (Laço)"
+
+msgid "Lasso-select deformation control points (Curve Deformer & Skeleton) without selecting background artwork."
+msgstr "Seleciona por laço pontos de controle de deformação (Deformador de Curva e Esqueleto) sem selecionar a arte de fundo."
+
+msgid "Temp Pivot"
+msgstr "Pivô temporário"
+
+msgid "Click on the stage to set a temporary shared pivot for rotating, scaling, or skewing multiple selected items."
+msgstr "Clique no palco para definir um pivô temporário compartilhado para rotacionar, escalar ou inclinar vários itens selecionados."
+
+msgid "Clear the temporary shared pivot and return to the selection center."
+msgstr "Limpar o pivô temporário compartilhado e voltar ao centro da seleção."
+
+msgid "Temporary pivot set."
+msgstr "Pivô temporário definido."
+
+msgid "Reposition All Drawings"
+msgstr "Reposicionar todos os desenhos"
+
+msgid "Reposition All Drawings (Synced)"
+msgstr "Reposicionar todos os desenhos (Sincronizados)"
+
+msgid "Break Down Extra Views into Existing Layers"
+msgstr "Distribuir vistas extras nas camadas existentes"
+
+msgid "Paste Drawing Object in _Place"
+msgstr "Colar objeto de desenho no _lugar"
+
+msgid "Paste copied layers at their exact original position"
+msgstr "Colar camadas copiadas na posição original exata"
+
+msgid "Paste Drawing Object in Place"
+msgstr "Colar objeto de desenho no lugar"
+
+msgid "Broke down %d view(s) into existing layers."
+msgstr "%d vista(s) distribuída(s) nas camadas existentes."
+
+msgid "No matching existing layers found to receive extra views."
+msgstr "Nenhuma camada existente compatível encontrada para receber vistas extras."
+
+msgid "Paste behaviour"
+msgstr "Comportamento ao colar"
+
+msgid "Normal (Keep Original Position)"
+msgstr "Normal (manter posição original)"
+
+msgid "Center if Outside View"
+msgstr "Centralizar se fora da vista"
+
+msgid "Always Center in View"
+msgstr "Sempre centralizar na vista"
+
+msgid "Where pasted layers and drawing objects are placed relative to the current camera view. Paste in Place always keeps original coordinates."
+msgstr "Onde camadas e objetos de desenho colados são posicionados em relação à vista da câmera atual. Colar no lugar sempre mantém as coordenadas originais."
+
+msgid "Include synced layers"
+msgstr "Incluir camadas sincronizadas"
+
+msgid "Apply to All Drawings"
+msgstr "Aplicar a todos os desenhos"
+
+msgid "Break Down Extra Views"
+msgstr "Distribuir vistas extras"
+
+msgid "Reposition All Drawings..."
+msgstr "Reposicionar todos os desenhos..."
+
+msgid "Translate, rotate, or scale artwork across every drawing inside selected Switch layers (and optionally synced layers)."
+msgstr "Transladar, rotacionar ou escalar a arte em todos os desenhos dentro das camadas Switch selecionadas (e opcionalmente camadas sincronizadas)."
+
+msgid "Apply the same reposition offset to sibling synced drawing layers."
+msgstr "Aplicar o mesmo deslocamento às camadas de desenho sincronizadas irmãs."
+
+msgid "Delta X:"
+msgstr "Delta X:"
+
+msgid "Delta Y:"
+msgstr "Delta Y:"
+
+msgid "Angle (°):"
+msgstr "Ângulo (°):"
+
+msgid "Scale:"
+msgstr "Escala:"
+
+msgid "Distribute extra view drawings from the selected layer into matching existing Switch/Group layers."
+msgstr "Distribuir desenhos de vistas extras da camada selecionada nas camadas Switch/Grupo existentes compatíveis."
+
+msgid "Repositioned %d drawing(s)."
+msgstr "%d desenho(s) reposicionado(s)."
+
+msgid "No unlocked drawings to reposition."
+msgstr "Nenhum desenho destravado para reposicionar."

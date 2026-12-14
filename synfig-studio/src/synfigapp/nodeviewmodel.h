@@ -371,7 +371,7 @@ public:
 	std::vector<synfig::String> available_child_layers() const;
 
 	typedef std::list<synfig::Layer::Handle> LayerList;
-	enum Relation { RELATION_PARENT, RELATION_CHILD, RELATION_NEXT, RELATION_PREVIOUS };
+	enum Relation { RELATION_PARENT, RELATION_CHILD, RELATION_NEXT, RELATION_PREVIOUS, RELATION_ALL_CHILDREN };
 	//! Layers of the nodes next to the nodes of `layers`, such as the Peg of a drawing. Siblings go from left to right
 	//! in the Node View. With `skip_effects` only Pegs and drawings count. Empty when there is nothing there.
 	static LayerList find_related(const LayerList& layers, Relation relation, bool skip_effects = true);

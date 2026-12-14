@@ -79,6 +79,67 @@ bool set_position_type(etl::handle<CanvasInterface> ci, const LayerList& layers,
 //! Change how the scale of \a layers is animated; the keys stay. PAIR_LOCKED drops the keys of Y that differ from X.
 bool set_scale_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, PairType type);
 
+//! True when \a layer or any ancestor PasteCanvas group is locked.
+bool is_effectively_locked(const synfig::Layer::Handle& layer);
+
+//! Lock or unlock \a layers in one undo step. Returns count of layers changed.
+int set_layers_locked(etl::handle<CanvasInterface> ci, const LayerList& layers, bool locked, const synfig::String& label = synfig::String());
+
+//! Lock or unlock every layer in the canvas (except \a except, for "Lock All Others") in one undo step.
+int set_all_layers_locked(etl::handle<CanvasInterface> ci, bool locked, const LayerList& except = {});
+
+//! Enable or disable every layer in the canvas in one undo step.
+int set_all_layers_enabled(etl::handle<CanvasInterface> ci, bool enabled);
+
+//! Return every layer in the canvas that is not currently selected.
+LayerList invert_layer_selection(etl::handle<CanvasInterface> ci);
+
+//! Translate unlocked \a layers in XY by \a delta at \a time in one undo step.
+bool nudge_xy(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Vector& delta);
+
+//! Translate unlocked \a layers along Z depth by \a delta_z at \a time in one undo step.
+//! When \a maintain_size is true, scales transformations proportionally so visual camera size stays constant.
+bool nudge_z(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, synfig::Real delta_z, bool maintain_size = false);
+
+//! Add \a delta_angle to the skew_angle of unlocked transformable \a layers at \a time in one undo step.
+bool skew(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Angle& delta_angle);
+
+//! Add \a delta_angle to the rotation angle of unlocked transformable \a layers at \a time in one undo step.
+bool rotate(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Angle& delta_angle);
+
+//! Multiply the scale of unlocked transformable \a layers by \a factor at \a time in one undo step.
+bool scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Vector& factor);
+
+//! Resolve \a layer to its controlling Peg (via Node Graph parent Peg or enclosing Group) for Peg Selection Mode.
+synfig::Layer::Handle resolve_peg_target(const synfig::Layer::Handle& layer);
+
+//! Translate, rotate, and/or scale artwork inside ALL drawings of Switch drawing layers (and optionally synced sibling layers) in one undo step.
+int reposition_all_drawings(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& layers,
+	const synfig::Time& time,
+	const synfig::Vector& delta,
+	synfig::Real angle_deg = 0.0,
+	const synfig::Vector& scale_xy = synfig::Vector(1.0, 1.0),
+	bool include_synced = false );
+
+//! Break down extra views from \a source_layers into existing Switch/Group \a target_layers (or matching existing Switch layers in canvas) in one undo step.
+int breakdown_extra_views(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& source_layers,
+	const LayerList& target_layers,
+	const synfig::Time& time );
+
+//! Shift pasted \a layers according to Paste Behaviour (0=normal, 1=center if outside viewport, 2=always center).
+bool apply_paste_behaviour(
+	etl::handle<CanvasInterface> ci,
+	const LayerList& layers,
+	const synfig::Time& time,
+	const synfig::Point& viewport_center,
+	const synfig::Point& viewport_min,
+	const synfig::Point& viewport_max,
+	int behaviour );
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp

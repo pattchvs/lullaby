@@ -73,6 +73,7 @@
 
 #include <synfig/canvasfilenaming.h>
 #include <synfig/layers/layer_pastecanvas.h>
+#include <synfigapp/layerkeys.h>
 #include <synfig/layers/layer_switch.h>
 
 #include <synfigapp/action.h>
@@ -730,7 +731,28 @@ class TimelinePanel : public Gtk::Box
 					cr->fill();
 				else
 					cr->stroke();
-				draw_text(cr, row.layer->get_non_empty_description(), x + 28.0, y, names_w_ - 46.0 - x - 28.0, h);
+				// Lock toggle (padlock) right beside the visibility dot
+				{
+					const bool locked = LayerKeys::is_effectively_locked(row.layer);
+					const double lx = x + 31.0;
+					const double cy = y + h*0.5;
+					if (locked)
+						cr->set_source_rgba(0.95, 0.72, 0.28, 0.95);
+					else
+						set_color(cr, text, 0.25);
+					// Shackle
+					cr->set_line_width(1.2);
+					cr->arc(lx + 3.5, cy - 2.0, 2.4, M_PI, 2.0*M_PI);
+					cr->stroke();
+					// Lock body
+					cr->rectangle(lx + 0.5, cy - 1.5, 6.0, 5.0);
+					if (locked)
+						cr->fill();
+					else
+						cr->stroke();
+				}
+				set_color(cr, text, alpha);
+				draw_text(cr, row.layer->get_non_empty_description(), x + 42.0, y, names_w_ - 46.0 - x - 42.0, h);
 				const ValueBase amount = row.layer->get_param("amount");
 				if (amount.get_type() == type_real)
 					draw_text(cr, strprintf("%d%%", int(std::round(amount.get(Real())*100.0))), names_w_ - 44.0, y, 40.0, h, true);
@@ -852,7 +874,13 @@ class TimelinePanel : public Gtk::Box
 				action->set_param("new_status", !row.layer->active());
 				if (action->is_ready())
 					ci().get_instance()->perform_action(action);
+			} else if (x < 40.0) {
+				LayerKeys::set_layers_locked(canvas_view_->canvas_interface(), { row.layer }, !row.layer->is_hit_locked());
 			} else if (event->x > names_w_ - 44.0 && row.layer->get_param("amount").get_type() == type_real) {
+				if (LayerKeys::is_effectively_locked(row.layer)) {
+					ci().get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
+					return true;
+				}
 				opacity_layer_ = row.layer;
 				opacity_spin_.set_value(row.layer->get_param("amount").get(Real())*100.0);
 				opacity_popover_.set_pointing_to(Gdk::Rectangle(names_w_ - 44, int(top), 40, height_of(row)));
@@ -865,6 +893,11 @@ class TimelinePanel : public Gtk::Box
 		}
 		edge_ = find_edge(event->x, event->y);
 		if (edge_.row >= 0) {
+			if (LayerKeys::is_effectively_locked(rows_[edge_.row].layer)) {
+				ci().get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
+				edge_ = Edge();
+				return true;
+			}
 			drag_end_ = edge_.end;
 		} else {
 			select(row.layer, event->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK));
@@ -980,6 +1013,38 @@ class TimelinePanel : public Gtk::Box
 		}
 		if (event->keyval == GDK_KEY_o || event->keyval == GDK_KEY_O) {
 			center_on_selection();
+			return true;
+		}
+		if (event->keyval == GDK_KEY_t || event->keyval == GDK_KEY_T) {
+			const std::vector<Layer::Handle> sel = selected_layers();
+			if (sel.empty()) {
+				ci().get_ui_interface()->warning(_("Select a layer first to set opacity."));
+				return true;
+			}
+			Layer::Handle target = sel.front();
+			if (LayerKeys::is_effectively_locked(target)) {
+				ci().get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
+				return true;
+			}
+			if (target->get_param("amount").get_type() != type_real) {
+				ci().get_ui_interface()->warning(_("The selected layer has no opacity parameter."));
+				return true;
+			}
+			double row_y = kHeaderH - vadj_->get_value();
+			int row_h = kRowH;
+			for (const Row& r : rows_) {
+				const int rh = height_of(r);
+				if (r.layer == target) {
+					row_h = rh;
+					break;
+				}
+				row_y += rh;
+			}
+			opacity_layer_ = target;
+			opacity_spin_.set_value(target->get_param("amount").get(Real())*100.0);
+			opacity_popover_.set_pointing_to(Gdk::Rectangle(names_w_ - 44, std::max(kHeaderH, int(row_y)), 40, row_h));
+			opacity_popover_.popup();
+			opacity_spin_.grab_focus();
 			return true;
 		}
 		if (!down || rows_.empty())
@@ -1114,6 +1179,16 @@ class TimelinePanel : public Gtk::Box
 		add(_("Collapse All"), true, [this]() { set_open(Layer::Handle(), false, true); });
 		add(_("Center on Selection"), true, [this]() { center_on_selection(); });
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		const bool is_locked = layer->is_hit_locked();
+		add(is_locked ? _("Unlock Layer") : _("Lock Layer"), true, [this, is_locked]() {
+			LayerKeys::set_layers_locked(canvas_view_->canvas_interface(), selected_layers(), !is_locked);
+		});
+		add(_("Lock All Layers"), true, [this]() { LayerKeys::set_all_layers_locked(canvas_view_->canvas_interface(), true); });
+		add(_("Unlock All Layers"), true, [this]() { LayerKeys::set_all_layers_locked(canvas_view_->canvas_interface(), false); });
+		add(_("Lock All Other Layers"), true, [this]() { LayerKeys::set_all_layers_locked(canvas_view_->canvas_interface(), true, selected_layers()); });
+		add(_("Enable All Layers"), true, [this]() { LayerKeys::set_all_layers_enabled(canvas_view_->canvas_interface(), true); });
+		add(_("Disable All Layers"), true, [this]() { LayerKeys::set_all_layers_enabled(canvas_view_->canvas_interface(), false); });
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add(_("Insert Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::INSERT); });
 		add(_("Remove Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::REMOVE); });
 		menu_.show_all();
@@ -1216,6 +1291,7 @@ public:
 		connections_.push_back(interface->signal_layer_removed().connect(sigc::hide(full)));
 		connections_.push_back(interface->signal_layer_moved().connect(sigc::hide(sigc::hide(sigc::hide(full)))));
 		connections_.push_back(interface->signal_layer_new_description().connect(sigc::hide(sigc::hide(full))));
+		connections_.push_back(interface->signal_layer_hit_locked_changed().connect(sigc::hide(sigc::hide(redraw))));
 		connections_.push_back(interface->signal_rend_desc_changed().connect(full));
 		connections_.push_back(interface->signal_layer_param_changed().connect(sigc::mem_fun(*this, &TimelinePanel::on_layer_changed)));
 		connections_.push_back(interface->get_canvas()->signal_changed().connect(redraw));

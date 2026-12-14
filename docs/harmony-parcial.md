@@ -154,47 +154,47 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 6. T8.3 · Transformar, selecionar e fazer breakdown (41)
 
-- [ ] **Select: rotate, scale (Shift keeps proportion), skew:** Alças de grupo giram, escalam e deformam; Scale Tool e Rotate Tool agem nos pontos selecionados; sem alça de inclinação nos pontos
-- [ ] **Select: lasso and marquee modes:** Seleção por retângulo; sem laço
-- [ ] **Select artwork in several layers (selected, all visible, synced):** Ctrl e Shift selecionam várias camadas e seus pontos; sem modo de camadas visíveis ou sincronizadas
-- [ ] **Reposition All Drawings tool:** Mover ou transformar o Drawing ou o Peg desloca todas as exposições; não altera os pontos dos desenhos
-- [ ] **Reposition All Drawings on synced layers:** Os Pegs do nó Drawing levam vários desenhos juntos; sem sincronia de camadas
+- [x] **Select: rotate, scale (Shift keeps proportion), skew:** Seleção múltipla de pontos/alças com rotação, escala proporcional com Shift e cisalhamento interativo (`DuckDrag_Combo` / modo Inclinar) (T8.3)
+- [x] **Select: lasso and marquee modes:** Seletor `Retângulo` / `Laço` em `Renderer_Dragbox` + `Duckmatic::select_ducks_in_polygon` (T8.3)
+- [x] **Select artwork in several layers (selected, all visible, synced):** Seletor de escopo (`Camadas selecionadas`, `Todas as camadas visíveis`, `Camadas sincronizadas`) em `CanvasView::rebuild_ducks` e Opções da ferramenta Transformar (T8.3)
+- [x] **Reposition All Drawings tool:** Popover `Reposicionar todos os desenhos...` nas Opções da ferramenta Transformar e `LayerKeys::reposition_all_drawings` deslocando, girando ou escalando a arte de todos os desenhos de uma camada Switch sem mexer no Peg (T8.3)
+- [x] **Reposition All Drawings on synced layers:** Opção `Incluir camadas sincronizadas` em `Reposicionar todos os desenhos...` aplicando o mesmo deslocamento a todas as camadas Switch irmãs em um único Ctrl+Z (T8.3)
 - [x] **Breakdown Assistant view and toolbar:** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`, `synfigapp::Breakdown`) ao vivo com slider, overshoot, botões de posição, nudge e modos de seleção (T8.3)
 - [x] **Percentage buttons (-125 to 125):** Botões de posição `-125%`, `-75%`, `-25%`, `0%`, `25%`, `50%`, `75%`, `100%`, `+125%` no painel Assistente de Breakdown (T8.3)
 - [x] **Selection modes (Timeline, Node, Auto):** Seletor `Automático` / `Linha do tempo` / `Visualização de Nós` integrado à seleção da Node View e da Timeline (T8.3)
-- [ ] **Transform tool:** Transform, Rotate e Scale do Synfig mexem nas peças e ossos; falta seleção múltipla com pivô temporário
-- [ ] **Skew tool:** O grupo tem parâmetro de inclinação, mas não há ferramenta própria
-- [ ] **Peg Selection Mode:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Flip Horizontal / Flip Vertical:** Espelhar um membro com Ctrl+M no Node View (T6.1) ou escala negativa no Peg; sem botão de flip
-- [ ] **Nudge on Z-axis (Alt + setas):** Parâmetro Z Depth da camada é animável; não há atalho de empurrão
-- [ ] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
+- [x] **Transform tool:** Transformação múltipla de camadas e alças com **Pivô temporário** compartilhado (`Temp Pivot` / `Reset Pivot`), marcador no palco e limpeza automática ao trocar de seleção (T6.3, T8.3)
+- [x] **Skew tool:** Modo `Inclinar` na ferramenta Transformar com arrasto de cisalhamento interativo (`DuckDrag_Combo`) e `LayerKeys::skew` em um único Ctrl+Z (T8.3)
+- [x] **Peg Selection Mode:** Botão `Modo de seleção de Peg` nas Opções da ferramenta Transformar redirecionando cliques na arte para o Peg controlador (`LayerKeys::resolve_peg_target`) (T6.3, T8.3)
+- [x] **Flip Horizontal / Flip Vertical:** Botões `Espelhar H` / `Espelhar V` nas Opções da ferramenta Transformar e comandos no menu Animação (`LayerKeys::flip`, respeitando camadas travadas) (T6.1, T8.3)
+- [x] **Nudge on Z-axis (Alt + setas):** Empurrão no eixo Z (`Alt+Cima/Baixo` nos modos Transladar/Manter tamanho ou com opção ativa, além de `Ctrl+Alt+Cima/Baixo` e botões `-Z`/`+Z`) via `LayerKeys::nudge_z` (T8.3)
+- [x] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho, irmãos e comando `Selecionar todos os filhos` (`RELATION_ALL_CHILDREN`) no menu Editar (T6.3, T8.3)
 - [x] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Botões de posição `-125%..+125%` e empurrão `−`/`+` com passo configurável (`±1%`, `±5%`, `±10%`) no painel Assistente de Breakdown (T8.3)
 - [x] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Controle deslizante ao vivo com `Overshoot`, `Alinhar` (5%), `Aplicar automaticamente`, tamanho normal/grande e modos `Automático`/`Linha do tempo`/`Visualização de Nós` (T8.3)
-- [ ] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
-- [ ] **Lock All / Unlock All / Lock All Others:** Cadeado por camada; sem comando em massa
-- [ ] **Peg selection mode of Transform tool:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Nudge layer on Z axis (Alt+Up/Down):** Parâmetro z_depth e ordem de camadas; atalho não confirmado
-- [ ] **Lasso / Marquee / Easy Drag / Snap and Align:** Transform tem seleção por retângulo e snap; Easy Drag não confirmado
-- [ ] **Break down extra views into existing layers:** Camada Switch guarda várias vistas; o corte vem à mão, sem o comando de cortar para camada
+- [x] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Comandos de pai, filho, todos os filhos e irmãos (pulando efeitos ou incluindo efeitos) no menu Editar (T6.3, T8.3)
+- [x] **Lock All / Unlock All / Lock All Others:** Comandos em massa de travar/destravar todas ou todas as outras camadas no menu Camada e no menu da Linha do tempo, em um único Ctrl+Z (T8.3)
+- [x] **Peg selection mode of Transform tool:** Botão `Modo de seleção de Peg` integrado ao clique de camada da ferramenta Transformar (`state_normal.cpp`) (T8.3)
+- [x] **Nudge layer on Z axis (Alt+Up/Down):** Empurrão em `z_depth` por `Alt+Cima/Baixo` (e `Ctrl+Alt+Cima/Baixo` / menu Animação / botões `-Z`/`+Z`) em um único passo de desfazer (T8.3)
+- [x] **Lasso / Marquee / Easy Drag / Snap and Align:** Modos `Retângulo`/`Laço`, `Arrasto fácil` (arrastar camada selecionada direto pela arte) e `Alinhar e ajustar` nas Opções da ferramenta Transformar (T8.3)
+- [x] **Break down extra views into existing layers:** Comando `Distribuir vistas extras nas camadas existentes` no menu Camada e nas Opções da ferramenta Transformar (`LayerKeys::breakdown_extra_views`) distribuindo vistas extras em camadas Switch/Grupo existentes em um único Ctrl+Z (T8.3)
 - [x] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`) com overshoot, auto-apply, botões de posição e nudge em um único passo de desfazer (T8.3)
-- [ ] **Translate tool (Advanced Animation):** Transform tool move em X e Y; sem Z
-- [ ] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Ferramentas Rotate e Scale separadas do Synfig; Transform tool completa
-- [ ] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
-- [ ] **Mixed Manipulation Mode:** Vários Pegs e desenhos se movem juntos (T6.3). Faltam os controles de deformação na mesma seleção
-- [ ] **Control Selection Mode (lasso on deformation controls):** Ferramenta Lasso e seleção por caixa na tela; laço para controles de deformador não confirmado
-- [ ] **BBox Selection Style:** Caixa de seleção (bounding box) do Synfig mostrada nos ducks; sem alternar o destaque
-- [ ] **Set Layer Opacity in Timeline (T):** Amount no painel Params; sem campo na Timeline
-- [ ] **Peg Selection Mode button (Tool Properties):** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Lock layer:** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
-- [ ] **Enable / Disable All layers:** Caixa de visibilidade por camada; sem botão para todas
-- [ ] **Nudge:** Não confirmado
-- [ ] **Flip Horizontal / Vertical:** Escala negativa e espelhar membro na Node View (Ctrl+M, T6.1)
-- [ ] **Paste Drawing Object in Place:** Camadas coladas ficam no mesmo lugar; sem comando separado
-- [ ] **Select All / Select None / Invert Selection:** Selecionar tudo e nenhum; inverter não confirmado
-- [ ] **Bounding Box Selection Style:** Caixa de seleção do Synfig; sem opção. Não confirmado
-- [ ] **Nudging Factor:** Não confirmado
-- [ ] **Rotation Lever with Transformation Tools:** Alças de rotação do Synfig; sem alternar o modo
-- [ ] **Paste Behaviour (normal, to centre if outside, always to centre):** Colar do Synfig mantém posição; Paste Options (dialog_pasteoptions). Não confirmado
+- [x] **Translate tool (Advanced Animation):** Modo `Transladar (XYZ)` nas Opções da ferramenta Transformar com deslocamento X/Y e empurrão Z por `Alt+Cima/Baixo` ou `-Z`/`+Z` (T8.3)
+- [x] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Seletor de modos (`Transformar`, `Transladar (XYZ)`, `Rotacionar`, `Escalar`, `Inclinar`, `Manter tamanho`) nas Opções da ferramenta Transformar com compensação de escala reversível em Z (T8.3)
+- [x] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** Cadeado clicável na Linha do tempo, comandos em massa e bloqueio de edição de parâmetros/exposições em camadas travadas (T8.3)
+- [x] **Mixed Manipulation Mode:** Opção `Manipulação mista` incluindo deformadores (`lullaby_curve_deform` / `skeleton`) junto com Pegs e desenhos na mesma seleção e arrasto (T6.3, T8.3)
+- [x] **Control Selection Mode (lasso on deformation controls):** Opção `Seleção de controles (Laço)` ativando seleção por laço filtrada exclusivamente para pontos de controle de deformadores (T8.3)
+- [x] **BBox Selection Style:** Seletor de estilo da caixa delimitadora (`Caixa sólida`, `Caixa tracejada`, `Cantos`, `Oculta`) em `Renderer_BBox` e Opções da ferramenta Transformar (T8.3)
+- [x] **Set Layer Opacity in Timeline (T):** Campo de opacidade na Linha do tempo e atalho `T` que abre o ajuste de opacidade da camada selecionada (T8.3)
+- [x] **Peg Selection Mode button (Tool Properties):** Botão `Modo de seleção de Peg` no topo das Propriedades da ferramenta Transformar (T8.3)
+- [x] **Lock layer:** Cadeado clicável na Linha do tempo e menu Camada bloqueando seleção no palco e edição de parâmetros/exposições (T8.3)
+- [x] **Enable / Disable All layers:** Comandos `Ativar todas as camadas` e `Desativar todas as camadas` no menu Camada e na Linha do tempo, com um único Ctrl+Z (T8.3)
+- [x] **Nudge:** Setas do teclado empurram alças ou camadas selecionadas (Shift = 10×) respeitando o fator de empurrão e camadas travadas (`LayerKeys::nudge_xy`) (T8.3)
+- [x] **Flip Horizontal / Vertical:** Botões `Espelhar H` / `Espelhar V` nas Opções da ferramenta Transformar e menu Animação (`LayerKeys::flip`) (T6.1, T8.3)
+- [x] **Paste Drawing Object in Place:** Comando `Colar objeto de desenho no lugar` (`Ctrl+Shift+V`) em `LayerActionManager` preservando sempre as coordenadas originais (T8.3)
+- [x] **Select All / Select None / Invert Selection:** Selecionar tudo, desmarcar tudo e `Inverter seleção` (`Ctrl+Shift+I`) no menu Editar (T8.3)
+- [x] **Bounding Box Selection Style:** Estilo configurável da caixa de seleção (`Caixa sólida`, `Caixa tracejada`, `Cantos`, `Oculta`) persistido em `transform.bbox_style` (T8.3)
+- [x] **Nudging Factor:** Preferência `Fator de empurrão` (`transform.nudge_factor`) nas Opções da ferramenta Transformar e em Preferências › Edição (T8.3)
+- [x] **Rotation Lever with Transformation Tools:** Opção `Alavanca de rotação` (`transform.rotation_lever`) nas Opções da ferramenta Transformar e Preferências › Edição, estendendo e destacando a alavanca de rotação no palco (T8.3)
+- [x] **Paste Behaviour (normal, to centre if outside, always to centre):** Preferência `Comportamento ao colar` (`Normal`, `Centralizar se fora da vista`, `Sempre centralizar na vista`) em Preferências › Edição aplicada em `LayerActionManager::paste` via `LayerKeys::apply_paste_behaviour` (T8.3)
 
 ## 7. T7.6 · Colar especial e ciclos (8)
 

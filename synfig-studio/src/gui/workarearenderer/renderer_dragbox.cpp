@@ -39,6 +39,7 @@
 #include "renderer_dragbox.h"
 
 #include <gui/exception_guard.h>
+#include <gui/transform_prefs.h>
 #include <gui/workarea.h>
 
 #endif
@@ -105,6 +106,8 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
                 for(iter=handles_selected_.begin();iter!=handles_selected_.end();++iter)
                     handles_selected_guid_.insert((*iter)->get_guid());
 
+                lasso_points_.clear();
+                lasso_points_.push_back(get_drag_point());
                 drag_paused = false;
                 //! Do nothing this time.
                 break;
@@ -114,7 +117,14 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
             Gdk::ModifierType modifier(Gdk::ModifierType(0));
             modifier = Gdk::ModifierType(event->button.state);
 
-            // UI SPECIFICATION : When dragging a box around some handles (ducks):
+            const bool use_lasso = TransformPrefs::get_select_drag_style() == TransformPrefs::SELECT_LASSO
+                || TransformPrefs::get_control_selection_mode();
+            if (use_lasso) {
+                if (lasso_points_.empty() || (curr_point - lasso_points_.back()).mag_squared() > 1e-6)
+                    lasso_points_.push_back(curr_point);
+            }
+
+            // UI SPECIFICATION : When dragging a box/lasso around some handles (ducks):
             // SHIFT selects; CTRL toggles; SHIFT+CTRL unselects; <none> clears all then selects
             // CTRL Has priority under SHIFT
 
@@ -131,9 +141,11 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
 
                 if (modifier&GDK_CONTROL_MASK)
                 {
-                   //! Treat what's in the box accordingly to the selection context
-                    DuckList handles_in_box = get_work_area()->get_ducks_in_box(drag_point,curr_point);
-                    for(iter=handles_in_box.begin();iter!=handles_in_box.end();++iter)
+                   //! Treat what's in the box/lasso accordingly to the selection context
+                    DuckList handles_in = use_lasso
+                        ? get_work_area()->get_ducks_in_polygon(lasso_points_)
+                        : get_work_area()->get_ducks_in_box(drag_point,curr_point);
+                    for(iter=handles_in.begin();iter!=handles_in.end();++iter)
                     {
                         //! Do the job only on selectable handles (not origin handle)
                         if(get_work_area()->is_duck_group_selectable(*iter))
@@ -149,7 +161,10 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
 
             if (!(modifier&GDK_CONTROL_MASK))
             {
-                get_work_area()->select_ducks_in_box(drag_point,curr_point);
+                if (use_lasso)
+                    get_work_area()->select_ducks_in_polygon(lasso_points_);
+                else
+                    get_work_area()->select_ducks_in_box(drag_point,curr_point);
             }
         }
     }
@@ -157,6 +172,7 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
     case GDK_BUTTON_RELEASE:
     {
         drag_paused = true;
+        lasso_points_.clear();
     }
         break;
 
@@ -208,25 +224,47 @@ Renderer_Dragbox::render_vfunc(
 		dashes[1]=5.0;
 		cr->set_dash(dashes, 0);
 
-		Point tl(std::min(drag_point[0],curr_point[0]),std::min(drag_point[1],curr_point[1]));
-		Point br(std::max(drag_point[0],curr_point[0]),std::max(drag_point[1],curr_point[1]));
+		const bool use_lasso = TransformPrefs::get_select_drag_style() == TransformPrefs::SELECT_LASSO
+			|| TransformPrefs::get_control_selection_mode();
+		if (use_lasso && lasso_points_.size() >= 2) {
+			cr->set_antialias(Cairo::ANTIALIAS_DEFAULT);
+			cr->move_to((lasso_points_[0][0] - window_startx) / pw, (lasso_points_[0][1] - window_starty) / ph);
+			for (size_t i = 1; i < lasso_points_.size(); ++i) {
+				cr->line_to((lasso_points_[i][0] - window_startx) / pw, (lasso_points_[i][1] - window_starty) / ph);
+			}
+			cr->close_path();
+			if (TransformPrefs::get_control_selection_mode())
+				cr->set_source_rgba(0.96, 0.72, 0.16, 0.14);
+			else
+				cr->set_source_rgba(0.24, 0.72, 0.98, 0.12);
+			cr->fill_preserve();
+			cr->set_line_width(1.5);
+			if (TransformPrefs::get_control_selection_mode())
+				cr->set_source_rgba(0.96, 0.72, 0.16, 0.92);
+			else
+				cr->set_source_rgba(0.18, 0.65, 0.95, 0.92);
+			cr->stroke();
+		} else {
+			Point tl(std::min(drag_point[0],curr_point[0]),std::min(drag_point[1],curr_point[1]));
+			Point br(std::max(drag_point[0],curr_point[0]),std::max(drag_point[1],curr_point[1]));
 
-		tl[0]=(tl[0]-window_startx)/pw;
-		tl[1]=(tl[1]-window_starty)/ph;
-		br[0]=(br[0]-window_startx)/pw;
-		br[1]=(br[1]-window_starty)/ph;
-		if(tl[0]>br[0])
-			std::swap(tl[0],br[0]);
-		if(tl[1]>br[1])
-			std::swap(tl[1],br[1]);
+			tl[0]=(tl[0]-window_startx)/pw;
+			tl[1]=(tl[1]-window_starty)/ph;
+			br[0]=(br[0]-window_startx)/pw;
+			br[1]=(br[1]-window_starty)/ph;
+			if(tl[0]>br[0])
+				std::swap(tl[0],br[0]);
+			if(tl[1]>br[1])
+				std::swap(tl[1],br[1]);
 
-		cr->rectangle(
-			tl[0],
-			tl[1],
-			br[0]-tl[0],
-			br[1]-tl[1]
-		);
-		cr->stroke();
+			cr->rectangle(
+				tl[0],
+				tl[1],
+				br[0]-tl[0],
+				br[1]-tl[1]
+			);
+			cr->stroke();
+		}
 
 		cr->restore();
 	}

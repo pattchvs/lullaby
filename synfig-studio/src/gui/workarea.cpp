@@ -52,6 +52,8 @@
 #include <gui/localization.h>
 #include <gui/macos_pinch.h>
 #include <gui/smoothscroll.h>
+#include <gui/transform_prefs.h>
+#include <synfigapp/layerkeys.h>
 #include <gui/workarearenderer/workarearenderer.h>
 #include <gui/workarearenderer/renderer_background.h>
 #include <gui/workarearenderer/renderer_bbox.h>
@@ -1242,15 +1244,26 @@ WorkArea::on_key_press_event(GdkEventKey* event)
 		return true;
 
 	// Other possible actions if current state doesn't accept the event but not forbids it
-	// - Nudge selected ducks
+	// - Nudge selected ducks or selected layers (supports Nudging Factor & Alt+Up/Down Z-axis nudge)
 
-	if(get_selected_ducks().empty())
-		return false;
+	const bool shift_held = (Gdk::ModifierType(event->state) & GDK_SHIFT_MASK) != 0;
+	const bool alt_held   = (Gdk::ModifierType(event->state) & GDK_MOD1_MASK) != 0;
 
-	Real multiplier(1.0);
+	if (alt_held && (event->keyval == GDK_KEY_Up || event->keyval == GDK_KEY_Down) && canvas_interface) {
+		const auto sel_list = canvas_interface->get_selection_manager()->get_selected_layers();
+		if (!sel_list.empty()) {
+			synfigapp::LayerKeys::LayerList layers(sel_list.begin(), sel_list.end());
+			const Real step = TransformPrefs::get_z_nudge_step() * (shift_held ? 10.0 : 1.0);
+			const Real dz = (event->keyval == GDK_KEY_Up) ? step : -step;
+			const bool maintain = TransformPrefs::get_tool_mode() == TransformPrefs::MODE_MAINTAIN_SIZE;
+			if (synfigapp::LayerKeys::nudge_z(canvas_interface, layers, get_time(), dz, maintain))
+				return true;
+		}
+	}
 
-	if(Gdk::ModifierType(event->state)&GDK_SHIFT_MASK)
-		multiplier=10.0;
+	Real multiplier(TransformPrefs::get_nudge_factor());
+	if (shift_held)
+		multiplier *= 10.0;
 
 	Vector nudge;
 	switch(event->keyval)
@@ -1270,6 +1283,16 @@ WorkArea::on_key_press_event(GdkEventKey* event)
 		default:
 			return false;
 			break;
+	}
+
+	if (get_selected_ducks().empty()) {
+		if (!canvas_interface)
+			return false;
+		const auto sel_list = canvas_interface->get_selection_manager()->get_selected_layers();
+		if (sel_list.empty())
+			return false;
+		synfigapp::LayerKeys::LayerList layers(sel_list.begin(), sel_list.end());
+		return synfigapp::LayerKeys::nudge_xy(canvas_interface, layers, get_time(), nudge * multiplier);
 	}
 
 	synfigapp::Action::PassiveGrouper grouper(instance.get(),_("Nudge"));

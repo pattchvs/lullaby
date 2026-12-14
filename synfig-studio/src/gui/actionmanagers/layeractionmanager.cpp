@@ -38,16 +38,20 @@
 #include <glibmm/main.h>
 
 #include <gui/app.h>
+#include <gui/canvasview.h>
 #include <gui/dialogs/dialog_pasteoptions.h>
 #include <gui/instance.h>
 #include <gui/localization.h>
+#include <gui/transform_prefs.h>
 #include <gui/trees/layertree.h>
+#include <gui/workarea.h>
 #include <synfig/context.h>
 #include <synfig/general.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_skeleton.h>
 #include <synfig/synfig_iterations.h>
 #include <synfig/valuenodes/valuenode_bone.h>
+#include <synfigapp/layerkeys.h>
 #include <synfigapp/selectionmanager.h>
 
 #endif
@@ -218,6 +222,16 @@ LayerActionManager::LayerActionManager():
 			&LayerActionManager::paste
 		)
 	);
+	action_paste_in_place_=Gtk::Action::create_with_icon_name(
+		"paste-in-place",
+		"edit-paste", _("Paste Drawing Object in _Place"), _("Paste copied layers at their exact original position")
+	);
+	action_paste_in_place_->signal_activate().connect(
+		sigc::mem_fun(
+			*this,
+			&LayerActionManager::paste_in_place
+		)
+	);
 
 
 	action_amount_inc_=Gtk::Action::create_with_icon_name(
@@ -358,6 +372,8 @@ LayerActionManager::refresh()
 
 	action_paste_->set_sensitive(!clipboard_.empty());
 	action_group_->add(action_paste_);
+	action_paste_in_place_->set_sensitive(!clipboard_.empty());
+	action_group_->add(action_paste_in_place_);
 
 	if(layer_tree_->get_selection()->count_selected_rows()!=0)
 	{
@@ -450,6 +466,7 @@ LayerActionManager::refresh()
 			       "<menuitem action='cut' />"
 			 	   "<menuitem action='copy' />"
 			 	   "<menuitem action='paste' />"
+			 	   "<menuitem action='paste-in-place' />"
 			 	   "<separator/>"
 			     "</menu>"
 			   "</popup>" +
@@ -464,6 +481,7 @@ LayerActionManager::refresh()
 			       "<menuitem action='cut' />"
 			 	   "<menuitem action='copy' />"
 			 	   "<menuitem action='paste' />"
+			 	   "<menuitem action='paste-in-place' />"
 			 	   "<separator/>"
 			     "</menu>"
 			   "</menubar>" +
@@ -501,6 +519,7 @@ LayerActionManager::copy()
 	}
 
 	action_paste_->set_sensitive(!clipboard_.empty());
+	action_paste_in_place_->set_sensitive(!clipboard_.empty());
 
 	//queue_refresh();
 }
@@ -508,10 +527,24 @@ LayerActionManager::copy()
 void
 LayerActionManager::paste()
 {
+	paste_impl(false);
+}
+
+void
+LayerActionManager::paste_in_place()
+{
+	paste_impl(true);
+}
+
+void
+LayerActionManager::paste_impl(bool in_place)
+{
 	synfig::GUID guid;
 
 	// Create the action group
-	synfigapp::Action::PassiveGrouper group(get_canvas_interface()->get_instance().get(),_("Paste"));
+	synfigapp::Action::PassiveGrouper group(
+		get_canvas_interface()->get_instance().get(),
+		in_place ? _("Paste Drawing Object in Place") : _("Paste") );
 
 	Canvas::Handle canvas(get_canvas_interface()->get_canvas());
 	int depth(0);
@@ -602,6 +635,23 @@ LayerActionManager::paste()
 	}
 	get_canvas_interface()->get_selection_manager()->clear_selected_layers();
 	get_canvas_interface()->get_selection_manager()->set_selected_layers(layer_selection);
+
+	if (!in_place && !layer_selection.empty()) {
+		const int behaviour = int(TransformPrefs::get_paste_behaviour());
+		if (behaviour != int(TransformPrefs::PASTE_NORMAL)) {
+			if (auto cv = App::get_selected_canvas_view()) {
+				if (WorkArea* wa = cv->get_work_area()) {
+					const Point tl = wa->get_window_tl();
+					const Point br = wa->get_window_br();
+					const Point center((tl[0] + br[0]) * 0.5, (tl[1] + br[1]) * 0.5);
+					synfigapp::LayerKeys::LayerList pasted(layer_selection.begin(), layer_selection.end());
+					synfigapp::LayerKeys::apply_paste_behaviour(
+						get_canvas_interface(), pasted, get_canvas_interface()->get_time(),
+						center, tl, br, behaviour );
+				}
+			}
+		}
+	}
 }
 
 void
