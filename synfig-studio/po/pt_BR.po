@@ -10203,3 +10203,87 @@ msgstr "Opções do Breakdown (Overshoot, Alinhar, Tamanho, Aplicar automático,
 
 msgid "Nudge step:"
 msgstr "Passo do empurrão:"
+
+msgid "Invert Selection"
+msgstr "Inverter seleção"
+
+msgid "Select All Children (incl. Effects)"
+msgstr "Selecionar todos os filhos (incl. efeitos)"
+
+msgid "Lock Selected Layers"
+msgstr "Travar camadas selecionadas"
+
+msgid "Unlock Selected Layers"
+msgstr "Destravar camadas selecionadas"
+
+msgid "Lock Layer"
+msgstr "Travar camada"
+
+msgid "Unlock Layer"
+msgstr "Destravar camada"
+
+msgid "Lock Layers"
+msgstr "Travar camadas"
+
+msgid "Unlock Layers"
+msgstr "Destravar camadas"
+
+msgid "Lock All Layers"
+msgstr "Travar todas as camadas"
+
+msgid "Unlock All Layers"
+msgstr "Destravar todas as camadas"
+
+msgid "Lock All Other Layers"
+msgstr "Travar todas as outras camadas"
+
+msgid "Enable All Layers"
+msgstr "Ativar todas as camadas"
+
+msgid "Disable All Layers"
+msgstr "Desativar todas as camadas"
+
+msgid "The layer is locked. Unlock it before editing."
+msgstr "A camada está travada. Destrave antes de editar."
+
+msgid "Select a layer first to set opacity."
+msgstr "Selecione uma camada primeiro para definir a opacidade."
+
+msgid "The selected layer has no opacity parameter."
+msgstr "A camada selecionada não tem parâmetro de opacidade."
+
+msgid "Inverted selection: %d layer(s)"
+msgstr "Seleção invertida: %d camada(s)"
+
+msgid "Selected layer(s) are already locked."
+msgstr "A(s) camada(s) selecionada(s) já está(ão) travada(s)."
+
+msgid "Selected layer(s) are already unlocked."
+msgstr "A(s) camada(s) selecionada(s) já está(ão) destravada(s)."
+
+msgid "Locked %d layer(s)."
+msgstr "%d camada(s) travada(s)."
+
+msgid "Unlocked %d layer(s)."
+msgstr "%d camada(s) destravada(s)."
+
+msgid "No layers needed locking."
+msgstr "Nenhuma camada precisou ser travada."
+
+msgid "No locked layers found."
+msgstr "Nenhuma camada travada encontrada."
+
+msgid "Locked %d other layer(s)."
+msgstr "%d outra(s) camada(s) travada(s)."
+
+msgid "All layers are already enabled."
+msgstr "Todas as camadas já estão ativadas."
+
+msgid "All layers are already disabled."
+msgstr "Todas as camadas já estão desativadas."
+
+msgid "Enabled %d layer(s)."
+msgstr "%d camada(s) ativada(s)."
+
+msgid "Disabled %d layer(s)."
+msgstr "%d camada(s) desativada(s)."

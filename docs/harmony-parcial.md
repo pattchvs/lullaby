@@ -167,11 +167,11 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Peg Selection Mode:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
 - [ ] **Flip Horizontal / Flip Vertical:** Espelhar um membro com Ctrl+M no Node View (T6.1) ou escala negativa no Peg; sem botão de flip
 - [ ] **Nudge on Z-axis (Alt + setas):** Parâmetro Z Depth da camada é animável; não há atalho de empurrão
-- [ ] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
+- [x] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho, irmãos e comando `Selecionar todos os filhos` (`RELATION_ALL_CHILDREN`) no menu Editar (T6.3, T8.3)
 - [x] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Botões de posição `-125%..+125%` e empurrão `−`/`+` com passo configurável (`±1%`, `±5%`, `±10%`) no painel Assistente de Breakdown (T8.3)
 - [x] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Controle deslizante ao vivo com `Overshoot`, `Alinhar` (5%), `Aplicar automaticamente`, tamanho normal/grande e modos `Automático`/`Linha do tempo`/`Visualização de Nós` (T8.3)
-- [ ] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
-- [ ] **Lock All / Unlock All / Lock All Others:** Cadeado por camada; sem comando em massa
+- [x] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Comandos de pai, filho, todos os filhos e irmãos (pulando efeitos ou incluindo efeitos) no menu Editar (T6.3, T8.3)
+- [x] **Lock All / Unlock All / Lock All Others:** Comandos em massa de travar/destravar todas ou todas as outras camadas no menu Camada e no menu da Linha do tempo, em um único Ctrl+Z (T8.3)
 - [ ] **Peg selection mode of Transform tool:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
 - [ ] **Nudge layer on Z axis (Alt+Up/Down):** Parâmetro z_depth e ordem de camadas; atalho não confirmado
 - [ ] **Lasso / Marquee / Easy Drag / Snap and Align:** Transform tem seleção por retângulo e snap; Easy Drag não confirmado
@@ -179,18 +179,18 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`) com overshoot, auto-apply, botões de posição e nudge em um único passo de desfazer (T8.3)
 - [ ] **Translate tool (Advanced Animation):** Transform tool move em X e Y; sem Z
 - [ ] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Ferramentas Rotate e Scale separadas do Synfig; Transform tool completa
-- [ ] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
+- [x] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** Cadeado clicável na Linha do tempo, comandos em massa e bloqueio de edição de parâmetros/exposições em camadas travadas (T8.3)
 - [ ] **Mixed Manipulation Mode:** Vários Pegs e desenhos se movem juntos (T6.3). Faltam os controles de deformação na mesma seleção
 - [ ] **Control Selection Mode (lasso on deformation controls):** Ferramenta Lasso e seleção por caixa na tela; laço para controles de deformador não confirmado
 - [ ] **BBox Selection Style:** Caixa de seleção (bounding box) do Synfig mostrada nos ducks; sem alternar o destaque
-- [ ] **Set Layer Opacity in Timeline (T):** Amount no painel Params; sem campo na Timeline
+- [x] **Set Layer Opacity in Timeline (T):** Campo de opacidade na Linha do tempo e atalho `T` que abre o ajuste de opacidade da camada selecionada (T8.3)
 - [ ] **Peg Selection Mode button (Tool Properties):** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Lock layer:** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline
-- [ ] **Enable / Disable All layers:** Caixa de visibilidade por camada; sem botão para todas
+- [x] **Lock layer:** Cadeado clicável na Linha do tempo e menu Camada bloqueando seleção no palco e edição de parâmetros/exposições (T8.3)
+- [x] **Enable / Disable All layers:** Comandos `Ativar todas as camadas` e `Desativar todas as camadas` no menu Camada e na Linha do tempo, com um único Ctrl+Z (T8.3)
 - [ ] **Nudge:** Não confirmado
 - [ ] **Flip Horizontal / Vertical:** Escala negativa e espelhar membro na Node View (Ctrl+M, T6.1)
 - [ ] **Paste Drawing Object in Place:** Camadas coladas ficam no mesmo lugar; sem comando separado
-- [ ] **Select All / Select None / Invert Selection:** Selecionar tudo e nenhum; inverter não confirmado
+- [x] **Select All / Select None / Invert Selection:** Selecionar tudo, desmarcar tudo e `Inverter seleção` (`Ctrl+Shift+I`) no menu Editar (T8.3)
 - [ ] **Bounding Box Selection Style:** Caixa de seleção do Synfig; sem opção. Não confirmado
 - [ ] **Nudging Factor:** Não confirmado
 - [ ] **Rotation Lever with Transformation Tools:** Alças de rotação do Synfig; sem alternar o modo

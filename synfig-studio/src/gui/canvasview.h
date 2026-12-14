@@ -700,8 +700,12 @@ public:
 protected:
 	void on_select_layers();
 	void on_unselect_layers();
+	void on_invert_layer_selection();
 	void on_select_parent_layer();
 	void select_related_node(synfigapp::NodeViewModel::Relation relation, bool skip_effects);
+	void on_layers_lock(bool locked);
+	void on_layers_lock_all(bool locked, bool others_only);
+	void on_layers_enable_all(bool enabled);
 	void on_input_device_changed(GdkDevice*);
 	void on_hide();
 	bool on_button_press_event(GdkEventButton *event);

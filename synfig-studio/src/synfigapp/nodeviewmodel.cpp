@@ -3802,8 +3802,26 @@ NodeViewModel::find_related(const LayerList& layers, Relation relation, bool ski
 	LayerIndex index;
 	for (const Layer::Handle& layer : layers) {
 		Layer::Handle owner = find_graph_layer_of(layer);
-		if (!owner || owner == layer)
+		if (!owner || owner == layer) {
+			// Fallback for classic layer stacks when selecting all children of a group layer.
+			if (relation == RELATION_ALL_CHILDREN) {
+				std::function<void(const Canvas::Handle&)> collect_sub = [&](const Canvas::Handle& sub) {
+					if (!sub)
+						return;
+					for (Canvas::const_iterator it = sub->begin(); it != sub->end(); ++it) {
+						if (!*it)
+							continue;
+						if (std::find(result.begin(), result.end(), *it) == result.end())
+							result.push_back(*it);
+						if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(*it))
+							collect_sub(pc->get_sub_canvas());
+					}
+				};
+				if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer))
+					collect_sub(pc->get_sub_canvas());
+			}
 			continue;
+		}
 		if (owner != graph_layer) {
 			graph_layer = owner;
 			graph.clear();
@@ -3814,6 +3832,26 @@ NodeViewModel::find_related(const LayerList& layers, Relation relation, bool ski
 		const LullabyGraphNode* node = find_node_of_layer(graph, index, layer);
 		if (!node)
 			continue;
+
+		if (relation == RELATION_ALL_CHILDREN) {
+			std::set<String> visited;
+			std::vector<String> queue;
+			visited.insert(node->id);
+			queue.push_back(node->id);
+			for (size_t qi = 0; qi < queue.size(); ++qi) {
+				const std::vector<const LullabyGraphNode*> kids = find_next_nodes(graph, index, queue[qi], true, skip_effects);
+				for (const LullabyGraphNode* kid : kids) {
+					if (!kid || !visited.insert(kid->id).second)
+						continue;
+					queue.push_back(kid->id);
+					if (Layer::Handle found = find_node_layer(index, *kid)) {
+						if (std::find(result.begin(), result.end(), found) == result.end())
+							result.push_back(found);
+					}
+				}
+			}
+			continue;
+		}
 
 		const LullabyGraphNode* target = nullptr;
 		const std::vector<const LullabyGraphNode*> parents = find_next_nodes(graph, index, node->id, false, skip_effects);

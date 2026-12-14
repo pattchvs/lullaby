@@ -37,6 +37,7 @@
 #include <set>
 
 #include <synfig/canvas.h>
+#include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/transformation.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_composite.h>
@@ -462,4 +463,151 @@ bool
 LayerKeys::set_scale_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, PairType type)
 {
 	return set_pair_type(ci, layers, time, type, "scale", nullptr, _("Set Scale Type"));
+}
+
+namespace {
+
+void collect_all_canvas_layers(const Canvas::Handle& canvas, std::vector<Layer::Handle>& out, std::set<Layer*>& seen)
+{
+	if (!canvas)
+		return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer::Handle layer = *it;
+		if (!layer || !seen.insert(layer.get()).second)
+			continue;
+		out.push_back(layer);
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer))
+			collect_all_canvas_layers(pc->get_sub_canvas(), out, seen);
+	}
+}
+
+} // anonymous namespace
+
+bool
+LayerKeys::is_effectively_locked(const Layer::Handle& layer)
+{
+	for (Layer::Handle cur = layer; cur; cur = Layer::Handle(cur->get_parent_paste_canvas_layer())) {
+		if (cur->is_hit_locked())
+			return true;
+	}
+	return false;
+}
+
+int
+LayerKeys::set_layers_locked(etl::handle<CanvasInterface> ci, const LayerList& layers, bool locked, const String& label)
+{
+	if (!ci || !ci->get_canvas() || !ci->get_instance() || layers.empty())
+		return 0;
+
+	const String title = label.empty()
+		? (locked ? _("Lock Layers") : _("Unlock Layers"))
+		: label;
+	Action::PassiveGrouper group(ci->get_instance().get(), title);
+
+	int changed = 0;
+	std::set<Layer*> seen;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || !seen.insert(layer.get()).second)
+			continue;
+		if (layer->is_hit_locked() == locked)
+			continue;
+		Action::Handle action = Action::create(locked ? "LayerSetHitLockedOn" : "LayerSetHitLockedOff");
+		if (!action)
+			continue;
+		action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
+		action->set_param("canvas_interface", ci);
+		action->set_param("layer", layer);
+		action->set_param("new_state", locked);
+		if (perform(ci, action))
+			++changed;
+	}
+	if (changed == 0)
+		group.cancel();
+	return changed;
+}
+
+int
+LayerKeys::set_all_layers_locked(etl::handle<CanvasInterface> ci, bool locked, const LayerList& except)
+{
+	if (!ci || !ci->get_canvas())
+		return 0;
+
+	std::vector<Layer::Handle> all;
+	std::set<Layer*> seen;
+	collect_all_canvas_layers(ci->get_canvas(), all, seen);
+
+	std::set<Layer*> skip;
+	for (const Layer::Handle& l : except) {
+		if (!l)
+			continue;
+		skip.insert(l.get());
+		// Do not lock ancestor groups of kept layers, or those kept layers become effectively locked.
+		for (Layer::Handle p(l->get_parent_paste_canvas_layer()); p; p = Layer::Handle(p->get_parent_paste_canvas_layer()))
+			skip.insert(p.get());
+	}
+
+	LayerList targets;
+	for (const Layer::Handle& l : all) {
+		if (skip.count(l.get()) == 0)
+			targets.push_back(l);
+	}
+
+	const String title = !except.empty()
+		? _("Lock All Other Layers")
+		: (locked ? _("Lock All Layers") : _("Unlock All Layers"));
+	return set_layers_locked(ci, targets, locked, title);
+}
+
+int
+LayerKeys::set_all_layers_enabled(etl::handle<CanvasInterface> ci, bool enabled)
+{
+	if (!ci || !ci->get_canvas() || !ci->get_instance())
+		return 0;
+
+	std::vector<Layer::Handle> all;
+	std::set<Layer*> seen;
+	collect_all_canvas_layers(ci->get_canvas(), all, seen);
+
+	Action::PassiveGrouper group(ci->get_instance().get(), enabled ? _("Enable All Layers") : _("Disable All Layers"));
+	int changed = 0;
+	for (const Layer::Handle& layer : all) {
+		if (!layer || layer->active() == enabled)
+			continue;
+		Action::Handle action = Action::create("LayerActivate");
+		if (!action)
+			continue;
+		action->set_param("canvas", Canvas::Handle(layer->get_canvas()));
+		action->set_param("canvas_interface", ci);
+		action->set_param("layer", layer);
+		action->set_param("new_status", enabled);
+		if (perform(ci, action))
+			++changed;
+	}
+	if (changed == 0)
+		group.cancel();
+	return changed;
+}
+
+LayerKeys::LayerList
+LayerKeys::invert_layer_selection(etl::handle<CanvasInterface> ci)
+{
+	LayerList inverted;
+	if (!ci || !ci->get_canvas() || !ci->get_selection_manager())
+		return inverted;
+
+	std::vector<Layer::Handle> all;
+	std::set<Layer*> seen;
+	collect_all_canvas_layers(ci->get_canvas(), all, seen);
+
+	std::set<Layer*> cur;
+	for (const Layer::Handle& l : ci->get_selection_manager()->get_selected_layers()) {
+		if (l)
+			cur.insert(l.get());
+	}
+
+	for (const Layer::Handle& l : all) {
+		if (cur.count(l.get()) == 0)
+			inverted.push_back(l);
+	}
+	return inverted;
 }

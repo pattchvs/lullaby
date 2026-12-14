@@ -37,6 +37,8 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/selectionmanager.h>
 #include <synfigapp/value_desc.h>
 
 using namespace synfig;
@@ -230,6 +232,84 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_SEPARATE));
 		CHECK(LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
 		CHECK(!LayerKeys::set_position_type(ci, one, frame(0), LayerKeys::PAIR_TOGETHER));
+	}
+
+	// T8.3 Batch 2: Lock / Unlock / Lock All / Unlock All / Lock All Others, edit guard, Enable/Disable All, Invert Selection, Select All Children
+	{
+		class LocalSel : public SelectionManager {
+		public:
+			LayerList sel;
+			int get_selected_layer_count() const override { return int(sel.size()); }
+			LayerList get_selected_layers() const override { return sel; }
+			Layer::Handle get_selected_layer() const override { return sel.empty() ? Layer::Handle() : sel.front(); }
+			void set_selected_layers(const LayerList& l) override { sel = l; }
+			void set_selected_layer(const Layer::Handle& l) override { sel.clear(); if (l) sel.push_back(l); }
+			void clear_selected_layers() override { sel.clear(); }
+			ChildrenList get_selected_children() const override { return {}; }
+			int get_selected_children_count() const override { return 0; }
+			ChildrenList::value_type get_selected_child() const override { return ChildrenList::value_type(); }
+			void set_selected_children(const ChildrenList&) override {}
+			void set_selected_child(const ChildrenList::value_type&) override {}
+			void clear_selected_children() override {}
+			LayerParamList get_selected_layer_parameters() const override { return {}; }
+			int get_selected_layer_parameter_count() const override { return 0; }
+			LayerParam get_selected_layer_parameter() const override { return LayerParam(); }
+			void set_selected_layer_parameters(const LayerParamList&) override {}
+			void set_selected_layer_param(const LayerParam&) override {}
+			void clear_selected_layer_parameters() override {}
+		};
+		etl::handle<LocalSel> sm(new LocalSel());
+		ci->set_selection_manager(sm);
+
+		Layer::Handle other = Layer::create("circle");
+		other->set_description("LockTarget");
+		canvas->push_back(other);
+
+		// Lock single layer blocks change_value; unlock restores editing!
+		CHECK(LayerKeys::set_layers_locked(ci, { other }, true) == 1);
+		CHECK(other->is_hit_locked() && LayerKeys::is_effectively_locked(other));
+		CHECK(!ci->change_value(ValueDesc(other, "amount"), ValueBase(Real(0.25))));
+		CHECK(std::fabs(other->get_param("amount").get(Real()) - 1.0) < 1e-4);
+
+		// Lock All Others keeps `other` unlocked when unlocked, locks all remaining layers
+		CHECK(LayerKeys::set_layers_locked(ci, { other }, false) == 1);
+		CHECK(!other->is_hit_locked());
+		CHECK(ci->change_value(ValueDesc(other, "amount"), ValueBase(Real(0.5))));
+		CHECK(std::fabs(other->get_param("amount").get(Real()) - 0.5) < 1e-4);
+
+		CHECK(LayerKeys::set_all_layers_locked(ci, true, { other }) >= 1);
+		CHECK(!other->is_hit_locked());
+		CHECK(group->is_hit_locked());
+
+		// Unlock All unlocks everything in one undoable step
+		CHECK(LayerKeys::set_all_layers_locked(ci, false) >= 1);
+		CHECK(!group->is_hit_locked() && !other->is_hit_locked());
+		CHECK(instance->undo());
+		CHECK(group->is_hit_locked());
+		CHECK(LayerKeys::set_all_layers_locked(ci, false) >= 1);
+
+		// Disable All / Enable All in one undo step
+		CHECK(LayerKeys::set_all_layers_enabled(ci, false) >= 2);
+		CHECK(!group->active() && !other->active());
+		CHECK(instance->undo());
+		CHECK(group->active() && other->active());
+
+		// Invert Selection
+		sm->set_selected_layer(other);
+		const LayerKeys::LayerList inv = LayerKeys::invert_layer_selection(ci);
+		CHECK(!inv.empty());
+		for (const Layer::Handle& l : inv)
+			CHECK(l != other);
+
+		// Select All Children on classic group layer
+		Canvas::Handle sub = Canvas::create_inline(canvas);
+		Layer::Handle child1 = Layer::create("circle");
+		Layer::Handle child2 = Layer::create("circle");
+		sub->push_back(child1);
+		sub->push_back(child2);
+		group->set_param("canvas", ValueBase(sub));
+		const SelectionManager::LayerList kids = NodeViewModel::find_related({ group }, NodeViewModel::RELATION_ALL_CHILDREN, true);
+		CHECK(kids.size() == 2);
 	}
 
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;

@@ -1601,13 +1601,23 @@ CanvasView::init_menus()
 		{"unselect-all-ducks",  "", N_("Unselect All Handles"), "", sigc::mem_fun(*work_area, &WorkArea::unselect_all_ducks) },
 		{"select-all-layers",   "", N_("Select All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_select_layers) },
 		{"unselect-all-layers", "", N_("Unselect All Layers"), "", sigc::mem_fun(*this, &CanvasView::on_unselect_layers) },
+		{"select-invert-layers", "", N_("Invert Selection"), "", sigc::mem_fun(*this, &CanvasView::on_invert_layer_selection) },
 		{"select-parent-layer", "", N_("Select Parent Layer"), "", sigc::mem_fun(*this, &CanvasView::on_select_parent_layer) },
 		{"select-parent-node", "", N_("Select Parent Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, true) },
 		{"select-child-node", "", N_("Select Child Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, true) },
+		{"select-all-children-node", "", N_("Select All Children"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_ALL_CHILDREN, true) },
 		{"select-prev-node", "", N_("Select Previous Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PREVIOUS, true) },
 		{"select-next-node", "", N_("Select Next Sibling Node"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_NEXT, true) },
 		{"select-parent-node-all", "", N_("Select Parent Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_PARENT, false) },
 		{"select-child-node-all", "", N_("Select Child Node or Effect"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_CHILD, false) },
+		{"select-all-children-node-all", "", N_("Select All Children (incl. Effects)"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::select_related_node), synfigapp::NodeViewModel::RELATION_ALL_CHILDREN, false) },
+		{"layer-lock", "", N_("Lock Selected Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock), true) },
+		{"layer-unlock", "", N_("Unlock Selected Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock), false) },
+		{"layer-lock-all", "", N_("Lock All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), true, false) },
+		{"layer-unlock-all", "", N_("Unlock All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), false, false) },
+		{"layer-lock-others", "", N_("Lock All Other Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_lock_all), true, true) },
+		{"layer-enable-all", "", N_("Enable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), true) },
+		{"layer-disable-all", "", N_("Disable All Layers"), "", sigc::bind(sigc::mem_fun(*this, &CanvasView::on_layers_enable_all), false) },
 
 		{"pause",               "animate_pause_icon",  N_("Pause"), "", sigc::mem_fun(*this, &CanvasView::stop_async) },
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
@@ -1858,6 +1868,61 @@ void
 CanvasView::on_unselect_layers()
 {
 	layer_tree->clear_selected_layers();
+}
+
+void
+CanvasView::on_invert_layer_selection()
+{
+	const synfigapp::LayerKeys::LayerList inverted = synfigapp::LayerKeys::invert_layer_selection(canvas_interface());
+	get_selection_manager()->clear_selected_layers();
+	if (!inverted.empty()) {
+		SelectionManager::LayerList list(inverted.begin(), inverted.end());
+		get_selection_manager()->set_selected_layers(list);
+	}
+	show_notice(strprintf(_("Inverted selection: %d layer(s)"), int(inverted.size())));
+}
+
+void
+CanvasView::on_layers_lock(bool locked)
+{
+	if (!has_selected_layers())
+		return;
+	const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+	const synfigapp::LayerKeys::LayerList vec(sel.begin(), sel.end());
+	const int changed = synfigapp::LayerKeys::set_layers_locked(canvas_interface(), vec, locked);
+	if (changed == 0)
+		show_notice(locked ? _("Selected layer(s) are already locked.") : _("Selected layer(s) are already unlocked."));
+	else
+		show_notice(strprintf(locked ? _("Locked %d layer(s).") : _("Unlocked %d layer(s)."), changed));
+}
+
+void
+CanvasView::on_layers_lock_all(bool locked, bool others_only)
+{
+	synfigapp::LayerKeys::LayerList except;
+	if (others_only) {
+		if (!has_selected_layers())
+			return;
+		const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+		except.assign(sel.begin(), sel.end());
+	}
+	const int changed = synfigapp::LayerKeys::set_all_layers_locked(canvas_interface(), locked, except);
+	if (changed == 0)
+		show_notice(locked ? _("No layers needed locking.") : _("No locked layers found."));
+	else if (others_only)
+		show_notice(strprintf(_("Locked %d other layer(s)."), changed));
+	else
+		show_notice(strprintf(locked ? _("Locked %d layer(s).") : _("Unlocked %d layer(s)."), changed));
+}
+
+void
+CanvasView::on_layers_enable_all(bool enabled)
+{
+	const int changed = synfigapp::LayerKeys::set_all_layers_enabled(canvas_interface(), enabled);
+	if (changed == 0)
+		show_notice(enabled ? _("All layers are already enabled.") : _("All layers are already disabled."));
+	else
+		show_notice(strprintf(enabled ? _("Enabled %d layer(s).") : _("Disabled %d layer(s)."), changed));
 }
 
 void

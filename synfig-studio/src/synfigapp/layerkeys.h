@@ -79,6 +79,21 @@ bool set_position_type(etl::handle<CanvasInterface> ci, const LayerList& layers,
 //! Change how the scale of \a layers is animated; the keys stay. PAIR_LOCKED drops the keys of Y that differ from X.
 bool set_scale_type(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, PairType type);
 
+//! True when \a layer or any ancestor PasteCanvas group is locked.
+bool is_effectively_locked(const synfig::Layer::Handle& layer);
+
+//! Lock or unlock \a layers in one undo step. Returns count of layers changed.
+int set_layers_locked(etl::handle<CanvasInterface> ci, const LayerList& layers, bool locked, const synfig::String& label = synfig::String());
+
+//! Lock or unlock every layer in the canvas (except \a except, for "Lock All Others") in one undo step.
+int set_all_layers_locked(etl::handle<CanvasInterface> ci, bool locked, const LayerList& except = {});
+
+//! Enable or disable every layer in the canvas in one undo step.
+int set_all_layers_enabled(etl::handle<CanvasInterface> ci, bool enabled);
+
+//! Return every layer in the canvas that is not currently selected.
+LayerList invert_layer_selection(etl::handle<CanvasInterface> ci);
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp
