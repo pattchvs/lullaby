@@ -198,14 +198,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 7. T7.6 · Colar especial e ciclos (8)
 
-- [ ] **Paste Special without drawing files:** Copiar e colar blocos de tempo na Xsheet (T2.3), sem opção de ignorar desenhos
-- [ ] **Loop / Loop Transformation node:** Camada Time Loop do Synfig repete a animação; sem nó Loop na Node View nem ping-pong na transformação
-- [ ] **Create Cycle:** Camada Time Loop repete a animação; não repete exposição ligada na Xsheet
-- [ ] **Create Cycles (Paste Cycle):** Camada Time Loop repete o trecho; sem reverso nem ida-e-volta
-- [ ] **Copy cells / Paste cells with presets (All Drawings Attribute, Keyframes Only, Exposures Only):** Painel Xsheet copia e cola blocos de células (T2.3); sem presets de colagem
-- [ ] **Paste Special (move only selected keyframes):** Arrastar waypoints na Timetrack; sem colar especial
-- [ ] **Paste Cycle (number of cycles; Normal, Reverse, Forward > Reverse, Reverse > Forward):** Conversor Time Loop e Ping-Pong por Switch; sem comando de colar em ciclo na Xsheet ou Timetrack
-- [ ] **Paste Special in Node View (Create New Columns):** Ctrl+D duplica independente e Ctrl+C/V clona (T6.1); sem colar especial com opções
+- [x] **Paste Special without drawing files:** Colar especial (`Ctrl+B` na Xsheet e Linha do tempo, `synfigapp::PasteSpecial`) com opção `Copiar arquivos de desenho` desmarcada por padrão, colando exposições e timing sem duplicar camadas de desenho (T7.6)
+- [x] **Loop / Loop Transformation node:** Nós `Loop` (imagem) e `Loop-Transformação` (`loop_transform`) no catálogo da Node View (`Timing`) com modos `Repetir`, `Vai e volta (Ping-Pong)` e `Repetir e somar deslocamento` avaliados em `Layer_LullabyNodeGraph` (T7.6)
+- [x] **Create Cycle:** Comando `Criar ciclo...` na Xsheet (`XsheetModel::create_cycle`) e na Linha do tempo (`PasteSpecial::create_cycle`) repetindo exposições e keyframes com suporte aditivo em um único Ctrl+Z (T7.6)
+- [x] **Create Cycles (Paste Cycle):** Comando `Colar ciclo...` com modos `Normal`, `Reverso`, `Ida > Volta` e `Volta > Ida` + acumulação aditiva de pose em um único Ctrl+Z (T7.6)
+- [x] **Copy cells / Paste cells with presets (All Drawings Attribute, Keyframes Only, Exposures Only):** Popover `Colar especial` na Xsheet e Linha do tempo com predefinições `Todos os atributos de desenho`, `Apenas keyframes`, `Apenas exposições` e `Personalizado` (posição, rotação, escala, inclinação, deformação, reverso e aditivo) (T7.6)
+- [x] **Paste Special (move only selected keyframes):** Popover `Colar especial` (`Ctrl+B`) na Linha do tempo com filtro `Apenas keyframes` e seleção por canal (posição, rotação, escala, inclinação, deformação) (T7.6)
+- [x] **Paste Cycle (number of cycles; Normal, Reverse, Forward > Reverse, Reverse > Forward):** Popover `Colar ciclo` / `Criar ciclo` na Xsheet e na Linha do tempo com número de ciclos (`1..200`), 4 modos de direção e opção aditiva (T7.6)
+- [x] **Paste Special in Node View (Create New Columns):** Comando `Colar especial...` (`Ctrl+Shift+V`) na Visualização de Nós (`NodeViewModel::paste_special_items`) criando novas colunas independentes (`COPY_DUPLICATE`), clones ou espelhos, com opção de manter ou limpar keyframes (T7.6)
 
 ## 8. T8.4 · Node View e camadas (54)
 

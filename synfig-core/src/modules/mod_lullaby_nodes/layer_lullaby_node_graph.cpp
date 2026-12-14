@@ -738,7 +738,7 @@ struct GraphEvalContext
 	NodeValues values_of(const LullabyGraphNode& node) const
 	{
 		Layer::Handle layer;
-		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform") && !node.layer.empty()) {
+		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform" || node.type == "loop_transform") && !node.layer.empty()) {
 			auto it = layers_by_desc.find(node.layer);
 			if (it != layers_by_desc.end() && it->second->get_name() == "lullaby_node_params")
 				layer = it->second;
@@ -746,14 +746,12 @@ struct GraphEvalContext
 		return NodeValues{ node, layer };
 	}
 
-	//! Harmony Retime: run \a evaluate with the layers of the graph at the time that the node asks for.
-	//! The tasks built there keep the values they were made with, so the layers can go back after it.
+	//! Evaluate \a evaluate with the graph layers temporarily set to \a source.
 	template<typename F>
-	void at_source_time(const LullabyGraphNode& node, const F& evaluate) const
+	void at_time(const LullabyGraphNode& node, const Time& source, const F& evaluate) const
 	{
 		const NodeValues values = values_of(node);
 		const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
-		const Time source = values.layer ? values.layer->get_param("source_time").get(Time()) : now;
 
 		// What is known about this frame is not valid in the other, except for the nodes that wait for this one
 		GraphEvalContext other(graph, context_params, Canvas::ConstHandle(), root_canvas);
@@ -776,6 +774,53 @@ struct GraphEvalContext
 			void go(const Time& time) const { canvas.set_time(time); canvas.load_resources(time); }
 		} guard(*layers_canvas, source);
 		evaluate(other);
+	}
+
+	//! Harmony Retime: run \a evaluate with the layers of the graph at the time that the node asks for.
+	//! The tasks built there keep the values they were made with, so the layers can go back after it.
+	template<typename F>
+	void at_source_time(const LullabyGraphNode& node, const F& evaluate) const
+	{
+		const NodeValues values = values_of(node);
+		const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
+		const Time source = values.layer ? values.layer->get_param("source_time").get(Time()) : now;
+		at_time(node, source, evaluate);
+	}
+
+	//! Compute wrapped source time and cycle index for a Loop / Loop-Transformation node.
+	void resolve_loop_time(const LullabyGraphNode& node, Time& out_source, int& out_cycle, int& out_mode, Time& out_t0, Time& out_t1) const
+	{
+		const NodeValues values = values_of(node);
+		const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
+		out_source = now;
+		out_cycle = 0;
+		out_mode = 0;
+		out_t0 = Time(0.0);
+		out_t1 = Time(1.0);
+		if (!values.layer || !values.enabled())
+			return;
+
+		out_t0 = values.layer->get_param("loop_start").get(Time());
+		out_t1 = values.layer->get_param("loop_end").get(Time());
+		out_mode = values.layer->get_param("loop_type").get(int());
+		const double d0 = double(out_t0);
+		const double d1 = double(out_t1);
+		const double dur = d1 - d0;
+		const double cur = double(now);
+		if (dur <= 1e-6 || cur < d0)
+			return;
+
+		const double elapsed = cur - d0;
+		const int cycle = static_cast<int>(std::floor(elapsed / dur + 1e-9));
+		const double rem = std::max(0.0, elapsed - double(cycle) * dur);
+		out_cycle = cycle;
+		if (out_mode == 1) {
+			// Ping-Pong
+			out_source = (cycle % 2 == 1) ? Time(d1 - rem) : Time(d0 + rem);
+		} else {
+			// Repeat or Repeat and Offset
+			out_source = Time(d0 + rem);
+		}
 	}
 
 	TransformResult eval_transform(const String& node_id)
@@ -801,10 +846,25 @@ struct GraphEvalContext
 		Real parent_z = 0.0;
 		if (!tlinks.empty()) {
 			TransformResult parent_tr;
-			if (node->type == "retime_transform")
+			if (node->type == "retime_transform") {
 				at_source_time(*node, [&](GraphEvalContext& other) { parent_tr = other.eval_transform(tlinks.front().from); });
-			else
+			} else if (node->type == "loop_transform") {
+				Time src_t, t0, t1;
+				int cycle = 0, mode = 0;
+				resolve_loop_time(*node, src_t, cycle, mode, t0, t1);
+				at_time(*node, src_t, [&](GraphEvalContext& other) { parent_tr = other.eval_transform(tlinks.front().from); });
+				if (mode == 2 && cycle != 0) {
+					TransformResult tr0, tr1;
+					at_time(*node, t0, [&](GraphEvalContext& other) { tr0 = other.eval_transform(tlinks.front().from); });
+					at_time(*node, t1, [&](GraphEvalContext& other) { tr1 = other.eval_transform(tlinks.front().from); });
+					const Vector stride = tr1.matrix.get_transformed(Point(0, 0)) - tr0.matrix.get_transformed(Point(0, 0));
+					const Real z_stride = tr1.z_depth - tr0.z_depth;
+					parent_tr.matrix = Matrix().set_translate(stride * Real(cycle)) * parent_tr.matrix;
+					parent_tr.z_depth += z_stride * Real(cycle);
+				}
+			} else {
 				parent_tr = eval_transform(tlinks.front().from);
+			}
 			parent_m = parent_tr.matrix;
 			parent_z = parent_tr.z_depth;
 			// Drawings bend with a deformer. A Peg below it holds on to the end of the curve.
@@ -869,16 +929,24 @@ struct GraphEvalContext
 				break;
 			id = tlinks.front().from;
 			const LullabyGraphNode* node = graph.find_node(id);
-			if (node && node->type == "retime_transform") {
-				// The deformers above it bend as in the other frame
+			if (node && (node->type == "retime_transform" || node->type == "loop_transform")) {
+				// The deformers above it bend as in the looped/retimed frame
 				std::vector<BLinePoint> rest;
 				std::vector<CurveDeformation> above;
 				// A loop of wires would come back here for ever
 				if (!transform_visiting.count(id)) {
-					at_source_time(*node, [&](GraphEvalContext& other) {
+					auto run = [&](GraphEvalContext& other) {
 						other.transform_visiting.insert(id);
 						above = other.find_deformations(id, &rest);
-					});
+					};
+					if (node->type == "loop_transform") {
+						Time src_t, t0, t1;
+						int cycle = 0, mode = 0;
+						resolve_loop_time(*node, src_t, cycle, mode, t0, t1);
+						at_time(*node, src_t, run);
+					} else {
+						at_source_time(*node, run);
+					}
 				}
 				result.insert(result.end(), above.begin(), above.end());
 				if (closest_rest && closest_rest->empty())
@@ -1371,6 +1439,18 @@ struct GraphEvalContext
 		} else if (node->type == "effect" && node->effect_type == "retime") {
 			// Harmony Retime: the image and everything behind it, Pegs too, as in another frame.
 			at_source_time(*node, [&](GraphEvalContext& other) {
+				for (const auto& l : graph.incoming_links(node_id, "image"))
+					for (const CompositeItem& item : other.eval_image(l.from, filter))
+						result.push_back(item);
+			});
+			for (CompositeItem& item : result)
+				item.stable_order = next_order++;
+		} else if (node->type == "effect" && node->effect_type == "loop") {
+			// Harmony Loop: repeats the upstream image (Repeat or Ping-Pong) across [loop_start..loop_end].
+			Time src_t, t0, t1;
+			int cycle = 0, mode = 0;
+			resolve_loop_time(*node, src_t, cycle, mode, t0, t1);
+			at_time(*node, src_t, [&](GraphEvalContext& other) {
 				for (const auto& l : graph.incoming_links(node_id, "image"))
 					for (const CompositeItem& item : other.eval_image(l.from, filter))
 						result.push_back(item);

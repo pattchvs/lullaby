@@ -37,6 +37,7 @@
 #include <synfig/valuenodes/valuenode_bline.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
+#include <synfigapp/layerkeys.h>
 #include <synfigapp/value_desc.h>
 
 #endif
@@ -98,13 +99,13 @@ static bool uses_layer(const LullabyGraphNode& n)
 //! Nodes that pass a movement on
 static bool has_transform(const LullabyGraphNode& n)
 {
-	return uses_layer(n) || n.type == "retime_transform";
+	return uses_layer(n) || n.type == "retime_transform" || n.type == "loop_transform";
 }
 
-//! Effects, Cutters and Retimes can keep their parameters in a layer.
+//! Effects, Cutters, Retimes and Loops can keep their parameters in a layer.
 static bool has_params(const LullabyGraphNode& n)
 {
-	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform";
+	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform" || n.type == "loop_transform";
 }
 
 static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
@@ -309,6 +310,10 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.has_transform_in = true;
 		item.has_transform_out = true;
 		item.sublabel = "Retime-Transformation";
+	} else if (n.type == "loop_transform") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.sublabel = "Loop-Transformation";
 	} else if (n.type == "drawing") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
@@ -369,7 +374,7 @@ static bool node_accepts_transform_in(const LullabyGraphNode& n)
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
 {
-	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "display";
+	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "loop_transform" && n.type != "display";
 }
 
 static bool node_accepts_image_in(const LullabyGraphNode& n)
@@ -1264,6 +1269,8 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),       _("Rigging"),     "SelectionLock" });
 	cat.push_back({ "effect",    "retime",          _("Retime"),               _("Timing"),      "Retime" });
 	cat.push_back({ "retime_transform", "",         _("Retime-Transformation"), _("Timing"),     "RetimeTransformation" });
+	cat.push_back({ "effect",    "loop",            _("Loop"),                 _("Timing"),      "Loop" });
+	cat.push_back({ "loop_transform", "",           _("Loop-Transformation"),  _("Timing"),      "LoopTransformation" });
 	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
 	return cat;
 }
@@ -1402,6 +1409,12 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 		}
 		layer->connect_dynamic_param("source_time", ValueNode::LooseHandle(curve));
 	}
+	if (effect == "loop" || effect == "loop_transform") {
+		const RendDesc& desc = canvas_interface_->get_canvas()->rend_desc();
+		layer->set_param("loop_start", ValueBase(desc.get_time_start()));
+		layer->set_param("loop_end", ValueBase(desc.get_time_end()));
+		layer->set_param("loop_type", ValueBase(int(0)));
+	}
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
 
@@ -1530,7 +1543,7 @@ NodeViewModel::add_node(
 	if (selected && type == "peg" && selected->type == "drawing")
 		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
 	node.id = updated.make_unique_id(base_name);
-	const bool creates_params = (type == "effect" || type == "retime_transform") && layer_desc.empty();
+	const bool creates_params = (type == "effect" || type == "retime_transform" || type == "loop_transform") && layer_desc.empty();
 	if (creates_layer || creates_params) {
 		// Nodes find their layer by name, so it has to be new in both places.
 		const LayerIndex index = index_layers_of(active_layer_);
@@ -2930,7 +2943,7 @@ NodeViewModel::can_insert(const String& node_id, const LullabyGraphLink& link) c
 	if (!n || link.from == node_id || link.to == node_id)
 		return false;
 	if (link.kind == "transform")
-		return n->type == "peg" || n->type == "deformer" || n->type == "retime_transform";
+		return n->type == "peg" || n->type == "deformer" || n->type == "retime_transform" || n->type == "loop_transform";
 	if (n->type == "composite" || n->type == "auto_patch")
 		return graph_.outgoing_links(node_id, "image").empty();
 	return n->type == "cutter" || n->type == "effect" || n->type == "apply_peg" || n->type == "art_layer";
@@ -3018,7 +3031,7 @@ String
 NodeViewModel::add_node_on_link(
 	const String& type, const String& name, Real x, Real y, const String& effect_type, const LullabyGraphLink& link )
 {
-	if (!canvas_interface_ || type == "drawing" || type == "display" || (type == "peg" || type == "retime_transform") != (link.kind == "transform"))
+	if (!canvas_interface_ || type == "drawing" || type == "display" || (type == "peg" || type == "retime_transform" || type == "loop_transform") != (link.kind == "transform"))
 		return String();
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Insert Node"));
 	const String id = add_node(type, name, x, y, effect_type);
@@ -3387,6 +3400,29 @@ NodeViewModel::copy_items(const std::vector<String>& item_ids, CopyMode mode)
 		if (has_transform(*graph_.find_node(id + suffix)))
 			nest_node_layer(updated, id + suffix);
 	return items;
+}
+
+std::vector<String>
+NodeViewModel::paste_special_items(const std::vector<String>& item_ids, CopyMode mode, bool keep_keyframes)
+{
+	if (!canvas_interface_ || item_ids.empty())
+		return std::vector<String>();
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Paste Special in Node View"));
+	const std::vector<String> created = copy_items(item_ids, mode);
+	if (created.empty()) {
+		group.cancel();
+		return created;
+	}
+	if (!keep_keyframes) {
+		LayerKeys::LayerList layers;
+		for (const String& node_id : nodes_of_items(created)) {
+			if (Layer::Handle l = find_layer_for_node(node_id))
+				layers.push_back(l);
+		}
+		if (!layers.empty())
+			LayerKeys::clear_values(canvas_interface_, layers, canvas_interface_->get_time());
+	}
+	return created;
 }
 
 bool
