@@ -65,6 +65,9 @@ private:
 	//! Used to catch a new drag box sequence
 	bool drag_paused = false;
 
+	//! Lasso polygon points collected in lasso / control selection mode
+	std::vector<synfig::Point> lasso_points_;
+
 protected:
 	bool get_enabled_vfunc()const;
 

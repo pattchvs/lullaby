@@ -10398,3 +10398,84 @@ msgstr "Alavanca de rotação nas ferramentas de transformação"
 
 msgid "Show an extended rotation lever arm on transformation handles for finer rotation control."
 msgstr "Mostrar uma alavanca de rotação estendida nas alças de transformação para controle mais fino da rotação."
+
+msgid "Peg Selection Mode"
+msgstr "Modo de seleção de Peg"
+
+msgid "When enabled, clicking a drawing on the stage selects its controlling Peg instead."
+msgstr "Quando ativado, clicar em um desenho no palco seleciona o Peg que o controla."
+
+msgid "Marquee"
+msgstr "Retângulo"
+
+msgid "Select:"
+msgstr "Seleção:"
+
+msgid "Selection region shape: rectangle Marquee or freehand Lasso."
+msgstr "Forma da região de seleção: retângulo ou laço à mão livre."
+
+msgid "Scope:"
+msgstr "Escopo:"
+
+msgid "All Visible Layers"
+msgstr "Todas as camadas visíveis"
+
+msgid "Synced Layers"
+msgstr "Camadas sincronizadas"
+
+msgid "Choose whether artwork selection targets selected layers, all visible unlocked layers, or synced sibling layers."
+msgstr "Escolha se a seleção de arte atinge as camadas selecionadas, todas as visíveis destravadas ou camadas irmãs sincronizadas."
+
+msgid "BBox:"
+msgstr "Caixa:"
+
+msgid "Solid Box"
+msgstr "Caixa sólida"
+
+msgid "Dashed Box"
+msgstr "Caixa tracejada"
+
+msgid "Corner Brackets"
+msgstr "Cantos"
+
+msgid "Hidden"
+msgstr "Oculta"
+
+msgid "Bounding box display style around selected artwork and rigs."
+msgstr "Estilo de exibição da caixa delimitadora ao redor da arte e rigs selecionados."
+
+msgid "Easy Drag"
+msgstr "Arrasto fácil"
+
+msgid "Drag selected layers directly by clicking anywhere on their artwork without grabbing a handle."
+msgstr "Arraste camadas selecionadas clicando em qualquer parte da arte sem precisar segurar uma alça."
+
+msgid "Snap & Align"
+msgstr "Alinhar e ajustar"
+
+msgid "Snap and align handles to the canvas grid and guides."
+msgstr "Ajustar e alinhar alças à grade e às guias da tela."
+
+msgid "Mixed Manipulation"
+msgstr "Manipulação mista"
+
+msgid "Allow transforming Pegs, drawings, and deformation controls together in one selection."
+msgstr "Permite transformar Pegs, desenhos e controles de deformação juntos em uma única seleção."
+
+msgid "Control Selection (Lasso)"
+msgstr "Seleção de controles (Laço)"
+
+msgid "Lasso-select deformation control points (Curve Deformer & Skeleton) without selecting background artwork."
+msgstr "Seleciona por laço pontos de controle de deformação (Deformador de Curva e Esqueleto) sem selecionar a arte de fundo."
+
+msgid "Temp Pivot"
+msgstr "Pivô temporário"
+
+msgid "Click on the stage to set a temporary shared pivot for rotating, scaling, or skewing multiple selected items."
+msgstr "Clique no palco para definir um pivô temporário compartilhado para rotacionar, escalar ou inclinar vários itens selecionados."
+
+msgid "Clear the temporary shared pivot and return to the selection center."
+msgstr "Limpar o pivô temporário compartilhado e voltar ao centro da seleção."
+
+msgid "Temporary pivot set."
+msgstr "Pivô temporário definido."

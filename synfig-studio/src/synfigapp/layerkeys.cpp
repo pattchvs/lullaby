@@ -50,6 +50,7 @@
 #include "instance.h"
 #include "localization.h"
 #include "motionspline.h"
+#include "nodeviewmodel.h"
 #include "value_desc.h"
 
 #endif
@@ -755,4 +756,19 @@ LayerKeys::scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const
 	if (!done)
 		group.cancel();
 	return done;
+}
+
+Layer::Handle
+LayerKeys::resolve_peg_target(const Layer::Handle& layer)
+{
+	if (!layer)
+		return Layer::Handle();
+	const NodeViewModel::LayerList parents = NodeViewModel::find_related(
+		NodeViewModel::LayerList{ layer }, NodeViewModel::RELATION_PARENT, true );
+	if (!parents.empty() && parents.front())
+		return parents.front();
+	Layer::Handle enclosing(layer->get_parent_paste_canvas_layer());
+	if (enclosing)
+		return enclosing;
+	return layer;
 }

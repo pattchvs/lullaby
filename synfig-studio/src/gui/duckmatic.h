@@ -201,6 +201,8 @@ private:
 
 	synfig::TransformStack curr_transform_stack;
 	synfig::TransformStack selected_parent_transform_stack;
+	bool has_temp_pivot_ = false;
+	synfig::Point temp_pivot_;
 	bool curr_transform_stack_set = false;
 	//! Curve deformers of the drawings of each Node Graph layer, kept while the handles are rebuilt.
 	std::map<synfig::Layer::Handle, std::map<synfig::Layer::Handle, std::vector<synfig::Layer::Handle> > > node_graph_deformers;
@@ -409,6 +411,27 @@ public:
      ** \param br The bottom right canvas coordinate has const synfig::Vector
      ** \sa toggle_select_ducks_in_box, select_ducks_in_box, clear_selected_ducks
     */
+	//! True when \a point lies inside closed \a polygon (ray-casting even-odd rule).
+	static bool point_in_polygon(const synfig::Point& point, const std::vector<synfig::Point>& polygon);
+
+	//! True when \a duck belongs to a deformation control layer (Curve Deformer or Skeleton).
+	static bool is_deformer_duck(const Duck::Handle& duck);
+
+	//! Return list of ducks contained inside a lasso \a polygon.
+	DuckList get_ducks_in_polygon(const std::vector<synfig::Point>& polygon) const;
+
+	//! Select ducks contained inside a lasso \a polygon.
+	void select_ducks_in_polygon(const std::vector<synfig::Point>& polygon);
+
+	//! Toggle selection of ducks contained inside a lasso \a polygon.
+	void toggle_select_ducks_in_polygon(const std::vector<synfig::Point>& polygon);
+
+	//! Temporary shared pivot for multi-layer Transform Tool operations.
+	void set_temp_pivot(const synfig::Point& p) { has_temp_pivot_ = true; temp_pivot_ = p; }
+	void clear_temp_pivot() { has_temp_pivot_ = false; }
+	bool has_temp_pivot() const { return has_temp_pivot_; }
+	const synfig::Point& get_temp_pivot() const { return temp_pivot_; }
+
 	void select_ducks_in_box(const synfig::Vector& tl,const synfig::Vector& br);
 
 

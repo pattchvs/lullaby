@@ -53,6 +53,7 @@
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/spinbutton.h>
+#include <gtkmm/togglebutton.h>
 
 #include <synfig/angle.h>
 
@@ -121,17 +122,31 @@ class studio::StateNormal_Context : public sigc::trackable
 
 	Gtk::Grid options_grid;
 	Gtk::Label title_label;
+	Gtk::ToggleButton peg_mode_btn_;
 	Gtk::ComboBoxText mode_combo_;
+	Gtk::ComboBoxText select_style_combo_;
+	Gtk::ComboBoxText layer_scope_combo_;
+	Gtk::ComboBoxText bbox_style_combo_;
 	Gtk::Button flip_h_btn_;
 	Gtk::Button flip_v_btn_;
 	Gtk::SpinButton nudge_factor_spin_;
 	Gtk::Button nudge_z_fwd_btn_;
 	Gtk::Button nudge_z_back_btn_;
+	Gtk::CheckButton easy_drag_check_;
+	Gtk::CheckButton snap_align_check_;
+	Gtk::CheckButton mixed_manip_check_;
+	Gtk::CheckButton control_sel_check_;
+	Gtk::ToggleButton temp_pivot_btn_;
+	Gtk::Button reset_pivot_btn_;
 	Gtk::CheckButton alt_z_check_;
 	Gtk::CheckButton rot_lever_check_;
 	Gtk::Label hint_label_;
 	TransformPrefs::ToolMode tool_mode_;
 	bool updating_ui_;
+	bool placing_temp_pivot_;
+	bool easy_drag_active_;
+	synfig::Point easy_drag_start_;
+	synfig::Point easy_drag_last_;
 
 	bool ctrl_pressed;
 	bool alt_pressed;
@@ -146,6 +161,7 @@ class studio::StateNormal_Context : public sigc::trackable
 	void on_mode_changed();
 	void on_flip(bool horizontal);
 	void on_nudge_z(int direction);
+	void on_selection_changed();
 
 public:
 
@@ -218,6 +234,7 @@ public:
 	Smach::event_result event_undo_handler(const Smach::event& x);
 	Smach::event_result event_redo_handler(const Smach::event& x);
 	Smach::event_result event_mouse_button_down_handler(const Smach::event& x);
+	Smach::event_result event_mouse_button_up_handler(const Smach::event& x);
 	Smach::event_result event_multiple_ducks_clicked_handler(const Smach::event& x);
 	Smach::event_result event_mouse_motion_handler(const Smach::event& x);
 	Smach::event_result event_key_down_handler(const Smach::event& x);
@@ -240,6 +257,7 @@ StateNormal::StateNormal():
 	insert(event_def(EVENT_UNDO,&StateNormal_Context::event_undo_handler));
 	insert(event_def(EVENT_REDO,&StateNormal_Context::event_redo_handler));
 	insert(event_def(EVENT_WORKAREA_MOUSE_BUTTON_DOWN,&StateNormal_Context::event_mouse_button_down_handler));
+	insert(event_def(EVENT_WORKAREA_MOUSE_BUTTON_UP,&StateNormal_Context::event_mouse_button_up_handler));
 	insert(event_def(EVENT_WORKAREA_MULTIPLE_DUCKS_CLICKED,&StateNormal_Context::event_multiple_ducks_clicked_handler));
 	insert(event_def(EVENT_REFRESH_TOOL_OPTIONS,&StateNormal_Context::event_refresh_tool_options));
 	insert(event_def(EVENT_WORKAREA_MOUSE_MOTION,		&StateNormal_Context::event_mouse_motion_handler));
@@ -304,14 +322,23 @@ void StateNormal_Context::refresh_cursor()
 StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	canvas_view_(canvas_view),
 	duck_dragger_(new DuckDrag_Combo()),
+	peg_mode_btn_(_("Peg Selection Mode")),
 	flip_h_btn_(_("Flip H")),
 	flip_v_btn_(_("Flip V")),
 	nudge_z_fwd_btn_(_("-Z")),
 	nudge_z_back_btn_(_("+Z")),
+	easy_drag_check_(_("Easy Drag")),
+	snap_align_check_(_("Snap & Align")),
+	mixed_manip_check_(_("Mixed Manipulation")),
+	control_sel_check_(_("Control Selection (Lasso)")),
+	temp_pivot_btn_(_("Temp Pivot")),
+	reset_pivot_btn_(_("Reset Pivot")),
 	alt_z_check_(_("Alt+Up/Down nudges Z")),
 	rot_lever_check_(_("Rotation Lever")),
 	tool_mode_(TransformPrefs::get_tool_mode()),
 	updating_ui_(false),
+	placing_temp_pivot_(false),
+	easy_drag_active_(false),
 	ctrl_pressed(),
 	alt_pressed(),
 	shift_pressed(),
@@ -329,6 +356,14 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	title_label.set_halign(Gtk::ALIGN_START);
 	title_label.set_valign(Gtk::ALIGN_CENTER);
 
+	// Peg Selection Mode toggle button
+	peg_mode_btn_.set_active(TransformPrefs::get_peg_selection_mode());
+	peg_mode_btn_.set_tooltip_text(_("When enabled, clicking a drawing on the stage selects its controlling Peg instead."));
+	peg_mode_btn_.signal_toggled().connect([this]() {
+		if (!updating_ui_)
+			TransformPrefs::set_peg_selection_mode(peg_mode_btn_.get_active());
+	});
+
 	// Mode selector (Advanced Animation tools)
 	mode_combo_.append("0", _("Transform"));
 	mode_combo_.append("1", _("Translate (XYZ)"));
@@ -340,6 +375,51 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	mode_combo_.set_hexpand(true);
 	mode_combo_.set_tooltip_text(_("Advanced Animation tool mode: Transform, Translate (X/Y/Z), Rotate, Scale, Skew, or Maintain Size (Z with scale compensation)."));
 	mode_combo_.signal_changed().connect(sigc::mem_fun(*this, &StateNormal_Context::on_mode_changed));
+
+	// Selection drag style (Marquee / Lasso)
+	select_style_combo_.append("0", _("Marquee"));
+	select_style_combo_.append("1", _("Lasso"));
+	select_style_combo_.set_active_id(synfig::strprintf("%d", int(TransformPrefs::get_select_drag_style())));
+	select_style_combo_.set_hexpand(true);
+	select_style_combo_.set_tooltip_text(_("Selection region shape: rectangle Marquee or freehand Lasso."));
+	select_style_combo_.signal_changed().connect([this]() {
+		if (updating_ui_) return;
+		const int id = std::atoi(select_style_combo_.get_active_id().c_str());
+		TransformPrefs::set_select_drag_style(id == 1 ? TransformPrefs::SELECT_LASSO : TransformPrefs::SELECT_MARQUEE);
+	});
+
+	// Layer scope for selecting artwork across layers
+	layer_scope_combo_.append("0", _("Selected Layers"));
+	layer_scope_combo_.append("1", _("All Visible Layers"));
+	layer_scope_combo_.append("2", _("Synced Layers"));
+	layer_scope_combo_.set_active_id(synfig::strprintf("%d", int(TransformPrefs::get_select_layer_scope())));
+	layer_scope_combo_.set_hexpand(true);
+	layer_scope_combo_.set_tooltip_text(_("Choose whether artwork selection targets selected layers, all visible unlocked layers, or synced sibling layers."));
+	layer_scope_combo_.signal_changed().connect([this]() {
+		if (updating_ui_) return;
+		const int id = std::atoi(layer_scope_combo_.get_active_id().c_str());
+		if (id >= 0 && id <= 2) {
+			TransformPrefs::set_select_layer_scope(static_cast<TransformPrefs::SelectLayerScope>(id));
+			canvas_view_->queue_rebuild_ducks();
+		}
+	});
+
+	// BBox Selection Style
+	bbox_style_combo_.append("0", _("Solid Box"));
+	bbox_style_combo_.append("1", _("Dashed Box"));
+	bbox_style_combo_.append("2", _("Corner Brackets"));
+	bbox_style_combo_.append("3", _("Hidden"));
+	bbox_style_combo_.set_active_id(synfig::strprintf("%d", int(TransformPrefs::get_bbox_style())));
+	bbox_style_combo_.set_hexpand(true);
+	bbox_style_combo_.set_tooltip_text(_("Bounding box display style around selected artwork and rigs."));
+	bbox_style_combo_.signal_changed().connect([this]() {
+		if (updating_ui_) return;
+		const int id = std::atoi(bbox_style_combo_.get_active_id().c_str());
+		if (id >= 0 && id <= 3) {
+			TransformPrefs::set_bbox_style(static_cast<TransformPrefs::BBoxStyle>(id));
+			get_work_area()->queue_draw();
+		}
+	});
 
 	// Flip buttons
 	flip_h_btn_.set_tooltip_text(_("Flip selected layers horizontally"));
@@ -370,6 +450,64 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	nudge_row->pack_start(nudge_z_fwd_btn_, false, false, 0);
 	nudge_row->pack_start(nudge_z_back_btn_, false, false, 0);
 
+	// Easy Drag + Snap & Align row
+	easy_drag_check_.set_active(TransformPrefs::get_easy_drag());
+	easy_drag_check_.set_tooltip_text(_("Drag selected layers directly by clicking anywhere on their artwork without grabbing a handle."));
+	easy_drag_check_.signal_toggled().connect([this]() {
+		if (!updating_ui_)
+			TransformPrefs::set_easy_drag(easy_drag_check_.get_active());
+	});
+	snap_align_check_.set_active(get_work_area()->get_grid_snap() || get_work_area()->get_guide_snap());
+	snap_align_check_.set_tooltip_text(_("Snap and align handles to the canvas grid and guides."));
+	snap_align_check_.signal_toggled().connect([this]() {
+		if (updating_ui_) return;
+		const bool on = snap_align_check_.get_active();
+		get_work_area()->set_grid_snap(on);
+		get_work_area()->set_guide_snap(on);
+		get_work_area()->queue_draw();
+	});
+	auto* drag_snap_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	drag_snap_row->pack_start(easy_drag_check_, true, true, 0);
+	drag_snap_row->pack_start(snap_align_check_, true, true, 0);
+
+	// Mixed Manipulation & Control Selection Mode
+	mixed_manip_check_.set_active(TransformPrefs::get_mixed_manipulation());
+	mixed_manip_check_.set_tooltip_text(_("Allow transforming Pegs, drawings, and deformation controls together in one selection."));
+	mixed_manip_check_.signal_toggled().connect([this]() {
+		if (updating_ui_) return;
+		TransformPrefs::set_mixed_manipulation(mixed_manip_check_.get_active());
+		canvas_view_->queue_rebuild_ducks();
+	});
+	control_sel_check_.set_active(TransformPrefs::get_control_selection_mode());
+	control_sel_check_.set_tooltip_text(_("Lasso-select deformation control points (Curve Deformer & Skeleton) without selecting background artwork."));
+	control_sel_check_.signal_toggled().connect([this]() {
+		if (updating_ui_) return;
+		TransformPrefs::set_control_selection_mode(control_sel_check_.get_active());
+		canvas_view_->queue_rebuild_ducks();
+		get_work_area()->queue_draw();
+	});
+
+	// Temporary Pivot for multi-layer transforms
+	temp_pivot_btn_.set_tooltip_text(_("Click on the stage to set a temporary shared pivot for rotating, scaling, or skewing multiple selected items."));
+	temp_pivot_btn_.signal_toggled().connect([this]() {
+		placing_temp_pivot_ = temp_pivot_btn_.get_active();
+		if (placing_temp_pivot_)
+			get_work_area()->set_cursor(Gdk::CROSSHAIR);
+		else
+			refresh_cursor();
+	});
+	reset_pivot_btn_.set_tooltip_text(_("Clear the temporary shared pivot and return to the selection center."));
+	reset_pivot_btn_.signal_clicked().connect([this]() {
+		placing_temp_pivot_ = false;
+		temp_pivot_btn_.set_active(false);
+		get_work_area()->clear_temp_pivot();
+		get_work_area()->queue_draw();
+		refresh_cursor();
+	});
+	auto* pivot_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	pivot_row->pack_start(temp_pivot_btn_, true, true, 0);
+	pivot_row->pack_start(reset_pivot_btn_, true, true, 0);
+
 	// Alt+Up/Down Z-nudge toggle
 	alt_z_check_.set_active(TransformPrefs::get_alt_arrows_nudge_z());
 	alt_z_check_.set_tooltip_text(_("Use Alt+Up/Down to nudge selected layers along the Z-axis instead of navigating parent/child nodes."));
@@ -396,12 +534,34 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 
 	int r = 0;
 	options_grid.attach(title_label, 0, r++, 1, 1);
+	options_grid.attach(peg_mode_btn_, 0, r++, 1, 1);
+
 	auto* mode_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
 	mode_row->pack_start(*manage(new Gtk::Label(_("Mode:"), Gtk::ALIGN_START)), false, false, 0);
 	mode_row->pack_start(mode_combo_, true, true, 0);
 	options_grid.attach(*mode_row, 0, r++, 1, 1);
+
+	auto* sel_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	sel_row->pack_start(*manage(new Gtk::Label(_("Select:"), Gtk::ALIGN_START)), false, false, 0);
+	sel_row->pack_start(select_style_combo_, true, true, 0);
+	options_grid.attach(*sel_row, 0, r++, 1, 1);
+
+	auto* scope_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	scope_row->pack_start(*manage(new Gtk::Label(_("Scope:"), Gtk::ALIGN_START)), false, false, 0);
+	scope_row->pack_start(layer_scope_combo_, true, true, 0);
+	options_grid.attach(*scope_row, 0, r++, 1, 1);
+
+	auto* bbox_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	bbox_row->pack_start(*manage(new Gtk::Label(_("BBox:"), Gtk::ALIGN_START)), false, false, 0);
+	bbox_row->pack_start(bbox_style_combo_, true, true, 0);
+	options_grid.attach(*bbox_row, 0, r++, 1, 1);
+
 	options_grid.attach(*flip_row, 0, r++, 1, 1);
 	options_grid.attach(*nudge_row, 0, r++, 1, 1);
+	options_grid.attach(*pivot_row, 0, r++, 1, 1);
+	options_grid.attach(*drag_snap_row, 0, r++, 1, 1);
+	options_grid.attach(mixed_manip_check_, 0, r++, 1, 1);
+	options_grid.attach(control_sel_check_, 0, r++, 1, 1);
 	options_grid.attach(alt_z_check_, 0, r++, 1, 1);
 	options_grid.attach(rot_lever_check_, 0, r++, 1, 1);
 	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
@@ -412,6 +572,9 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	options_grid.set_margin_bottom(0);
 	options_grid.show_all();
 
+	canvas_view_->signal_layer_selection_changed().connect(
+		sigc::mem_fun(*this, &StateNormal_Context::on_selection_changed));
+
 	sync_mode_to_dragger();
 	refresh_tool_options();
 
@@ -419,6 +582,15 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	get_work_area()->set_duck_dragger(duck_dragger_);
 
 	App::dock_toolbox->refresh();
+}
+
+void
+StateNormal_Context::on_selection_changed()
+{
+	if (get_work_area() && get_work_area()->has_temp_pivot()) {
+		get_work_area()->clear_temp_pivot();
+		get_work_area()->queue_draw();
+	}
 }
 
 void
@@ -564,8 +736,8 @@ DuckDrag_Combo::begin_duck_drag(Duckmatic* duckmatic, const synfig::Vector& offs
 		vmax[1]=std::max(vmax[1],p[1]);
 		positions.push_back(p);
 	}
-	center=(vmin+vmax)*0.5;
-	if((vmin-vmax).mag()<=EPSILON)
+	center = duckmatic->has_temp_pivot() ? duckmatic->get_temp_pivot() : ((vmin+vmax)*0.5);
+	if((vmin-vmax).mag()<=EPSILON && !duckmatic->has_temp_pivot())
 		move_only=true;
 	else
 		move_only=false;
@@ -820,12 +992,40 @@ StateNormal_Context::event_redo_handler(const Smach::event& /*x*/)
 Smach::event_result
 StateNormal_Context::event_mouse_button_down_handler(const Smach::event& x)
 {
-	// synfig::info("STATE NORMAL: Received mouse button down Event");
-
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
 
 	switch(event.button)
 	{
+	case BUTTON_LEFT:
+		if (placing_temp_pivot_) {
+			get_work_area()->set_temp_pivot(event.pos);
+			placing_temp_pivot_ = false;
+			temp_pivot_btn_.set_active(false);
+			get_work_area()->queue_draw();
+			refresh_cursor();
+			get_canvas_interface()->get_ui_interface()->task(_("Temporary pivot set."));
+			return Smach::RESULT_ACCEPT;
+		}
+		if (TransformPrefs::get_easy_drag() && !get_work_area()->find_duck(event.pos)) {
+			Layer::Handle hit = get_canvas()->find_layer(canvas_view_->get_context_params(), event.pos);
+			if (hit && TransformPrefs::get_peg_selection_mode())
+				hit = synfigapp::LayerKeys::resolve_peg_target(hit);
+			if (hit && !synfigapp::LayerKeys::is_effectively_locked(hit)) {
+				const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+				bool already_selected = false;
+				for (const auto& l : sel) {
+					if (l == hit) { already_selected = true; break; }
+				}
+				if (already_selected) {
+					easy_drag_active_ = true;
+					easy_drag_start_ = event.pos;
+					easy_drag_last_ = event.pos;
+					get_work_area()->set_cursor(Gdk::FLEUR);
+					return Smach::RESULT_ACCEPT;
+				}
+			}
+		}
+		return Smach::RESULT_OK;
 	case BUTTON_RIGHT:
 		canvas_view_->popup_main_menu();
 		return Smach::RESULT_ACCEPT;
@@ -835,11 +1035,32 @@ StateNormal_Context::event_mouse_button_down_handler(const Smach::event& x)
 }
 
 Smach::event_result
+StateNormal_Context::event_mouse_button_up_handler(const Smach::event& x)
+{
+	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
+	if (easy_drag_active_ && event.button == BUTTON_LEFT) {
+		easy_drag_active_ = false;
+		refresh_cursor();
+		const Vector delta = event.pos - easy_drag_start_;
+		if (delta.mag_squared() > 1e-8) {
+			const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+			synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+			synfigapp::LayerKeys::nudge_xy(get_canvas_interface(), layers, canvas_view_->get_time(), delta);
+		}
+		return Smach::RESULT_ACCEPT;
+	}
+	return Smach::RESULT_OK;
+}
+
+Smach::event_result
 StateNormal_Context::event_mouse_motion_handler(const Smach::event& x)
 {
-	// synfig::info("STATE NORMAL: Received mouse button down Event");
-
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
+
+	if (easy_drag_active_) {
+		easy_drag_last_ = event.pos;
+		return Smach::RESULT_ACCEPT;
+	}
 
 	set_ctrl_pressed(event.modifier&GDK_CONTROL_MASK);
 	set_alt_pressed(event.modifier&GDK_MOD1_MASK);
@@ -984,18 +1205,21 @@ StateNormal_Context::event_layer_click(const Smach::event& x)
 			canvas_view_->get_selection_manager()->clear_selected_layers();
 		if(event.layer)
 		{
+			Layer::Handle target_layer = TransformPrefs::get_peg_selection_mode()
+				? synfigapp::LayerKeys::resolve_peg_target(Layer::Handle(event.layer))
+				: Layer::Handle(event.layer);
 			std::list<Layer::Handle> layer_list(canvas_view_->get_selection_manager()->get_selected_layers());
 			std::set<Layer::Handle> layers(layer_list.begin(),layer_list.end());
-			if(layers.count(event.layer))
+			if(layers.count(target_layer))
 			{
-				layers.erase(event.layer);
+				layers.erase(target_layer);
 				layer_list=std::list<Layer::Handle>(layers.begin(),layers.end());
 				canvas_view_->get_selection_manager()->clear_selected_layers();
 				canvas_view_->get_selection_manager()->set_selected_layers(layer_list);
 			}
 			else
 			{
-				canvas_view_->get_selection_manager()->set_selected_layer(event.layer);
+				canvas_view_->get_selection_manager()->set_selected_layer(target_layer);
 			}
 		}
 		return Smach::RESULT_ACCEPT;

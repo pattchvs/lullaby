@@ -2612,6 +2612,51 @@ CanvasView::rebuild_ducks()
 	TransformStack transform_stack;
 	SelectionManager::LayerList selected_layers(get_selection_manager()->get_selected_layers());
 	std::set<Layer::Handle> layer_set(selected_layers.begin(), selected_layers.end());
+
+	// T8.3: expand duck layer set according to Selection Scope, Control Selection Mode, and Mixed Manipulation Mode
+	const bool control_sel = TransformPrefs::get_control_selection_mode();
+	const bool mixed_manip = TransformPrefs::get_mixed_manipulation();
+	const TransformPrefs::SelectLayerScope scope = TransformPrefs::get_select_layer_scope();
+
+	std::function<void(const Canvas::Handle&, bool, bool)> collect_scope_layers =
+		[&](const Canvas::Handle& c, bool only_deformers, bool recurse) {
+			if (!c)
+				return;
+			for (auto it = c->begin(); it != c->end(); ++it) {
+				Layer::Handle l(*it);
+				if (!l || !l->active() || synfigapp::LayerKeys::is_effectively_locked(l))
+					continue;
+				const String lname = l->get_name();
+				const bool is_deformer = (lname == "lullaby_curve_deform" || lname == "skeleton" || lname == "skeleton_deformation");
+				if (!only_deformers || is_deformer)
+					layer_set.insert(l);
+				if (recurse) {
+					if (auto paste = Layer_PasteCanvas::Handle::cast_dynamic(l))
+						collect_scope_layers(paste->get_sub_canvas(), only_deformers, true);
+				}
+			}
+		};
+
+	if (control_sel) {
+		collect_scope_layers(get_canvas(), true, true);
+	} else if (scope == TransformPrefs::SCOPE_ALL_VISIBLE) {
+		collect_scope_layers(get_canvas(), false, true);
+	} else if (scope == TransformPrefs::SCOPE_SYNCED && !selected_layers.empty()) {
+		// Include visible sibling layers in the same parent canvas (synced drawing/group column)
+		for (const Layer::Handle& l : selected_layers) {
+			if (l && l->get_canvas())
+				collect_scope_layers(l->get_canvas(), false, false);
+		}
+	}
+
+	if (mixed_manip && !control_sel && !selected_layers.empty()) {
+		// Include deformer layers inside selected Pegs/groups so Pegs + drawings + deformer controls move together
+		for (const Layer::Handle& l : selected_layers) {
+			if (auto paste = Layer_PasteCanvas::Handle::cast_dynamic(l))
+				collect_scope_layers(paste->get_sub_canvas(), true, true);
+		}
+	}
+
 	work_area->add_ducks_layers(get_canvas(), layer_set, this, transform_stack);
 
 	// Now do the children

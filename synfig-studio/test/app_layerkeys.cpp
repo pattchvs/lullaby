@@ -374,6 +374,10 @@ int main(int /*argc*/, const char* argv[])
 		CHECK(!LayerKeys::skew(ci, { group }, Time(0.0), Angle::deg(10.0)));
 		CHECK(!LayerKeys::flip(ci, { group }, Time(0.0), true));
 		CHECK(LayerKeys::set_layers_locked(ci, { group }, false) == 1);
+
+		// Batch 4: Peg Selection Mode resolution (child inside group resolves to enclosing Peg/Group; root resolves to self)
+		CHECK(LayerKeys::resolve_peg_target(child1) == group);
+		CHECK(LayerKeys::resolve_peg_target(other) == other);
 	}
 
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;

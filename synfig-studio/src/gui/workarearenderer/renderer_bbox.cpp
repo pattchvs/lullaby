@@ -36,6 +36,7 @@
 
 #include "renderer_bbox.h"
 #include <gui/canvasview.h>
+#include <gui/transform_prefs.h>
 #include <gui/workarea.h>
 
 #endif
@@ -88,7 +89,10 @@ Renderer_BBox::render_vfunc(
 
 	const synfig::Point curr_point(get_bbox().get_min());
 	const synfig::Point drag_point(get_bbox().get_max());
-	if(get_bbox().area()<10000000000000000.0 && get_bbox().area()>0.00000000000000001)
+	const TransformPrefs::BBoxStyle style = TransformPrefs::get_bbox_style();
+
+	if (style != TransformPrefs::BBOX_OFF
+		&& get_bbox().area()<10000000000000000.0 && get_bbox().area()>0.00000000000000001)
 	{
 		Point tl(std::min(drag_point[0],curr_point[0]),std::min(drag_point[1],curr_point[1]));
 		Point br(std::max(drag_point[0],curr_point[0]),std::max(drag_point[1],curr_point[1]));
@@ -106,7 +110,7 @@ Renderer_BBox::render_vfunc(
 		cr->set_line_cap(Cairo::LINE_CAP_BUTT);
 		cr->set_line_join(Cairo::LINE_JOIN_MITER);
 
-		cr->set_line_width(1.0);
+		cr->set_line_width(style == TransformPrefs::BBOX_CORNERS ? 2.0 : 1.0);
 		cr->set_source_rgb(GDK_COLOR_TO_RGB(BBOX_COLOR_OUTLINE));
 
 		// Operator difference was added in Cairo 1.9.4
@@ -118,14 +122,52 @@ Renderer_BBox::render_vfunc(
         cr->set_source_rgb(GDK_COLOR_TO_RGB(BBOX_COLOR_FAILBACK));
 #endif
 
-		cr->rectangle(
-			int(tl[0])+0.5,
-			int(tl[1])+0.5,
-			int(br[0]-tl[0]+1),
-			int(br[1]-tl[1]+1)
-		);
-		cr->stroke();
+		const double x0 = int(tl[0]) + 0.5;
+		const double y0 = int(tl[1]) + 0.5;
+		const double w  = int(br[0] - tl[0] + 1);
+		const double h  = int(br[1] - tl[1] + 1);
 
+		if (style == TransformPrefs::BBOX_CORNERS) {
+			const double len = std::max(6.0, std::min(18.0, std::min(w, h) * 0.25));
+			// Top-left
+			cr->move_to(x0, y0 + len); cr->line_to(x0, y0); cr->line_to(x0 + len, y0);
+			// Top-right
+			cr->move_to(x0 + w - len, y0); cr->line_to(x0 + w, y0); cr->line_to(x0 + w, y0 + len);
+			// Bottom-right
+			cr->move_to(x0 + w, y0 + h - len); cr->line_to(x0 + w, y0 + h); cr->line_to(x0 + w - len, y0 + h);
+			// Bottom-left
+			cr->move_to(x0 + len, y0 + h); cr->line_to(x0, y0 + h); cr->line_to(x0, y0 + h - len);
+			cr->stroke();
+		} else {
+			if (style == TransformPrefs::BBOX_DASHED) {
+				std::valarray<double> dashes(2);
+				dashes[0] = 6.0;
+				dashes[1] = 4.0;
+				cr->set_dash(dashes, 0.0);
+			}
+			cr->rectangle(x0, y0, w, h);
+			cr->stroke();
+		}
+
+		cr->restore();
+	}
+
+	// Render temporary shared pivot crosshair if set for multi-layer Transform Tool
+	if (get_work_area()->has_temp_pivot()) {
+		const Point tp = get_work_area()->get_temp_pivot();
+		const double px = (tp[0] - window_startx) / pw;
+		const double py = (tp[1] - window_starty) / ph;
+		cr->save();
+		cr->set_line_width(3.0);
+		cr->set_source_rgba(0.05, 0.08, 0.12, 0.85);
+		cr->arc(px, py, 7.0, 0.0, 2.0 * M_PI);
+		cr->stroke();
+		cr->set_line_width(1.6);
+		cr->set_source_rgba(0.18, 0.86, 0.98, 0.95);
+		cr->arc(px, py, 7.0, 0.0, 2.0 * M_PI);
+		cr->move_to(px - 11.0, py); cr->line_to(px + 11.0, py);
+		cr->move_to(px, py - 11.0); cr->line_to(px, py + 11.0);
+		cr->stroke();
 		cr->restore();
 	}
 }

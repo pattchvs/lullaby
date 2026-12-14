@@ -110,6 +110,9 @@ bool rotate(etl::handle<CanvasInterface> ci, const LayerList& layers, const synf
 //! Multiply the scale of unlocked transformable \a layers by \a factor at \a time in one undo step.
 bool scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Vector& factor);
 
+//! Resolve \a layer to its controlling Peg (via Node Graph parent Peg or enclosing Group) for Peg Selection Mode.
+synfig::Layer::Handle resolve_peg_target(const synfig::Layer::Handle& layer);
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp
