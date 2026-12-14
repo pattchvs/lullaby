@@ -505,7 +505,7 @@ MainWindow::set_workspace_default()
 					"|[mainnotebook]"
 				"]"
 				"|[hor|%25x"
-					"|[book|params|keyframes|coordinates]"
+					"|[book|params|keyframes|coordinates|breakdown]"
 					"|[book|timetrack|xsheet|timeline|value_graph|curves|children|meta_data|soundwave]"
 				"]"
 			"]"
@@ -550,7 +550,7 @@ MainWindow::set_workspace_animating()
 				"|[hor|%25x|[book|params|children]|[book|timetrack|xsheet|timeline|value_graph|curves|soundwave|]]"
 			"]"
 			"|[vert|%30y"
-				"|[book|keyframes|coordinates|substitutions|history|groups|node_view]|[book|layers|canvases]]"
+				"|[book|keyframes|coordinates|breakdown|substitutions|history|groups|node_view]|[book|layers|canvases]]"
 			"]"
 		"]"
 	"]";

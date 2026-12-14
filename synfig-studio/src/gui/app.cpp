@@ -93,6 +93,7 @@
 #include <gui/docks/dock_canvases.h>
 #include <gui/docks/dock_children.h>
 #include <gui/docks/dock_coordinates.h>
+#include <gui/docks/dock_breakdown.h>
 #include <gui/docks/dock_curves.h>
 #include <gui/docks/dock_history.h>
 #include <gui/docks/dock_info.h>
@@ -264,6 +265,7 @@ studio::VectorizerSettings *studio::App::vectorizerpopup;
 static studio::Dock_Canvases      *dock_canvases;
 static studio::Dock_Children      *dock_children;
 static studio::Dock_Coordinates   *dock_coordinates;
+static studio::Dock_Breakdown     *dock_breakdown;
 static studio::Dock_Curves        *dock_curves;
 static studio::Dock_History       *dock_history;
 static studio::Dock_Info          *dock_info;
@@ -1186,6 +1188,7 @@ DEFINE_ACTION("panel-xsheet",          _("Xsheet"))
 DEFINE_ACTION("panel-timeline",        _("Timeline"))
 DEFINE_ACTION("panel-substitutions",   _("Drawing Substitutions"))
 DEFINE_ACTION("panel-coordinates",     _("Coordinates"))
+DEFINE_ACTION("panel-breakdown",       _("Breakdown Assistant"))
 DEFINE_ACTION("panel-node_view",       _("Node View"))
 DEFINE_ACTION("panel-value_graph",     _("Value Graph"))
 DEFINE_ACTION("panel-python_console",  _("Python Console"))
@@ -1410,6 +1413,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='panel-timeline' />"
 "		<menuitem action='panel-substitutions' />"
 "		<menuitem action='panel-coordinates' />"
+"		<menuitem action='panel-breakdown' />"
 "		<menuitem action='panel-node_view' />"
 "		<menuitem action='panel-value_graph' />"
 "		<menuitem action='panel-python_console' />"
@@ -1951,6 +1955,9 @@ void App::init(const synfig::String& rootpath)
 		dock_manager->register_dockable(*dock_curves);
 		dock_coordinates = new studio::Dock_Coordinates();
 		dock_manager->register_dockable(*dock_coordinates);
+
+		dock_breakdown = new studio::Dock_Breakdown();
+		dock_manager->register_dockable(*dock_breakdown);
 
 		studio_init_cb.task(_("Init Layer Sets..."));
 		dock_layer_groups = new studio::Dock_LayerGroups();

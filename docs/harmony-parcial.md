@@ -159,24 +159,24 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Select artwork in several layers (selected, all visible, synced):** Ctrl e Shift selecionam várias camadas e seus pontos; sem modo de camadas visíveis ou sincronizadas
 - [ ] **Reposition All Drawings tool:** Mover ou transformar o Drawing ou o Peg desloca todas as exposições; não altera os pontos dos desenhos
 - [ ] **Reposition All Drawings on synced layers:** Os Pegs do nó Drawing levam vários desenhos juntos; sem sincronia de camadas
-- [ ] **Breakdown Assistant view and toolbar:** Breakdown como plugin (T1.6) e versão ao vivo com controle deslizante (T2.4); sem painel ou barra fixos
-- [ ] **Percentage buttons (-125 to 125):** O diálogo aceita qualquer porcentagem; sem botões prontos
-- [ ] **Selection modes (Timeline, Node, Auto):** Usa as camadas selecionadas; sem modos Node e Auto (não confirmado)
+- [x] **Breakdown Assistant view and toolbar:** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`, `synfigapp::Breakdown`) ao vivo com slider, overshoot, botões de posição, nudge e modos de seleção (T8.3)
+- [x] **Percentage buttons (-125 to 125):** Botões de posição `-125%`, `-75%`, `-25%`, `0%`, `25%`, `50%`, `75%`, `100%`, `+125%` no painel Assistente de Breakdown (T8.3)
+- [x] **Selection modes (Timeline, Node, Auto):** Seletor `Automático` / `Linha do tempo` / `Visualização de Nós` integrado à seleção da Node View e da Timeline (T8.3)
 - [ ] **Transform tool:** Transform, Rotate e Scale do Synfig mexem nas peças e ossos; falta seleção múltipla com pivô temporário
 - [ ] **Skew tool:** O grupo tem parâmetro de inclinação, mas não há ferramenta própria
 - [ ] **Peg Selection Mode:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
 - [ ] **Flip Horizontal / Flip Vertical:** Espelhar um membro com Ctrl+M no Node View (T6.1) ou escala negativa no Peg; sem botão de flip
 - [ ] **Nudge on Z-axis (Alt + setas):** Parâmetro Z Depth da camada é animável; não há atalho de empurrão
 - [ ] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
-- [ ] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Plugin Breakdown (T1.6) aceita qualquer porcentagem num diálogo; sem botões prontos nem nudge
-- [ ] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Plugin Breakdown (T1.6) age nas camadas selecionadas ou no grupo indicado e aceita valores fora de 0 a 100%; sem slider ao vivo (T2.4 ainda não o portou)
+- [x] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Botões de posição `-125%..+125%` e empurrão `−`/`+` com passo configurável (`±1%`, `±5%`, `±10%`) no painel Assistente de Breakdown (T8.3)
+- [x] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Controle deslizante ao vivo com `Overshoot`, `Alinhar` (5%), `Aplicar automaticamente`, tamanho normal/grande e modos `Automático`/`Linha do tempo`/`Visualização de Nós` (T8.3)
 - [ ] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Atalhos de pai, filho e irmãos (T6.3). Falta selecionar todos os filhos de uma vez
 - [ ] **Lock All / Unlock All / Lock All Others:** Cadeado por camada; sem comando em massa
 - [ ] **Peg selection mode of Transform tool:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
 - [ ] **Nudge layer on Z axis (Alt+Up/Down):** Parâmetro z_depth e ordem de camadas; atalho não confirmado
 - [ ] **Lasso / Marquee / Easy Drag / Snap and Align:** Transform tem seleção por retângulo e snap; Easy Drag não confirmado
 - [ ] **Break down extra views into existing layers:** Camada Switch guarda várias vistas; o corte vem à mão, sem o comando de cortar para camada
-- [ ] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Plugin Breakdown (T1.6) em diálogo; painel ao vivo depende da API da T2.4
+- [x] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`) com overshoot, auto-apply, botões de posição e nudge em um único passo de desfazer (T8.3)
 - [ ] **Translate tool (Advanced Animation):** Transform tool move em X e Y; sem Z
 - [ ] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Ferramentas Rotate e Scale separadas do Synfig; Transform tool completa
 - [ ] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** O nó Selection Lock trava a seleção no palco (T6.3). Falta travar a edição pela timeline

@@ -12,6 +12,11 @@
 #ifndef __SYNFIG_STUDIO_DOCK_NODEVIEW_H
 #define __SYNFIG_STUDIO_DOCK_NODEVIEW_H
 
+#include <vector>
+
+#include <sigc++/signal.h>
+#include <synfig/layer.h>
+
 #include <gui/docks/dock_canvasspecific.h>
 
 namespace studio {
@@ -30,6 +35,12 @@ protected:
 public:
 	Dock_NodeView();
 	~Dock_NodeView() override;
+
+	//! Resolve currently selected Node View nodes (and group members) on \a canvas_view to their scene layers.
+	static std::vector<synfig::Layer::Handle> selected_node_layers(etl::loose_handle<CanvasView> canvas_view);
+
+	//! Emitted whenever the Node View node selection changes.
+	static sigc::signal<void>& signal_node_selection_changed();
 };
 
 } // namespace studio
