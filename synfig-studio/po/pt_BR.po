@@ -10287,3 +10287,114 @@ msgstr "%d camada(s) ativada(s)."
 
 msgid "Disabled %d layer(s)."
 msgstr "%d camada(s) desativada(s)."
+
+msgid "Maintain Size (Z)"
+msgstr "Manter tamanho (Z)"
+
+msgid "Nudge Z"
+msgstr "Empurrar em Z"
+
+msgid "Rotate"
+msgstr "Rotacionar"
+
+msgid "Transform"
+msgstr "Transformar"
+
+msgid "Translate (XYZ)"
+msgstr "Transladar (XYZ)"
+
+msgid "Maintain Size"
+msgstr "Manter tamanho"
+
+msgid "Flip H"
+msgstr "Espelhar H"
+
+msgid "Flip V"
+msgstr "Espelhar V"
+
+msgid "-Z"
+msgstr "-Z"
+
+msgid "+Z"
+msgstr "+Z"
+
+msgid "Nudge:"
+msgstr "Empurrão:"
+
+msgid "Alt+Up/Down nudges Z"
+msgstr "Alt+Cima/Baixo empurra em Z"
+
+msgid "Rotation Lever"
+msgstr "Alavanca de rotação"
+
+msgid "Advanced Animation tool mode: Transform, Translate (X/Y/Z), Rotate, Scale, Skew, or Maintain Size (Z with scale compensation)."
+msgstr "Modo da ferramenta de Animação Avançada: Transformar, Transladar (X/Y/Z), Rotacionar, Escalar, Inclinar ou Manter tamanho (Z com compensação de escala)."
+
+msgid "Flip selected layers horizontally"
+msgstr "Espelhar camadas selecionadas na horizontal"
+
+msgid "Flip selected layers vertically"
+msgstr "Espelhar camadas selecionadas na vertical"
+
+msgid "Nudging factor in pixels (Shift+Arrow multiplies by 10)."
+msgstr "Fator de empurrão em pixels (Shift+Seta multiplica por 10)."
+
+msgid "Nudge selected layers forward on Z (closer to camera)"
+msgstr "Empurrar camadas selecionadas para frente em Z (mais perto da câmera)"
+
+msgid "Nudge selected layers backward on Z (away from camera)"
+msgstr "Empurrar camadas selecionadas para trás em Z (mais longe da câmera)"
+
+msgid "Use Alt+Up/Down to nudge selected layers along the Z-axis instead of navigating parent/child nodes."
+msgstr "Usar Alt+Cima/Baixo para empurrar camadas selecionadas no eixo Z em vez de navegar entre nó pai e filho."
+
+msgid "Show an extended Harmony-style rotation lever arm on transformation handles."
+msgstr "Mostrar uma alavanca de rotação estendida estilo Harmony nas alças de transformação."
+
+msgid "Ctrl: rotate · Alt: scale · Shift: constrain · Arrows: nudge"
+msgstr "Ctrl: rotacionar · Alt: escalar · Shift: restringir · Setas: empurrar"
+
+msgid "Select one or more layers first."
+msgstr "Selecione uma ou mais camadas primeiro."
+
+msgid "Flipped horizontally."
+msgstr "Espelhado na horizontal."
+
+msgid "Flipped vertically."
+msgstr "Espelhado na vertical."
+
+msgid "The selected layers cannot be flipped."
+msgstr "As camadas selecionadas não podem ser espelhadas."
+
+msgid "Nudged forward on Z."
+msgstr "Empurrado para frente em Z."
+
+msgid "Nudged backward on Z."
+msgstr "Empurrado para trás em Z."
+
+msgid "The selected layers cannot be nudged on Z."
+msgstr "As camadas selecionadas não podem ser empurradas em Z."
+
+msgid "Nudge Forward (Z)"
+msgstr "Empurrar para frente (Z)"
+
+msgid "Nudge Backward (Z)"
+msgstr "Empurrar para trás (Z)"
+
+msgid "Maintain Size: Nudge Forward (Z)"
+msgstr "Manter tamanho: empurrar para frente (Z)"
+
+msgid "Maintain Size: Nudge Backward (Z)"
+msgstr "Manter tamanho: empurrar para trás (Z)"
+
+msgid "Nudging factor (pixels)"
+msgstr "Fator de empurrão (pixels)"
+
+msgid "Distance multiplier for arrow-key nudging (Shift multiplies by 10)."
+msgstr "Multiplicador de distância para empurrão com as setas (Shift multiplica por 10)."
+
+msgid "Rotation lever with transformation tools"
+msgstr "Alavanca de rotação nas ferramentas de transformação"
+
+msgid "Show an extended rotation lever arm on transformation handles for finer rotation control."
+msgstr "Mostrar uma alavanca de rotação estendida nas alças de transformação para controle mais fino da rotação."

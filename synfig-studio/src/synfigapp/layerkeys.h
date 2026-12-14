@@ -94,6 +94,22 @@ int set_all_layers_enabled(etl::handle<CanvasInterface> ci, bool enabled);
 //! Return every layer in the canvas that is not currently selected.
 LayerList invert_layer_selection(etl::handle<CanvasInterface> ci);
 
+//! Translate unlocked \a layers in XY by \a delta at \a time in one undo step.
+bool nudge_xy(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Vector& delta);
+
+//! Translate unlocked \a layers along Z depth by \a delta_z at \a time in one undo step.
+//! When \a maintain_size is true, scales transformations proportionally so visual camera size stays constant.
+bool nudge_z(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, synfig::Real delta_z, bool maintain_size = false);
+
+//! Add \a delta_angle to the skew_angle of unlocked transformable \a layers at \a time in one undo step.
+bool skew(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Angle& delta_angle);
+
+//! Add \a delta_angle to the rotation angle of unlocked transformable \a layers at \a time in one undo step.
+bool rotate(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Angle& delta_angle);
+
+//! Multiply the scale of unlocked transformable \a layers by \a factor at \a time in one undo step.
+bool scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, const synfig::Vector& factor);
+
 }; // END of namespace LayerKeys
 
 }; // END of namespace synfigapp

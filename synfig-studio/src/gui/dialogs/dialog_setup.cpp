@@ -37,6 +37,7 @@
 #endif
 
 #include <gui/dialogs/dialog_setup.h>
+#include <gui/transform_prefs.h>
 
 #include <glibmm/fileutils.h>
 #include <glibmm/keyfile.h>
@@ -510,6 +511,21 @@ Dialog_Setup::create_editing_page(PageInfo pi)
 (especially for radius) to be in the top right quadrant of the 2D space. Allow to set \
 the real value to any number and also easily reach the value of 0.0 just \
 dragging the handle to the left bottom part of your 2D space."));
+
+	// Editing - Nudging Factor
+	attach_label(pi.grid, _("Nudging factor (pixels)"), ++row);
+	adj_nudge_factor = Gtk::Adjustment::create(TransformPrefs::get_nudge_factor(), 0.1, 100.0, 0.5, 5.0, 0.0);
+	Gtk::SpinButton* nudge_spin = Gtk::manage(new Gtk::SpinButton(adj_nudge_factor, 0.5, 1));
+	nudge_spin->set_halign(Gtk::ALIGN_START);
+	nudge_spin->set_tooltip_text(_("Distance multiplier for arrow-key nudging (Shift multiplies by 10)."));
+	pi.grid->attach(*nudge_spin, 1, row, 1, 1);
+
+	// Editing - Rotation Lever with Transformation Tools
+	attach_label(pi.grid, _("Rotation lever with transformation tools"), ++row);
+	pi.grid->attach(toggle_rotation_lever, 1, row, 1, 1);
+	toggle_rotation_lever.set_halign(Gtk::ALIGN_START);
+	toggle_rotation_lever.set_hexpand(false);
+	toggle_rotation_lever.set_tooltip_text(_("Show an extended rotation lever arm on transformation handles for finer rotation control."));
 
 	attach_label_section(pi.grid, _("Edit in external"), ++row);
 
@@ -1088,6 +1104,13 @@ Dialog_Setup::on_apply_pressed()
 	// Set the restrict_radius_ducks flag
 	App::restrict_radius_ducks        = toggle_restrict_radius_ducks.get_active();
 
+	// Transform preferences (Nudging factor & Rotation Lever)
+	if (adj_nudge_factor)
+		TransformPrefs::set_nudge_factor(adj_nudge_factor->get_value());
+	TransformPrefs::set_rotation_lever(toggle_rotation_lever.get_active());
+	if (auto cv = App::get_selected_canvas_view())
+		cv->queue_rebuild_ducks();
+
 	// Set the animation_thumbnail_preview flag
 	App::animation_thumbnail_preview  = toggle_animation_thumbnail_preview.get_active();
 
@@ -1408,6 +1431,9 @@ Dialog_Setup::refresh()
 
 	// Refresh the status of the restrict_radius_ducks flag
 	toggle_restrict_radius_ducks.set_active(App::restrict_radius_ducks);
+	if (adj_nudge_factor)
+		adj_nudge_factor->set_value(TransformPrefs::get_nudge_factor());
+	toggle_rotation_lever.set_active(TransformPrefs::get_rotation_lever());
 
 	// Refresh the status of animation_thumbnail_preview flag
 	toggle_animation_thumbnail_preview.set_active(App::animation_thumbnail_preview);

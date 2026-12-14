@@ -291,7 +291,7 @@ LayerKeys::flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const 
 	Action::PassiveGrouper group(ci->get_instance().get(), horizontal ? _("Flip Horizontal") : _("Flip Vertical"));
 	bool done = false;
 	for (const Layer::Handle& layer : layers) {
-		if (!has_param(layer, "transformation"))
+		if (!layer || is_effectively_locked(layer) || !has_param(layer, "transformation"))
 			continue;
 		const ValueDesc value_desc(layer, "transformation");
 		Transformation transformation = value_desc.get_value(time).get(Transformation());
@@ -610,4 +610,149 @@ LayerKeys::invert_layer_selection(etl::handle<CanvasInterface> ci)
 			inverted.push_back(l);
 	}
 	return inverted;
+}
+
+bool
+LayerKeys::nudge_xy(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, const Vector& delta)
+{
+	if (!ci || layers.empty() || delta.mag_squared() <= 1e-18)
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Nudge"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer))
+			continue;
+		if (has_param(layer, "transformation")) {
+			const ValueDesc value_desc(layer, "transformation");
+			Transformation t = value_desc.get_value(time).get(Transformation());
+			t.offset += delta;
+			if (!set_value(ci, value_desc, t, time)) {
+				group.cancel();
+				return false;
+			}
+			done = true;
+		} else if (has_param(layer, "origin")) {
+			const ValueDesc value_desc(layer, "origin");
+			if (value_desc.get_value_type() != type_vector)
+				continue;
+			Vector origin = value_desc.get_value(time).get(Vector());
+			origin += delta;
+			if (!set_value(ci, value_desc, origin, time)) {
+				group.cancel();
+				return false;
+			}
+			done = true;
+		}
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
+LayerKeys::nudge_z(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, Real delta_z, bool maintain_size)
+{
+	if (!ci || layers.empty() || std::fabs(delta_z) <= 1e-12)
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), maintain_size ? _("Maintain Size (Z)") : _("Nudge Z"));
+	const Real scale_factor = maintain_size ? std::exp(delta_z * 0.1) : 1.0;
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer) || !has_param(layer, "z_depth"))
+			continue;
+		const ValueDesc z_desc(layer, "z_depth");
+		Real z = z_desc.get_value(time).get(Real());
+		z += delta_z;
+		if (!set_value(ci, z_desc, z, time)) {
+			group.cancel();
+			return false;
+		}
+		if (maintain_size && has_param(layer, "transformation")) {
+			const ValueDesc t_desc(layer, "transformation");
+			Transformation t = t_desc.get_value(time).get(Transformation());
+			t.scale[0] *= scale_factor;
+			t.scale[1] *= scale_factor;
+			if (!set_value(ci, t_desc, t, time)) {
+				group.cancel();
+				return false;
+			}
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
+LayerKeys::skew(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, const Angle& delta_angle)
+{
+	if (!ci || layers.empty() || std::fabs(Angle::rad(delta_angle).get()) <= 1e-12)
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Skew"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer) || !has_param(layer, "transformation"))
+			continue;
+		const ValueDesc value_desc(layer, "transformation");
+		Transformation t = value_desc.get_value(time).get(Transformation());
+		t.skew_angle += delta_angle;
+		if (!set_value(ci, value_desc, t, time)) {
+			group.cancel();
+			return false;
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
+LayerKeys::rotate(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, const Angle& delta_angle)
+{
+	if (!ci || layers.empty() || std::fabs(Angle::rad(delta_angle).get()) <= 1e-12)
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Rotate"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer) || !has_param(layer, "transformation"))
+			continue;
+		const ValueDesc value_desc(layer, "transformation");
+		Transformation t = value_desc.get_value(time).get(Transformation());
+		t.angle += delta_angle;
+		if (!set_value(ci, value_desc, t, time)) {
+			group.cancel();
+			return false;
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
+LayerKeys::scale(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, const Vector& factor)
+{
+	if (!ci || layers.empty())
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Scale"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer) || !has_param(layer, "transformation"))
+			continue;
+		const ValueDesc value_desc(layer, "transformation");
+		Transformation t = value_desc.get_value(time).get(Transformation());
+		t.scale[0] *= factor[0];
+		t.scale[1] *= factor[1];
+		if (!set_value(ci, value_desc, t, time)) {
+			group.cancel();
+			return false;
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
 }

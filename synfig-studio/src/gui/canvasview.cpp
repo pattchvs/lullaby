@@ -37,6 +37,7 @@
 #endif
 
 #include <gui/canvasview.h>
+#include <gui/transform_prefs.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1632,6 +1633,10 @@ CanvasView::init_menus()
 		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { run_on_layers(_("Clear All Values"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::clear_values(canvas_interface(), layers, get_time()); }, _("The selected layers have no animation.")); } },
 		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { run_on_layers(_("Flip Horizontal"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), true); }); } },
 		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { run_on_layers(_("Flip Vertical"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), false); }); } },
+		{"nudge-z-forward",     "",                    N_("Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), false); }); } },
+		{"nudge-z-back",        "",                    N_("Nudge Backward (Z)"), "", [this]() { run_on_layers(_("Nudge Backward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), TransformPrefs::get_z_nudge_step(), false); }); } },
+		{"nudge-z-maintain-forward", "",               N_("Maintain Size: Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Maintain Size: Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), true); }); } },
+		{"nudge-z-maintain-back",    "",               N_("Maintain Size: Nudge Backward (Z)"), "", [this]() { run_on_layers(_("Maintain Size: Nudge Backward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), TransformPrefs::get_z_nudge_step(), true); }); } },
 		{"ease-none",         "",                    N_("No Ease"), "", [this, no_keys]() { run_on_layers(_("No Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::NONE, edit_range_from(), edit_range_to()); }, no_keys); } },
 		{"ease-fast",         "",                    N_("Fast Ease"), "", [this, no_keys]() { run_on_layers(_("Fast Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::FAST, edit_range_from(), edit_range_to()); }, no_keys); } },
 		{"ease-medium",       "",                    N_("Medium Ease"), "", [this, no_keys]() { run_on_layers(_("Medium Ease"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::apply(canvas_interface(), layers, synfigapp::WaypointEase::MEDIUM, edit_range_from(), edit_range_to()); }, no_keys); } },
@@ -1946,6 +1951,22 @@ CanvasView::select_related_node(synfigapp::NodeViewModel::Relation relation, boo
 {
 	if (!has_selected_layers())
 		return;
+	if (skip_effects
+		&& TransformPrefs::get_alt_arrows_nudge_z()
+		&& (relation == synfigapp::NodeViewModel::RELATION_PARENT || relation == synfigapp::NodeViewModel::RELATION_CHILD))
+	{
+		const synfig::Real dz = (relation == synfigapp::NodeViewModel::RELATION_PARENT)
+			? TransformPrefs::get_z_nudge_step()
+			: -TransformPrefs::get_z_nudge_step();
+		const bool maintain = TransformPrefs::get_tool_mode() == TransformPrefs::MODE_MAINTAIN_SIZE;
+		const SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+		synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+		if (synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), dz, maintain))
+			show_notice(dz < 0 ? _("Nudged forward on Z.") : _("Nudged backward on Z."));
+		else
+			show_notice(_("The selected layers cannot be nudged on Z."));
+		return;
+	}
 	const SelectionManager::LayerList layers = synfigapp::NodeViewModel::find_related(
 		get_selection_manager()->get_selected_layers(), relation, skip_effects );
 	if (layers.empty()) {

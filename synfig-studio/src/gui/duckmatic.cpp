@@ -51,6 +51,7 @@
 #include <gui/ducktransform_translate.h>
 #include <gui/localization.h>
 #include <gui/onemoment.h>
+#include <gui/transform_prefs.h>
 
 #include <synfig/context.h>
 #include <synfig/curve_helper.h>
@@ -2124,7 +2125,8 @@ Duckmatic::add_to_ducks(const synfigapp::ValueDesc& value_desc, CanvasView::Hand
 				duck = new Duck();
 				duck->set_type(Duck::TYPE_ANGLE);
 				set_duck_value_desc(*duck, value_desc, "angle", transform_stack);
-				duck->set_point(Point(0.8,transformation.angle));
+				const Real lever_len = TransformPrefs::get_rotation_lever() ? 1.85 : 0.8;
+				duck->set_point(Point(lever_len, transformation.angle));
 				duck->set_scalar(scalar_x);
 				duck->set_editable(editable);
 				duck->set_origin(origin_duck);

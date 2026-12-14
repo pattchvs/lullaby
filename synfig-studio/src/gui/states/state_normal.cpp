@@ -44,10 +44,19 @@
 #include <gui/docks/dialog_tooloptions.h>
 #include <gui/docks/dock_toolbox.h>
 #include <gui/localization.h>
+#include <gui/transform_prefs.h>
 #include <gui/workarea.h>
+
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/separator.h>
+#include <gtkmm/spinbutton.h>
 
 #include <synfig/angle.h>
 
+#include <synfigapp/layerkeys.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -93,6 +102,7 @@ public:
 	CanvasView* canvas_view_;
 	bool scale;
 	bool rotate;
+	bool skew;
 	bool constrain;
 	DuckDrag_Combo();
 	void begin_duck_drag(Duckmatic* duckmatic, const synfig::Vector& begin);
@@ -111,6 +121,17 @@ class studio::StateNormal_Context : public sigc::trackable
 
 	Gtk::Grid options_grid;
 	Gtk::Label title_label;
+	Gtk::ComboBoxText mode_combo_;
+	Gtk::Button flip_h_btn_;
+	Gtk::Button flip_v_btn_;
+	Gtk::SpinButton nudge_factor_spin_;
+	Gtk::Button nudge_z_fwd_btn_;
+	Gtk::Button nudge_z_back_btn_;
+	Gtk::CheckButton alt_z_check_;
+	Gtk::CheckButton rot_lever_check_;
+	Gtk::Label hint_label_;
+	TransformPrefs::ToolMode tool_mode_;
+	bool updating_ui_;
 
 	bool ctrl_pressed;
 	bool alt_pressed;
@@ -121,6 +142,10 @@ class studio::StateNormal_Context : public sigc::trackable
 	void set_alt_pressed(bool value);
 	void set_shift_pressed(bool value);
 	void set_space_pressed(bool value);
+	void sync_mode_to_dragger();
+	void on_mode_changed();
+	void on_flip(bool horizontal);
+	void on_nudge_z(int direction);
 
 public:
 
@@ -133,6 +158,10 @@ public:
 	bool get_scale_flag()const { if(duck_dragger_) return duck_dragger_->scale; else return false; }
 	void set_scale_flag(bool x) { if(duck_dragger_ && x!=duck_dragger_->scale)
 		                              {duck_dragger_->scale=x; refresh_cursor();} }
+
+	bool get_skew_flag()const { if(duck_dragger_) return duck_dragger_->skew; else return false; }
+	void set_skew_flag(bool x) { if(duck_dragger_ && x!=duck_dragger_->skew)
+		                             {duck_dragger_->skew=x; refresh_cursor();} }
 
 	bool get_constrain_flag()const { if(duck_dragger_) return duck_dragger_->constrain; else return false; }
 	void set_constrain_flag(bool x) { if(duck_dragger_ && x!=duck_dragger_->constrain)
@@ -239,6 +268,11 @@ void StateNormal_Context::refresh_cursor()
 			return;
 
 	// Change the cursor based on key flags
+	if (get_skew_flag())
+	{
+		get_work_area()->set_cursor(Gdk::SB_H_DOUBLE_ARROW);
+		return;
+	}
 	if(get_rotate_flag() && !get_scale_flag())
 	{
 	    //!TODO Do not change the cursor in WorkArea::DragMode mode, but actually not stable enough to catch
@@ -270,6 +304,14 @@ void StateNormal_Context::refresh_cursor()
 StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	canvas_view_(canvas_view),
 	duck_dragger_(new DuckDrag_Combo()),
+	flip_h_btn_(_("Flip H")),
+	flip_v_btn_(_("Flip V")),
+	nudge_z_fwd_btn_(_("-Z")),
+	nudge_z_back_btn_(_("+Z")),
+	alt_z_check_(_("Alt+Up/Down nudges Z")),
+	rot_lever_check_(_("Rotation Lever")),
+	tool_mode_(TransformPrefs::get_tool_mode()),
+	updating_ui_(false),
 	ctrl_pressed(),
 	alt_pressed(),
 	shift_pressed(),
@@ -287,27 +329,177 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	title_label.set_halign(Gtk::ALIGN_START);
 	title_label.set_valign(Gtk::ALIGN_CENTER);
 
-	// Toolbox layout
-	options_grid.attach(title_label,
-		0, 0, 1, 1);
-	options_grid.attach(*manage(new Gtk::Label(_("Ctrl to rotate"), Gtk::ALIGN_START)),
-		0, 1, 1, 1);
-	options_grid.attach(*manage(new Gtk::Label(_("Alt to scale"), Gtk::ALIGN_START)),
-		0, 2, 1, 1);
-	options_grid.attach(*manage(new Gtk::Label(_("Shift to constrain"), Gtk::ALIGN_START)),
-		0, 3, 1, 1);
+	// Mode selector (Advanced Animation tools)
+	mode_combo_.append("0", _("Transform"));
+	mode_combo_.append("1", _("Translate (XYZ)"));
+	mode_combo_.append("2", _("Rotate"));
+	mode_combo_.append("3", _("Scale"));
+	mode_combo_.append("4", _("Skew"));
+	mode_combo_.append("5", _("Maintain Size"));
+	mode_combo_.set_active_id(synfig::strprintf("%d", int(tool_mode_)));
+	mode_combo_.set_hexpand(true);
+	mode_combo_.set_tooltip_text(_("Advanced Animation tool mode: Transform, Translate (X/Y/Z), Rotate, Scale, Skew, or Maintain Size (Z with scale compensation)."));
+	mode_combo_.signal_changed().connect(sigc::mem_fun(*this, &StateNormal_Context::on_mode_changed));
+
+	// Flip buttons
+	flip_h_btn_.set_tooltip_text(_("Flip selected layers horizontally"));
+	flip_v_btn_.set_tooltip_text(_("Flip selected layers vertically"));
+	flip_h_btn_.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &StateNormal_Context::on_flip), true));
+	flip_v_btn_.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &StateNormal_Context::on_flip), false));
+	auto* flip_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	flip_row->pack_start(flip_h_btn_, true, true, 0);
+	flip_row->pack_start(flip_v_btn_, true, true, 0);
+
+	// Nudge factor + Z nudge controls
+	auto nudge_adj = Gtk::Adjustment::create(TransformPrefs::get_nudge_factor(), 0.1, 100.0, 0.5, 5.0, 0.0);
+	nudge_factor_spin_.set_adjustment(nudge_adj);
+	nudge_factor_spin_.set_digits(1);
+	nudge_factor_spin_.set_width_chars(5);
+	nudge_factor_spin_.set_tooltip_text(_("Nudging factor in pixels (Shift+Arrow multiplies by 10)."));
+	nudge_factor_spin_.signal_value_changed().connect([this]() {
+		if (!updating_ui_)
+			TransformPrefs::set_nudge_factor(nudge_factor_spin_.get_value());
+	});
+	nudge_z_fwd_btn_.set_tooltip_text(_("Nudge selected layers forward on Z (closer to camera)"));
+	nudge_z_back_btn_.set_tooltip_text(_("Nudge selected layers backward on Z (away from camera)"));
+	nudge_z_fwd_btn_.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &StateNormal_Context::on_nudge_z), -1));
+	nudge_z_back_btn_.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &StateNormal_Context::on_nudge_z), +1));
+	auto* nudge_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	nudge_row->pack_start(*manage(new Gtk::Label(_("Nudge:"), Gtk::ALIGN_START)), false, false, 0);
+	nudge_row->pack_start(nudge_factor_spin_, true, true, 0);
+	nudge_row->pack_start(nudge_z_fwd_btn_, false, false, 0);
+	nudge_row->pack_start(nudge_z_back_btn_, false, false, 0);
+
+	// Alt+Up/Down Z-nudge toggle
+	alt_z_check_.set_active(TransformPrefs::get_alt_arrows_nudge_z());
+	alt_z_check_.set_tooltip_text(_("Use Alt+Up/Down to nudge selected layers along the Z-axis instead of navigating parent/child nodes."));
+	alt_z_check_.signal_toggled().connect([this]() {
+		if (!updating_ui_)
+			TransformPrefs::set_alt_arrows_nudge_z(alt_z_check_.get_active());
+	});
+
+	// Rotation lever toggle
+	rot_lever_check_.set_active(TransformPrefs::get_rotation_lever());
+	rot_lever_check_.set_tooltip_text(_("Show an extended Harmony-style rotation lever arm on transformation handles."));
+	rot_lever_check_.signal_toggled().connect([this]() {
+		if (updating_ui_)
+			return;
+		TransformPrefs::set_rotation_lever(rot_lever_check_.get_active());
+		canvas_view_->queue_rebuild_ducks();
+		get_work_area()->queue_draw();
+	});
+
+	hint_label_.set_halign(Gtk::ALIGN_START);
+	hint_label_.set_line_wrap(true);
+	hint_label_.set_max_width_chars(28);
+	hint_label_.set_label(_("Ctrl: rotate · Alt: scale · Shift: constrain · Arrows: nudge"));
+
+	int r = 0;
+	options_grid.attach(title_label, 0, r++, 1, 1);
+	auto* mode_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, GAP));
+	mode_row->pack_start(*manage(new Gtk::Label(_("Mode:"), Gtk::ALIGN_START)), false, false, 0);
+	mode_row->pack_start(mode_combo_, true, true, 0);
+	options_grid.attach(*mode_row, 0, r++, 1, 1);
+	options_grid.attach(*flip_row, 0, r++, 1, 1);
+	options_grid.attach(*nudge_row, 0, r++, 1, 1);
+	options_grid.attach(alt_z_check_, 0, r++, 1, 1);
+	options_grid.attach(rot_lever_check_, 0, r++, 1, 1);
+	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
+	options_grid.attach(hint_label_, 0, r++, 1, 1);
 
 	options_grid.set_border_width(GAP*2);
 	options_grid.set_row_spacing(GAP);
 	options_grid.set_margin_bottom(0);
 	options_grid.show_all();
 
+	sync_mode_to_dragger();
 	refresh_tool_options();
 
 	get_work_area()->set_allow_layer_clicks(true);
 	get_work_area()->set_duck_dragger(duck_dragger_);
 
 	App::dock_toolbox->refresh();
+}
+
+void
+StateNormal_Context::sync_mode_to_dragger()
+{
+	if (!duck_dragger_)
+		return;
+	switch (tool_mode_) {
+	case TransformPrefs::MODE_ROTATE:
+		duck_dragger_->rotate = true;
+		duck_dragger_->scale = alt_pressed;
+		duck_dragger_->skew = false;
+		break;
+	case TransformPrefs::MODE_SCALE:
+		duck_dragger_->rotate = ctrl_pressed;
+		duck_dragger_->scale = true;
+		duck_dragger_->skew = false;
+		break;
+	case TransformPrefs::MODE_SKEW:
+		duck_dragger_->rotate = false;
+		duck_dragger_->scale = false;
+		duck_dragger_->skew = true;
+		break;
+	case TransformPrefs::MODE_TRANSLATE:
+	case TransformPrefs::MODE_MAINTAIN_SIZE:
+	case TransformPrefs::MODE_TRANSFORM:
+	default:
+		duck_dragger_->rotate = ctrl_pressed && get_work_area()->get_selected_ducks().size() > 1;
+		duck_dragger_->scale = alt_pressed;
+		duck_dragger_->skew = false;
+		break;
+	}
+	refresh_cursor();
+}
+
+void
+StateNormal_Context::on_mode_changed()
+{
+	if (updating_ui_)
+		return;
+	const int id = std::atoi(mode_combo_.get_active_id().c_str());
+	if (id >= TransformPrefs::MODE_TRANSFORM && id <= TransformPrefs::MODE_MAINTAIN_SIZE) {
+		tool_mode_ = static_cast<TransformPrefs::ToolMode>(id);
+		TransformPrefs::set_tool_mode(tool_mode_);
+		updating_ui_ = true;
+		alt_z_check_.set_active(TransformPrefs::get_alt_arrows_nudge_z());
+		updating_ui_ = false;
+		sync_mode_to_dragger();
+	}
+}
+
+void
+StateNormal_Context::on_flip(bool horizontal)
+{
+	const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+	if (sel.empty()) {
+		get_canvas_interface()->get_ui_interface()->warning(_("Select one or more layers first."));
+		return;
+	}
+	synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+	if (synfigapp::LayerKeys::flip(get_canvas_interface(), layers, canvas_view_->get_time(), horizontal))
+		get_canvas_interface()->get_ui_interface()->task(horizontal ? _("Flipped horizontally.") : _("Flipped vertically."));
+	else
+		get_canvas_interface()->get_ui_interface()->warning(_("The selected layers cannot be flipped."));
+}
+
+void
+StateNormal_Context::on_nudge_z(int direction)
+{
+	const auto sel = canvas_view_->get_selection_manager()->get_selected_layers();
+	if (sel.empty()) {
+		get_canvas_interface()->get_ui_interface()->warning(_("Select one or more layers first."));
+		return;
+	}
+	synfigapp::LayerKeys::LayerList layers(sel.begin(), sel.end());
+	const Real dz = TransformPrefs::get_z_nudge_step() * Real(direction);
+	const bool maintain = (tool_mode_ == TransformPrefs::MODE_MAINTAIN_SIZE);
+	if (synfigapp::LayerKeys::nudge_z(get_canvas_interface(), layers, canvas_view_->get_time(), dz, maintain))
+		get_canvas_interface()->get_ui_interface()->task(dz < 0 ? _("Nudged forward on Z.") : _("Nudged backward on Z."));
+	else
+		get_canvas_interface()->get_ui_interface()->warning(_("The selected layers cannot be nudged on Z."));
 }
 
 void
@@ -340,6 +532,7 @@ DuckDrag_Combo::DuckDrag_Combo():
 	canvas_view_(nullptr),
 	scale(false),
 	rotate(false),
+	skew(false),
 	constrain(false) // Lock aspect for scale
 { }
 
@@ -396,11 +589,11 @@ DuckDrag_Combo::duck_drag(Duckmatic* duckmatic, const synfig::Vector& vector)
 	//if (!move_only && !scale && !rotate) return; // nothing to do
 
 	//Override axis lock set in workarea when holding down the shift key
-	if (!move_only && (scale || rotate))
+	if (!move_only && (scale || rotate || skew))
 		duckmatic->set_axis_lock(false);
 
 	synfig::Vector vect;
-	if (move_only || (!scale && !rotate))
+	if (move_only || (!scale && !rotate && !skew))
 		vect = duckmatic->snap_point_to_grid(vector) - drag_offset;
 	else
 		vect = duckmatic->snap_point_to_grid(vector) - center;
@@ -413,7 +606,7 @@ DuckDrag_Combo::duck_drag(Duckmatic* duckmatic, const synfig::Vector& vector)
 	Time time(duckmatic->get_time());
 
 	int i;
-	if( move_only || (!scale && !rotate) )
+	if( move_only || (!scale && !rotate && !skew) )
 	{
 		for(i=0,iter=selected_ducks.begin();iter!=selected_ducks.end();++iter,i++)
 		{
@@ -427,7 +620,35 @@ DuckDrag_Combo::duck_drag(Duckmatic* duckmatic, const synfig::Vector& vector)
 		}
 	}
 
-	if (rotate)
+	if (skew && !move_only)
+	{
+		// Shear selected ducks around bounding-box center
+		const Vector delta = vector - drag_offset;
+		const Real ref_h = std::max(Real(0.25), std::fabs(drag_offset[1] - center[1]));
+		const Real ref_w = std::max(Real(0.25), std::fabs(drag_offset[0] - center[0]));
+		Real sx = delta[0] / ref_h;
+		Real sy = delta[1] / ref_w;
+		if (constrain) {
+			if (std::fabs(delta[0]) >= std::fabs(delta[1]))
+				sy = 0.0;
+			else
+				sx = 0.0;
+		}
+		for(i=0,iter=selected_ducks.begin();iter!=selected_ducks.end();++iter,i++)
+		{
+			if((*iter)->get_type()!=Duck::TYPE_VERTEX&&(*iter)->get_type()!=Duck::TYPE_POSITION)continue;
+			Vector rel(positions[i]-center);
+			Vector p(rel[0] + sx * rel[1], rel[1] + sy * rel[0]);
+			(*iter)->set_trans_point(p + center, time);
+		}
+		for(i=0,iter=selected_ducks.begin();iter!=selected_ducks.end();++iter,i++)
+		{
+			if(!((*iter)->get_type()!=Duck::TYPE_VERTEX&&(*iter)->get_type()!=Duck::TYPE_POSITION))continue;
+			Vector rel(positions[i]-center);
+			Vector p(rel[0] + sx * rel[1], rel[1] + sy * rel[0]);
+			(*iter)->set_trans_point(p + center, time);
+		}
+	} else if (rotate)
 	{
 		Angle::deg angle(Angle::tan(vect[1],vect[0]));
 		angle=original_angle-angle;
@@ -638,20 +859,18 @@ StateNormal_Context::set_ctrl_pressed(bool value)
 		if (get_canvas_view()->get_work_area()->get_selected_ducks().size() <= 1
 		 /* && get_canvas_view()->get_work_area()->get_selected_duck()->get_value_desc().get_value_type() == synfig::type_transformation */ )
 		{
-			set_rotate_flag(false);
 			set_alternative_flag(true);
 		}
 		else
 		{
-			set_rotate_flag(true);
 			set_alternative_flag(false);
 		}
 	}
 	else
 	{
 		set_alternative_flag(false);
-		set_rotate_flag(false);
 	}
+	sync_mode_to_dragger();
 }
 
 void
@@ -659,7 +878,7 @@ StateNormal_Context::set_alt_pressed(bool value)
 {
 	if (alt_pressed == value) return;
 	alt_pressed = value;
-	set_scale_flag(alt_pressed);
+	sync_mode_to_dragger();
 }
 
 void

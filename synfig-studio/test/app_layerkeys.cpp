@@ -310,6 +310,70 @@ int main(int /*argc*/, const char* argv[])
 		group->set_param("canvas", ValueBase(sub));
 		const SelectionManager::LayerList kids = NodeViewModel::find_related({ group }, NodeViewModel::RELATION_ALL_CHILDREN, true);
 		CHECK(kids.size() == 2);
+
+		// Batch 3: nudge_xy, nudge_z (normal & maintain_size), skew, rotate, scale + locked guard + single undo
+		ci->set_mode(MODE_NORMAL);
+		ci->set_time(Time(0.0));
+		auto read_xform = [](const Layer::Handle& l) {
+			return ValueDesc(l, "transformation").get_value(Time(0.0)).get(Transformation());
+		};
+		auto read_z = [](const Layer::Handle& l) {
+			return ValueDesc(l, "z_depth").get_value(Time(0.0)).get(Real());
+		};
+		const Vector orig_offset = read_xform(group).offset;
+		CHECK(LayerKeys::nudge_xy(ci, { group }, Time(0.0), Vector(0.5, -0.25)));
+		const Vector nudged_offset = read_xform(group).offset;
+		CHECK(std::fabs(nudged_offset[0] - (orig_offset[0] + 0.5)) < 1e-4);
+		CHECK(std::fabs(nudged_offset[1] - (orig_offset[1] - 0.25)) < 1e-4);
+		CHECK(instance->undo());
+		CHECK(std::fabs(read_xform(group).offset[0] - orig_offset[0]) < 1e-4);
+
+		// Nudge XY on simple circle layer (origin param)
+		const Vector circle_orig = ValueDesc(other, "origin").get_value(Time(0.0)).get(Vector());
+		CHECK(LayerKeys::nudge_xy(ci, { other }, Time(0.0), Vector(0.25, 0.75)));
+		CHECK(std::fabs(ValueDesc(other, "origin").get_value(Time(0.0)).get(Vector())[0] - (circle_orig[0] + 0.25)) < 1e-4);
+		CHECK(instance->undo());
+
+		// Nudge Z normal + Maintain Size (reversible scale compensation)
+		const Real z0 = read_z(group);
+		const Vector s0 = read_xform(group).scale;
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), 0.5, false));
+		CHECK(std::fabs(read_z(group) - (z0 + 0.5)) < 1e-4);
+		CHECK(std::fabs(read_xform(group).scale[0] - s0[0]) < 1e-4);
+		CHECK(instance->undo());
+
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), 1.0, true));
+		CHECK(std::fabs(read_z(group) - (z0 + 1.0)) < 1e-4);
+		const Vector s_fwd = read_xform(group).scale;
+		CHECK(std::fabs(s_fwd[0] - s0[0] * std::exp(0.1)) < 1e-4);
+		CHECK(LayerKeys::nudge_z(ci, { group }, Time(0.0), -1.0, true));
+		CHECK(std::fabs(read_z(group) - z0) < 1e-4);
+		CHECK(std::fabs(read_xform(group).scale[0] - s0[0]) < 1e-4);
+
+		// Skew, Rotate, Scale
+		const Real skew0 = Angle::deg(read_xform(group).skew_angle).get();
+		CHECK(LayerKeys::skew(ci, { group }, Time(0.0), Angle::deg(15.0)));
+		CHECK(std::fabs(Angle::deg(read_xform(group).skew_angle).get() - (skew0 + 15.0)) < 1e-3);
+		CHECK(instance->undo());
+
+		const Real rot0 = Angle::deg(read_xform(group).angle).get();
+		CHECK(LayerKeys::rotate(ci, { group }, Time(0.0), Angle::deg(30.0)));
+		CHECK(std::fabs(Angle::deg(read_xform(group).angle).get() - (rot0 + 30.0)) < 1e-3);
+		CHECK(instance->undo());
+
+		CHECK(LayerKeys::scale(ci, { group }, Time(0.0), Vector(2.0, 0.5)));
+		const Vector s_scaled = read_xform(group).scale;
+		CHECK(std::fabs(s_scaled[0] - s0[0] * 2.0) < 1e-4);
+		CHECK(std::fabs(s_scaled[1] - s0[1] * 0.5) < 1e-4);
+		CHECK(instance->undo());
+
+		// Locked layer refuses nudge/skew/flip
+		CHECK(LayerKeys::set_layers_locked(ci, { group }, true) == 1);
+		CHECK(!LayerKeys::nudge_xy(ci, { group }, Time(0.0), Vector(1.0, 0.0)));
+		CHECK(!LayerKeys::nudge_z(ci, { group }, Time(0.0), 0.5, false));
+		CHECK(!LayerKeys::skew(ci, { group }, Time(0.0), Angle::deg(10.0)));
+		CHECK(!LayerKeys::flip(ci, { group }, Time(0.0), true));
+		CHECK(LayerKeys::set_layers_locked(ci, { group }, false) == 1);
 	}
 
 	std::cout << "test_app_layerkeys: all checks passed" << std::endl;

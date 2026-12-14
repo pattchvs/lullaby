@@ -163,22 +163,22 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [x] **Percentage buttons (-125 to 125):** Botões de posição `-125%`, `-75%`, `-25%`, `0%`, `25%`, `50%`, `75%`, `100%`, `+125%` no painel Assistente de Breakdown (T8.3)
 - [x] **Selection modes (Timeline, Node, Auto):** Seletor `Automático` / `Linha do tempo` / `Visualização de Nós` integrado à seleção da Node View e da Timeline (T8.3)
 - [ ] **Transform tool:** Transform, Rotate e Scale do Synfig mexem nas peças e ossos; falta seleção múltipla com pivô temporário
-- [ ] **Skew tool:** O grupo tem parâmetro de inclinação, mas não há ferramenta própria
+- [x] **Skew tool:** Modo `Inclinar` na ferramenta Transformar com arrasto de cisalhamento interativo (`DuckDrag_Combo`) e `LayerKeys::skew` em um único Ctrl+Z (T8.3)
 - [ ] **Peg Selection Mode:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Flip Horizontal / Flip Vertical:** Espelhar um membro com Ctrl+M no Node View (T6.1) ou escala negativa no Peg; sem botão de flip
-- [ ] **Nudge on Z-axis (Alt + setas):** Parâmetro Z Depth da camada é animável; não há atalho de empurrão
+- [x] **Flip Horizontal / Flip Vertical:** Botões `Espelhar H` / `Espelhar V` nas Opções da ferramenta Transformar e comandos no menu Animação (`LayerKeys::flip`, respeitando camadas travadas) (T6.1, T8.3)
+- [x] **Nudge on Z-axis (Alt + setas):** Empurrão no eixo Z (`Alt+Cima/Baixo` nos modos Transladar/Manter tamanho ou com opção ativa, além de `Ctrl+Alt+Cima/Baixo` e botões `-Z`/`+Z`) via `LayerKeys::nudge_z` (T8.3)
 - [x] **Select Parent / Select Child / Select Children:** Atalhos de pai, filho, irmãos e comando `Selecionar todos os filhos` (`RELATION_ALL_CHILDREN`) no menu Editar (T6.3, T8.3)
 - [x] **Position Buttons (-125, -75, -25, 0, 25, 75, 125) e Nudge:** Botões de posição `-125%..+125%` e empurrão `−`/`+` com passo configurável (`±1%`, `±5%`, `±10%`) no painel Assistente de Breakdown (T8.3)
 - [x] **Slider (Allow Overshoots, Snap Slider Handle, Auto-Apply, tamanho) e Selection Mode (Auto, Timeline, Node):** Controle deslizante ao vivo com `Overshoot`, `Alinhar` (5%), `Aplicar automaticamente`, tamanho normal/grande e modos `Automático`/`Linha do tempo`/`Visualização de Nós` (T8.3)
 - [x] **Select Parent / Child / All Children / Previous / Next Element (com opção de pular efeitos):** Comandos de pai, filho, todos os filhos e irmãos (pulando efeitos ou incluindo efeitos) no menu Editar (T6.3, T8.3)
 - [x] **Lock All / Unlock All / Lock All Others:** Comandos em massa de travar/destravar todas ou todas as outras camadas no menu Camada e no menu da Linha do tempo, em um único Ctrl+Z (T8.3)
 - [ ] **Peg selection mode of Transform tool:** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
-- [ ] **Nudge layer on Z axis (Alt+Up/Down):** Parâmetro z_depth e ordem de camadas; atalho não confirmado
+- [x] **Nudge layer on Z axis (Alt+Up/Down):** Empurrão em `z_depth` por `Alt+Cima/Baixo` (e `Ctrl+Alt+Cima/Baixo` / menu Animação / botões `-Z`/`+Z`) em um único passo de desfazer (T8.3)
 - [ ] **Lasso / Marquee / Easy Drag / Snap and Align:** Transform tem seleção por retângulo e snap; Easy Drag não confirmado
 - [ ] **Break down extra views into existing layers:** Camada Switch guarda várias vistas; o corte vem à mão, sem o comando de cortar para camada
 - [x] **Breakdown Assistant view (Allow Overshoot, Auto-Apply, Position Buttons, Nudge):** Painel fixo `Assistente de Breakdown` (`Dock_Breakdown`) com overshoot, auto-apply, botões de posição e nudge em um único passo de desfazer (T8.3)
-- [ ] **Translate tool (Advanced Animation):** Transform tool move em X e Y; sem Z
-- [ ] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Ferramentas Rotate e Scale separadas do Synfig; Transform tool completa
+- [x] **Translate tool (Advanced Animation):** Modo `Transladar (XYZ)` nas Opções da ferramenta Transformar com deslocamento X/Y e empurrão Z por `Alt+Cima/Baixo` ou `-Z`/`+Z` (T8.3)
+- [x] **Advanced Animation tools (Translate, Rotate, Scale, Skew, Maintain Size):** Seletor de modos (`Transformar`, `Transladar (XYZ)`, `Rotacionar`, `Escalar`, `Inclinar`, `Manter tamanho`) nas Opções da ferramenta Transformar com compensação de escala reversível em Z (T8.3)
 - [x] **Lock layers (Lock, Unlock, Lock All, Unlock All, Lock All Others):** Cadeado clicável na Linha do tempo, comandos em massa e bloqueio de edição de parâmetros/exposições em camadas travadas (T8.3)
 - [ ] **Mixed Manipulation Mode:** Vários Pegs e desenhos se movem juntos (T6.3). Faltam os controles de deformação na mesma seleção
 - [ ] **Control Selection Mode (lasso on deformation controls):** Ferramenta Lasso e seleção por caixa na tela; laço para controles de deformador não confirmado
@@ -187,13 +187,13 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 - [ ] **Peg Selection Mode button (Tool Properties):** Alt+seta para cima vai do desenho ao Peg (T6.3). Falta o modo em que o clique pega só Pegs
 - [x] **Lock layer:** Cadeado clicável na Linha do tempo e menu Camada bloqueando seleção no palco e edição de parâmetros/exposições (T8.3)
 - [x] **Enable / Disable All layers:** Comandos `Ativar todas as camadas` e `Desativar todas as camadas` no menu Camada e na Linha do tempo, com um único Ctrl+Z (T8.3)
-- [ ] **Nudge:** Não confirmado
-- [ ] **Flip Horizontal / Vertical:** Escala negativa e espelhar membro na Node View (Ctrl+M, T6.1)
+- [x] **Nudge:** Setas do teclado empurram alças ou camadas selecionadas (Shift = 10×) respeitando o fator de empurrão e camadas travadas (`LayerKeys::nudge_xy`) (T8.3)
+- [x] **Flip Horizontal / Vertical:** Botões `Espelhar H` / `Espelhar V` nas Opções da ferramenta Transformar e menu Animação (`LayerKeys::flip`) (T6.1, T8.3)
 - [ ] **Paste Drawing Object in Place:** Camadas coladas ficam no mesmo lugar; sem comando separado
 - [x] **Select All / Select None / Invert Selection:** Selecionar tudo, desmarcar tudo e `Inverter seleção` (`Ctrl+Shift+I`) no menu Editar (T8.3)
 - [ ] **Bounding Box Selection Style:** Caixa de seleção do Synfig; sem opção. Não confirmado
-- [ ] **Nudging Factor:** Não confirmado
-- [ ] **Rotation Lever with Transformation Tools:** Alças de rotação do Synfig; sem alternar o modo
+- [x] **Nudging Factor:** Preferência `Fator de empurrão` (`transform.nudge_factor`) nas Opções da ferramenta Transformar e em Preferências › Edição (T8.3)
+- [x] **Rotation Lever with Transformation Tools:** Opção `Alavanca de rotação` (`transform.rotation_lever`) nas Opções da ferramenta Transformar e Preferências › Edição, estendendo e destacando a alavanca de rotação no palco (T8.3)
 - [ ] **Paste Behaviour (normal, to centre if outside, always to centre):** Colar do Synfig mantém posição; Paste Options (dialog_pasteoptions). Não confirmado
 
 ## 7. T7.6 · Colar especial e ciclos (8)

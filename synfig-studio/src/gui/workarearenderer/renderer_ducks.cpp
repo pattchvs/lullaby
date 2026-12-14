@@ -46,6 +46,7 @@
 #include <synfig/transformation.h>
 #include <gui/app.h>
 #include <gui/duckmatic.h>
+#include <gui/transform_prefs.h>
 #include <gui/workarea.h>
 
 #endif
@@ -536,6 +537,25 @@ Renderer_Ducks::render_vfunc(
 			cr->move_to(origin[0], origin[1]);
 			cr->line_to(point[0], point[1]);
 
+			const bool is_rot_lever = TransformPrefs::get_rotation_lever()
+				&& ((*iter)->get_type() & Duck::TYPE_ANGLE)
+				&& !(*iter)->get_tangent();
+
+			if (is_rot_lever) {
+				// Harmony-style Rotation Lever: bold high-contrast lever arm + pivot ring
+				cr->set_line_width(4.0);
+				cr->set_source_rgba(0.08, 0.12, 0.18, 0.85);
+				cr->stroke_preserve();
+				cr->set_line_width(2.0);
+				cr->set_source_rgba(0.95, 0.78, 0.18, 0.95);
+				cr->stroke();
+
+				// Pivot ring at origin
+				cr->arc(origin[0], origin[1], 7.0, 0.0, 2.0 * M_PI);
+				cr->set_line_width(1.5);
+				cr->set_source_rgba(0.95, 0.78, 0.18, 0.90);
+				cr->stroke();
+			} else
 //			if(solid_lines) // Disabled (solid_lines metadata entry)
 			{
 				// Outside

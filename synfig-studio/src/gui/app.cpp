@@ -1138,6 +1138,10 @@ DEFINE_ACTION("reset-all-except-z",  _("Reset All Except Z"))
 DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
+DEFINE_ACTION("nudge-z-forward",     _("Nudge Forward (Z)"))
+DEFINE_ACTION("nudge-z-back",        _("Nudge Backward (Z)"))
+DEFINE_ACTION("nudge-z-maintain-forward", _("Maintain Size: Nudge Forward (Z)"))
+DEFINE_ACTION("nudge-z-maintain-back",    _("Maintain Size: Nudge Backward (Z)"))
 DEFINE_ACTION("toggle-animate-range", _("Animate the Onion Skin Range"))
 DEFINE_ACTION("toggle-motion-path", _("Show Motion Path"))
 DEFINE_ACTION("retime",              _("Retime..."))
@@ -1355,6 +1359,10 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='flip-animation-h'/>"
 "		<menuitem action='flip-animation-v'/>"
+"		<menuitem action='nudge-z-forward'/>"
+"		<menuitem action='nudge-z-back'/>"
+"		<menuitem action='nudge-z-maintain-forward'/>"
+"		<menuitem action='nudge-z-maintain-back'/>"
 "		<separator/>"
 "		<menuitem action='retime'/>"
 "		<menuitem action='ease-none'/>"
@@ -1598,6 +1606,8 @@ App::get_default_accel_map()
 		{"<Mod1>Right",              "<Actions>/canvasview/select-next-node"},
 		{"<Mod1><Shift>Up",          "<Actions>/canvasview/select-parent-node-all"},
 		{"<Mod1><Shift>Down",        "<Actions>/canvasview/select-child-node-all"},
+		{"<Control><Mod1>Up",        "<Actions>/canvasview/nudge-z-back"},
+		{"<Control><Mod1>Down",      "<Actions>/canvasview/nudge-z-forward"},
 		{"F9",                      "<Actions>/canvasview/render"},
 		{"F11",                     "<Actions>/canvasview/preview"},
 		{"<Shift>F11",              "<Actions>/canvasview/toggle-motion-path"},
