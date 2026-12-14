@@ -2808,6 +2808,97 @@ XsheetModel::paste_block(int dest_col, int dest_frame, const XsheetClipboard& cl
 	return true;
 }
 
+XsheetClipboard
+XsheetModel::expand_cycle(const XsheetClipboard& clip, int num_cycles, int cycle_mode)
+{
+	XsheetClipboard out;
+	if (clip.empty() || num_cycles < 1)
+		return out;
+
+	// Materialize dense drawing names per (row, col) so reversing preserves exact hold lengths
+	std::vector<String> dense(static_cast<size_t>(clip.rows * clip.cols));
+	for (int c = 0; c < clip.cols; ++c) {
+		String held;
+		for (int r = 0; r < clip.rows; ++r) {
+			const XsheetClipboardCell& src = clip.cells[static_cast<size_t>(r * clip.cols + c)];
+			if (src.is_key)
+				held = src.drawing;
+			dense[static_cast<size_t>(r * clip.cols + c)] = held;
+		}
+	}
+
+	out.rows = clip.rows * num_cycles;
+	out.cols = clip.cols;
+	out.cells.resize(static_cast<size_t>(out.rows * out.cols));
+
+	for (int c = 0; c < clip.cols; ++c) {
+		String prev_out;
+		for (int cyc = 0; cyc < num_cycles; ++cyc) {
+			bool rev = false;
+			switch (cycle_mode) {
+			case 1: rev = true; break;
+			case 2: rev = (cyc % 2) == 1; break;
+			case 3: rev = (cyc % 2) == 0; break;
+			case 0:
+			default: rev = false; break;
+			}
+			for (int r = 0; r < clip.rows; ++r) {
+				const int src_r = rev ? (clip.rows - 1 - r) : r;
+				const int dst_r = cyc * clip.rows + r;
+				const String& val = dense[static_cast<size_t>(src_r * clip.cols + c)];
+				XsheetClipboardCell& cell = out.cells[static_cast<size_t>(dst_r * out.cols + c)];
+				if (dst_r == 0 || val != prev_out) {
+					cell.is_key = true;
+					cell.drawing = val;
+					prev_out = val;
+				} else {
+					cell.is_key = false;
+				}
+			}
+		}
+	}
+	return out;
+}
+
+bool
+XsheetModel::paste_cycle(int dest_col, int dest_frame, const XsheetClipboard& clip, int num_cycles, int cycle_mode)
+{
+	if (!canvas_interface_ || clip.empty() || num_cycles < 1)
+		return false;
+	const XsheetClipboard expanded = expand_cycle(clip, num_cycles, cycle_mode);
+	if (expanded.empty())
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Paste Cycle"));
+	return paste_block(dest_col, dest_frame, expanded);
+}
+
+bool
+XsheetModel::create_cycle(const XsheetBlock& block, int num_cycles, int cycle_mode)
+{
+	if (!canvas_interface_ || block.columns.empty() || block.frame1 < block.frame0 || num_cycles < 1)
+		return false;
+	auto instance = canvas_interface_->get_instance();
+	if (!instance)
+		return false;
+
+	Action::PassiveGrouper group(instance.get(), _("Create Cycle"));
+	bool changed = false;
+	const int dest_frame = block.frame1 + 1;
+	for (int col_idx : skip_synced(block.columns)) {
+		if (col_idx < 0 || col_idx >= static_cast<int>(columns_.size()))
+			continue;
+		const XsheetClipboard clip = copy_block(col_idx, col_idx, block.frame0, block.frame1);
+		if (clip.empty())
+			continue;
+		const XsheetClipboard expanded = expand_cycle(clip, num_cycles, cycle_mode);
+		if (paste_block(col_idx, dest_frame, expanded))
+			changed = true;
+	}
+	if (!changed)
+		group.cancel();
+	return changed;
+}
+
 String
 XsheetModel::prepare_raster_frame_for_paint(
 	const etl::loose_handle<CanvasInterface>& canvas_interface,

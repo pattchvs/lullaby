@@ -37,6 +37,7 @@
 #include <gtkmm/dialog.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/checkbutton.h>
 #include <gtkmm/gesturezoom.h>
 #include <gtkmm/grid.h>
 #include <gtkmm/label.h>
@@ -179,6 +180,7 @@ static const char* item_badge_glyph(const String& type)
 	if (type == "apply_peg")      return "A";
 	if (type == "deformer")       return "~";
 	if (type == "retime_transform") return "T";
+	if (type == "loop_transform") return "L";
 	if (type == "drawing")        return "D";
 	if (type == "composite")      return "C";
 	if (type == "cutter")         return "M";
@@ -217,7 +219,7 @@ static void item_accent_color(const String& type, double& r, double& g, double& 
 {
 	if (type == "peg")            { r = 0.28; g = 0.72; b = 0.48; } // Harmony Peg green
 	else if (type == "deformer")  { r = 0.55; g = 0.45; b = 0.82; } // Curve deformer violet
-	else if (type == "retime_transform") { r = 0.80; g = 0.72; b = 0.30; } // Timing gold
+	else if (type == "retime_transform" || type == "loop_transform") { r = 0.80; g = 0.72; b = 0.30; } // Timing gold
 	else if (type == "apply_peg") { r = 0.24; g = 0.68; b = 0.62; } // Peg-apply teal
 	else if (type == "drawing")   { r = 0.36; g = 0.62; b = 0.78; } // Harmony Drawing blue
 	else if (type == "composite") { r = 0.26; g = 0.54; b = 0.74; } // Composite cyan-blue
@@ -563,6 +565,10 @@ private:
 	sigc::connection conn_show_selection_;
 
 	Gtk::Menu* active_menu_;
+	Gtk::Popover paste_special_popover_;
+	Gtk::ComboBoxText ps_mode_combo_;
+	Gtk::CheckButton ps_keep_keys_;
+	Gtk::Button ps_apply_btn_;
 
 	void set_canvas_cursor(const char* name)
 	{
@@ -1352,6 +1358,22 @@ private:
 		copy_items(copied_items_, NodeViewModel::COPY_CLONE);
 	}
 
+	void action_paste_special()
+	{
+		if (copied_items_.empty()) {
+			warn(_("There is nothing to paste. Copy some nodes first."));
+			return;
+		}
+		if (copied_from_ != model_.get_active_layer()) {
+			if (canvas_view_)
+				canvas_view_->get_ui_interface()->error(_("Nodes can only be pasted in the Node Graph they came from. Use Plug-Ins > Save as Template for other scenes."));
+			return;
+		}
+		paste_special_popover_.set_pointing_to(Gdk::Rectangle(
+			area_.get_allocated_width() / 2, area_.get_allocated_height() / 2, 1, 1));
+		paste_special_popover_.popup();
+	}
+
 	void action_composite()
 	{
 		if (!need_nodes())
@@ -1952,7 +1974,7 @@ private:
 				active_menu_->append(*mi_joint);
 			}
 
-			if (ntype == "effect" || ntype == "cutter" || ntype == "retime_transform" || ntype == "peg" || ntype == "drawing" || ntype == "deformer")
+			if (ntype == "effect" || ntype == "cutter" || ntype == "retime_transform" || ntype == "loop_transform" || ntype == "peg" || ntype == "drawing" || ntype == "deformer")
 				add_menu_item(_("Properties (Double-Click)"), [this, nid]() { action_properties(nid); });
 
 			Gtk::MenuItem* mi_rename = Gtk::manage(new Gtk::MenuItem(_("Rename Node (F2)")));
@@ -2068,8 +2090,10 @@ private:
 					selected_items_.clear();
 					action_add_backdrop(wx, wy);
 				});
-				if (!copied_items_.empty())
+				if (!copied_items_.empty()) {
 					add_menu_item(_("Paste as Clone (Ctrl+V)"), [this]() { action_paste(); });
+					add_menu_item(_("Paste Special... (Ctrl+Shift+V)"), [this]() { action_paste_special(); });
+				}
 				add_menu_item(_("Cut Wires (Ctrl+Drag)"), [this]() {
 					cut_mode_ = true;
 					set_canvas_cursor("crosshair");
@@ -3150,6 +3174,10 @@ private:
 			open_quick_insert(wx, wy, btn_add_node_);
 			return true;
 		}
+		if (accel && shift && gdk_keyval_to_lower(ev->keyval) == GDK_KEY_v) {
+			action_paste_special();
+			return true;
+		}
 		if (accel && !shift) {
 			switch (gdk_keyval_to_lower(ev->keyval)) {
 			case GDK_KEY_c: action_copy(); return true;
@@ -3257,8 +3285,43 @@ public:
 		pan_start_y_(0.0),
 		drag_zoom_start_(1.0),
 		space_pressed_(false),
-		active_menu_(nullptr)
+		active_menu_(nullptr),
+		paste_special_popover_(area_),
+		ps_keep_keys_(_("Keep Keyframes / Animation")),
+		ps_apply_btn_(_("Paste Special"))
 	{
+		// Paste Special popover (Create New Columns / Clone / Mirror)
+		ps_mode_combo_.append("dup", _("Create New Columns (Independent Drawings & Timing)"));
+		ps_mode_combo_.append("clone", _("Reuse Drawings (Clone)"));
+		ps_mode_combo_.append("mirror", _("Duplicate Mirrored"));
+		ps_mode_combo_.set_active_id("dup");
+		ps_keep_keys_.set_active(true);
+		ps_apply_btn_.signal_clicked().connect([this]() {
+			const String id = ps_mode_combo_.get_active_id();
+			NodeViewModel::CopyMode mode = NodeViewModel::COPY_DUPLICATE;
+			if (id == "clone") mode = NodeViewModel::COPY_CLONE;
+			else if (id == "mirror") mode = NodeViewModel::COPY_MIRROR;
+			const bool keep_keys = ps_keep_keys_.get_active();
+			paste_special_popover_.popdown();
+			const std::vector<String> created = model_.paste_special_items(copied_items_, mode, keep_keys);
+			if (!created.empty()) {
+				selected_items_ = std::set<String>(created.begin(), created.end());
+				selected_wire_idx_ = -1;
+				refresh_scene();
+				fit_view();
+				area_.grab_focus();
+			}
+		});
+		auto* ps_grid = Gtk::manage(new Gtk::Grid());
+		ps_grid->set_border_width(8);
+		ps_grid->set_row_spacing(6);
+		ps_grid->set_column_spacing(6);
+		ps_grid->attach(*Gtk::manage(new Gtk::Label(_("Paste Mode:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+		ps_grid->attach(ps_mode_combo_, 1, 0, 1, 1);
+		ps_grid->attach(ps_keep_keys_, 0, 1, 2, 1);
+		ps_grid->attach(ps_apply_btn_, 0, 2, 2, 1);
+		ps_grid->show_all();
+		paste_special_popover_.add(*ps_grid);
 		// Compact Toolbar (fits cleanly inside the bottom-right dock beside Sets)
 		toolbar_.set_margin_start(4);
 		toolbar_.set_margin_end(4);

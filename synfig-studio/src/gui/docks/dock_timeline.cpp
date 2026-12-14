@@ -31,6 +31,8 @@
 #endif
 
 #include "dock_timeline.h"
+#include "pastespecial_popover.h"
+#include <synfigapp/pastespecial.h>
 
 #include <algorithm>
 #include <climits>
@@ -249,6 +251,8 @@ class TimelinePanel : public Gtk::Box
 	Gtk::Popover opacity_popover_;
 	Gtk::SpinButton opacity_spin_;
 	Layer::Handle opacity_layer_;
+	studio::PasteSpecialPopover paste_special_popover_;
+	studio::CyclePopover cycle_popover_;
 
 	sigc::connection conn_refresh_, conn_thumbs_, conn_waves_;
 	std::vector<sigc::connection> connections_;
@@ -1002,7 +1006,20 @@ class TimelinePanel : public Gtk::Box
 	//! Up and Down go to another layer, Left and Right to another frame, O centers the selection.
 	bool on_area_key(GdkEventKey* event)
 	{
-		if ((event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SHIFT_MASK)) || canvas_view_->is_playing())
+		if (canvas_view_->is_playing())
+			return false;
+		if ((event->state & GDK_CONTROL_MASK) && !(event->state & GDK_MOD1_MASK)) {
+			const guint key = gdk_keyval_to_lower(event->keyval);
+			if (key == GDK_KEY_c) {
+				copy_timeline_range();
+				return true;
+			}
+			if (key == GDK_KEY_b) {
+				open_paste_special();
+				return true;
+			}
+		}
+		if (event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SHIFT_MASK))
 			return false;
 		const int down = event->keyval == GDK_KEY_Down ? 1 : event->keyval == GDK_KEY_Up ? -1 : 0;
 		const int right = event->keyval == GDK_KEY_Right ? 1 : event->keyval == GDK_KEY_Left ? -1 : 0;
@@ -1154,6 +1171,121 @@ class TimelinePanel : public Gtk::Box
 		queue_refresh(true);
 	}
 
+	Gdk::Rectangle timeline_anchor_rect() const
+	{
+		const int x = std::max(names_w_, int(x_of(frame_now())));
+		return Gdk::Rectangle(x, kHeaderH, 24, kRowH);
+	}
+
+	void timeline_range(int& f0, int& f1) const
+	{
+		const auto tm = canvas_view_->time_model();
+		if (tm && tm->get_play_bounds_enabled()) {
+			f0 = model_.frame_of_time(tm->get_play_bounds_lower());
+			f1 = model_.frame_of_time(tm->get_play_bounds_upper());
+			if (f1 < f0)
+				std::swap(f0, f1);
+		} else {
+			f0 = model_.first_frame();
+			f1 = model_.last_frame();
+		}
+	}
+
+	void copy_timeline_range()
+	{
+		const std::vector<Layer::Handle> sel = selected_layers();
+		if (sel.empty()) {
+			ci().get_ui_interface()->warning(_("Select one or more layers first."));
+			return;
+		}
+		int f0 = 0, f1 = 0;
+		timeline_range(f0, f1);
+		synfigapp::PasteSpecial::shared_clipboard() =
+			synfigapp::PasteSpecial::copy_range(canvas_view_->canvas_interface(), sel, f0, f1);
+		if (synfigapp::PasteSpecial::shared_clipboard().empty())
+			ci().get_ui_interface()->warning(_("No keyframes or exposures found in range to copy."));
+		else
+			ci().get_ui_interface()->task(synfig::strprintf(_("Copied keyframes/exposures (%df..%df)."), f0, f1));
+	}
+
+	void open_paste_special()
+	{
+		const std::vector<Layer::Handle> sel = selected_layers();
+		if (sel.empty()) {
+			ci().get_ui_interface()->warning(_("Select one or more layers first."));
+			return;
+		}
+		const auto& clip = synfigapp::PasteSpecial::shared_clipboard();
+		if (clip.empty()) {
+			ci().get_ui_interface()->warning(_("There is nothing to paste. Copy keyframes or cells first."));
+			return;
+		}
+		const int dest = frame_now();
+		paste_special_popover_.open(timeline_anchor_rect(), [this, sel, dest](const synfigapp::PasteSpecial::Options& opt) {
+			const int written = synfigapp::PasteSpecial::paste_special(
+				canvas_view_->canvas_interface(), sel, dest, synfigapp::PasteSpecial::shared_clipboard(), opt);
+			if (written > 0) {
+				ci().get_ui_interface()->task(synfig::strprintf(_("Pasted %d keyframe(s)/exposure(s)."), written));
+				queue_refresh(true);
+			} else {
+				ci().get_ui_interface()->warning(_("No matching channels found to paste."));
+			}
+		});
+	}
+
+	void open_create_cycle()
+	{
+		const std::vector<Layer::Handle> sel = selected_layers();
+		if (sel.empty()) {
+			ci().get_ui_interface()->warning(_("Select one or more layers first."));
+			return;
+		}
+		int f0 = 0, f1 = 0;
+		timeline_range(f0, f1);
+		cycle_popover_.open(timeline_anchor_rect(), _("Create Cycle"),
+			[this, sel, f0, f1](int num_cycles, synfigapp::PasteSpecial::CycleMode mode, bool additive) {
+				const int written = synfigapp::PasteSpecial::create_cycle(
+					canvas_view_->canvas_interface(), sel, f0, f1, num_cycles, mode, additive, true, true);
+				if (written > 0) {
+					ci().get_ui_interface()->task(synfig::strprintf(_("Created %d cycle(s) (%d keyframe(s))."), num_cycles, written));
+					queue_refresh(true);
+				} else {
+					ci().get_ui_interface()->warning(_("No keyframes or exposures found in range to cycle."));
+				}
+			});
+	}
+
+	void open_paste_cycle()
+	{
+		const std::vector<Layer::Handle> sel = selected_layers();
+		if (sel.empty()) {
+			ci().get_ui_interface()->warning(_("Select one or more layers first."));
+			return;
+		}
+		const auto& clip = synfigapp::PasteSpecial::shared_clipboard();
+		if (clip.empty()) {
+			ci().get_ui_interface()->warning(_("There is nothing to paste. Copy keyframes or cells first."));
+			return;
+		}
+		const int dest = frame_now();
+		cycle_popover_.open(timeline_anchor_rect(), _("Paste Cycle"),
+			[this, sel, dest](int num_cycles, synfigapp::PasteSpecial::CycleMode mode, bool additive) {
+				synfigapp::PasteSpecial::Options opt;
+				opt.preset = synfigapp::PasteSpecial::PRESET_ALL_DRAWINGS_ATTR;
+				opt.paste_additive = additive;
+				opt.num_cycles = num_cycles;
+				opt.cycle_mode = mode;
+				const int written = synfigapp::PasteSpecial::paste_special(
+					canvas_view_->canvas_interface(), sel, dest, synfigapp::PasteSpecial::shared_clipboard(), opt);
+				if (written > 0) {
+					ci().get_ui_interface()->task(synfig::strprintf(_("Pasted %d cycle(s) (%d keyframe(s))."), num_cycles, written));
+					queue_refresh(true);
+				} else {
+					ci().get_ui_interface()->warning(_("No matching channels found to paste."));
+				}
+			});
+	}
+
 	void show_menu(const Row& row, GdkEventButton* event)
 	{
 		for (Gtk::Widget* child : menu_.get_children())
@@ -1189,6 +1321,11 @@ class TimelinePanel : public Gtk::Box
 		add(_("Enable All Layers"), true, [this]() { LayerKeys::set_all_layers_enabled(canvas_view_->canvas_interface(), true); });
 		add(_("Disable All Layers"), true, [this]() { LayerKeys::set_all_layers_enabled(canvas_view_->canvas_interface(), false); });
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(_("Copy Keyframes / Exposures (Ctrl+C)"), true, [this]() { copy_timeline_range(); });
+		add(_("Paste Special... (Ctrl+B)"), !synfigapp::PasteSpecial::shared_clipboard().empty(), [this]() { open_paste_special(); });
+		add(_("Create Cycle..."), true, [this]() { open_create_cycle(); });
+		add(_("Paste Cycle..."), !synfigapp::PasteSpecial::shared_clipboard().empty(), [this]() { open_paste_cycle(); });
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add(_("Insert Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::INSERT); });
 		add(_("Remove Frames..."), true, [this]() { Dialog_Frames::open(*App::main_window, canvas_view_->canvas_interface(), Dialog_Frames::REMOVE); });
 		menu_.show_all();
@@ -1207,7 +1344,9 @@ public:
 		hscroll_(hadj_, Gtk::ORIENTATION_HORIZONTAL),
 		vscroll_(vadj_, Gtk::ORIENTATION_VERTICAL),
 		opacity_popover_(area_),
-		opacity_spin_(Gtk::Adjustment::create(100, 0, 100, 1, 10, 0))
+		opacity_spin_(Gtk::Adjustment::create(100, 0, 100, 1, 10, 0)),
+		paste_special_popover_(area_),
+		cycle_popover_(area_)
 	{
 		open_all_.set_label(_("Expand All"));
 		open_all_.signal_clicked().connect([this]() { set_open(Layer::Handle(), true, true); });

@@ -42,7 +42,7 @@ struct NodeViewItem
 {
 	synfig::String id;           //!< Real node ID, group path (for group box), or "__multi_in__" / "__multi_out__"
 	synfig::String label;        //!< Display label
-	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "retime_transform", "group", "multi_in", "multi_out"
+	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "retime_transform", "loop_transform", "group", "multi_in", "multi_out"
 	synfig::String sublabel;     //!< Secondary badge (e.g. "Pass-Through", "Bitmap", "Inverted", "Blur", "3 nodes")
 	synfig::String group_path;   //!< Full group path for group boxes
 	synfig::Real x;
@@ -269,6 +269,11 @@ public:
 	//! Copy items into the current group, linked to the same Pegs and Composites, right in front of the originals.
 	//! Returns the new items.
 	std::vector<synfig::String> copy_items(const std::vector<synfig::String>& item_ids, CopyMode mode);
+
+	//! Paste Special in Node View: copy items as clone, independent new columns (COPY_DUPLICATE), or mirrored,
+	//! optionally stripping animation keyframes from the newly created columns in one undo step.
+	std::vector<synfig::String> paste_special_items(
+		const std::vector<synfig::String>& item_ids, CopyMode mode, bool keep_keyframes = true );
 
 	//! Check if a node can go in the middle of a wire.
 	bool can_insert(const synfig::String& node_id, const synfig::LullabyGraphLink& link) const;

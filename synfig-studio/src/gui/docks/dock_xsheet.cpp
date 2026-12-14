@@ -31,6 +31,8 @@
 #endif
 
 #include "dock_xsheet.h"
+#include "pastespecial_popover.h"
+#include <synfigapp/pastespecial.h>
 
 #include <algorithm>
 #include <cctype>
@@ -259,7 +261,9 @@ public:
 		hold_drag_to_frame_(0),
 		inline_editing_(false),
 		edit_vcol_(-1),
-		edit_frame_(0)
+		edit_frame_(0),
+		paste_special_popover_(*this),
+		cycle_popover_(*this)
 	{
 		set_size(
 			synfigapp::Main::settings().get_value("xsheet.zoom", 100),
@@ -1088,6 +1092,148 @@ public:
 		clipboard_ = clip;
 		if (auto sys_cb = Gtk::Clipboard::get())
 			sys_cb->set_text(clip.to_tsv());
+
+		// Also populate shared PasteSpecial keyframe/exposure clipboard for the selected columns
+		std::vector<Layer::Handle> layers;
+		for (int c = vc0; c <= vc1; ++c) {
+			const int col_idx = visible_cols_[c];
+			if (col_idx >= 0 && col_idx < model_.column_count() && model_.columns()[col_idx].layer)
+				layers.push_back(model_.columns()[col_idx].layer);
+		}
+		if (!layers.empty() && model_.get_canvas_interface())
+			synfigapp::PasteSpecial::shared_clipboard() =
+				synfigapp::PasteSpecial::copy_range(model_.get_canvas_interface(), layers, f0, f1);
+	}
+
+	std::vector<Layer::Handle> selected_column_layers(int vc0, int vc1) const
+	{
+		std::vector<Layer::Handle> layers;
+		for (int c = vc0; c <= vc1; ++c) {
+			if (c < 0 || c >= static_cast<int>(visible_cols_.size()))
+				continue;
+			const int col_idx = visible_cols_[c];
+			if (col_idx >= 0 && col_idx < model_.column_count() && model_.columns()[col_idx].layer)
+				layers.push_back(model_.columns()[col_idx].layer);
+		}
+		return layers;
+	}
+
+	Gdk::Rectangle selection_anchor_rect() const
+	{
+		int vc0 = 0, vc1 = 0, f0 = model_.first_frame(), f1 = model_.first_frame();
+		if (has_selection())
+			get_selection_bounds(vc0, vc1, f0, f1);
+		const int x = FRAME_COL_W + vc0 * col_w_ - static_cast<int>(hadj_->get_value());
+		const int y = HEADER_H + (f0 - model_.first_frame()) * row_h_ - static_cast<int>(vadj_->get_value());
+		return Gdk::Rectangle(std::max(FRAME_COL_W, x), std::max(HEADER_H, y), col_w_, row_h_);
+	}
+
+	void open_paste_special()
+	{
+		if (!need_selection())
+			return;
+		int vc0, vc1, f0, f1;
+		get_selection_bounds(vc0, vc1, f0, f1);
+		const auto& kf_clip = synfigapp::PasteSpecial::shared_clipboard();
+		if (clipboard_.empty() && kf_clip.empty()) {
+			warn(_("There is nothing to paste. Copy some cells first."));
+			return;
+		}
+		paste_special_popover_.open(selection_anchor_rect(), [this, vc0, vc1, f0](const synfigapp::PasteSpecial::Options& raw_opt) {
+			const auto opt = raw_opt.resolved();
+			const std::vector<Layer::Handle> targets = selected_column_layers(vc0, vc1);
+			const auto& shared = synfigapp::PasteSpecial::shared_clipboard();
+			if (!shared.empty() && !targets.empty()) {
+				const int written = synfigapp::PasteSpecial::paste_special(
+					model_.get_canvas_interface(), targets, f0, shared, opt);
+				if (written > 0) {
+					model_.refresh();
+					update_adjustments();
+					queue_draw();
+					signal_selection_changed.emit();
+					return;
+				}
+			}
+			// Fallback to Xsheet exposure-only clipboard (without duplicating drawing files)
+			if (opt.paste_exposures && !clipboard_.empty()) {
+				const XsheetClipboard effective = opt.paste_reversed
+					? XsheetModel::expand_cycle(clipboard_, 1, 1)
+					: clipboard_;
+				model_.paste_block(visible_cols_[vc0], f0, effective);
+				update_adjustments();
+				queue_draw();
+				signal_selection_changed.emit();
+			}
+		});
+	}
+
+	void open_create_cycle()
+	{
+		if (!need_selection())
+			return;
+		int vc0, vc1, f0, f1;
+		get_selection_bounds(vc0, vc1, f0, f1);
+		cycle_popover_.open(selection_anchor_rect(), _("Create Cycle"),
+			[this, vc0, vc1, f0, f1](int num_cycles, synfigapp::PasteSpecial::CycleMode mode, bool additive) {
+				XsheetBlock block;
+				for (int c = vc0; c <= vc1; ++c)
+					block.columns.push_back(visible_cols_[c]);
+				block.frame0 = f0;
+				block.frame1 = f1;
+				Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Create Cycle"));
+				bool changed = model_.create_cycle(block, num_cycles, int(mode));
+				const std::vector<Layer::Handle> targets = selected_column_layers(vc0, vc1);
+				if (!targets.empty()) {
+					if (synfigapp::PasteSpecial::create_cycle(
+							model_.get_canvas_interface(), targets, f0, f1, num_cycles, mode, additive, false, true) > 0)
+						changed = true;
+				}
+				if (changed) {
+					model_.refresh();
+					update_adjustments();
+					queue_draw();
+					signal_selection_changed.emit();
+				}
+			});
+	}
+
+	void open_paste_cycle()
+	{
+		if (!need_selection())
+			return;
+		int vc0, vc1, f0, f1;
+		get_selection_bounds(vc0, vc1, f0, f1);
+		const auto& shared = synfigapp::PasteSpecial::shared_clipboard();
+		if (clipboard_.empty() && shared.empty()) {
+			warn(_("There is nothing to paste. Copy some cells first."));
+			return;
+		}
+		cycle_popover_.open(selection_anchor_rect(), _("Paste Cycle"),
+			[this, vc0, vc1, f0](int num_cycles, synfigapp::PasteSpecial::CycleMode mode, bool additive) {
+				Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Paste Cycle"));
+				bool changed = false;
+				if (!clipboard_.empty()) {
+					if (model_.paste_cycle(visible_cols_[vc0], f0, clipboard_, num_cycles, int(mode)))
+						changed = true;
+				}
+				const std::vector<Layer::Handle> targets = selected_column_layers(vc0, vc1);
+				const auto& clip = synfigapp::PasteSpecial::shared_clipboard();
+				if (!targets.empty() && !clip.empty()) {
+					synfigapp::PasteSpecial::Options opt;
+					opt.preset = synfigapp::PasteSpecial::PRESET_KEYFRAMES_ONLY;
+					opt.paste_additive = additive;
+					opt.num_cycles = num_cycles;
+					opt.cycle_mode = mode;
+					if (synfigapp::PasteSpecial::paste_special(model_.get_canvas_interface(), targets, f0, clip, opt) > 0)
+						changed = true;
+				}
+				if (changed) {
+					model_.refresh();
+					update_adjustments();
+					queue_draw();
+					signal_selection_changed.emit();
+				}
+			});
 	}
 
 	void paste_at_selection()
@@ -1875,6 +2021,10 @@ protected:
 			paste_at_selection();
 			return true;
 		}
+		if (accel && (ev->keyval == GDK_KEY_b || ev->keyval == GDK_KEY_B)) {
+			open_paste_special();
+			return true;
+		}
 		const guint key = gdk_keyval_to_lower(ev->keyval);
 		const bool alt = (ev->state & Gdk::MOD1_MASK) != 0;
 		if (accel && has_selection()) {
@@ -2029,6 +2179,8 @@ private:
 	Glib::RefPtr<Gtk::EntryCompletion> completion_;
 
 	Gtk::Menu context_menu_;
+	studio::PasteSpecialPopover paste_special_popover_;
+	studio::CyclePopover cycle_popover_;
 
 	void rebuild_visible_columns()
 	{
@@ -2372,6 +2524,10 @@ private:
 			auto* paste_item = Gtk::manage(new Gtk::MenuItem(_("Paste")));
 			paste_item->signal_activate().connect([this]() { paste_at_selection(); });
 			context_menu_.append(*paste_item);
+
+			add(context_menu_, _("Paste Special... (Ctrl+B)"), [this]() { open_paste_special(); });
+			add(context_menu_, _("Create Cycle..."), [this]() { open_create_cycle(); });
+			add(context_menu_, _("Paste Cycle..."), [this]() { open_paste_cycle(); });
 		}
 
 		context_menu_.show_all();

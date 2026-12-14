@@ -82,4 +82,14 @@ codesign --force --sign - "$app"
 
 ln -s /Applications "$stage/Applications"
 rm -f "$output"
-hdiutil create -quiet -volname Lullaby -srcfolder "$stage" -format UDZO "$output"
+# macOS GitHub runners occasionally return transient EBUSY ("Resource busy") from hdiutil.
+for attempt in 1 2 3; do
+	if hdiutil create -volname Lullaby -srcfolder "$stage" -format UDZO "$output"; then
+		break
+	fi
+	if [ "$attempt" -eq 3 ]; then
+		exit 1
+	fi
+	rm -f "$output"
+	sleep 5
+done

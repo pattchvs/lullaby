@@ -10557,3 +10557,156 @@ msgstr "%d desenho(s) reposicionado(s)."
 
 msgid "No unlocked drawings to reposition."
 msgstr "Nenhum desenho destravado para reposicionar."
+
+msgid "Paste Special"
+msgstr "Colar especial"
+
+msgid "Paste Cycle"
+msgstr "Colar ciclo"
+
+msgid "Create Cycle"
+msgstr "Criar ciclo"
+
+msgid "Paste Special in Node View"
+msgstr "Colar especial na Visualização de Nós"
+
+msgid "Loop-Transformation"
+msgstr "Loop-Transformação"
+
+msgid "Loop Start"
+msgstr "Início do loop"
+
+msgid "Start time of the looped range"
+msgstr "Tempo inicial do intervalo repetido"
+
+msgid "Loop End"
+msgstr "Fim do loop"
+
+msgid "End time of the looped range"
+msgstr "Tempo final do intervalo repetido"
+
+msgid "Loop Type"
+msgstr "Tipo de loop"
+
+msgid "How the range repeats"
+msgstr "Como o intervalo se repete"
+
+msgid "Repeat"
+msgstr "Repetir"
+
+msgid "Ping-Pong"
+msgstr "Vai e volta (Ping-Pong)"
+
+msgid "Repeat and Offset"
+msgstr "Repetir e somar deslocamento"
+
+msgid "Exposures"
+msgstr "Exposições"
+
+msgid "Copy drawing files"
+msgstr "Copiar arquivos de desenho"
+
+msgid "Leave unchecked to paste exposures without duplicating drawing files."
+msgstr "Deixe desmarcado para colar exposições sem duplicar arquivos de desenho."
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Deformation"
+msgstr "Deformação"
+
+msgid "Other Keyframes"
+msgstr "Outros keyframes"
+
+msgid "Reverse Order"
+msgstr "Inverter ordem"
+
+msgid "Additive (Accumulate Pose)"
+msgstr "Aditivo (acumular pose)"
+
+msgid "All Drawings Attribute"
+msgstr "Todos os atributos de desenho"
+
+msgid "Keyframes Only"
+msgstr "Apenas keyframes"
+
+msgid "Exposures Only"
+msgstr "Apenas exposições"
+
+msgid "Preset:"
+msgstr "Predefinição:"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Reverse"
+msgstr "Reverso"
+
+msgid "Forward > Reverse"
+msgstr "Ida > Volta"
+
+msgid "Reverse > Forward"
+msgstr "Volta > Ida"
+
+msgid "Additive (Walk / Offset)"
+msgstr "Aditivo (caminhada / somar deslocamento)"
+
+msgid "Apply Cycle"
+msgstr "Aplicar ciclo"
+
+msgid "Number of Cycles:"
+msgstr "Número de ciclos:"
+
+msgid "Cycle Mode:"
+msgstr "Modo de ciclo:"
+
+msgid "Paste Special... (Ctrl+B)"
+msgstr "Colar especial... (Ctrl+B)"
+
+msgid "Create Cycle..."
+msgstr "Criar ciclo..."
+
+msgid "Paste Cycle..."
+msgstr "Colar ciclo..."
+
+msgid "Copy Keyframes / Exposures (Ctrl+C)"
+msgstr "Copiar keyframes / exposições (Ctrl+C)"
+
+msgid "No keyframes or exposures found in range to copy."
+msgstr "Nenhum keyframe ou exposição encontrado no intervalo para copiar."
+
+msgid "Copied keyframes/exposures (%df..%df)."
+msgstr "Keyframes/exposições copiados (%df..%df)."
+
+msgid "There is nothing to paste. Copy keyframes or cells first."
+msgstr "Não há nada para colar. Copie keyframes ou células primeiro."
+
+msgid "Pasted %d keyframe(s)/exposure(s)."
+msgstr "%d keyframe(s)/exposição(ões) colado(s)."
+
+msgid "No matching channels found to paste."
+msgstr "Nenhum canal compatível encontrado para colar."
+
+msgid "Created %d cycle(s) (%d keyframe(s))."
+msgstr "%d ciclo(s) criado(s) (%d keyframe(s))."
+
+msgid "No keyframes or exposures found in range to cycle."
+msgstr "Nenhum keyframe ou exposição encontrado no intervalo para criar ciclo."
+
+msgid "Pasted %d cycle(s) (%d keyframe(s))."
+msgstr "%d ciclo(s) colado(s) (%d keyframe(s))."
+
+msgid "Paste Special... (Ctrl+Shift+V)"
+msgstr "Colar especial... (Ctrl+Shift+V)"
+
+msgid "Keep Keyframes / Animation"
+msgstr "Manter keyframes / animação"
+
+msgid "Create New Columns (Independent Drawings & Timing)"
+msgstr "Criar novas colunas (desenhos e timing independentes)"
+
+msgid "Reuse Drawings (Clone)"
+msgstr "Reusar desenhos (Clone)"
+
+msgid "Paste Mode:"
+msgstr "Modo ao colar:"

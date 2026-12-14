@@ -316,6 +316,15 @@ public:
 	//! Paste a clipboard block starting at (dest_col, dest_frame) in a single Undo step.
 	bool paste_block(int dest_col, int dest_frame, const XsheetClipboard& clip);
 
+	//! Expand a clipboard block into \a num_cycles cycles (mode: 0=Normal, 1=Reverse, 2=Forward>Reverse, 3=Reverse>Forward).
+	static XsheetClipboard expand_cycle(const XsheetClipboard& clip, int num_cycles, int cycle_mode);
+
+	//! Paste a clipboard block repeated \a num_cycles times starting at (dest_col, dest_frame) in a single Undo step.
+	bool paste_cycle(int dest_col, int dest_frame, const XsheetClipboard& clip, int num_cycles, int cycle_mode = 0);
+
+	//! Repeat the exposure block \a block for \a num_cycles cycles immediately after block.frame1 in a single Undo step.
+	bool create_cycle(const XsheetBlock& block, int num_cycles, int cycle_mode = 0);
+
 	//! Ensures a lullaby_raster_anim layer has an active cel surface ready to paint at `time`.
 	//! If the frame is blank or holding an earlier cel (no explicit key at `time`),
 	//! allocates a fresh blank cel and creates a Constant waypoint on `drawing` (undoable).

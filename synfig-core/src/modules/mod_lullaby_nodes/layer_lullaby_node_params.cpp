@@ -60,6 +60,9 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["inverted"] = ValueBase(false);
 	values["tolerance"] = ValueBase(Real(0.08));
 	values["source_time"] = ValueBase(Time(0.0));
+	values["loop_start"] = ValueBase(Time(0.0));
+	values["loop_end"] = ValueBase(Time(1.0));
+	values["loop_type"] = ValueBase(int(0));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -158,6 +161,24 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_local_name(_("Source Time"))
 			.set_description(_("Frame of what comes into the node that shows now. Its keyframes are the timing curve"))
 		);
+	if (effect == "loop" || effect == "loop_transform") {
+		ret.push_back(ParamDesc("loop_start")
+			.set_local_name(_("Loop Start"))
+			.set_description(_("Start time of the looped range"))
+		);
+		ret.push_back(ParamDesc("loop_end")
+			.set_local_name(_("Loop End"))
+			.set_description(_("End time of the looped range"))
+		);
+		ret.push_back(ParamDesc("loop_type")
+			.set_local_name(_("Loop Type"))
+			.set_description(_("How the range repeats"))
+			.set_hint("enum")
+			.add_enum_value(0, "repeat", _("Repeat"))
+			.add_enum_value(1, "ping_pong", _("Ping-Pong"))
+			.add_enum_value(2, "repeat_offset", _("Repeat and Offset"))
+		);
+	}
 	if (effect == "colour_override" || effect == "color_override")
 		ret.push_back(ParamDesc("tolerance")
 			.set_local_name(_("Tolerance"))
