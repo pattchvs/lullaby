@@ -999,6 +999,7 @@ private:
 		}
 		btn_group_.set_sensitive(has_real_node || has_group_box);
 		btn_ungroup_.set_sensitive(has_group_box || !model_.current_group().empty());
+		Dock_NodeView::signal_node_selection_changed().emit();
 	}
 
 	void update_status_zoom()
@@ -3496,6 +3497,31 @@ public:
 		show_all();
 	}
 
+	std::vector<Layer::Handle> resolved_selected_layers() const
+	{
+		std::vector<Layer::Handle> out;
+		std::set<Layer*> seen;
+		auto add_node_layer = [&](const String& nid) {
+			if (Layer::Handle l = model_.find_layer_for_node(nid)) {
+				if (seen.insert(l.get()).second)
+					out.push_back(l);
+			}
+		};
+		for (const String& id : selected_items_) {
+			if (id.compare(0, 8, "__grp__:") == 0) {
+				const String gpath = id.substr(8);
+				const String prefix = gpath + "/";
+				for (const LullabyGraphNode& n : model_.graph().nodes) {
+					if (n.group == gpath || (n.group.size() > prefix.size() && n.group.compare(0, prefix.size(), prefix) == 0))
+						add_node_layer(n.id);
+				}
+			} else if (id != "__multi_in__" && id != "__multi_out__") {
+				add_node_layer(id);
+			}
+		}
+		return out;
+	}
+
 	~NodeViewPanelWidget() override
 	{
 #ifdef __APPLE__
@@ -3549,4 +3575,21 @@ Dock_NodeView::changed_canvas_view_vfunc(etl::loose_handle<CanvasView> canvas_vi
 			add(*panel);
 		}
 	}
+}
+
+std::vector<synfig::Layer::Handle>
+Dock_NodeView::selected_node_layers(etl::loose_handle<CanvasView> canvas_view)
+{
+	if (!canvas_view)
+		return {};
+	if (NodeViewPanelWidget* panel = dynamic_cast<NodeViewPanelWidget*>(canvas_view->get_ext_widget("node_view")))
+		return panel->resolved_selected_layers();
+	return {};
+}
+
+sigc::signal<void>&
+Dock_NodeView::signal_node_selection_changed()
+{
+	static sigc::signal<void> sig;
+	return sig;
 }

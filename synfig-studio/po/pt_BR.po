@@ -10104,3 +10104,102 @@ msgstr "Selecione primeiro a parte a cortar, com o Cortador."
 
 msgid "Select a value in the Parameters panel first."
 msgstr "Selecione um valor no painel Parâmetros primeiro."
+
+msgid "Breakdown Assistant"
+msgstr "Assistente de Breakdown"
+
+msgid "Allow Overshoot"
+msgstr "Permitir overshoot"
+
+msgid "Snap Handle"
+msgstr "Alinhar alça"
+
+msgid "Auto-Apply"
+msgstr "Aplicar automaticamente"
+
+msgid "Large Slider"
+msgstr "Controle grande"
+
+msgid "Selection:"
+msgstr "Seleção:"
+
+msgid "Choose which selection the Breakdown Assistant acts on (Auto, Timeline, or Node View)"
+msgstr "Escolhe em qual seleção o Assistente de Breakdown atua (Automático, Linha do tempo ou Visualização de Nós)"
+
+msgid "Drag to blend pose between previous (0%) and next (100%) keyframes"
+msgstr "Arraste para misturar a pose entre o quadro-chave anterior (0%) e o próximo (100%)"
+
+msgid "Breakdown percentage"
+msgstr "Porcentagem do breakdown"
+
+msgid "Nudge breakdown towards previous keyframe"
+msgstr "Empurrar breakdown em direção ao quadro-chave anterior"
+
+msgid "Nudge breakdown towards next keyframe"
+msgstr "Empurrar breakdown em direção ao próximo quadro-chave"
+
+msgid "Nudge step size"
+msgstr "Passo do empurrão"
+
+msgid "Set breakdown to %d%%"
+msgstr "Definir breakdown em %d%%"
+
+msgid "Extend slider range to -125% .. +125% for anticipation and overshoot"
+msgstr "Estende a faixa do controle para -125% .. +125% para antecipação e overshoot"
+
+msgid "Snap slider handle to 5% increments"
+msgstr "Alinha a alça do controle em passos de 5%"
+
+msgid "Apply pose immediately on slider or button changes"
+msgstr "Aplica a pose imediatamente ao mover o controle ou clicar nos botões"
+
+msgid "Use a larger slider handle for easier dragging"
+msgstr "Usa um controle maior para facilitar o arraste"
+
+msgid "Apply current breakdown percentage to selected layers"
+msgstr "Aplica a porcentagem atual do breakdown às camadas selecionadas"
+
+msgid "No active scene"
+msgstr "Nenhuma cena ativa"
+
+msgid "Select a layer or node"
+msgstr "Selecione uma camada ou nó"
+
+msgid "Select a layer or node first"
+msgstr "Selecione uma camada ou nó primeiro"
+
+msgid "Move between two keyframes"
+msgstr "Posicione-se entre dois quadros-chave"
+
+msgid "Move between two keyframes to create a breakdown"
+msgstr "Posicione-se entre dois quadros-chave para criar um breakdown"
+
+msgid "%d layer(s) • %d param(s) ready"
+msgstr "%d camada(s) • %d parâmetro(s) pronto(s)"
+
+msgid "Breakdown %.0f%%"
+msgstr "Breakdown %.0f%%"
+
+msgid "Breakdown %.0f%%: %d parameter(s) updated"
+msgstr "Breakdown %.0f%%: %d parâmetro(s) atualizado(s)"
+
+msgid "Overshoot"
+msgstr "Overshoot"
+
+msgid "Snap"
+msgstr "Alinhar"
+
+msgid "Large"
+msgstr "Grande"
+
+msgid "Allow Overshoot (-125%..+125%)"
+msgstr "Permitir overshoot (-125%..+125%)"
+
+msgid "Snap Handle (5%)"
+msgstr "Alinhar alça (5%)"
+
+msgid "Breakdown options (Overshoot, Snap, Slider Size, Auto-Apply, Nudge Step)"
+msgstr "Opções do Breakdown (Overshoot, Alinhar, Tamanho, Aplicar automático, Passo)"
+
+msgid "Nudge step:"
+msgstr "Passo do empurrão:"
