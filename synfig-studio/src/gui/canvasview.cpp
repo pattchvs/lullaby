@@ -98,6 +98,7 @@
 #include <synfig/valuenodes/valuenode_animated.h>
 
 #include <synfigapp/artlayers.h>
+#include <synfigapp/cameramanager.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/drawingguides.h>
 #include <synfigapp/morphing.h>
@@ -2097,6 +2098,141 @@ CanvasView::create_top_toolbar()
 		m_item->add(*morph_btn);
 		m_item->show();
 		top_toolbar->append(*m_item);
+	}
+
+	{ // T3.2: Native Core Camera popover (Add Camera/Peg, Active Camera, Perspective/Ortho, Z Truck, FOV, Maintain Size, Multiplane — GTK 4-safe)
+		Gtk::MenuButton *cam_btn = Gtk::manage(new Gtk::MenuButton());
+		cam_btn->set_label(_("Camera"));
+		cam_btn->set_relief(Gtk::RELIEF_NONE);
+		cam_btn->set_tooltip_text(_("Core Camera (Perspective/Orthographic, Truck Z, FOV, Parent Peg, Maintain Size, Multi-Camera)"));
+
+		Gtk::Popover *cam_pop = Gtk::manage(new Gtk::Popover(*cam_btn));
+		cam_pop->set_border_width(10);
+		Gtk::Grid *cg = Gtk::manage(new Gtk::Grid());
+		cg->set_row_spacing(5);
+		cg->set_column_spacing(6);
+		int cr = 0;
+
+		Gtk::Label *c_hdr = Gtk::manage(new Gtk::Label());
+		c_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Core Camera")).c_str()));
+		c_hdr->set_halign(Gtk::ALIGN_START);
+		cg->attach(*c_hdr, 0, cr++, 3, 1);
+
+		Gtk::ComboBoxText *c_list = Gtk::manage(new Gtk::ComboBoxText());
+		Gtk::ComboBoxText *c_type = Gtk::manage(new Gtk::ComboBoxText());
+		c_type->append("0", _("Perspective"));
+		c_type->append("1", _("Orthographic"));
+		c_type->set_active(0);
+
+		Gtk::SpinButton *c_x    = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, -500.0, 500.0, 0.25, 1.0), 0.1, 2));
+		Gtk::SpinButton *c_y    = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, -500.0, 500.0, 0.25, 1.0), 0.1, 2));
+		Gtk::SpinButton *c_z    = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, -100.0, 100.0, 0.5, 2.0), 0.1, 2));
+		Gtk::SpinButton *c_ang  = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, -360.0, 360.0, 1.0, 15.0), 0.1, 1));
+		Gtk::SpinButton *c_zoom = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(1.0, 0.05, 50.0, 0.1, 0.5), 0.05, 2));
+		Gtk::CheckButton *c_ovfov = Gtk::manage(new Gtk::CheckButton(_("Override Scene FOV")));
+		Gtk::SpinButton *c_fov  = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(41.11, 5.0, 150.0, 1.0, 5.0), 0.1, 2));
+		Gtk::CheckButton *c_lthk = Gtk::manage(new Gtk::CheckButton(_("Camera Line Thickness Preview")));
+
+		auto sync_cam_ui = [this, c_list, c_type, c_x, c_y, c_z, c_ang, c_zoom, c_ovfov, c_fov, c_lthk]() {
+			c_list->remove_all();
+			if (!get_canvas()) return;
+			const std::vector<Layer::Handle> cams = synfigapp::CameraManager::list_cameras(get_canvas());
+			Layer::Handle act = synfigapp::CameraManager::get_active_camera(get_canvas());
+			int active_idx = 0;
+			for (size_t i = 0; i < cams.size(); ++i) {
+				const String nm = cams[i]->get_description().empty() ? strprintf("Camera %d", int(i + 1)) : cams[i]->get_description();
+				c_list->append(strprintf("%d", int(i)), nm);
+				if (cams[i] == act) active_idx = static_cast<int>(i);
+			}
+			if (!cams.empty()) {
+				c_list->set_active(active_idx);
+				Layer::Handle cur = act ? act : cams[0];
+				const Vector pos = cur->get_param("position").get(Vector());
+				c_x->set_value(pos[0]);
+				c_y->set_value(pos[1]);
+				c_z->set_value(cur->get_param("z_pos").get(Real()));
+				c_ang->set_value(Angle::deg(cur->get_param("angle").get(Angle())).get());
+				c_zoom->set_value(cur->get_param("zoom").get(Real()));
+				c_type->set_active(cur->get_param("camera_type").get(int()) == 1 ? 1 : 0);
+				c_ovfov->set_active(cur->get_param("override_scene_fov").get(bool()));
+				c_fov->set_value(cur->get_param("fov_deg").get(Real()));
+				c_lthk->set_active(cur->get_param("line_thickness_preview").get(bool()));
+			}
+		};
+		cam_pop->signal_show().connect(sync_cam_ui);
+
+		Gtk::Button *b_add_cam = Gtk::manage(new Gtk::Button(_("+ Camera")));
+		Gtk::Button *b_add_peg = Gtk::manage(new Gtk::Button(_("+ Camera & Peg")));
+		Gtk::Button *b_apply   = Gtk::manage(new Gtk::Button(_("Apply Pose")));
+		Gtk::Button *b_maint   = Gtk::manage(new Gtk::Button(_("Maintain Size (Z-2)")));
+
+		b_add_cam->signal_clicked().connect([this, sync_cam_ui]() {
+			if (canvas_interface()) {
+				synfigapp::CameraManager::add_camera(*canvas_interface(), "Camera", false, false, true);
+				sync_cam_ui();
+			}
+		});
+		b_add_peg->signal_clicked().connect([this, sync_cam_ui]() {
+			if (canvas_interface()) {
+				synfigapp::CameraManager::add_camera(*canvas_interface(), "Camera", true, false, true);
+				sync_cam_ui();
+			}
+		});
+		c_list->signal_changed().connect([this, c_list]() {
+			if (!get_canvas() || !canvas_interface()) return;
+			const int idx = c_list->get_active_row_number();
+			const std::vector<Layer::Handle> cams = synfigapp::CameraManager::list_cameras(get_canvas());
+			if (idx >= 0 && static_cast<size_t>(idx) < cams.size())
+				synfigapp::CameraManager::set_active_camera(*canvas_interface(), cams[static_cast<size_t>(idx)]);
+		});
+		b_apply->signal_clicked().connect([this, c_type, c_x, c_y, c_z, c_ang, c_zoom, c_ovfov, c_fov, c_lthk]() {
+			if (!get_canvas() || !canvas_interface()) return;
+			Layer::Handle cam = synfigapp::CameraManager::get_active_camera(get_canvas());
+			if (!cam) return;
+			synfigapp::CameraManager::set_camera_pose(
+				*canvas_interface(), cam,
+				Vector(c_x->get_value(), c_y->get_value()),
+				c_z->get_value(),
+				Angle::deg(c_ang->get_value()),
+				c_zoom->get_value());
+			synfigapp::CameraManager::set_camera_orthographic(*canvas_interface(), cam, c_type->get_active_row_number() == 1);
+			synfigapp::CameraManager::set_camera_fov(*canvas_interface(), cam, c_ovfov->get_active(), c_fov->get_value());
+			synfigapp::CameraManager::set_line_thickness_preview(*canvas_interface(), cam, c_lthk->get_active());
+		});
+		b_maint->signal_clicked().connect([this]() {
+			if (!get_canvas() || !canvas_interface() || !get_selection_manager()) return;
+			Layer::Handle sel = get_selection_manager()->get_selected_layer();
+			Layer::Handle cam = synfigapp::CameraManager::get_active_camera(get_canvas());
+			if (sel && sel != cam)
+				synfigapp::CameraManager::apply_maintain_size(*canvas_interface(), sel, sel->get_z_depth() + 2.0, cam);
+		});
+
+		cg->attach(*b_add_cam, 0, cr, 1, 1);
+		cg->attach(*b_add_peg, 1, cr++, 2, 1);
+		cg->attach(*Gtk::manage(new Gtk::Label(_("Active:"))), 0, cr, 1, 1);
+		cg->attach(*c_list,    1, cr++, 2, 1);
+		cg->attach(*Gtk::manage(new Gtk::Label(_("Type:"))), 0, cr, 1, 1);
+		cg->attach(*c_type,    1, cr++, 2, 1);
+		cg->attach(*Gtk::manage(new Gtk::Label(_("Pos X / Y:"))), 0, cr, 1, 1);
+		cg->attach(*c_x, 1, cr, 1, 1); cg->attach(*c_y, 2, cr++, 1, 1);
+		cg->attach(*Gtk::manage(new Gtk::Label(_("Z / Angle:"))), 0, cr, 1, 1);
+		cg->attach(*c_z, 1, cr, 1, 1); cg->attach(*c_ang, 2, cr++, 1, 1);
+		cg->attach(*Gtk::manage(new Gtk::Label(_("Zoom / FOV:"))), 0, cr, 1, 1);
+		cg->attach(*c_zoom, 1, cr, 1, 1); cg->attach(*c_fov, 2, cr++, 1, 1);
+		cg->attach(*c_ovfov, 0, cr++, 3, 1);
+		cg->attach(*c_lthk,  0, cr++, 3, 1);
+		cg->attach(*b_apply, 0, cr, 1, 1);
+		cg->attach(*b_maint, 1, cr++, 2, 1);
+
+		cg->show_all();
+		cam_pop->add(*cg);
+		cam_btn->set_popover(*cam_pop);
+		cam_btn->show();
+
+		Gtk::ToolItem *c_item = Gtk::manage(new Gtk::ToolItem());
+		c_item->add(*cam_btn);
+		c_item->show();
+		top_toolbar->append(*c_item);
 	}
 
 	if(App::enable_mainwin_toolbar)

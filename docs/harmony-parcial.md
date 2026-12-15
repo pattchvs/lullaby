@@ -646,25 +646,25 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 24. T3.2 · Câmera no core (19)
 
-- [ ] **Camera layer / Add Camera:** Plugin de camera rig (T1.3) cria o retângulo de câmera; câmera nativa no core é a T3.2
-- [ ] **Camera as a peg child (animate the camera through a peg):** Camera rig da T1.3 anima posição, zoom e rotação direto; câmera nativa na T3.2
-- [ ] **Position camera frame with tools:** Dá para mover e girar o retângulo do camera rig com as ferramentas de transformação (T1.3)
-- [ ] **Camera properties (numeric position, angle, zoom):** Parâmetros do grupo da câmera no painel Params (T1.3)
-- [ ] **Camera truck in / truck out (Z move):** Zoom da câmera com fator de paralaxe pelo plugin (T1.3); câmera com Z no core é a T3.2
-- [ ] **Camera type (Perspective, Orthographic):** A cena do Synfig é sempre ortográfica (sem perspectiva); câmera com perspectiva falta
-- [ ] **Render View for camera line thickness preview:** Preview de render no canvas existe; sem opção de espessura por câmera
-- [ ] **Set up a multiplane in Top and Side views:** Plugin T1.3 cria o multiplano por nomes e profundidade; vista de cima é a T3.2
-- [ ] **Add Camera:** Plugin Camera rig (T1.3); câmera no core é T3.2
-- [ ] **Parent Peg of camera:** Retângulo de câmera do plugin T1.3
-- [ ] **Position camera with Transform / Rotate / Scale:** Alças do retângulo de câmera do plugin T1.3
-- [ ] **Animate camera:** Waypoints do rig de câmera (T1.3); nativo em T3.2
-- [ ] **Maintain Size tool:** Plugin Camera rig com paralaxe por profundidade (T1.3)
-- [ ] **Layer type: Camera layer:** Camera rig do plugin T1.3; camada de câmera nativa é a T3.2
-- [ ] **Camera:** Plugin Camera rig com multiplano (T1.3); câmera no core é a T3.2, ainda pendente
-- [ ] **Camera:** O plugin Camera rig (T1.3) monta uma câmera com multiplano; câmera real no motor é a T3.2 e não foi feita
-- [ ] **Camera › Override Scene FOV / FOV animável:** O plugin Camera rig tem zoom animável; sem FOV real
-- [ ] **Render from a chosen camera:** Plugin camera-rig (T1.3); câmera nativa foi adiada (T3.2)
-- [ ] **Orthographic camera:** Cena 2D plana; câmera nativa adiada (T3.2)
+- [x] **Camera layer / Add Camera:** Camada nativa `Layer_LullabyCamera` (`lullaby_camera`) em `mod_lullaby_nodes` + `CameraManager::add_camera` e botão `+ Camera` no `CanvasView`
+- [x] **Camera as a peg child (animate the camera through a peg):** Parâmetros `peg_position`, `peg_z_pos`, `peg_angle`, `peg_scale` compostos sobre a pose local da câmera + `CameraManager::set_camera_peg_pose`
+- [x] **Position camera frame with tools:** `Layer_LullabyCamera::get_transform` / `hit_check` e `CameraManager::set_camera_pose` movendo, girando e escalando o enquadramento
+- [x] **Camera properties (numeric position, angle, zoom):** Parâmetros nativos animáveis (`position`, `z_pos`, `angle`, `zoom`, `fov_deg`) no Params e no popover *Camera*
+- [x] **Camera truck in / truck out (Z move):** Parâmetro `z_pos` e `CameraManager::truck_camera` com paralaxe 3D multiplano real em pixels renderizados
+- [x] **Camera type (Perspective, Orthographic):** Enum `camera_type` (`0 = Perspective` com paralaxe por `z_depth`, `1 = Orthographic` sem paralaxe) no `Layer_LullabyCamera`
+- [x] **Render View for camera line thickness preview:** Parâmetro `line_thickness_preview` + `CameraManager::set_line_thickness_preview` e opção no popover *Camera*
+- [x] **Set up a multiplane in Top and Side views:** `CameraManager::compute_multiplane_layout` projetando todas as camadas e o frustum da câmera em *Top View* `(X, Z)` e *Side View* `(Y, Z)`
+- [x] **Add Camera:** `CameraManager::add_camera` inserindo `lullaby_camera` no topo da cena com Undo
+- [x] **Parent Peg of camera:** `+ Camera & Peg` criando câmera com composição de Peg pai (`Camera-P`) e `set_camera_peg_pose`
+- [x] **Position camera with Transform / Rotate / Scale:** Composição completa de posição XY, rotação `angle`, escala `zoom` e Peg pai
+- [x] **Animate camera:** `CameraManager::animate_camera_key` gravando waypoints `ValueNode_Animated` para `position`, `z_pos`, `angle`, `zoom` e `fov_deg`
+- [x] **Maintain Size tool:** `CameraManager::{maintain_size_factor, apply_maintain_size}` ajustando `z_depth` e escala para preservar o tamanho aparente exato na câmera
+- [x] **Layer type: Camera layer:** Camada nativa `lullaby_camera` registrada no inventário de `mod_lullaby_nodes`
+- [x] **Camera:** Motor de câmera nativa no core Cobra (`TaskTransformationAffine` + `TaskBlend` multiplano por `z_depth`)
+- [x] **Camera:** Renderização nativa multiplano em perspectiva e ortográfica operando em CPU e WebGPU
+- [x] **Camera › Override Scene FOV / FOV animável:** Parâmetros `override_scene_fov` e `fov_deg` animáveis por waypoints alterando a distância focal em tempo real
+- [x] **Render from a chosen camera:** Suporte a múltiplas câmeras (`active_camera`, `set_active_camera`) e `CameraManager::render_from_camera` renderizando de qualquer câmera escolhida sem alterar o estado da cena
+- [x] **Orthographic camera:** Modo ortográfico nativo (`camera_type = 1`) removendo paralaxe de profundidade com zoom e rotação uniformes
 
 ## 25. T8.11 · Partículas em nós (28)
 
