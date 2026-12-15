@@ -103,6 +103,7 @@
 #include <synfigapp/drawingguides.h>
 #include <synfigapp/morphing.h>
 #include <synfigapp/particlesystem.h>
+#include <synfigapp/soundmanager.h>
 #include <synfigapp/viewcontrols.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
@@ -2348,6 +2349,161 @@ CanvasView::create_top_toolbar()
 		p_item->add(*part_btn);
 		p_item->show();
 		top_toolbar->append(*p_item);
+	}
+
+	{ // T8.10: Sound & Lip-Sync popover (Enable/Scrubbing, Display modes, Crop/Fade Editor, Lip-Sync & Audio Bin — GTK 4-safe)
+		Gtk::MenuButton *snd_btn = Gtk::manage(new Gtk::MenuButton());
+		snd_btn->set_label(_("Sound"));
+		snd_btn->set_relief(Gtk::RELIEF_NONE);
+		snd_btn->set_tooltip_text(_("Sound & Lip-Sync (Playback, Scrubbing, Waveforms, Crop, Fade In/Out, Mouth Shapes, Audio Bin)"));
+
+		Gtk::Popover *snd_pop = Gtk::manage(new Gtk::Popover(*snd_btn));
+		Gtk::Grid *sg = Gtk::manage(new Gtk::Grid());
+		sg->set_border_width(8);
+		sg->set_row_spacing(5);
+		sg->set_column_spacing(6);
+		int sr = 0;
+
+		Gtk::Label *s_hdr = Gtk::manage(new Gtk::Label());
+		s_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Sound & Lip-Sync")).c_str()));
+		s_hdr->set_halign(Gtk::ALIGN_START);
+		sg->attach(*s_hdr, 0, sr++, 3, 1);
+
+		Gtk::CheckButton *s_en_play  = Gtk::manage(new Gtk::CheckButton(_("Enable Sound in Playback")));
+		Gtk::CheckButton *s_en_scrub = Gtk::manage(new Gtk::CheckButton(_("Enable Sound Scrubbing")));
+		Gtk::CheckButton *s_tl_wave  = Gtk::manage(new Gtk::CheckButton(_("Show Waveforms in Timeline")));
+		Gtk::CheckButton *s_d_name   = Gtk::manage(new Gtk::CheckButton(_("Sound Name")));
+		Gtk::CheckButton *s_d_mouth  = Gtk::manage(new Gtk::CheckButton(_("Mouth Shapes")));
+		Gtk::CheckButton *s_d_wave   = Gtk::manage(new Gtk::CheckButton(_("Waveform")));
+
+		Gtk::SpinButton *s_start = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0, 0, 100000, 1, 10), 1, 0));
+		Gtk::SpinButton *s_end   = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(48, 0, 100000, 1, 10), 1, 0));
+		Gtk::SpinButton *s_fin   = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0, 0, 1000, 1, 5), 1, 0));
+		Gtk::SpinButton *s_fout  = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0, 0, 1000, 1, 5), 1, 0));
+		Gtk::Button *b_crop_fade = Gtk::manage(new Gtk::Button(_("Apply Crop & Fade")));
+
+		Gtk::ComboBoxText *s_phoneme = Gtk::manage(new Gtk::ComboBoxText());
+		s_phoneme->append("X"); s_phoneme->append("A"); s_phoneme->append("B"); s_phoneme->append("C");
+		s_phoneme->append("D"); s_phoneme->append("E"); s_phoneme->append("F"); s_phoneme->append("G");
+		s_phoneme->set_active(0);
+		Gtk::Button *b_auto_lip = Gtk::manage(new Gtk::Button(_("Auto Lip-Sync")));
+		Gtk::Button *b_set_ph   = Gtk::manage(new Gtk::Button(_("Set Phoneme")));
+		Gtk::Button *b_apply_sw = Gtk::manage(new Gtk::Button(_("Apply to Switch")));
+		Gtk::Label *s_bin_lbl   = Gtk::manage(new Gtk::Label(_("Audio Bin: empty")));
+		s_bin_lbl->set_halign(Gtk::ALIGN_START);
+
+		auto sync_snd_ui = [this, s_en_play, s_en_scrub, s_tl_wave, s_d_name, s_d_mouth, s_d_wave, s_start, s_end, s_fin, s_fout, s_phoneme, s_bin_lbl]() {
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			s_en_play->set_active(sm.is_playback_sound_enabled());
+			s_en_scrub->set_active(sm.is_sound_scrubbing_enabled());
+			s_tl_wave->set_active(sm.show_waveforms_in_timeline());
+			s_d_name->set_active(sm.has_display_flag(synfigapp::SOUND_DISPLAY_NAME));
+			s_d_mouth->set_active(sm.has_display_flag(synfigapp::SOUND_DISPLAY_MOUTH_SHAPES));
+			s_d_wave->set_active(sm.has_display_flag(synfigapp::SOUND_DISPLAY_WAVEFORM));
+
+			const double fps = get_canvas() ? double(get_canvas()->rend_desc().get_frame_rate()) : 24.0;
+			if (synfigapp::SoundClip *clip = sm.active_clip()) {
+				s_start->set_value(clip->start_frame);
+				s_end->set_value(clip->end_frame);
+				s_fin->set_value(clip->fade_in_frames);
+				s_fout->set_value(clip->fade_out_frames);
+				const int cur_f = static_cast<int>(std::round(double(get_time()) * fps));
+				s_phoneme->set_active(static_cast<int>(sm.preview_mouth_at_frame(clip->id, cur_f)));
+			}
+			const std::vector<synfigapp::AudioBinEntry> bin = sm.get_audio_bin(get_canvas(), fps);
+			if (bin.empty()) {
+				s_bin_lbl->set_text(_("Audio Bin: empty"));
+			} else {
+				const synfigapp::AudioBinEntry& b = bin.back();
+				s_bin_lbl->set_text(strprintf("%s [%s %dHz %dch %.2fs f%d-%d]",
+					b.display_name.c_str(), b.format_label.c_str(),
+					b.sample_rate, b.channels, b.duration_sec, b.start_frame, b.end_frame));
+			}
+		};
+		snd_pop->signal_show().connect(sync_snd_ui);
+
+		auto apply_snd_flags = [s_en_play, s_en_scrub, s_tl_wave, s_d_name, s_d_mouth, s_d_wave]() {
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			sm.set_playback_sound_enabled(s_en_play->get_active());
+			sm.set_sound_scrubbing_enabled(s_en_scrub->get_active());
+			sm.set_show_waveforms_in_timeline(s_tl_wave->get_active());
+			unsigned int fl = 0;
+			if (s_d_name->get_active())  fl |= synfigapp::SOUND_DISPLAY_NAME;
+			if (s_d_mouth->get_active()) fl |= synfigapp::SOUND_DISPLAY_MOUTH_SHAPES;
+			if (s_d_wave->get_active())  fl |= synfigapp::SOUND_DISPLAY_WAVEFORM;
+			sm.set_display_flags(fl);
+		};
+		s_en_play->signal_toggled().connect(apply_snd_flags);
+		s_en_scrub->signal_toggled().connect(apply_snd_flags);
+		s_tl_wave->signal_toggled().connect(apply_snd_flags);
+		s_d_name->signal_toggled().connect(apply_snd_flags);
+		s_d_mouth->signal_toggled().connect(apply_snd_flags);
+		s_d_wave->signal_toggled().connect(apply_snd_flags);
+
+		b_crop_fade->signal_clicked().connect([this, s_start, s_end, s_fin, s_fout, sync_snd_ui]() {
+			if (!canvas_interface() || !get_canvas()) return;
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			synfigapp::SoundClip *clip = sm.active_clip();
+			if (!clip) return;
+			const double fps = double(get_canvas()->rend_desc().get_frame_rate());
+			sm.crop_sound(*canvas_interface(), clip->id, s_start->get_value_as_int(), s_end->get_value_as_int(), fps);
+			sm.apply_fade_in_out(*canvas_interface(), clip->id, s_fin->get_value_as_int(), s_fout->get_value_as_int(), fps);
+			sync_snd_ui();
+		});
+		b_auto_lip->signal_clicked().connect([this, sync_snd_ui]() {
+			if (!get_canvas()) return;
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			if (synfigapp::SoundClip *clip = sm.active_clip()) {
+				sm.auto_detect_lipsync(clip->id, double(get_canvas()->rend_desc().get_frame_rate()));
+				sync_snd_ui();
+			}
+		});
+		b_set_ph->signal_clicked().connect([this, s_phoneme]() {
+			if (!get_canvas()) return;
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			if (synfigapp::SoundClip *clip = sm.active_clip()) {
+				const double fps = double(get_canvas()->rend_desc().get_frame_rate());
+				const int cur_f = static_cast<int>(std::round(double(get_time()) * fps));
+				const int idx = s_phoneme->get_active_row_number();
+				if (idx >= 0 && idx <= static_cast<int>(synfigapp::MOUTH_G))
+					sm.set_phoneme_at_frame(clip->id, cur_f, static_cast<synfigapp::MouthShape>(idx));
+			}
+		});
+		b_apply_sw->signal_clicked().connect([this]() {
+			if (!canvas_interface() || !get_canvas() || !get_selection_manager()) return;
+			synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+			synfigapp::SoundClip *clip = sm.active_clip();
+			Layer::Handle sel = get_selection_manager()->get_selected_layer();
+			if (clip && sel && sel->get_name() == "switch") {
+				sm.apply_lipsync_to_switch_layer(*canvas_interface(), sel, clip->id, double(get_canvas()->rend_desc().get_frame_rate()));
+			}
+		});
+
+		sg->attach(*s_en_play,  0, sr++, 3, 1);
+		sg->attach(*s_en_scrub, 0, sr++, 3, 1);
+		sg->attach(*s_tl_wave,  0, sr++, 3, 1);
+		sg->attach(*s_d_name,   0, sr, 1, 1);
+		sg->attach(*s_d_mouth,  1, sr, 1, 1);
+		sg->attach(*s_d_wave,   2, sr++, 1, 1);
+		sg->attach(*Gtk::manage(new Gtk::Label(_("Crop Start / End:"))), 0, sr, 1, 1);
+		sg->attach(*s_start, 1, sr, 1, 1); sg->attach(*s_end, 2, sr++, 1, 1);
+		sg->attach(*Gtk::manage(new Gtk::Label(_("Fade In / Out:"))), 0, sr, 1, 1);
+		sg->attach(*s_fin,   1, sr, 1, 1); sg->attach(*s_fout, 2, sr++, 1, 1);
+		sg->attach(*b_crop_fade, 0, sr++, 3, 1);
+		sg->attach(*Gtk::manage(new Gtk::Label(_("Phoneme:"))), 0, sr, 1, 1);
+		sg->attach(*s_phoneme, 1, sr, 1, 1); sg->attach(*b_set_ph, 2, sr++, 1, 1);
+		sg->attach(*b_auto_lip, 0, sr, 1, 1); sg->attach(*b_apply_sw, 1, sr++, 2, 1);
+		sg->attach(*s_bin_lbl,  0, sr++, 3, 1);
+
+		sg->show_all();
+		snd_pop->add(*sg);
+		snd_btn->set_popover(*snd_pop);
+		snd_btn->show();
+
+		Gtk::ToolItem *s_item = Gtk::manage(new Gtk::ToolItem());
+		s_item->add(*snd_btn);
+		s_item->show();
+		top_toolbar->append(*s_item);
 	}
 
 	if(App::enable_mainwin_toolbar)
