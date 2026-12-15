@@ -13133,3 +13133,133 @@ msgstr "16 bits"
 msgid "32-bit float"
 msgstr "32 bits flutuante"
 
+
+# T7.8 Advanced Paint (Paint Modes, Close Gap, Colour Art from Line Art, Recolour, Bitmap Options)
+msgid "Paint / Fill Tool"
+msgstr "Ferramenta de pintura / preenchimento"
+
+msgid "Paint Mode:"
+msgstr "Modo de pintura:"
+
+msgid "Paint Unpainted"
+msgstr "Pintar não pintado"
+
+msgid "Repaint"
+msgstr "Repintar"
+
+msgid "Unpaint"
+msgstr "Despintar"
+
+msgid "Close Gap"
+msgstr "Fechar fresta"
+
+msgid "Paint Pencil Lines"
+msgstr "Pintar linhas de lápis"
+
+msgid "Keep Unpainted Zone"
+msgstr "Manter zona despintada"
+
+msgid "Allow Paint and Repaint modes to recolour pencil / outline strokes on click"
+msgstr "Permitir que os modos Pintar e Repintar recoloram linhas de lápis ao clicar"
+
+msgid "In Unpaint mode, clear fill transparency while preserving the zone boundary"
+msgstr "No modo Despintar, limpar a cor preservando o contorno da zona"
+
+msgid "Close Gaps..."
+msgstr "Fechar frestas..."
+
+msgid "Max Gap (px):"
+msgstr "Fresta máx. (px):"
+
+msgid "Close Gaps Now"
+msgstr "Fechar frestas agora"
+
+msgid "Create Colour Art from Line Art"
+msgstr "Criar Colour Art a partir da Line Art"
+
+msgid "Generate invisible boundary strokes in Color Art from Line Art strokes"
+msgstr "Gerar traços invisíveis de limite na Color Art a partir da Line Art"
+
+msgid "Recolour Drawings..."
+msgstr "Recolorir desenhos..."
+
+msgid "From Colour:"
+msgstr "Da cor:"
+
+msgid "To Colour:"
+msgstr "Para a cor:"
+
+msgid "Tolerance:"
+msgstr "Tolerância:"
+
+msgid "Include Pencil Lines"
+msgstr "Incluir linhas de lápis"
+
+msgid "Selected Drawing"
+msgstr "Desenho selecionado"
+
+msgid "Bitmap Options..."
+msgstr "Opções de bitmap..."
+
+msgid "Source:"
+msgstr "Origem:"
+
+msgid "Current Layer"
+msgstr "Camada atual"
+
+msgid "All Visible"
+msgstr "Todas as visíveis"
+
+msgid "Alpha Threshold:"
+msgstr "Limiar de alfa:"
+
+msgid "Colour Tolerance:"
+msgstr "Tolerância de cor:"
+
+msgid "Maximum Overlap (px):"
+msgstr "Sobreposição máx. (px):"
+
+msgid "Smooth Edges"
+msgstr "Suavizar bordas"
+
+msgid "Select a Node View drawing first."
+msgstr "Selecione primeiro um desenho do Node View."
+
+msgid "Closed %d gap(s)"
+msgstr "%d fresta(s) fechada(s)"
+
+msgid "No open gaps within tolerance were found."
+msgstr "Nenhuma fresta aberta dentro da tolerância foi encontrada."
+
+msgid "Created %d Colour Art stroke(s) from Line Art"
+msgstr "%d traço(s) de Colour Art criado(s) a partir da Line Art"
+
+msgid "No Line Art strokes found to convert."
+msgstr "Nenhum traço de Line Art encontrado para converter."
+
+msgid "No drawings selected to recolour."
+msgstr "Nenhum desenho selecionado para recolorir."
+
+msgid "Recoloured %d item(s)"
+msgstr "%d item(ns) recolorido(s)"
+
+msgid "Close Gap: click the second endpoint"
+msgstr "Fechar fresta: clique no segundo ponto"
+
+msgid "Inserted invisible gap-closing stroke"
+msgstr "Traço invisível de fechamento inserido"
+
+msgid "Unable to insert gap-closing stroke"
+msgstr "Não foi possível inserir o traço de fechamento"
+
+msgid "Unpainted zone"
+msgstr "Zona despintada"
+
+msgid "Painted pencil line"
+msgstr "Linha de lápis pintada"
+
+msgid "Skipped (Paint Mode condition not met)"
+msgstr "Ignorado (condição do modo de pintura não atendida)"
+
+msgid "Filled %d bitmap pixel(s)"
+msgstr "%d pixel(s) de bitmap preenchido(s)"

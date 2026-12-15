@@ -414,6 +414,68 @@ bool add_walls(const Layer::Handle& group, const Rect& window, int w, int h, Mas
 	return true;
 }
 
+static bool is_invisible_boundary_stroke(const Layer::Handle& l)
+{
+	if (!l) return false;
+	const String desc = l->get_description();
+	return desc == "CloseGapStroke" || desc == "InvisibleStroke";
+}
+
+static bool is_line_layer(const Layer::Handle& l)
+{
+	if (!l) return false;
+	const String n = l->get_name();
+	return n == "outline" || n == "advanced_outline" || n == "lullaby_textured_outline";
+}
+
+static bool add_walls_with_invisibles(const Layer::Handle& group, const Rect& bounds, int w, int h, Mask& walls)
+{
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(group);
+	std::vector<std::pair<Layer::Handle, Real> > saved_amounts;
+	if (pc && pc->get_sub_canvas()) {
+		for (Canvas::const_iterator it = pc->get_sub_canvas()->begin(); it != pc->get_sub_canvas()->end(); ++it) {
+			if (is_invisible_boundary_stroke(*it)) {
+				saved_amounts.push_back(std::make_pair(*it, (*it)->get_param("amount").get(Real())));
+				(*it)->set_param("amount", ValueBase(Real(1.0)));
+			}
+		}
+	}
+	const bool ok = add_walls(group, bounds, w, h, walls);
+	for (size_t i = 0; i < saved_amounts.size(); ++i)
+		saved_amounts[i].first->set_param("amount", ValueBase(saved_amounts[i].second));
+	return ok;
+}
+
+static bool add_invisible_only_walls(const Layer::Handle& color_art_group, const Rect& bounds, int w, int h, Mask& walls)
+{
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(color_art_group);
+	if (!pc || !pc->get_sub_canvas())
+		return true;
+	bool has_any = false;
+	std::vector<std::pair<Layer::Handle, bool> > saved_active;
+	std::vector<std::pair<Layer::Handle, Real> > saved_amounts;
+	for (Canvas::const_iterator it = pc->get_sub_canvas()->begin(); it != pc->get_sub_canvas()->end(); ++it) {
+		const Layer::Handle& l = *it;
+		if (!l) continue;
+		if (is_invisible_boundary_stroke(l)) {
+			has_any = true;
+			saved_amounts.push_back(std::make_pair(l, l->get_param("amount").get(Real())));
+			l->set_param("amount", ValueBase(Real(1.0)));
+		} else {
+			saved_active.push_back(std::make_pair(l, l->active()));
+			l->set_active(false);
+		}
+	}
+	bool ok = true;
+	if (has_any)
+		ok = add_walls(color_art_group, bounds, w, h, walls);
+	for (size_t i = 0; i < saved_amounts.size(); ++i)
+		saved_amounts[i].first->set_param("amount", ValueBase(saved_amounts[i].second));
+	for (size_t i = 0; i < saved_active.size(); ++i)
+		saved_active[i].first->set_active(saved_active[i].second);
+	return ok;
+}
+
 } // anonymous namespace
 
 std::vector<Points>
@@ -508,6 +570,20 @@ PaintBucket::trace_area(const Mask& walls, int w, int h, int x, int y, Real max_
 PaintBucket::Result
 PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawing, const Point& point, Real max_gap, const Color& color)
 {
+	return fill_advanced(canvas_interface, drawing, point, max_gap, color, MODE_PAINT, false, true);
+}
+
+PaintBucket::Result
+PaintBucket::fill_advanced(
+	CanvasInterface& canvas_interface,
+	const Layer::Handle& drawing,
+	const Point& point,
+	Real max_gap,
+	const Color& color,
+	PaintMode mode,
+	bool paint_pencil_lines,
+	bool keep_unpainted_zone)
+{
 	const std::vector<Layer::Handle> path = ArtLayers::path_to_exposure(drawing);
 	if (path.empty())
 		return FAILED;
@@ -522,25 +598,90 @@ PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawin
 			continue;
 		if (group->get_description() == "ColorArt") {
 			color_art = group;
+			// Include bounds of invisible boundary strokes inside ColorArt
+			for (Canvas::const_iterator cit = group->get_sub_canvas()->begin(); cit != group->get_sub_canvas()->end(); ++cit) {
+				if (is_invisible_boundary_stroke(*cit)) {
+					Rect r = (*cit)->get_bounding_rect();
+					r = group->get_summary_transformation().transform_bounds(r);
+					if (r.is_valid())
+						bounds = bounds.is_valid() ? (bounds | r) : r;
+				}
+			}
 		} else if ((group->get_description() == "LineArt" || group->get_description() == "Overlay") && !group->get_sub_canvas()->empty()) {
 			Rect rect = group->get_sub_canvas()->get_context(ContextParams()).get_full_bounding_rect();
 			rect = group->get_summary_transformation().transform_bounds(rect);
-			bounds = lines.empty() ? rect : (bounds | rect);
+			bounds = (lines.empty() && !bounds.is_valid()) ? rect : (bounds | rect);
 			lines.push_back(group);
 		}
 	}
 
-	// A shape under the pointer can always take the new color.
+	// 1. Check if clicking directly on a pencil / outline stroke in LineArt (Paint tool paints lines!)
+	if (paint_pencil_lines && (mode == MODE_PAINT || mode == MODE_REPAINT)) {
+		for (size_t i = 0; i < lines.size(); ++i) {
+			Layer_PasteCanvas::Handle lg = Layer_PasteCanvas::Handle::cast_dynamic(lines[i]);
+			if (!lg || !lg->get_sub_canvas()) continue;
+			const Matrix mat = lg->get_summary_transformation().get_matrix();
+			if (!mat.is_invertible()) continue;
+			Layer::Handle hit_line = lg->get_sub_canvas()->find_layer(ContextParams(), mat.get_inverted().get_transformed(point));
+			if (hit_line && is_line_layer(hit_line) && !is_invisible_boundary_stroke(hit_line)) {
+				return canvas_interface.change_value(ValueDesc(hit_line, "color"), ValueBase(color))
+					? LINE_PAINTED : FAILED;
+			}
+		}
+	}
+
+	// 2. Check existing painted shape in ColorArt under pointer
 	Layer::Handle shape;
 	Matrix to_color_art;
 	if (color_art) {
 		const Matrix matrix = Layer_PasteCanvas::Handle::cast_dynamic(color_art)->get_summary_transformation().get_matrix();
 		if (matrix.is_invertible()) {
 			to_color_art = matrix.get_inverted();
-			shape = sub_canvas(color_art)->find_layer(ContextParams(), to_color_art.get_transformed(point));
+			Layer::Handle hit = sub_canvas(color_art)->find_layer(ContextParams(), to_color_art.get_transformed(point));
+			if (hit && !is_invisible_boundary_stroke(hit))
+				shape = hit;
 		}
 	}
-	auto recolor = [&]() {
+
+	const bool shape_is_painted = shape && (shape->get_param("color").get(Color()).get_a() > 0.01f);
+
+	// Handle Unpaint mode directly
+	if (mode == MODE_UNPAINT) {
+		if (!shape_is_painted)
+			return IGNORED;
+		if (keep_unpainted_zone) {
+			Color transparent = shape->get_param("color").get(Color());
+			transparent.set_a(0.0f);
+			return canvas_interface.change_value(ValueDesc(shape, "color"), ValueBase(transparent))
+				? UNPAINTED : FAILED;
+		} else {
+			Action::Handle act = Action::create("LayerRemove");
+			if (act && canvas_interface.get_instance()) {
+				act->set_param("canvas", shape->get_canvas());
+				act->set_param("canvas_interface", etl::handle<CanvasInterface>(&canvas_interface));
+				act->set_param("layer", shape);
+				if (act->is_ready() && canvas_interface.get_instance()->perform_action(act))
+					return UNPAINTED;
+			}
+			return FAILED;
+		}
+	}
+
+	// Handle Repaint mode strictly: NEVER paint unpainted zones!
+	if (mode == MODE_REPAINT) {
+		if (!shape_is_painted)
+			return IGNORED;
+		return canvas_interface.change_value(ValueDesc(shape, "color"), ValueBase(color))
+			? RECOLORED : FAILED;
+	}
+
+	// Handle Paint Unpainted: if area is already painted, leave it untouched!
+	if (mode == MODE_PAINT_UNPAINTED && shape_is_painted)
+		return IGNORED;
+
+	auto recolor = [&]() -> Result {
+		if (mode == MODE_PAINT_UNPAINTED && shape_is_painted)
+			return IGNORED;
 		return canvas_interface.change_value(ValueDesc(shape, "color"), ValueBase(color)) ? RECOLORED : FAILED;
 	};
 
@@ -549,7 +690,7 @@ PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawin
 	const Real reach = 4.0*(desc.get_br() - desc.get_tl()).mag();
 	bounds &= Rect(point[0] - reach, point[1] - reach, point[0] + reach, point[1] + reach);
 	const Real longest = std::max(bounds.maxx - bounds.minx, bounds.maxy - bounds.miny);
-	if (lines.empty() || !bounds.is_valid() || !(longest > 1e-6))
+	if ((lines.empty() && !color_art) || !bounds.is_valid() || !(longest > 1e-6))
 		return shape ? recolor() : OPEN;
 
 	const Real margin = longest*0.02 + max_gap;
@@ -563,8 +704,11 @@ PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawin
 
 	Mask walls(size_t(w)*h, 0), area;
 	for (const Layer::Handle& group : lines)
-		if (!add_walls(group, bounds, w, h, walls))
+		if (!add_walls_with_invisibles(group, bounds, w, h, walls))
 			return FAILED;
+	if (color_art)
+		add_invisible_only_walls(color_art, bounds, w, h, walls);
+
 	std::vector<BLinePoint> outline = trace_area(
 		walls, w, h,
 		int(std::floor((point[0] - bounds.minx)/pixel)), int(std::floor((bounds.maxy - point[1])/pixel)),
@@ -612,6 +756,8 @@ PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawin
 	ValueBase value;
 	value.set_list_of(outline);
 	value.set_loop(true);
+	layer->disconnect_dynamic_param("bline");
+	layer->set_param("bline", value);
 	ValueNode_BLine::Handle node(ValueNode_BLine::create(value, canvas));
 	node->set_loop(true);
 	layer->connect_dynamic_param("bline", ValueNode::LooseHandle(node));
@@ -620,4 +766,368 @@ PaintBucket::fill(CanvasInterface& canvas_interface, const Layer::Handle& drawin
 		return FAILED;
 	}
 	return PAINTED;
+}
+
+Layer::Handle
+PaintBucket::close_gap_stroke(
+	CanvasInterface& canvas_interface,
+	const Layer::Handle& drawing,
+	const Point& p0,
+	const Point& p1)
+{
+	if (!drawing)
+		return Layer::Handle();
+	Action::PassiveGrouper group(canvas_interface.get_instance().get(), _("Close Gap Stroke"));
+
+	const ArtLayers::Art prev_art = ArtLayers::get_current();
+	ArtLayers::set_current(ArtLayers::COLOR_ART);
+	Canvas::Handle target_canvas = drawing->get_canvas();
+	int depth = drawing->get_depth();
+	ArtLayers::get_target(canvas_interface, "outline", target_canvas, depth);
+	ArtLayers::set_current(prev_art);
+
+	Layer::Handle stroke = canvas_interface.layer_create("outline", target_canvas);
+	if (!stroke) {
+		group.cancel();
+		return Layer::Handle();
+	}
+	stroke->set_description("CloseGapStroke");
+	stroke->disconnect_dynamic_param("bline");
+	stroke->disconnect_dynamic_param("width");
+	stroke->set_param("color", ValueBase(Color::black()));
+	stroke->set_param("amount", ValueBase(Real(0.0))); // invisible to final render, active as wall!
+	stroke->set_param("width", ValueBase(Real(0.08)));
+
+	std::vector<BLinePoint> pts(2);
+	pts[0].set_vertex(p0); pts[0].set_tangent((p1 - p0) * 0.33); pts[0].set_width(1.0f);
+	pts[1].set_vertex(p1); pts[1].set_tangent((p1 - p0) * 0.33); pts[1].set_width(1.0f);
+	ValueBase vb;
+	vb.set_list_of(pts);
+	vb.set_loop(false);
+	stroke->set_param("bline", vb);
+	ValueNode_BLine::Handle vn(ValueNode_BLine::create(vb, target_canvas));
+	stroke->connect_dynamic_param("bline", ValueNode::LooseHandle(vn));
+
+	if (!canvas_interface.layer_add_action(stroke)) {
+		group.cancel();
+		return Layer::Handle();
+	}
+	return stroke;
+}
+
+int
+PaintBucket::close_gaps_auto(
+	CanvasInterface& canvas_interface,
+	const Layer::Handle& drawing,
+	Real max_gap)
+{
+	if (!drawing || max_gap <= 1e-6)
+		return 0;
+	const std::vector<Layer::Handle> path = ArtLayers::path_to_exposure(drawing);
+	if (path.empty())
+		return 0;
+	Canvas::Handle exposure = sub_canvas(path.back());
+	if (!exposure)
+		return 0;
+
+	// Collect open endpoints from all LineArt outlines
+	struct OpenEnd { Point pt; size_t stroke_id; };
+	std::vector<OpenEnd> ends;
+	size_t sid = 0;
+
+	for (Canvas::const_iterator it = exposure->begin(); it != exposure->end(); ++it) {
+		Layer_PasteCanvas::Handle lg = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+		if (!lg || !lg->active() || !lg->get_sub_canvas()) continue;
+		if (lg->get_description() != "LineArt") continue;
+		for (Canvas::const_iterator lit = lg->get_sub_canvas()->begin(); lit != lg->get_sub_canvas()->end(); ++lit) {
+			const Layer::Handle& l = *lit;
+			if (!l || !l->active() || !is_line_layer(l)) continue;
+			ValueBase vb = l->dynamic_param_list().count("bline")
+				? (*l->dynamic_param_list().at("bline"))(canvas_interface.get_time())
+				: l->get_param("bline");
+			if (vb.get_type() != type_list || vb.get_loop()) continue;
+			std::vector<BLinePoint> pts = vb.get_list_of(BLinePoint());
+			if (pts.size() < 2) continue;
+			const Point org = l->get_param("origin").get(Point());
+			ends.push_back({ pts.front().get_vertex() + org, sid });
+			ends.push_back({ pts.back().get_vertex() + org, sid });
+			++sid;
+		}
+	}
+
+	if (ends.size() < 2)
+		return 0;
+
+	Action::PassiveGrouper group(canvas_interface.get_instance().get(), _("Close Gaps"));
+	std::vector<bool> used(ends.size(), false);
+	int closed = 0;
+
+	for (size_t i = 0; i < ends.size(); ++i) {
+		if (used[i]) continue;
+		size_t best_j = ends.size();
+		double best_d = double(max_gap);
+		for (size_t j = i + 1; j < ends.size(); ++j) {
+			if (used[j]) continue;
+			const double d = (ends[i].pt - ends[j].pt).mag();
+			if (d > 1e-4 && d <= best_d) {
+				best_d = d;
+				best_j = j;
+			}
+		}
+		if (best_j < ends.size()) {
+			if (close_gap_stroke(canvas_interface, drawing, ends[i].pt, ends[best_j].pt)) {
+				used[i] = true;
+				used[best_j] = true;
+				++closed;
+			}
+		}
+	}
+	return closed;
+}
+
+int
+PaintBucket::create_colour_art_from_line_art(
+	CanvasInterface& canvas_interface,
+	const Layer::Handle& drawing)
+{
+	if (!drawing)
+		return 0;
+	const std::vector<Layer::Handle> path = ArtLayers::path_to_exposure(drawing);
+	if (path.empty())
+		return 0;
+	Canvas::Handle exposure = sub_canvas(path.back());
+	if (!exposure)
+		return 0;
+
+	Layer::Handle line_art_group;
+	for (Canvas::const_iterator it = exposure->begin(); it != exposure->end(); ++it) {
+		if (*it && (*it)->get_description() == "LineArt") {
+			line_art_group = *it;
+			break;
+		}
+	}
+	Layer_PasteCanvas::Handle lg = Layer_PasteCanvas::Handle::cast_dynamic(line_art_group);
+	if (!lg || !lg->get_sub_canvas())
+		return 0;
+
+	Action::PassiveGrouper group(canvas_interface.get_instance().get(), _("Create Colour Art from Line Art"));
+
+	const ArtLayers::Art prev_art = ArtLayers::get_current();
+	ArtLayers::set_current(ArtLayers::COLOR_ART);
+	Canvas::Handle color_canvas = drawing->get_canvas();
+	int depth = drawing->get_depth();
+	ArtLayers::get_target(canvas_interface, "outline", color_canvas, depth);
+	ArtLayers::set_current(prev_art);
+
+	int created = 0;
+	for (Canvas::const_iterator it = lg->get_sub_canvas()->begin(); it != lg->get_sub_canvas()->end(); ++it) {
+		const Layer::Handle& src = *it;
+		if (!src || !src->active() || !is_line_layer(src)) continue;
+		ValueBase vb = src->dynamic_param_list().count("bline")
+			? (*src->dynamic_param_list().at("bline"))(canvas_interface.get_time())
+			: src->get_param("bline");
+		if (vb.get_type() != type_list) continue;
+
+		Layer::Handle inv = canvas_interface.layer_create("outline", color_canvas);
+		if (!inv) continue;
+		inv->set_description("InvisibleStroke");
+		inv->disconnect_dynamic_param("bline");
+		inv->disconnect_dynamic_param("width");
+		inv->set_param("color", ValueBase(Color::black()));
+		inv->set_param("amount", ValueBase(Real(0.0))); // invisible vector boundary stroke in ColorArt!
+		inv->set_param("origin", src->get_param("origin"));
+		inv->set_param("width", ValueBase(Real(0.06)));
+		inv->set_param("bline", vb);
+		ValueNode_BLine::Handle vn(ValueNode_BLine::create(vb, color_canvas));
+		vn->set_loop(vb.get_loop());
+		inv->connect_dynamic_param("bline", ValueNode::LooseHandle(vn));
+		if (canvas_interface.layer_add_action(inv))
+			++created;
+	}
+	return created;
+}
+
+static void recolour_canvas_recursive(
+	CanvasInterface& ci,
+	const Canvas::Handle& canvas,
+	const Color& from_c,
+	const Color& to_c,
+	double tol,
+	bool include_lines,
+	int& count)
+{
+	if (!canvas) return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		const Layer::Handle& l = *it;
+		if (!l) continue;
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(l)) {
+			if (pc->get_sub_canvas())
+				recolour_canvas_recursive(ci, pc->get_sub_canvas(), from_c, to_c, tol, include_lines, count);
+			continue;
+		}
+		if (is_invisible_boundary_stroke(l)) continue;
+		if (!include_lines && is_line_layer(l)) continue;
+		ValueBase cv = l->get_param("color");
+		if (cv.get_type() != type_color) continue;
+		const Color cur = cv.get(Color());
+		if (std::fabs(cur.get_r() - from_c.get_r()) <= tol
+		 && std::fabs(cur.get_g() - from_c.get_g()) <= tol
+		 && std::fabs(cur.get_b() - from_c.get_b()) <= tol
+		 && std::fabs(cur.get_a() - from_c.get_a()) <= tol)
+		{
+			if (ci.change_value(ValueDesc(l, "color"), ValueBase(to_c)))
+				++count;
+		}
+	}
+}
+
+int
+PaintBucket::recolour_drawings(
+	CanvasInterface& canvas_interface,
+	const std::vector<Layer::Handle>& targets,
+	const Color& from_color,
+	const Color& to_color,
+	double tolerance,
+	bool include_lines)
+{
+	if (targets.empty())
+		return 0;
+	Action::PassiveGrouper group(canvas_interface.get_instance().get(), _("Recolour Drawings"));
+	int count = 0;
+	for (size_t i = 0; i < targets.size(); ++i) {
+		const Layer::Handle& t = targets[i];
+		if (!t) continue;
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(t)) {
+			if (pc->get_sub_canvas())
+				recolour_canvas_recursive(canvas_interface, pc->get_sub_canvas(), from_color, to_color, tolerance, include_lines, count);
+		} else {
+			if (!include_lines && is_line_layer(t)) continue;
+			ValueBase cv = t->get_param("color");
+			if (cv.get_type() != type_color) continue;
+			const Color cur = cv.get(Color());
+			if (std::fabs(cur.get_r() - from_color.get_r()) <= tolerance
+			 && std::fabs(cur.get_g() - from_color.get_g()) <= tolerance
+			 && std::fabs(cur.get_b() - from_color.get_b()) <= tolerance
+			 && std::fabs(cur.get_a() - from_color.get_a()) <= tolerance)
+			{
+				if (canvas_interface.change_value(ValueDesc(t, "color"), ValueBase(to_color)))
+					++count;
+			}
+		}
+	}
+	return count;
+}
+
+int
+PaintBucket::fill_bitmap_surface(
+	Surface& target,
+	const Surface* reference_source,
+	int seed_x,
+	int seed_y,
+	const Color& fill_color,
+	const BitmapFillOptions& opts,
+	PaintMode mode)
+{
+	const int w = target.get_w();
+	const int h = target.get_h();
+	if (w <= 0 || h <= 0 || seed_x < 0 || seed_x >= w || seed_y < 0 || seed_y >= h)
+		return 0;
+
+	const Surface& src = (opts.source == BITMAP_SRC_ALL_VISIBLE && reference_source
+		&& reference_source->get_w() == w && reference_source->get_h() == h)
+		? *reference_source : target;
+
+	const Color seed_c = src[seed_y][seed_x];
+	const bool seed_painted = (seed_c.get_a() >= opts.alpha_threshold);
+
+	if (mode == MODE_REPAINT && !seed_painted)
+		return 0;
+	if (mode == MODE_PAINT_UNPAINTED && seed_painted)
+		return 0;
+	if (mode == MODE_UNPAINT && !seed_painted)
+		return 0;
+
+	const float tol = std::max(0.0f, std::min(1.0f, opts.colour_tolerance));
+	const float a_thr = std::max(0.01f, std::min(1.0f, opts.alpha_threshold));
+
+	auto matches_seed = [&](const Color& c) -> bool {
+		if (!seed_painted) {
+			return c.get_a() < a_thr;
+		}
+		if (c.get_a() < a_thr)
+			return false;
+		const float dr = c.get_r() - seed_c.get_r();
+		const float dg = c.get_g() - seed_c.get_g();
+		const float db = c.get_b() - seed_c.get_b();
+		const float da = c.get_a() - seed_c.get_a();
+		return std::sqrt((dr*dr + dg*dg + db*db + da*da) * 0.25f) <= tol;
+	};
+
+	std::vector<unsigned char> mask(static_cast<size_t>(w) * h, 0);
+	std::vector<int> queue;
+	queue.reserve(static_cast<size_t>(w) * h / 4);
+	const int start_idx = seed_y * w + seed_x;
+	mask[static_cast<size_t>(start_idx)] = 1;
+	queue.push_back(start_idx);
+
+	for (size_t head = 0; head < queue.size(); ++head) {
+		const int idx = queue[head];
+		const int x = idx % w;
+		const int y = idx / w;
+		const int nx[4] = { x - 1, x + 1, x, x };
+		const int ny[4] = { y, y, y - 1, y + 1 };
+		for (int k = 0; k < 4; ++k) {
+			if (nx[k] < 0 || nx[k] >= w || ny[k] < 0 || ny[k] >= h) continue;
+			const int ni = ny[k] * w + nx[k];
+			if (mask[static_cast<size_t>(ni)]) continue;
+			if (matches_seed(src[ny[k]][nx[k]])) {
+				mask[static_cast<size_t>(ni)] = 1;
+				queue.push_back(ni);
+			}
+		}
+	}
+
+	// Maximum Overlap: dilate fill mask under line edges
+	const int overlap = std::max(0, std::min(16, opts.max_overlap_px));
+	for (int iter = 0; iter < overlap; ++iter) {
+		std::vector<unsigned char> grown = mask;
+		for (int y = 0; y < h; ++y) {
+			for (int x = 0; x < w; ++x) {
+				if (mask[static_cast<size_t>(y * w + x)]) continue;
+				const bool adj = (x > 0 && mask[static_cast<size_t>(y * w + x - 1)])
+				              || (x + 1 < w && mask[static_cast<size_t>(y * w + x + 1)])
+				              || (y > 0 && mask[static_cast<size_t>((y - 1) * w + x)])
+				              || (y + 1 < h && mask[static_cast<size_t>((y + 1) * w + x)]);
+				if (adj)
+					grown[static_cast<size_t>(y * w + x)] = 2; // overlap pixel
+			}
+		}
+		mask.swap(grown);
+	}
+
+	const Color out_col = (mode == MODE_UNPAINT) ? Color(0, 0, 0, 0) : fill_color;
+	int filled = 0;
+	for (int y = 0; y < h; ++y) {
+		for (int x = 0; x < w; ++x) {
+			const unsigned char m = mask[static_cast<size_t>(y * w + x)];
+			if (!m) continue;
+			if (opts.smooth_edges && m == 2 && mode != MODE_UNPAINT) {
+				// Smooth anti-aliased blend on overlap perimeter (no dark fringe on transparent pixels)
+				const Color& dst = target[y][x];
+				if (dst.get_a() <= 0.01f) {
+					target[y][x] = Color(out_col.get_r(), out_col.get_g(), out_col.get_b(), out_col.get_a() * 0.65f);
+				} else {
+					target[y][x] = Color(
+						dst.get_r() * 0.5f + out_col.get_r() * 0.5f,
+						dst.get_g() * 0.5f + out_col.get_g() * 0.5f,
+						dst.get_b() * 0.5f + out_col.get_b() * 0.5f,
+						std::max(dst.get_a(), out_col.get_a() * 0.65f) );
+				}
+			} else {
+				target[y][x] = out_col;
+			}
+			++filled;
+		}
+	}
+	return filled;
 }

@@ -557,16 +557,16 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 19. T7.8 · Pintura avançada (10)
 
-- [ ] **Close Gaps dialog:** Balde de tinta tolera frestas até um tamanho ajustável (T5.7); não altera o desenho
-- [ ] **Unpaint:** Desfazer ou apagar a forma de cor; sem comando que remova a tinta e guarde a área
-- [ ] **Paint tool:** Balde da Fill Tool (T5.7) pinta área fechada num clique; não pinta linhas de lápis
-- [ ] **Close Gap tool:** Balde tolera frestas até um tamanho ajustável (T5.7); sem traço invisível
-- [ ] **Repaint mode and Repaint tool:** Clicar de novo em área pintada troca a cor (T5.7); sem modo restrito
-- [ ] **Unpaint mode:** Desfazer ou apagar a forma pintada; sem modo próprio
-- [ ] **Recolour Drawings:** Vincular paleta troca cores iguais por links; sem troca por desenho ou camada escolhida
-- [ ] **Paint Mode (Paint, Paint Unpainted, Repaint, Unpaint):** Balde pinta áreas fechadas (T5.7); sem os modos Repaint e Unpaint
-- [ ] **Bitmap Options (Source, Alpha Threshold, Colour Tolerance, Maximum Overlap, Smooth):** Balde de tinta tem tolerância de fresta e sobreposição por baixo da linha (T5.7); sem limiar de alfa nem tolerância de cor
-- [ ] **Create Colour Art from Line Art:** Balde (T5.7) cria forma de tinta na Color Art direto das linhas; sem traços invisíveis
+- [x] **Close Gaps dialog:** Popover *Close Gaps...* (GTK 4-safe) e `PaintBucket::close_gaps_auto` fechando frestas abertas da Line Art em lote com traços invisíveis
+- [x] **Unpaint:** `MODE_UNPAINT` removendo a tinta da forma e preservando a zona (`keep_unpainted_zone`) ou removendo a camada com undo
+- [x] **Paint tool:** `PaintBucket::fill_advanced` pintando áreas fechadas e linhas de lápis/contorno diretamente no clique (*Paint Pencil Lines*)
+- [x] **Close Gap tool:** Modo *Close Gap* em dois cliques e `PaintBucket::close_gap_stroke` inserindo traço invisível (`CloseGapStroke`, `amount = 0`) na Color Art
+- [x] **Repaint mode and Repaint tool:** Modo restrito `MODE_REPAINT` que só recolore zonas já pintadas (ignora áreas sem tinta)
+- [x] **Unpaint mode:** Modo próprio *Unpaint* no seletor *Paint Mode* do `StateFill`, funcionando em desenhos vetoriais e camadas bitmap
+- [x] **Recolour Drawings:** Popover *Recolour Drawings...* e `PaintBucket::recolour_drawings` trocando cor em lote nos desenhos selecionados ou na cena inteira com tolerância e opção de linhas
+- [x] **Paint Mode (Paint, Paint Unpainted, Repaint, Unpaint):** Seletor completo no `StateFill` com todos os 4 modos + *Close Gap* persistidos nas preferências
+- [x] **Bitmap Options (Source, Alpha Threshold, Colour Tolerance, Maximum Overlap, Smooth):** `PaintBucket::fill_bitmap_surface` + popover *Bitmap Options...* operando em `Layer_Bitmap` / `Layer_LullabyRasterAnim` com *Current Layer* / *All Visible*
+- [x] **Create Colour Art from Line Art:** Botão dedicado e `PaintBucket::create_colour_art_from_line_art` gerando traços invisíveis (`InvisibleStroke`) na Color Art que vedam preenchimentos mesmo com Line Art desativada
 
 ## 20. T7.4 · Mesa de luz e camadas de arte (6)
 
