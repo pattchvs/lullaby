@@ -411,6 +411,27 @@ public:
 	void set_coords_sub_tasks() override;
 };
 
+// 20. Quadmap (4-corner projective homography perspective warp, T6.7)
+class TaskNodeQuadmap : public rendering::Task
+{
+public:
+	typedef etl::handle<TaskNodeQuadmap> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	Point src_tl, src_tr, src_bl, src_br;
+	Point dst_tl, dst_tr, dst_bl, dst_br;
+	bool use_src_bounds;
+
+	TaskNodeQuadmap():
+		src_tl(-2.0, 2.0), src_tr(2.0, 2.0), src_bl(-2.0, -2.0), src_br(2.0, -2.0),
+		dst_tl(-2.0, 2.0), dst_tr(2.0, 2.0), dst_bl(-2.0, -2.0), dst_br(2.0, -2.0),
+		use_src_bounds(true) {}
+
+	Rect calc_bounds() const override;
+	void set_coords_sub_tasks() override;
+};
+
 } // namespace synfig
 
 #endif // __LULLABY_EFFECT_TASKS_H

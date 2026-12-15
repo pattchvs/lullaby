@@ -59,6 +59,7 @@
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/software/task/tasksw.h>
 #include <synfig/valuenode.h>
+#include <synfig/valuenodes/valuenode_animated.h>
 
 #endif
 
@@ -230,6 +231,23 @@ struct NodeValues
 		}
 		std::map<String, String>::const_iterator it = node.params.find("color_b");
 		return it != node.params.end() && resolve_color_or_palette(root, it->second, out);
+	}
+
+	Vector vec(const String& key, const Vector& fallback) const
+	{
+		if (layer) {
+			ValueBase vb = layer->get_param(key);
+			if (vb.get_type() == type_vector)
+				return vb.get(Vector());
+		}
+		auto ix = node.params.find(key + "_x");
+		auto iy = node.params.find(key + "_y");
+		if (ix != node.params.end() || iy != node.params.end()) {
+			return Vector(
+				ix != node.params.end() ? Real(std::atof(ix->second.c_str())) : fallback[0],
+				iy != node.params.end() ? Real(std::atof(iy->second.c_str())) : fallback[1] );
+		}
+		return fallback;
 	}
 
 	bool inverted() const
@@ -1468,15 +1486,135 @@ struct GraphEvalContext
 		return Layer::Handle();
 	}
 
+	static bool is_t67_transform_node(const String& t)
+	{
+		return t == "offset" || t == "static_transform" || t == "quake" || t == "shake"
+		    || t == "quadmap" || t == "constraint_1pt" || t == "constraint_2pt"
+		    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
+		    || t == "transform_gate" || t == "dynamic_spring";
+	}
+
 	NodeValues values_of(const LullabyGraphNode& node) const
 	{
 		Layer::Handle layer;
-		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform" || node.type == "loop_transform") && !node.layer.empty()) {
+		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform"
+		  || node.type == "loop_transform" || is_t67_transform_node(node.type)) && !node.layer.empty()) {
 			auto it = layers_by_desc.find(node.layer);
 			if (it != layers_by_desc.end() && it->second->get_name() == "lullaby_node_params")
 				layer = it->second;
 		}
 		return NodeValues{ node, layer };
+	}
+
+	static void scan_valuenode_times(const ValueNode::ConstHandle& vn, Time& min_t, Time& max_t, bool& found)
+	{
+		if (!vn) return;
+		if (auto anim = etl::handle<const ValueNode_Animated>::cast_dynamic(vn)) {
+			const auto& wps = anim->waypoint_list();
+			for (size_t i = 0; i < wps.size(); ++i) {
+				const Time wt = wps[i].get_time();
+				if (!found) { min_t = max_t = wt; found = true; }
+				else {
+					if (wt < min_t) min_t = wt;
+					if (wt > max_t) max_t = wt;
+				}
+			}
+		}
+		if (auto link = etl::handle<const LinkableValueNode>::cast_dynamic(vn)) {
+			const int n = link->link_count();
+			for (int i = 0; i < n; ++i)
+				scan_valuenode_times(ValueNode::ConstHandle(link->get_link(i).get()), min_t, max_t, found);
+		}
+	}
+
+	bool detect_upstream_keyframe_range(const String& start_id, Time& out_t0, Time& out_t1) const
+	{
+		std::set<String> vis;
+		std::vector<String> q;
+		q.push_back(start_id);
+		vis.insert(start_id);
+		Time min_t(0.0), max_t(0.0);
+		bool found = false;
+		for (size_t qi = 0; qi < q.size(); ++qi) {
+			const LullabyGraphNode* n = graph.find_node(q[qi]);
+			if (!n) continue;
+			if (q[qi] != start_id) {
+				Layer::Handle l = find_layer(*n);
+				if (l) {
+					const Layer::DynamicParamList& dpl = l->dynamic_param_list();
+					for (auto it = dpl.begin(); it != dpl.end(); ++it)
+						scan_valuenode_times(it->second, min_t, max_t, found);
+				}
+			}
+			const auto tlinks = graph.incoming_links(q[qi], "transform");
+			for (size_t k = 0; k < tlinks.size(); ++k)
+				if (vis.insert(tlinks[k].from).second) q.push_back(tlinks[k].from);
+			const auto ilinks = graph.incoming_links(q[qi], "image");
+			for (size_t k = 0; k < ilinks.size(); ++k)
+				if (vis.insert(ilinks[k].from).second) q.push_back(ilinks[k].from);
+		}
+		if (found && (double(max_t) - double(min_t)) > 1e-6) {
+			out_t0 = min_t;
+			out_t1 = max_t;
+			return true;
+		}
+		return false;
+	}
+
+	struct Decomposed2D {
+		Real tx, ty;
+		Real angle_rad;
+		Real sx, sy;
+		Real skew;
+		Decomposed2D(): tx(0), ty(0), angle_rad(0), sx(1), sy(1), skew(0) {}
+	};
+
+	static Decomposed2D decompose_matrix_2d(const Matrix& m)
+	{
+		Decomposed2D d;
+		const Point o = m.get_transformed(Point(0.0, 0.0));
+		const Vector ex = m.get_transformed(Point(1.0, 0.0)) - o;
+		const Vector ey = m.get_transformed(Point(0.0, 1.0)) - o;
+		d.tx = o[0];
+		d.ty = o[1];
+		d.sx = ex.mag();
+		d.angle_rad = (d.sx > 1e-9) ? std::atan2(ex[1], ex[0]) : 0.0;
+		const Real c = std::cos(d.angle_rad), s = std::sin(d.angle_rad);
+		// Rotate ey back by -angle to separate orthogonal scale_y and horizontal shear/skew
+		const Real ey_x =  ey[0] * c + ey[1] * s;
+		const Real ey_y = -ey[0] * s + ey[1] * c;
+		d.sy = ey_y;
+		d.skew = (std::fabs(d.sy) > 1e-9) ? (ey_x / d.sy) : 0.0;
+		return d;
+	}
+
+	static Matrix compose_matrix_2d(const Decomposed2D& d)
+	{
+		Matrix shear;
+		shear.set_identity();
+		shear.m10 = d.skew;
+		return Matrix().set_translate(d.tx, d.ty)
+		     * Matrix().set_rotate(Angle::rad(d.angle_rad))
+		     * shear
+		     * Matrix().set_scale(d.sx, d.sy);
+	}
+
+	static Real shortest_angle_diff(Real a, Real b)
+	{
+		const Real pi = 3.14159265358979323846;
+		Real d = std::fmod(b - a + pi, 2.0 * pi);
+		if (d < 0.0) d += 2.0 * pi;
+		return d - pi;
+	}
+
+	static Real quake_hash_signed(int idx, int channel, int seed)
+	{
+		uint32_t h = static_cast<uint32_t>(idx) * 374761393u
+		           + static_cast<uint32_t>(channel) * 668265263u
+		           + static_cast<uint32_t>(seed) * 1597334677u;
+		h = (h ^ (h >> 13)) * 1274126177u;
+		h ^= (h >> 16);
+		return static_cast<Real>(h & 0x00ffffffu) * (2.0 / 16777216.0) - 1.0;
 	}
 
 	//! Evaluate \a evaluate with the graph layers temporarily set to \a source.
@@ -1536,6 +1674,8 @@ struct GraphEvalContext
 
 		out_t0 = values.layer->get_param("loop_start").get(Time());
 		out_t1 = values.layer->get_param("loop_end").get(Time());
+		if (values.flag("auto_range", false))
+			detect_upstream_keyframe_range(node.id, out_t0, out_t1);
 		out_mode = values.layer->get_param("loop_type").get(int());
 		const double d0 = double(out_t0);
 		const double d1 = double(out_t1);
@@ -1574,11 +1714,112 @@ struct GraphEvalContext
 
 		transform_visiting.insert(node_id);
 
-		// Compose upstream parent transform (first incoming transform link).
+		const NodeValues values = values_of(*node);
+		const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+			? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+		const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
+		const Real cur_frame = Real(now) * fps;
+
+		// Compose upstream parent transform(s).
 		const auto tlinks = graph.incoming_links(node_id, "transform");
 		Matrix parent_m;
 		Real parent_z = 0.0;
-		if (!tlinks.empty()) {
+
+		if (values.enabled() && node->type == "transform_switch") {
+			if (!tlinks.empty()) {
+				const int want_port = values.integer("active_port", 0);
+				String pick_from = tlinks.front().from;
+				for (size_t i = 0; i < tlinks.size(); ++i) {
+					if (tlinks[i].to_port == want_port) {
+						pick_from = tlinks[i].from;
+						break;
+					}
+				}
+				const TransformResult tr = eval_transform(pick_from);
+				parent_m = tr.matrix;
+				parent_z = tr.z_depth;
+			}
+		} else if (values.enabled() && node->type == "constraint_1pt") {
+			const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+			const bool p_tr = values.flag("pass_translate", true);
+			const bool p_rot = values.flag("pass_rotate", true);
+			const bool p_sc = values.flag("pass_scale", true);
+			TransformResult tr_a, tr_b;
+			if (tlinks.size() >= 2) {
+				tr_a = eval_transform(tlinks[0].from);
+				tr_b = eval_transform(tlinks[1].from);
+			} else if (tlinks.size() == 1) {
+				tr_b = eval_transform(tlinks[0].from);
+			}
+			const Decomposed2D da = decompose_matrix_2d(tr_a.matrix);
+			const Decomposed2D db = decompose_matrix_2d(tr_b.matrix);
+			Decomposed2D out = da;
+			if (p_tr)  { out.tx = da.tx + (db.tx - da.tx) * w; out.ty = da.ty + (db.ty - da.ty) * w; }
+			if (p_rot) { out.angle_rad = da.angle_rad + shortest_angle_diff(da.angle_rad, db.angle_rad) * w; }
+			if (p_sc)  { out.sx = da.sx + (db.sx - da.sx) * w; out.sy = da.sy + (db.sy - da.sy) * w; }
+			parent_m = compose_matrix_2d(out);
+			parent_z = tr_a.z_depth + (tr_b.z_depth - tr_a.z_depth) * w;
+		} else if (values.enabled() && node->type == "constraint_2pt") {
+			if (tlinks.size() >= 2) {
+				const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 0.5)));
+				const bool p_tr = values.flag("pass_translate", true);
+				const bool p_rot = values.flag("pass_rotate", true);
+				const bool p_sc = values.flag("pass_scale", false);
+				const Real rest_rad = values.real("angle_deg", 0.0) * (3.14159265358979323846 / 180.0);
+				const TransformResult tr_a = eval_transform(tlinks[0].from);
+				const TransformResult tr_b = eval_transform(tlinks[1].from);
+				const Point pa = tr_a.matrix.get_transformed(Point(0.0, 0.0));
+				const Point pb = tr_b.matrix.get_transformed(Point(0.0, 0.0));
+				const Vector diff = pb - pa;
+				Decomposed2D out;
+				if (p_tr) {
+					out.tx = pa[0] + diff[0] * w;
+					out.ty = pa[1] + diff[1] * w;
+				}
+				if (p_rot && diff.mag_squared() > 1e-10)
+					out.angle_rad = std::atan2(diff[1], diff[0]) - rest_rad;
+				if (p_sc && diff.mag_squared() > 1e-10)
+					out.sx = out.sy = diff.mag();
+				parent_m = compose_matrix_2d(out);
+				parent_z = tr_a.z_depth + (tr_b.z_depth - tr_a.z_depth) * w;
+			} else if (tlinks.size() == 1) {
+				const TransformResult tr = eval_transform(tlinks[0].from);
+				parent_m = tr.matrix;
+				parent_z = tr.z_depth;
+			}
+		} else if (values.enabled() && node->type == "constraint_multi") {
+			if (!tlinks.empty()) {
+				const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+				const bool p_tr = values.flag("pass_translate", true);
+				const bool p_rot = values.flag("pass_rotate", true);
+				const bool p_sc = values.flag("pass_scale", true);
+				Real sum_x = 0.0, sum_y = 0.0, sum_cos = 0.0, sum_sin = 0.0, sum_sx = 0.0, sum_sy = 0.0, sum_z = 0.0;
+				Decomposed2D first_d;
+				Real first_z = 0.0;
+				for (size_t i = 0; i < tlinks.size(); ++i) {
+					const TransformResult tr = eval_transform(tlinks[i].from);
+					const Decomposed2D d = decompose_matrix_2d(tr.matrix);
+					if (i == 0) { first_d = d; first_z = tr.z_depth; }
+					sum_x += d.tx; sum_y += d.ty;
+					sum_cos += std::cos(d.angle_rad); sum_sin += std::sin(d.angle_rad);
+					sum_sx += d.sx; sum_sy += d.sy;
+					sum_z += tr.z_depth;
+				}
+				const Real inv_n = 1.0 / Real(tlinks.size());
+				Decomposed2D avg;
+				avg.tx = sum_x * inv_n;
+				avg.ty = sum_y * inv_n;
+				avg.angle_rad = std::atan2(sum_sin, sum_cos);
+				avg.sx = sum_sx * inv_n;
+				avg.sy = sum_sy * inv_n;
+				Decomposed2D out = first_d;
+				if (p_tr)  { out.tx = first_d.tx + (avg.tx - first_d.tx) * w; out.ty = first_d.ty + (avg.ty - first_d.ty) * w; }
+				if (p_rot) { out.angle_rad = first_d.angle_rad + shortest_angle_diff(first_d.angle_rad, avg.angle_rad) * w; }
+				if (p_sc)  { out.sx = first_d.sx + (avg.sx - first_d.sx) * w; out.sy = first_d.sy + (avg.sy - first_d.sy) * w; }
+				parent_m = compose_matrix_2d(out);
+				parent_z = first_z + (sum_z * inv_n - first_z) * w;
+			}
+		} else if (!tlinks.empty()) {
 			TransformResult parent_tr;
 			if (node->type == "retime_transform") {
 				at_source_time(*node, [&](GraphEvalContext& other) { parent_tr = other.eval_transform(tlinks.front().from); });
@@ -1596,14 +1837,102 @@ struct GraphEvalContext
 					parent_tr.matrix = Matrix().set_translate(stride * Real(cycle)) * parent_tr.matrix;
 					parent_tr.z_depth += z_stride * Real(cycle);
 				}
+			} else if (values.enabled() && node->type == "dynamic_spring") {
+				// Stateless deterministic lookback damped-spring integration:
+				// renders bit-identically regardless of frame evaluation order!
+				const Real stiffness = std::max(Real(0.5), values.real("stiffness", 18.0));
+				const Real damping = std::max(Real(0.02), std::min(Real(2.5), values.real("damping", 0.35)));
+				const Real gravity = values.real("gravity", 0.0);
+				const Real arm_len = std::max(Real(0.1), values.real("spring_length", 1.0));
+				const Real influence = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+				const int lookback = std::max(1, std::min(240, values.integer("lookback_frames", 48)));
+				const Time t_scene_start = root_canvas ? root_canvas->rend_desc().get_time_start() : Time(0.0);
+				const int f_scene_start = static_cast<int>(std::floor(Real(t_scene_start) * fps + 0.5));
+				const int f_now = static_cast<int>(std::floor(cur_frame + 1e-6));
+				const int f_start = std::max(f_scene_start, f_now - lookback);
+
+				TransformResult start_tr;
+				at_time(*node, Time(Real(f_start) / fps), [&](GraphEvalContext& other) {
+					start_tr = other.eval_transform(tlinks.front().from);
+				});
+				Decomposed2D cur_d = decompose_matrix_2d(start_tr.matrix);
+				Real px = cur_d.tx, py = cur_d.ty, pang = cur_d.angle_rad;
+				Real vx = 0.0, vy = 0.0, vang = 0.0;
+				const Real c_damp = 2.0 * damping * std::sqrt(stiffness);
+				const int SUBSTEPS = 4;
+				const Real dt = (1.0 / fps) / Real(SUBSTEPS);
+
+				TransformResult now_tr = start_tr;
+				for (int fr = f_start + 1; fr <= f_now; ++fr) {
+					TransformResult target_tr;
+					at_time(*node, Time(Real(fr) / fps), [&](GraphEvalContext& other) {
+						target_tr = other.eval_transform(tlinks.front().from);
+					});
+					now_tr = target_tr;
+					const Decomposed2D td = decompose_matrix_2d(target_tr.matrix);
+					for (int s = 0; s < SUBSTEPS; ++s) {
+						const Real ax = stiffness * (td.tx - px) - c_damp * vx;
+						const Real ay = stiffness * (td.ty - py) - c_damp * vy - gravity;
+						vx += ax * dt; vy += ay * dt;
+						px += vx * dt; py += vy * dt;
+						const Real torque = -ax / arm_len;
+						const Real aang = stiffness * shortest_angle_diff(pang, td.angle_rad) - c_damp * vang + torque * 0.35;
+						vang += aang * dt;
+						pang += vang * dt;
+					}
+				}
+				const Decomposed2D nd = decompose_matrix_2d(now_tr.matrix);
+				Decomposed2D out = nd;
+				out.tx = nd.tx + (px - nd.tx) * influence;
+				out.ty = nd.ty + (py - nd.ty) * influence;
+				out.angle_rad = nd.angle_rad + shortest_angle_diff(nd.angle_rad, pang) * influence;
+				parent_tr.matrix = compose_matrix_2d(out);
+				parent_tr.z_depth = now_tr.z_depth;
 			} else {
 				parent_tr = eval_transform(tlinks.front().from);
 			}
 			parent_m = parent_tr.matrix;
 			parent_z = parent_tr.z_depth;
 			// Drawings bend with a deformer. A Peg below it holds on to the end of the curve.
-			if (node->type == "peg" || node->type == "apply_peg")
+			if (node->type == "peg" || node->type == "apply_peg" || node->type == "apply_image_transformation")
 				parent_m = parent_m*find_tip_matrix(node_id);
+		}
+
+		// Post-parent filtering modifiers: Transform Limit & Transform Gate
+		if (values.enabled() && node->type == "transform_limit") {
+			Decomposed2D d = decompose_matrix_2d(parent_m);
+			if (values.flag("ignore_parent_rotation", false)) d.angle_rad = 0.0;
+			if (values.flag("ignore_parent_scale", false)) { d.sx = 1.0; d.sy = 1.0; }
+			if (values.flag("ignore_parent_skew", false)) d.skew = 0.0;
+			if (values.flag("limit_pos", false)) {
+				d.tx = std::max(values.real("min_tx", -10.0), std::min(values.real("max_tx", 10.0), d.tx));
+				d.ty = std::max(values.real("min_ty", -10.0), std::min(values.real("max_ty", 10.0), d.ty));
+			}
+			if (values.flag("limit_angle", false)) {
+				const Real rad2deg = 180.0 / 3.14159265358979323846;
+				const Real deg = std::max(values.real("min_angle", -180.0), std::min(values.real("max_angle", 180.0), d.angle_rad * rad2deg));
+				d.angle_rad = deg / rad2deg;
+			}
+			if (values.flag("limit_scale", false)) {
+				const Real mn = values.real("min_scale", 0.1), mx = values.real("max_scale", 10.0);
+				d.sx = std::max(mn, std::min(mx, d.sx));
+				d.sy = std::max(mn, std::min(mx, d.sy));
+			}
+			parent_m = compose_matrix_2d(d);
+		} else if (values.enabled() && node->type == "transform_gate") {
+			const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+			const bool p_tr = values.flag("pass_translate", true);
+			const bool p_rot = values.flag("pass_rotate", true);
+			const bool p_sc = values.flag("pass_scale", true);
+			const bool p_sk = values.flag("pass_skew", true);
+			const Decomposed2D d = decompose_matrix_2d(parent_m);
+			Decomposed2D out;
+			if (p_tr)  { out.tx = d.tx * w; out.ty = d.ty * w; }
+			if (p_rot) { out.angle_rad = d.angle_rad * w; }
+			if (p_sc)  { out.sx = 1.0 + (d.sx - 1.0) * w; out.sy = 1.0 + (d.sy - 1.0) * w; }
+			if (p_sk)  { out.skew = d.skew * w; }
+			parent_m = compose_matrix_2d(out);
+			parent_z *= (p_tr ? w : Real(0.0));
 		}
 
 		Matrix local_m;
@@ -1620,6 +1949,97 @@ struct GraphEvalContext
 				}
 				local_z = layer->get_z_depth();
 			}
+		} else if (values.enabled() && (node->type == "offset" || node->type == "static_transform")) {
+			const Vector pos = values.vec("displacement", Vector(values.real("offset_x", 0.0), values.real("offset_y", 0.0)));
+			const Vector piv = values.vec("pivot", Vector(0.0, 0.0));
+			const Real ang = values.real("angle_deg", 0.0);
+			const Real sx = values.real("scale_x", 1.0);
+			const Real sy = values.real("scale_y", 1.0);
+			const Real sk = values.real("skew", 0.0);
+			Matrix shear;
+			shear.set_identity();
+			shear.m10 = sk;
+			local_m = Matrix().set_translate(pos + piv)
+			        * Matrix().set_rotate(Angle::deg(ang))
+			        * shear
+			        * Matrix().set_scale(sx, sy)
+			        * Matrix().set_translate(-piv);
+			local_z = values.real("z_offset", 0.0);
+		} else if (values.enabled() && node->type == "quake") {
+			const Real hold = std::max(Real(1.0), values.real("hold_time", 1.0));
+			const bool interp = values.flag("interpolate", true);
+			const Real amp = values.real("move_amplitude", 0.25);
+			const Real rot_amp = values.real("rotation_amplitude", 5.0);
+			const bool ax = values.flag("apply_x", true);
+			const bool ay = values.flag("apply_y", true);
+			const bool az = values.flag("apply_z", false);
+			const int seed = values.integer("seed", 1);
+			const Vector piv = values.vec("pivot", Vector(0.0, 0.0));
+
+			const Real bucket_f = cur_frame / hold;
+			const int idx = static_cast<int>(std::floor(bucket_f));
+			const Real frac = bucket_f - Real(idx);
+			const Real sm = interp ? (frac * frac * (3.0 - 2.0 * frac)) : Real(0.0);
+
+			auto sample_q = [&](int ch) -> Real {
+				const Real v0 = quake_hash_signed(idx, ch, seed);
+				if (!interp) return v0;
+				const Real v1 = quake_hash_signed(idx + 1, ch, seed);
+				return v0 + (v1 - v0) * sm;
+			};
+
+			const Real dx = ax ? sample_q(1) * amp : Real(0.0);
+			const Real dy = ay ? sample_q(2) * amp : Real(0.0);
+			const Real dz = az ? sample_q(3) * amp : Real(0.0);
+			const Real drot = sample_q(4) * rot_amp;
+			const Real z_scale = az ? std::max(Real(0.1), Real(1.0) + dz * Real(0.25)) : Real(1.0);
+			local_m = Matrix().set_translate(Vector(dx, dy) + piv)
+			        * Matrix().set_rotate(Angle::deg(drot))
+			        * Matrix().set_scale(z_scale, z_scale)
+			        * Matrix().set_translate(-piv);
+			local_z = dz;
+		} else if (values.enabled() && node->type == "shake") {
+			const Real freq = std::max(Real(1e-4), values.real("frequency", 0.35));
+			const int octaves = std::max(1, std::min(8, values.integer("octaves", 3)));
+			const Real mult = values.real("multiplier", 1.0);
+			const int steps = std::max(1, values.integer("steps", 1));
+			const int seed = values.integer("seed", 1);
+			const Vector piv = values.vec("pivot", Vector(0.0, 0.0));
+
+			const Real t_step = (steps > 1) ? (std::floor(cur_frame / Real(steps)) * Real(steps)) : cur_frame;
+			const float sample_t = static_cast<float>(t_step * freq);
+			auto s_noise = [&](int ch) -> Real {
+				return Real(lullaby_eval_noise(sample_t, static_cast<float>(ch) * 13.7f, 0.0f,
+					LULLABY_NOISE_PERLIN, seed + ch * 53, octaves, 0.5f, 2.0f, false)) * mult;
+			};
+
+			const Real dx = s_noise(1) * values.real("amp_pos_x", 0.25);
+			const Real dy = s_noise(2) * values.real("amp_pos_y", 0.25);
+			const Real dz = s_noise(3) * values.real("amp_pos_z", 0.0);
+			const Real rx = s_noise(4) * values.real("amp_rot_x", 0.0);
+			const Real ry = s_noise(5) * values.real("amp_rot_y", 0.0);
+			const Real rz = s_noise(6) * values.real("amp_rot_z", 5.0);
+			const Real rad = 3.14159265358979323846 / 180.0;
+			const Real sx = std::max(Real(0.05), std::cos(ry * rad) * std::max(Real(0.1), Real(1.0) + dz * Real(0.2)));
+			const Real sy = std::max(Real(0.05), std::cos(rx * rad) * std::max(Real(0.1), Real(1.0) + dz * Real(0.2)));
+			local_m = Matrix().set_translate(Vector(dx, dy) + piv)
+			        * Matrix().set_rotate(Angle::deg(rz))
+			        * Matrix().set_scale(sx, sy)
+			        * Matrix().set_translate(-piv);
+			local_z = dz;
+		} else if (values.enabled() && node->type == "quadmap") {
+			// Best-fit affine approximation of the 4-corner quad for transform-driven rig children
+			const Vector tl = values.vec("pt_tl", Vector(-2.0,  2.0));
+			const Vector tr_p = values.vec("pt_tr", Vector( 2.0,  2.0));
+			const Vector bl = values.vec("pt_bl", Vector(-2.0, -2.0));
+			const Vector br = values.vec("pt_br", Vector( 2.0, -2.0));
+			const Vector center = (tl + tr_p + bl + br) * Real(0.25);
+			const Vector ex = ((tr_p - tl) + (br - bl)) * Real(0.5 / 4.0);
+			const Vector ey = ((tl - bl) + (tr_p - br)) * Real(0.5 / 4.0);
+			local_m.set_identity();
+			local_m.m00 = ex[0]; local_m.m01 = ex[1];
+			local_m.m10 = ey[0]; local_m.m11 = ey[1];
+			local_m.m20 = center[0]; local_m.m21 = center[1];
 		}
 
 		// Synfig Matrix3::operator*(rhs) computes row_i = (*this).get_transformed(rhs.row_i),
@@ -2209,16 +2629,20 @@ struct GraphEvalContext
 				}
 				result = collected;
 			}
-		} else if (node->type == "apply_peg") {
-			// Harmony Apply-Peg-Transformation: transforms any incoming image stream by incoming Peg transform!
+		} else if (node->type == "apply_peg" || node->type == "apply_image_transformation") {
+			// Harmony Apply-Peg-Transformation & Apply-Image-Transformation (unclipped image transform):
 			const TransformResult tr = eval_transform(node_id);
 			const auto in_links = graph.incoming_links(node_id, "image");
+			const bool prev_bypass = bypass_sprite_cache;
+			if (node->type == "apply_image_transformation")
+				bypass_sprite_cache = true;
 			for (const auto& l : in_links) {
 				auto sub = eval_image(l.from, filter);
 				for (auto& item : sub) {
 					if (item.task && !tr.matrix.is_identity()) {
 						rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
 						txf->transformation->matrix = tr.matrix;
+						txf->interpolation = Color::INTERPOLATION_LINEAR;
 						txf->sub_task() = item.task;
 						item.task = txf;
 					}
@@ -2227,6 +2651,47 @@ struct GraphEvalContext
 					result.push_back(item);
 				}
 			}
+			bypass_sprite_cache = prev_bypass;
+		} else if (node->type == "quadmap") {
+			// Harmony Quadmap: 4-corner perspective warp on incoming image stream (with optional upstream transform).
+			const bool prev_bypass = bypass_sprite_cache;
+			bypass_sprite_cache = true;
+			const auto in_links = graph.incoming_links(node_id, "image");
+			std::vector<CompositeItem> img_items;
+			for (const auto& l : in_links)
+				if (l.to_port == 0) {
+					auto sub = eval_image(l.from, filter);
+					img_items.insert(img_items.end(), sub.begin(), sub.end());
+				}
+			if (!img_items.empty()) {
+				rendering::Task::Handle flat = flatten_items(img_items);
+				if (flat) {
+					TaskNodeQuadmap::Handle qm(new TaskNodeQuadmap());
+					qm->dst_tl = values.vec("pt_tl", Vector(-2.0,  2.0));
+					qm->dst_tr = values.vec("pt_tr", Vector( 2.0,  2.0));
+					qm->dst_bl = values.vec("pt_bl", Vector(-2.0, -2.0));
+					qm->dst_br = values.vec("pt_br", Vector( 2.0, -2.0));
+					qm->use_src_bounds = true;
+					qm->sub_task(0) = flat;
+
+					rendering::Task::Handle out_task = qm;
+					// Compose upstream parent transform if wired to Quadmap's transform input
+					const TransformResult tr = eval_transform(node_id);
+					if (!tr.parent_matrix.is_identity()) {
+						rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
+						txf->transformation->matrix = tr.parent_matrix;
+						txf->sub_task() = out_task;
+						out_task = txf;
+					}
+					CompositeItem item;
+					item.task = out_task;
+					item.z_depth = img_items.front().z_depth + tr.z_depth;
+					item.stable_order = next_order++;
+					keep_parts(item, img_items);
+					result.push_back(item);
+				}
+			}
+			bypass_sprite_cache = prev_bypass;
 		} else if (node->type == "waypoint" || node->type == "write") {
 			// Waypoint (cable junction/splitter) and Write pass through incoming image wires unchanged.
 			for (const auto& l : graph.incoming_links(node_id, "image"))
@@ -3152,8 +3617,19 @@ Layer_LullabyNodeGraph::hit_check(Context context, const Point& point) const
 			root = Canvas::Handle(get_canvas()->get_root());
 		GraphEvalContext eval(graph, params, get_sub_canvas(), root);
 		eval.picking = true;
+		Point pick_pt = Matrix(matrix).invert().get_transformed(point);
+		// Apply active Camera transform to stage hit-check
+		for (size_t ci = 0; ci < graph.nodes.size(); ++ci) {
+			const LullabyGraphNode& cn = graph.nodes[ci];
+			if (cn.type == "camera" && cn.enabled) {
+				const TransformResult cam_tr = eval.eval_transform(cn.id);
+				if (!cam_tr.matrix.is_identity())
+					pick_pt = cam_tr.matrix.get_transformed(pick_pt);
+				break;
+			}
+		}
 		layer = GraphEvalContext::find_drawing_at(
-			eval.eval_image(output_id, ART_DEFAULT), Matrix(matrix).invert().get_transformed(point), params );
+			eval.eval_image(output_id, ART_DEFAULT), pick_pt, params );
 		if (layer)
 			return get_param("children_lock").get(bool()) ? Layer::Handle(const_cast<Layer_LullabyNodeGraph*>(this)) : layer;
 	}
@@ -3182,6 +3658,21 @@ Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 	rendering::Task::Handle sub_task = GraphEvalContext::flatten_items(items);
 
 	if (sub_task) {
+		// Apply active Camera node transform (Camera Peg / Camera Quake / Camera Shake)
+		for (size_t ci = 0; ci < graph.nodes.size(); ++ci) {
+			const LullabyGraphNode& cn = graph.nodes[ci];
+			if (cn.type == "camera" && cn.enabled) {
+				const TransformResult cam_tr = eval.eval_transform(cn.id);
+				if (!cam_tr.matrix.is_identity() && cam_tr.matrix.is_invertible()) {
+					rendering::TaskTransformationAffine::Handle cxf(new rendering::TaskTransformationAffine());
+					cxf->transformation->matrix = Matrix(cam_tr.matrix).invert();
+					cxf->interpolation = Color::INTERPOLATION_LINEAR;
+					cxf->sub_task() = sub_task;
+					sub_task = cxf;
+				}
+				break;
+			}
+		}
 		const Matrix m = get_summary_transformation().get_matrix();
 		if (!m.is_identity()) {
 			rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());

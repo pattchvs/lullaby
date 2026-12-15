@@ -98,16 +98,26 @@ static bool uses_layer(const LullabyGraphNode& n)
 	return n.type == "peg" || n.type == "deformer" || n.type == "drawing";
 }
 
+static bool is_t67_transform_node(const String& t)
+{
+	return t == "offset" || t == "static_transform" || t == "quake" || t == "shake"
+	    || t == "quadmap" || t == "constraint_1pt" || t == "constraint_2pt"
+	    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
+	    || t == "transform_gate" || t == "dynamic_spring";
+}
+
 //! Nodes that pass a movement on
 static bool has_transform(const LullabyGraphNode& n)
 {
-	return uses_layer(n) || n.type == "retime_transform" || n.type == "loop_transform" || n.type == "waypoint";
+	return uses_layer(n) || n.type == "retime_transform" || n.type == "loop_transform"
+	    || n.type == "waypoint" || is_t67_transform_node(n.type);
 }
 
-//! Effects, Cutters, Retimes and Loops can keep their parameters in a layer.
+//! Effects, Cutters, Retimes, Loops and T6.7 Transform nodes can keep their parameters in a layer.
 static bool has_params(const LullabyGraphNode& n)
 {
-	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform" || n.type == "loop_transform";
+	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform"
+	    || n.type == "loop_transform" || is_t67_transform_node(n.type);
 }
 
 static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
@@ -338,11 +348,34 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.image_in_count = 2; // port 0 = image, port 1 = matte
 		item.has_image_out = true;
 		item.sublabel = n.inverted ? "Inverted Matte" : "Cut Out";
-	} else if (n.type == "apply_peg") {
+	} else if (n.type == "apply_peg" || n.type == "apply_image_transformation") {
 		item.has_transform_in = true;
 		item.image_in_count = 1;
 		item.has_image_out = true;
-		item.sublabel = "Apply Peg";
+		item.sublabel = (n.type == "apply_image_transformation") ? "Apply Image Transform" : "Apply Peg";
+	} else if (n.type == "quadmap") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.sublabel = "Quadmap";
+	} else if (is_t67_transform_node(n.type)) {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.image_in_count = 0;
+		item.has_image_out = false;
+		if (n.type == "offset")                item.sublabel = "Offset";
+		else if (n.type == "static_transform") item.sublabel = "Static Transform";
+		else if (n.type == "quake")            item.sublabel = "Quake";
+		else if (n.type == "shake")            item.sublabel = "Shake";
+		else if (n.type == "constraint_1pt")   item.sublabel = "1-Pt Constraint";
+		else if (n.type == "constraint_2pt")   item.sublabel = "2-Pt Constraint";
+		else if (n.type == "constraint_multi") item.sublabel = "Multi Constraint";
+		else if (n.type == "transform_limit")  item.sublabel = "Transform Limit";
+		else if (n.type == "transform_switch") item.sublabel = "Transform Switch";
+		else if (n.type == "transform_gate")   item.sublabel = "Transform Gate";
+		else if (n.type == "dynamic_spring")   item.sublabel = "Dynamic Spring";
+		else                                   item.sublabel = n.type;
 	} else if (n.type == "effect") {
 		const bool is_gen = (n.effect_type == "colour_card" || n.effect_type == "gradient"
 		                  || n.effect_type == "grid" || n.effect_type == "turbulent_noise");
@@ -428,12 +461,15 @@ static bool node_accepts_transform_out(const LullabyGraphNode& n)
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return has_transform(n) || n.type == "apply_peg" || n.type == "camera" || n.type == "group"
+	return has_transform(n) || n.type == "apply_peg" || n.type == "apply_image_transformation"
+	    || n.type == "camera" || n.type == "group"
 	    || (n.type == "effect" && n.effect_type == "motion_blur");
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
 {
+	if (is_t67_transform_node(n.type) && n.type != "quadmap")
+		return false;
 	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "loop_transform" && n.type != "display" && n.type != "camera" && n.type != "note";
 }
 
@@ -443,7 +479,8 @@ static bool node_accepts_image_in(const LullabyGraphNode& n)
 	                        || n.effect_type == "grid" || n.effect_type == "turbulent_noise"))
 		return false;
 	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
-	    || n.type == "drawing" || n.type == "apply_peg" || n.type == "art_layer"
+	    || n.type == "drawing" || n.type == "apply_peg" || n.type == "apply_image_transformation"
+	    || n.type == "quadmap" || n.type == "art_layer"
 	    || n.type == "auto_patch" || n.type == "display" || n.type == "write"
 	    || n.type == "waypoint" || n.type == "group";
 }
@@ -1327,9 +1364,22 @@ NodeViewModel::node_catalog()
 {
 	std::vector<NodeCatalogEntry> cat;
 	// Move / Transformation
-	cat.push_back({ "peg",       "",                _("Peg"),                     _("Move"),        "Peg",        _("Transform hierarchy parent for position, rotation, scale and skew") });
-	cat.push_back({ "apply_peg", "",                _("Apply-Peg-Transformation"),_("Move"),        "ApplyPeg",   _("Apply a Peg transformation directly to an image stream") });
-	cat.push_back({ "camera",    "",                _("Camera"),                  _("Move"),        "Camera",     _("Scene camera node driven by a Peg") });
+	cat.push_back({ "peg",                        "", _("Peg"),                        _("Move"), "Peg",                  _("Transform hierarchy parent for position, rotation, scale and skew") });
+	cat.push_back({ "offset",                     "", _("Offset"),                     _("Move"), "Offset",               _("Dedicated local offset transform for deformer roots and rig branches") });
+	cat.push_back({ "apply_peg",                  "", _("Apply-Peg-Transformation"),   _("Move"), "ApplyPeg",             _("Apply a Peg transformation directly to an image stream") });
+	cat.push_back({ "apply_image_transformation", "", _("Apply-Image-Transformation"), _("Move"), "ApplyImageTransform",  _("Apply an upstream transform to an image stream without clipping") });
+	cat.push_back({ "quadmap",                    "", _("Quadmap"),                    _("Move"), "Quadmap",              _("4-corner animatable perspective warp and transform node") });
+	cat.push_back({ "quake",                      "", _("Quake (Camera Quake)"),       _("Move"), "Quake",                _("Procedural camera or peg quake with Hold Time, Interpolate, X/Y/Z and Rotation amplitude") });
+	cat.push_back({ "shake",                      "", _("Shake"),                      _("Move"), "Shake",                _("Multi-octave noise shake with Frequency, Octaves, Steps, per-axis position/rotation amplitude and Pivot") });
+	cat.push_back({ "constraint_1pt",             "", _("1-Point Constraint"),         _("Move"), "OnePointConstraint",   _("Follow a driver Peg with animatable Active Weight and channel filters") });
+	cat.push_back({ "constraint_2pt",             "", _("2-Point Constraint"),         _("Move"), "TwoPointConstraint",   _("Position and aim between two driver Pegs with animatable Weight") });
+	cat.push_back({ "constraint_multi",           "", _("Multi-Point Constraint"),     _("Move"), "MultiPointConstraint", _("Weighted average position, rotation and scale across multiple driver Pegs") });
+	cat.push_back({ "static_transform",           "", _("Static Transformation"),      _("Move"), "StaticTransform",      _("Bake or apply a fixed non-animated transformation in the rig") });
+	cat.push_back({ "transform_limit",            "", _("Transformation Limit"),       _("Move"), "TransformLimit",       _("Clamp position, rotation or scale and optionally ignore parent scale/rotation/skew") });
+	cat.push_back({ "transform_switch",           "", _("Transformation Switch"),      _("Move"), "TransformSwitch",      _("Switch dynamically between multiple incoming transform parents by Active Input Port") });
+	cat.push_back({ "transform_gate",             "", _("Transformation Gate"),        _("Move"), "TransformGate",        _("Fade or selectively gate translate, rotate, scale and skew from upstream parent") });
+	cat.push_back({ "dynamic_spring",             "", _("Dynamic Spring"),             _("Move"), "DynamicSpring",        _("Order-independent deterministic damped spring physics for hair, ears and tails") });
+	cat.push_back({ "camera",                     "", _("Camera"),                     _("Move"), "Camera",               _("Scene camera node driven by a Peg, Quake or Shake") });
 	// Drawings / Generator
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
@@ -1644,6 +1694,27 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 		set_real_if("blur_angle", 0.0);
 		set_real_if("falloff", 0.5);
 		layer->set_param("use_matte_color", ValueBase(flag("use_matte_color")));
+	} else if (effect == "colour_card") {
+		set_real_if("z_offset", 1000.0);
+	} else if (effect == "constraint_2pt") {
+		set_real_if("weight", 0.5);
+		layer->set_param("pass_scale", ValueBase(false));
+	} else if (effect == "quadmap") {
+		layer->set_param("pt_tl", ValueBase(Vector(-2.0,  2.0)));
+		layer->set_param("pt_tr", ValueBase(Vector( 2.0,  2.0)));
+		layer->set_param("pt_bl", ValueBase(Vector(-2.0, -2.0)));
+		layer->set_param("pt_br", ValueBase(Vector( 2.0, -2.0)));
+	} else if (effect == "offset" || effect == "static_transform") {
+		layer->set_param("displacement", ValueBase(Vector(real("offset_x", 0.0), real("offset_y", 0.0))));
+		set_real_if("z_offset", 0.0);
+		set_real_if("angle_deg", 0.0);
+		set_real_if("scale_x", 1.0);
+		set_real_if("scale_y", 1.0);
+	} else if (effect == "dynamic_spring") {
+		set_real_if("stiffness", 18.0);
+		set_real_if("damping", 0.35);
+		set_real_if("weight", 1.0);
+		set_int_if("lookback_frames", 48);
 	}
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
@@ -1773,7 +1844,7 @@ NodeViewModel::add_node(
 	if (selected && type == "peg" && selected->type == "drawing")
 		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
 	node.id = updated.make_unique_id(base_name);
-	const bool creates_params = (type == "effect" || type == "retime_transform" || type == "loop_transform") && layer_desc.empty();
+	const bool creates_params = (type == "effect" || type == "retime_transform" || type == "loop_transform" || is_t67_transform_node(type)) && layer_desc.empty();
 	if (creates_layer || creates_params) {
 		// Nodes find their layer by name, so it has to be new in both places.
 		const LayerIndex index = index_layers_of(active_layer_);
@@ -1816,6 +1887,7 @@ NodeViewModel::add_node(
 		node.opacity = 0.55;
 	} else if (type == "effect" && effect_type == "colour_card") {
 		node.params["color"] = "#FFFFFF";
+		node.params["z_offset"] = "1000.0";
 		node.opacity = 1.0;
 	} else if (type == "effect" && effect_type == "transparency") {
 		node.opacity = 0.5;
@@ -5649,5 +5721,104 @@ NodeViewModel::get_drawing_render_props(
 	aa_quality = get_int("aa_quality", 2);
 	aa_exponent = get_real("aa_exponent", 1.0);
 	texture_filter = get_int("texture_filter", 0);
+	return true;
+}
+
+// =========================================================================
+// T6.7 Transform Nodes Model Helpers
+// =========================================================================
+
+String
+NodeViewModel::add_camera_shake(bool use_shake)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return String();
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(),
+		use_shake ? _("Add Camera Shake") : _("Add Camera Quake"));
+
+	String cam_id;
+	Real cam_x = 0.0, cam_y = -200.0;
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		if (graph_.nodes[i].type == "camera") {
+			cam_id = graph_.nodes[i].id;
+			cam_x = graph_.nodes[i].x;
+			cam_y = graph_.nodes[i].y;
+			break;
+		}
+	}
+	if (cam_id.empty()) {
+		cam_id = add_node("camera", "Camera", cam_x, cam_y);
+		if (cam_id.empty()) {
+			group.cancel();
+			return String();
+		}
+	}
+
+	const String prev_parent = transform_parent(graph_, cam_id);
+	const String node_type = use_shake ? "shake" : "quake";
+	const String node_name = use_shake ? "CameraShake" : "CameraQuake";
+	const String qid = add_node(node_type, node_name, cam_x, cam_y - 75.0);
+	if (qid.empty()) {
+		group.cancel();
+		return String();
+	}
+
+	LullabyNodeGraph updated = graph_;
+	if (!prev_parent.empty())
+		updated.add_link({ prev_parent, 0, qid, 0, "transform" });
+	updated.add_link({ qid, 0, cam_id, 0, "transform" });
+	if (!commit_graph(updated, use_shake ? _("Add Camera Shake") : _("Add Camera Quake"))) {
+		group.cancel();
+		return String();
+	}
+	return qid;
+}
+
+bool
+NodeViewModel::cycle_transform_switch_port(const String& node_id)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n || n->type != "transform_switch")
+		return false;
+	const auto tlinks = graph_.incoming_links(node_id, "transform");
+	if (tlinks.empty())
+		return false;
+	Layer::Handle pl = find_layer_for_node(node_id);
+	if (!pl)
+		pl = open_properties(node_id);
+	if (!pl)
+		return false;
+	const int cur = pl->get_param("active_port").get(int());
+	int next_port = tlinks.front().to_port;
+	for (size_t i = 0; i < tlinks.size(); ++i) {
+		if (tlinks[i].to_port == cur) {
+			next_port = tlinks[(i + 1) % tlinks.size()].to_port;
+			break;
+		}
+	}
+	return canvas_interface_->change_value(ValueDesc(pl, "active_port"), ValueBase(next_port));
+}
+
+bool
+NodeViewModel::reset_quadmap_corners(const String& node_id)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n || n->type != "quadmap")
+		return false;
+	Layer::Handle pl = find_layer_for_node(node_id);
+	if (!pl)
+		pl = open_properties(node_id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Reset Quadmap Corners"));
+	canvas_interface_->change_value(ValueDesc(pl, "pt_tl"), ValueBase(Vector(-2.0,  2.0)));
+	canvas_interface_->change_value(ValueDesc(pl, "pt_tr"), ValueBase(Vector( 2.0,  2.0)));
+	canvas_interface_->change_value(ValueDesc(pl, "pt_bl"), ValueBase(Vector(-2.0, -2.0)));
+	canvas_interface_->change_value(ValueDesc(pl, "pt_br"), ValueBase(Vector( 2.0, -2.0)));
 	return true;
 }

@@ -11629,3 +11629,216 @@ msgstr "Definir suavização da máscara"
 
 msgid "Drawing Render Properties"
 msgstr "Propriedades de render do Drawing"
+
+msgid "Apply-Image-Transformation"
+msgstr "Aplicar transformação na imagem"
+
+msgid "Quadmap"
+msgstr "Quadmap (Perspectiva 4 cantos)"
+
+msgid "Quake (Camera Quake)"
+msgstr "Tremor (Camera Quake)"
+
+msgid "Shake"
+msgstr "Agitação (Shake)"
+
+msgid "1-Point Constraint"
+msgstr "Restrição de 1 ponto"
+
+msgid "2-Point Constraint"
+msgstr "Restrição de 2 pontos"
+
+msgid "Multi-Point Constraint"
+msgstr "Restrição multiponto"
+
+msgid "Static Transformation"
+msgstr "Transformação estática"
+
+msgid "Transformation Limit"
+msgstr "Limite de transformação"
+
+msgid "Transformation Switch"
+msgstr "Chave de transformação"
+
+msgid "Transformation Gate"
+msgstr "Portão de transformação"
+
+msgid "Dynamic Spring"
+msgstr "Mola dinâmica (Dynamic Spring)"
+
+msgid "Offset Z"
+msgstr "Deslocamento Z"
+
+msgid "Angle (Degrees)"
+msgstr "Ângulo (Graus)"
+
+msgid "Scale X"
+msgstr "Escala X"
+
+msgid "Scale Y"
+msgstr "Escala Y"
+
+msgid "Pivot"
+msgstr "Pivô"
+
+msgid "Hold Time (Frames)"
+msgstr "Tempo de retenção (Quadros)"
+
+msgid "Interpolate"
+msgstr "Interpolar"
+
+msgid "Move Amplitude"
+msgstr "Amplitude de movimento"
+
+msgid "Apply on X"
+msgstr "Aplicar em X"
+
+msgid "Apply on Y"
+msgstr "Aplicar em Y"
+
+msgid "Apply on Z"
+msgstr "Aplicar em Z"
+
+msgid "Rotation Amplitude"
+msgstr "Amplitude de rotação"
+
+msgid "Random Seed"
+msgstr "Semente aleatória"
+
+msgid "Octaves"
+msgstr "Oitavas"
+
+msgid "Multiplier"
+msgstr "Multiplicador"
+
+msgid "Steps"
+msgstr "Passos (Steps)"
+
+msgid "Position X Amplitude"
+msgstr "Amplitude posição X"
+
+msgid "Position Y Amplitude"
+msgstr "Amplitude posição Y"
+
+msgid "Position Z Amplitude"
+msgstr "Amplitude posição Z"
+
+msgid "Rotation X Amplitude"
+msgstr "Amplitude rotação X"
+
+msgid "Rotation Y Amplitude"
+msgstr "Amplitude rotação Y"
+
+msgid "Rotation Z Amplitude"
+msgstr "Amplitude rotação Z"
+
+msgid "Top-Left Corner"
+msgstr "Canto superior esquerdo"
+
+msgid "Top-Right Corner"
+msgstr "Canto superior direito"
+
+msgid "Bottom-Left Corner"
+msgstr "Canto inferior esquerdo"
+
+msgid "Bottom-Right Corner"
+msgstr "Canto inferior direito"
+
+msgid "Separate Coordinates"
+msgstr "Coordenadas separadas"
+
+msgid "Active Weight"
+msgstr "Peso ativo"
+
+msgid "Pass Translate"
+msgstr "Passar translação"
+
+msgid "Pass Rotate"
+msgstr "Passar rotação"
+
+msgid "Pass Scale"
+msgstr "Passar escala"
+
+msgid "Pass Skew"
+msgstr "Passar inclinação"
+
+msgid "Rest Angle"
+msgstr "Ângulo de repouso"
+
+msgid "Active Input Port"
+msgstr "Porta de entrada ativa"
+
+msgid "Limit Position"
+msgstr "Limitar posição"
+
+msgid "Min X"
+msgstr "X mínimo"
+
+msgid "Max X"
+msgstr "X máximo"
+
+msgid "Min Y"
+msgstr "Y mínimo"
+
+msgid "Max Y"
+msgstr "Y máximo"
+
+msgid "Limit Rotation"
+msgstr "Limitar rotação"
+
+msgid "Min Angle"
+msgstr "Ângulo mínimo"
+
+msgid "Max Angle"
+msgstr "Ângulo máximo"
+
+msgid "Limit Scale"
+msgstr "Limitar escala"
+
+msgid "Min Scale"
+msgstr "Escala mínima"
+
+msgid "Max Scale"
+msgstr "Escala máxima"
+
+msgid "Ignore Parent Scale"
+msgstr "Ignorar escala do pai"
+
+msgid "Ignore Parent Rotation"
+msgstr "Ignorar rotação do pai"
+
+msgid "Ignore Parent Skew"
+msgstr "Ignorar inclinação do pai"
+
+msgid "Tension / Stiffness"
+msgstr "Tensão / Rigidez"
+
+msgid "Inertia / Damping"
+msgstr "Inércia / Amortecimento"
+
+msgid "Gravity"
+msgstr "Gravidade"
+
+msgid "Spring Arm Length"
+msgstr "Comprimento do braço da mola"
+
+msgid "Influence Weight"
+msgstr "Peso de influência"
+
+msgid "Simulation Lookback (Frames)"
+msgstr "Janela de simulação (Quadros)"
+
+msgid "Automatic Range Detection"
+msgstr "Detecção automática de intervalo"
+
+msgid "Add Camera Quake"
+msgstr "Adicionar Camera Quake"
+
+msgid "Add Camera Shake"
+msgstr "Adicionar Camera Shake"
+
+msgid "Reset Quadmap Corners"
+msgstr "Redefinir cantos do Quadmap"
+
+msgid "Switch Active Input Port (Next)"
+msgstr "Alternar porta de entrada ativa (Próxima)"

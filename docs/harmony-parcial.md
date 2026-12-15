@@ -336,23 +336,23 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 11. T6.7 · Nós de transformação (17)
 
-- [ ] **Offset:** O Peg posiciona a raiz do deformador; um nó Offset próprio não existe
-- [ ] **Camera Quake node (camera shake):** Conversor Random do Synfig na posição e no ângulo dá tremor com semente; sem nó pronto
-- [ ] **Quake amplitude function:** Dá para animar o parâmetro do conversor Random com waypoints
-- [ ] **Colour-Card › Offset Z / ordem à frente ou atrás:** Ordem de camadas do Synfig; sem Z real
-- [ ] **Apply Image Transformation:** Apply-Peg-Transformation (T4.4) aplica a transformação do Peg na imagem; a versão de imagem sem recorte não existe
-- [ ] **Quadmap:** A camada Warp (perspectiva por quatro pontos) do Synfig faz isso; como nó e transformação do rig é a T6.7
-- [ ] **Quadmap › Pontos animáveis (separados ou em caminho 2D):** A camada Warp do Synfig tem pontos animáveis
-- [ ] **Quake:** O Synfig anima com o valor Random (ruído) aplicado à translação; não há nó pronto
-- [ ] **Quake › Hold Time, Interpolate, Move Amplitude, Apply on X/Y/Z, Rotation Amplitude, Random Seed:** O valor Random do Synfig tem semente, velocidade e suavização
-- [ ] **Shake:** O valor Random do Synfig dá tremor animado; sem nó e sem oitavas
-- [ ] **Shake › Frequency, Octaves, Multiplier, Random Seed:** Random do Synfig tem semente e velocidade; oitavas não
-- [ ] **Shake › Amplitude por eixo (posição X, Y, Z e rotação X, Y, Z) e Pivot:** Amplitude de posição e ângulo em 2D pelo valor Random; X e Y de rotação e Z não
-- [ ] **Shake › Steps:** Interpolação constante e velocidade do Random do Synfig
-- [ ] **Transform-Loop:** A camada e o valor Time Loop do Synfig repetem animação; sem Ping-Pong e Repeat and Offset prontos
-- [ ] **Transform-Loop › Automatic Range Detection e Range (Start e End):** Time Loop do Synfig tem início, fim e duração
-- [ ] **Transform-Loop › Loop Type (Repeat, Ping-Pong, Repeat and Offset):** Time Loop do Synfig repete e tem opção de ping-pong; somar o deslocamento não
-- [ ] **Camera shake:** Conversor Random aplicado à câmera do plugin camera-rig; sem efeito pronto
+- [x] **Offset:** O Peg posiciona a raiz do deformador; um nó Offset próprio não existe
+- [x] **Camera Quake node (camera shake):** Conversor Random do Synfig na posição e no ângulo dá tremor com semente; sem nó pronto
+- [x] **Quake amplitude function:** Dá para animar o parâmetro do conversor Random com waypoints
+- [x] **Colour-Card › Offset Z / ordem à frente ou atrás:** Ordem de camadas do Synfig; sem Z real
+- [x] **Apply Image Transformation:** Apply-Peg-Transformation (T4.4) aplica a transformação do Peg na imagem; a versão de imagem sem recorte não existe
+- [x] **Quadmap:** A camada Warp (perspectiva por quatro pontos) do Synfig faz isso; como nó e transformação do rig é a T6.7
+- [x] **Quadmap › Pontos animáveis (separados ou em caminho 2D):** A camada Warp do Synfig tem pontos animáveis
+- [x] **Quake:** O Synfig anima com o valor Random (ruído) aplicado à translação; não há nó pronto
+- [x] **Quake › Hold Time, Interpolate, Move Amplitude, Apply on X/Y/Z, Rotation Amplitude, Random Seed:** O valor Random do Synfig tem semente, velocidade e suavização
+- [x] **Shake:** O valor Random do Synfig dá tremor animado; sem nó e sem oitavas
+- [x] **Shake › Frequency, Octaves, Multiplier, Random Seed:** Random do Synfig tem semente e velocidade; oitavas não
+- [x] **Shake › Amplitude por eixo (posição X, Y, Z e rotação X, Y, Z) e Pivot:** Amplitude de posição e ângulo em 2D pelo valor Random; X e Y de rotação e Z não
+- [x] **Shake › Steps:** Interpolação constante e velocidade do Random do Synfig
+- [x] **Transform-Loop:** A camada e o valor Time Loop do Synfig repetem animação; sem Ping-Pong e Repeat and Offset prontos
+- [x] **Transform-Loop › Automatic Range Detection e Range (Start e End):** Time Loop do Synfig tem início, fim e duração
+- [x] **Transform-Loop › Loop Type (Repeat, Ping-Pong, Repeat and Offset):** Time Loop do Synfig repete e tem opção de ping-pong; somar o deslocamento não
+- [x] **Camera shake:** Conversor Random aplicado à câmera do plugin camera-rig; sem efeito pronto
 
 ## 12. T6.8 · Deformadores completos (24)
 

@@ -132,6 +132,60 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["matte_contour"] = ValueBase(String());
 	values["matte_keyframes"] = ValueBase(String());
 	values["elevation"] = ValueBase(Real(0.5));
+	// T6.7 Transform Nodes parameters
+	values["z_offset"] = ValueBase(Real(0.0));
+	values["angle_deg"] = ValueBase(Real(0.0));
+	values["scale_x"] = ValueBase(Real(1.0));
+	values["scale_y"] = ValueBase(Real(1.0));
+	values["skew"] = ValueBase(Real(0.0));
+	values["pivot"] = ValueBase(Vector(0.0, 0.0));
+	values["hold_time"] = ValueBase(Real(1.0));
+	values["interpolate"] = ValueBase(true);
+	values["move_amplitude"] = ValueBase(Real(0.25));
+	values["apply_x"] = ValueBase(true);
+	values["apply_y"] = ValueBase(true);
+	values["apply_z"] = ValueBase(false);
+	values["rotation_amplitude"] = ValueBase(Real(5.0));
+	values["octaves"] = ValueBase(int(3));
+	values["multiplier"] = ValueBase(Real(1.0));
+	values["steps"] = ValueBase(int(1));
+	values["amp_pos_x"] = ValueBase(Real(0.25));
+	values["amp_pos_y"] = ValueBase(Real(0.25));
+	values["amp_pos_z"] = ValueBase(Real(0.0));
+	values["amp_rot_x"] = ValueBase(Real(0.0));
+	values["amp_rot_y"] = ValueBase(Real(0.0));
+	values["amp_rot_z"] = ValueBase(Real(5.0));
+	values["pt_tl"] = ValueBase(Vector(-2.0,  2.0));
+	values["pt_tr"] = ValueBase(Vector( 2.0,  2.0));
+	values["pt_bl"] = ValueBase(Vector(-2.0, -2.0));
+	values["pt_br"] = ValueBase(Vector( 2.0, -2.0));
+	values["quad_separate"] = ValueBase(false);
+	values["auto_range"] = ValueBase(false);
+	values["weight"] = ValueBase(Real(1.0));
+	values["active_port"] = ValueBase(int(0));
+	values["pass_translate"] = ValueBase(true);
+	values["pass_rotate"] = ValueBase(true);
+	values["pass_scale"] = ValueBase(true);
+	values["pass_skew"] = ValueBase(true);
+	values["limit_pos"] = ValueBase(false);
+	values["min_tx"] = ValueBase(Real(-10.0));
+	values["max_tx"] = ValueBase(Real(10.0));
+	values["min_ty"] = ValueBase(Real(-10.0));
+	values["max_ty"] = ValueBase(Real(10.0));
+	values["limit_angle"] = ValueBase(false);
+	values["min_angle"] = ValueBase(Real(-180.0));
+	values["max_angle"] = ValueBase(Real(180.0));
+	values["limit_scale"] = ValueBase(false);
+	values["min_scale"] = ValueBase(Real(0.1));
+	values["max_scale"] = ValueBase(Real(10.0));
+	values["ignore_parent_scale"] = ValueBase(false);
+	values["ignore_parent_rotation"] = ValueBase(false);
+	values["ignore_parent_skew"] = ValueBase(false);
+	values["stiffness"] = ValueBase(Real(18.0));
+	values["damping"] = ValueBase(Real(0.35));
+	values["gravity"] = ValueBase(Real(0.0));
+	values["spring_length"] = ValueBase(Real(1.0));
+	values["lookback_frames"] = ValueBase(int(48));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -202,6 +256,19 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool xdissolve = effect == "cross_dissolve";
 	const bool anim_matte = effect == "animated_matte";
 	const bool light_sh = effect == "light_shading";
+	const bool tx_offset = effect == "offset" || effect == "static_transform";
+	const bool tx_quake = effect == "quake";
+	const bool tx_shake = effect == "shake";
+	const bool tx_quad = effect == "quadmap";
+	const bool tx_c1 = effect == "constraint_1pt";
+	const bool tx_c2 = effect == "constraint_2pt";
+	const bool tx_cm = effect == "constraint_multi";
+	const bool tx_limit = effect == "transform_limit";
+	const bool tx_switch = effect == "transform_switch";
+	const bool tx_gate = effect == "transform_gate";
+	const bool tx_spring = effect == "dynamic_spring";
+	const bool is_tx_node = tx_offset || tx_quake || tx_shake || tx_quad || tx_c1 || tx_c2 || tx_cm
+	                     || tx_limit || tx_switch || tx_gate || tx_spring;
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -503,8 +570,91 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_local_name(_("Name Filter"))
 			.set_description(_("Keep (or exclude when Inverted) drawings whose name matches this text"))
 		);
+	if (effect == "colour_card") {
+		ret.push_back(ParamDesc("z_offset")
+			.set_local_name(_("Offset Z"))
+			.set_description(_("Depth order of the Colour-Card (positive = behind, negative = in front)"))
+		);
+	}
+	if (tx_offset) {
+		ret.push_back(ParamDesc("displacement").set_local_name(_("Position")).set_is_distance());
+		ret.push_back(ParamDesc("z_offset").set_local_name(_("Offset Z")));
+		ret.push_back(ParamDesc("angle_deg").set_local_name(_("Angle (Degrees)")));
+		ret.push_back(ParamDesc("scale_x").set_local_name(_("Scale X")));
+		ret.push_back(ParamDesc("scale_y").set_local_name(_("Scale Y")));
+		ret.push_back(ParamDesc("skew").set_local_name(_("Skew")));
+		ret.push_back(ParamDesc("pivot").set_local_name(_("Pivot")).set_is_distance());
+	}
+	if (tx_quake) {
+		ret.push_back(ParamDesc("hold_time").set_local_name(_("Hold Time (Frames)")));
+		ret.push_back(ParamDesc("interpolate").set_local_name(_("Interpolate")));
+		ret.push_back(ParamDesc("move_amplitude").set_local_name(_("Move Amplitude")).set_is_distance());
+		ret.push_back(ParamDesc("apply_x").set_local_name(_("Apply on X")));
+		ret.push_back(ParamDesc("apply_y").set_local_name(_("Apply on Y")));
+		ret.push_back(ParamDesc("apply_z").set_local_name(_("Apply on Z")));
+		ret.push_back(ParamDesc("rotation_amplitude").set_local_name(_("Rotation Amplitude")));
+		ret.push_back(ParamDesc("seed").set_local_name(_("Random Seed")));
+		ret.push_back(ParamDesc("pivot").set_local_name(_("Pivot")).set_is_distance());
+	}
+	if (tx_shake) {
+		ret.push_back(ParamDesc("frequency").set_local_name(_("Frequency")));
+		ret.push_back(ParamDesc("octaves").set_local_name(_("Octaves")));
+		ret.push_back(ParamDesc("multiplier").set_local_name(_("Multiplier")));
+		ret.push_back(ParamDesc("steps").set_local_name(_("Steps")));
+		ret.push_back(ParamDesc("seed").set_local_name(_("Random Seed")));
+		ret.push_back(ParamDesc("amp_pos_x").set_local_name(_("Position X Amplitude")).set_is_distance());
+		ret.push_back(ParamDesc("amp_pos_y").set_local_name(_("Position Y Amplitude")).set_is_distance());
+		ret.push_back(ParamDesc("amp_pos_z").set_local_name(_("Position Z Amplitude")));
+		ret.push_back(ParamDesc("amp_rot_x").set_local_name(_("Rotation X Amplitude")));
+		ret.push_back(ParamDesc("amp_rot_y").set_local_name(_("Rotation Y Amplitude")));
+		ret.push_back(ParamDesc("amp_rot_z").set_local_name(_("Rotation Z Amplitude")));
+		ret.push_back(ParamDesc("pivot").set_local_name(_("Pivot")).set_is_distance());
+	}
+	if (tx_quad) {
+		ret.push_back(ParamDesc("pt_tl").set_local_name(_("Top-Left Corner")).set_is_distance());
+		ret.push_back(ParamDesc("pt_tr").set_local_name(_("Top-Right Corner")).set_is_distance());
+		ret.push_back(ParamDesc("pt_bl").set_local_name(_("Bottom-Left Corner")).set_is_distance());
+		ret.push_back(ParamDesc("pt_br").set_local_name(_("Bottom-Right Corner")).set_is_distance());
+		ret.push_back(ParamDesc("quad_separate").set_local_name(_("Separate Coordinates")));
+	}
+	if (tx_c1 || tx_c2 || tx_cm || tx_gate) {
+		ret.push_back(ParamDesc("weight").set_local_name(_("Active Weight")));
+		ret.push_back(ParamDesc("pass_translate").set_local_name(_("Pass Translate")));
+		ret.push_back(ParamDesc("pass_rotate").set_local_name(_("Pass Rotate")));
+		ret.push_back(ParamDesc("pass_scale").set_local_name(_("Pass Scale")));
+		if (tx_gate)
+			ret.push_back(ParamDesc("pass_skew").set_local_name(_("Pass Skew")));
+		if (tx_c2)
+			ret.push_back(ParamDesc("angle_deg").set_local_name(_("Rest Angle")));
+	}
+	if (tx_switch)
+		ret.push_back(ParamDesc("active_port").set_local_name(_("Active Input Port")));
+	if (tx_limit) {
+		ret.push_back(ParamDesc("limit_pos").set_local_name(_("Limit Position")));
+		ret.push_back(ParamDesc("min_tx").set_local_name(_("Min X")).set_is_distance());
+		ret.push_back(ParamDesc("max_tx").set_local_name(_("Max X")).set_is_distance());
+		ret.push_back(ParamDesc("min_ty").set_local_name(_("Min Y")).set_is_distance());
+		ret.push_back(ParamDesc("max_ty").set_local_name(_("Max Y")).set_is_distance());
+		ret.push_back(ParamDesc("limit_angle").set_local_name(_("Limit Rotation")));
+		ret.push_back(ParamDesc("min_angle").set_local_name(_("Min Angle")));
+		ret.push_back(ParamDesc("max_angle").set_local_name(_("Max Angle")));
+		ret.push_back(ParamDesc("limit_scale").set_local_name(_("Limit Scale")));
+		ret.push_back(ParamDesc("min_scale").set_local_name(_("Min Scale")));
+		ret.push_back(ParamDesc("max_scale").set_local_name(_("Max Scale")));
+		ret.push_back(ParamDesc("ignore_parent_scale").set_local_name(_("Ignore Parent Scale")));
+		ret.push_back(ParamDesc("ignore_parent_rotation").set_local_name(_("Ignore Parent Rotation")));
+		ret.push_back(ParamDesc("ignore_parent_skew").set_local_name(_("Ignore Parent Skew")));
+	}
+	if (tx_spring) {
+		ret.push_back(ParamDesc("stiffness").set_local_name(_("Tension / Stiffness")));
+		ret.push_back(ParamDesc("damping").set_local_name(_("Inertia / Damping")));
+		ret.push_back(ParamDesc("gravity").set_local_name(_("Gravity")));
+		ret.push_back(ParamDesc("spring_length").set_local_name(_("Spring Arm Length")).set_is_distance());
+		ret.push_back(ParamDesc("weight").set_local_name(_("Influence Weight")));
+		ret.push_back(ParamDesc("lookback_frames").set_local_name(_("Simulation Lookback (Frames)")));
+	}
 	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
-	 && effect != "loop" && effect != "loop_transform" && !visibility) {
+	 && effect != "loop" && effect != "loop_transform" && !visibility && !is_tx_node) {
 		ret.push_back(ParamDesc("inverted")
 			.set_local_name(_("Invert Matte"))
 			.set_description(_("Invert the matte mask"))
@@ -521,6 +671,10 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_description(_("Frame of what comes into the node that shows now. Its keyframes are the timing curve"))
 		);
 	if (effect == "loop" || effect == "loop_transform") {
+		ret.push_back(ParamDesc("auto_range")
+			.set_local_name(_("Automatic Range Detection"))
+			.set_description(_("Detect Start and End range automatically from upstream keyframes"))
+		);
 		ret.push_back(ParamDesc("loop_start")
 			.set_local_name(_("Loop Start"))
 			.set_description(_("Start time of the looped range"))

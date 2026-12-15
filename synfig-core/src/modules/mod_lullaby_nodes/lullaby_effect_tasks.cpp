@@ -1676,4 +1676,164 @@ public:
 SYNFIG_EXPORT rendering::Task::Token TaskNodeMatteTintSW::token(
 	DescReal<TaskNodeMatteTintSW, TaskNodeMatteTint>("LullabyNodeMatteTintSW") );
 
+// =========================================================================
+// 20. TaskNodeQuadmap (4-corner projective homography warp, T6.7)
+// =========================================================================
+namespace {
+
+static bool solve_homography_8x8(
+	const Point src[4], const Point dst[4], double h[9] )
+{
+	// Solve H mapping src[i] -> dst[i] with h[8] = 1 via Gaussian elimination with partial pivoting.
+	double a[8][9];
+	for (int i = 0; i < 4; ++i) {
+		const double x = src[i][0], y = src[i][1];
+		const double u = dst[i][0], v = dst[i][1];
+		const int r0 = i * 2;
+		const int r1 = r0 + 1;
+		a[r0][0] = x; a[r0][1] = y; a[r0][2] = 1.0;
+		a[r0][3] = 0.0; a[r0][4] = 0.0; a[r0][5] = 0.0;
+		a[r0][6] = -u * x; a[r0][7] = -u * y; a[r0][8] = u;
+
+		a[r1][0] = 0.0; a[r1][1] = 0.0; a[r1][2] = 0.0;
+		a[r1][3] = x; a[r1][4] = y; a[r1][5] = 1.0;
+		a[r1][6] = -v * x; a[r1][7] = -v * y; a[r1][8] = v;
+	}
+
+	for (int col = 0; col < 8; ++col) {
+		int piv = col;
+		double best = std::fabs(a[col][col]);
+		for (int row = col + 1; row < 8; ++row) {
+			if (std::fabs(a[row][col]) > best) {
+				best = std::fabs(a[row][col]);
+				piv = row;
+			}
+		}
+		if (best < 1e-12)
+			return false;
+		if (piv != col) {
+			for (int k = col; k < 9; ++k)
+				std::swap(a[col][k], a[piv][k]);
+		}
+		const double diag = a[col][col];
+		for (int k = col; k < 9; ++k)
+			a[col][k] /= diag;
+		for (int row = 0; row < 8; ++row) {
+			if (row == col) continue;
+			const double f = a[row][col];
+			for (int k = col; k < 9; ++k)
+				a[row][k] -= f * a[col][k];
+		}
+	}
+	for (int i = 0; i < 8; ++i)
+		h[i] = a[i][8];
+	h[8] = 1.0;
+	return true;
+}
+
+static void resolve_quadmap_src(const TaskNodeQuadmap& q, Point out_src[4])
+{
+	if (q.use_src_bounds && q.sub_task(0)) {
+		const Rect b = q.sub_task(0)->get_bounds();
+		if (b.is_valid() && !b.is_nan_or_inf() && b.get_width() > 1e-5 && b.get_height() > 1e-5) {
+			out_src[0] = Point(b.minx, b.maxy); // TL
+			out_src[1] = Point(b.maxx, b.maxy); // TR
+			out_src[2] = Point(b.minx, b.miny); // BL
+			out_src[3] = Point(b.maxx, b.miny); // BR
+			return;
+		}
+	}
+	out_src[0] = q.src_tl;
+	out_src[1] = q.src_tr;
+	out_src[2] = q.src_bl;
+	out_src[3] = q.src_br;
+}
+
+} // anonymous namespace
+
+Rect TaskNodeQuadmap::calc_bounds() const
+{
+	if (!sub_task(0))
+		return Rect::zero();
+	Real minx = std::min(std::min(dst_tl[0], dst_tr[0]), std::min(dst_bl[0], dst_br[0]));
+	Real maxx = std::max(std::max(dst_tl[0], dst_tr[0]), std::max(dst_bl[0], dst_br[0]));
+	Real miny = std::min(std::min(dst_tl[1], dst_tr[1]), std::min(dst_bl[1], dst_br[1]));
+	Real maxy = std::max(std::max(dst_tl[1], dst_tr[1]), std::max(dst_bl[1], dst_br[1]));
+	return Rect(minx, miny, maxx, maxy);
+}
+
+void TaskNodeQuadmap::set_coords_sub_tasks()
+{
+	if (!is_valid_coords() || !sub_task(0) || sub_task(0)->target_surface)
+		return;
+	Point sp[4];
+	resolve_quadmap_src(*this, sp);
+	Real minx = std::min(std::min(sp[0][0], sp[1][0]), std::min(sp[2][0], sp[3][0]));
+	Real maxx = std::max(std::max(sp[0][0], sp[1][0]), std::max(sp[2][0], sp[3][0]));
+	Real miny = std::min(std::min(sp[0][1], sp[1][1]), std::min(sp[2][1], sp[3][1]));
+	Real maxy = std::max(std::max(sp[0][1], sp[1][1]), std::max(sp[2][1], sp[3][1]));
+	Rect sr(minx, miny, maxx, maxy);
+	const Vector upp = get_units_per_pixel();
+	if (std::fabs(upp[0]) <= 1e-12 || std::fabs(upp[1]) <= 1e-12) {
+		sub_task(0)->trunc_to_zero();
+		return;
+	}
+	const int w = std::max(2, std::min(4096, static_cast<int>(std::ceil(std::fabs((sr.maxx - sr.minx) / upp[0])))));
+	const int h = std::max(2, std::min(4096, static_cast<int>(std::ceil(std::fabs((sr.maxy - sr.miny) / upp[1])))));
+	sub_task(0)->set_coords(sr, VectorInt(w, h));
+}
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeQuadmap::token(
+	DescAbstract<TaskNodeQuadmap>("LullabyNodeQuadmap") );
+
+class TaskNodeQuadmapSW : public TaskNodeQuadmap, public rendering::TaskSW
+{
+public:
+	typedef etl::handle<TaskNodeQuadmapSW> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool run(RunParams&) const override
+	{
+		if (!target_rect.valid() || !sub_task(0)) return true;
+		LockWrite ldst(this);
+		if (!ldst) return false;
+		LockRead lsrc(sub_task(0));
+		if (!lsrc) return false;
+
+		Point sp[4];
+		resolve_quadmap_src(*this, sp);
+		const Point dp[4] = { dst_tl, dst_tr, dst_bl, dst_br };
+
+		// Compute inverse homography: maps destination world point (wx, wy) -> source world point (sx, sy)
+		double hinv[9];
+		if (!solve_homography_8x8(dp, sp, hinv))
+			return true;
+
+		Surface& dst = ldst->get_surface();
+		const Surface& src = lsrc->get_surface();
+		const Vector upp = get_units_per_pixel();
+
+		for (int y = target_rect.miny; y < target_rect.maxy; ++y) {
+			const Real wy = source_rect.miny + (y - target_rect.miny + 0.5) * upp[1];
+			Color* d = &dst[y][target_rect.minx];
+			for (int x = target_rect.minx; x < target_rect.maxx; ++x, ++d) {
+				const Real wx = source_rect.minx + (x - target_rect.minx + 0.5) * upp[0];
+				const double denom = hinv[6] * wx + hinv[7] * wy + hinv[8];
+				if (std::fabs(denom) < 1e-9) {
+					*d = Color::alpha();
+					continue;
+				}
+				const Real sx = (hinv[0] * wx + hinv[1] * wy + hinv[2]) / denom;
+				const Real sy = (hinv[3] * wx + hinv[4] * wy + hinv[5]) / denom;
+				*d = sample_task_at_world(sub_task(0), src, sx, sy, false);
+			}
+		}
+		return true;
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeQuadmapSW::token(
+	DescReal<TaskNodeQuadmapSW, TaskNodeQuadmap>("LullabyNodeQuadmapSW") );
+
 } // namespace synfig

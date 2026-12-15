@@ -506,6 +506,14 @@ public:
 		int& turn_deg, bool& flip_h, bool& flip_v,
 		int& aa_quality, synfig::Real& aa_exponent,
 		int& texture_filter ) const;
+
+	// T6.7 Transform Nodes helpers
+	//! Create/locate Camera node and insert a Camera Quake (or Shake) transform node above it.
+	synfig::String add_camera_shake(bool use_shake = false);
+	//! Cycle active_port on a Transformation Switch node.
+	bool cycle_transform_switch_port(const synfig::String& node_id);
+	//! Reset Quadmap 4 corners to the default [-2..2] square.
+	bool reset_quadmap_corners(const synfig::String& node_id);
 };
 
 } // namespace synfigapp
