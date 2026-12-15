@@ -636,13 +636,13 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 23. T7.7 · Morphing entre desenhos (7)
 
-- [ ] **Morphing tool:** Os pontos das splines interpolam entre keyframes; sem correspondência automática entre formas
-- [ ] **Create Morphing:** Animar a mesma spline em dois keyframes; só serve com o mesmo número de pontos
-- [ ] **Morphing layers:** Grupos com splines animadas separadas; sem camadas de morphing dentro do desenho
-- [ ] **Morphing velocity function curve:** Painel de grafo de valores; sem parâmetro de progresso que controle todas as sequências
-- [ ] **Insert Morphing Key Drawing:** Editar a spline em um quadro intermediário cria waypoint; sem novos formatos
-- [ ] **Delete Morphing:** Apagar os waypoints da spline
-- [ ] **Morphing transparency (invisible colour holes, Flatten):** Furos por modos de mistura e alfa; sem pintura de furo que acompanhe o morphing
+- [x] **Morphing tool:** `MorphingEngine::{resample_contour, align_contours}` com correspondência automática por comprimento de arco, alinhamento cíclico de menor distância e pontos de dica (`MorphHint`) entre formas de qualquer quantidade de vértices
+- [x] **Create Morphing:** `MorphingEngine::create_morphing` + popover *Morph* gerando sequência de morphing vetorial nativa em `Layer_Switch` (100% compatível com `.sif`) entre quaisquer duas camadas vetoriais
+- [x] **Morphing layers:** `MorphingEngine::{create_morph_layer, list_morph_layers}` criando grupos `MorphLayer:` independentes para sequências paralelas no mesmo desenho
+- [x] **Morphing velocity function curve:** `MorphVelocityCurve` (Bézier cúbica com *Linear*, *Ease In*, *Ease Out*, *Ease In-Out* e curva personalizada) + `update_velocity_curve` controlando o progresso de toda a sequência
+- [x] **Insert Morphing Key Drawing:** `MorphingEngine::insert_morphing_key_drawing` congelando o quadro intermediário em um desenho vetorial editável e dividindo a sequência em duas metades ligadas
+- [x] **Delete Morphing:** `MorphingEngine::delete_morphing` removendo a sequência de morphing da cena com Undo completo
+- [x] **Morphing transparency (invisible colour holes, Flatten):** `MorphingEngine::{add_hole, flatten_with_holes}` interpolando furos transparentes simultaneamente com o contorno externo e achatando via `PaintBucket::join_loops`
 
 ## 24. T3.2 · Câmera no core (19)
 

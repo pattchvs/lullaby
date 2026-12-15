@@ -13515,3 +13515,55 @@ msgstr "Descer"
 
 msgid "Delete"
 msgstr "Apagar"
+
+# T7.7 Vector Drawing Morphing
+msgid "Create Morphing Layer"
+msgstr "Criar camada de morphing"
+
+msgid "Create Morphing"
+msgstr "Criar morphing"
+
+msgid "Update Morph Velocity Curve"
+msgstr "Atualizar curva de velocidade do morphing"
+
+msgid "Insert Morphing Key Drawing"
+msgstr "Inserir desenho-chave de morphing"
+
+msgid "Delete Morphing"
+msgstr "Apagar morphing"
+
+msgid "Morph"
+msgstr "Morphing"
+
+msgid "Vector Morphing between drawings (Create, Velocity Curve, Morph Layers, Insert Key Drawing, Delete)"
+msgstr "Morphing vetorial entre desenhos (Criar, Curva de velocidade, Camadas de morphing, Inserir desenho-chave, Apagar)"
+
+msgid "Drawing Morphing"
+msgstr "Morphing entre desenhos"
+
+msgid "Velocity Curve:"
+msgstr "Curva de velocidade:"
+
+msgid "Ease In-Out"
+msgstr "Ease In-Out"
+
+msgid "Flatten Transparent Holes"
+msgstr "Achatar furos transparentes"
+
+msgid "New Morph Layer"
+msgstr "Nova camada de morphing"
+
+msgid "Apply Velocity"
+msgstr "Aplicar velocidade"
+
+msgid "Insert Key Drawing"
+msgstr "Inserir desenho-chave"
+
+msgid "Select two vector layers (source and target) to create morphing."
+msgstr "Selecione duas camadas vetoriais (origem e destino) para criar o morphing."
+
+msgid "Created vector morphing sequence"
+msgstr "Sequência de morphing vetorial criada"
+
+msgid "Selected layers must be vector Region or Outline layers."
+msgstr "As camadas selecionadas devem ser camadas vetoriais Region ou Outline."

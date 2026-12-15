@@ -41,6 +41,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/palettemanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/viewcontrols.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/drawingguides.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/morphing.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/whatsnew.cpp"
 )
 set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/whatsnew.cpp" PROPERTIES COMPILE_DEFINITIONS "LULLABY_VERSION=\"${LULLABY_VERSION}\"")
