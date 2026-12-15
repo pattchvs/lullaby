@@ -100,6 +100,7 @@
 #include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/drawingguides.h>
+#include <synfigapp/morphing.h>
 #include <synfigapp/viewcontrols.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
@@ -1967,6 +1968,135 @@ CanvasView::create_top_toolbar()
 		g_item->add(*guides_btn);
 		g_item->show();
 		top_toolbar->append(*g_item);
+	}
+
+	{ // T7.7: Vector Drawing Morphing popover (Create Morphing, Morph Layers, Velocity Curve, Insert Key, Delete, Flatten Holes — GTK 4-safe)
+		Gtk::MenuButton *morph_btn = Gtk::manage(new Gtk::MenuButton());
+		morph_btn->set_label(_("Morph"));
+		morph_btn->set_relief(Gtk::RELIEF_NONE);
+		morph_btn->set_tooltip_text(_("Vector Morphing between drawings (Create, Velocity Curve, Morph Layers, Insert Key Drawing, Delete)"));
+
+		Gtk::Popover *morph_pop = Gtk::manage(new Gtk::Popover(*morph_btn));
+		morph_pop->set_border_width(10);
+		Gtk::Grid *mg = Gtk::manage(new Gtk::Grid());
+		mg->set_row_spacing(5);
+		mg->set_column_spacing(6);
+		int mr = 0;
+
+		Gtk::Label *m_hdr = Gtk::manage(new Gtk::Label());
+		m_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Drawing Morphing")).c_str()));
+		m_hdr->set_halign(Gtk::ALIGN_START);
+		mg->attach(*m_hdr, 0, mr++, 2, 1);
+
+		Gtk::Label *ms_lbl = Gtk::manage(new Gtk::Label(_("Start Frame:")));
+		ms_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::SpinButton *ms_spin = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, 0.0, 10000.0, 1.0, 10.0)));
+		Gtk::Label *me_lbl = Gtk::manage(new Gtk::Label(_("End Frame:")));
+		me_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::SpinButton *me_spin = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(12.0, 1.0, 10000.0, 1.0, 10.0)));
+
+		Gtk::Label *mv_lbl = Gtk::manage(new Gtk::Label(_("Velocity Curve:")));
+		mv_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *mv_combo = Gtk::manage(new Gtk::ComboBoxText());
+		mv_combo->append("0", _("Linear"));
+		mv_combo->append("1", _("Ease In"));
+		mv_combo->append("2", _("Ease Out"));
+		mv_combo->append("3", _("Ease In-Out"));
+		mv_combo->set_active(3);
+
+		Gtk::CheckButton *m_flat_chk = Gtk::manage(new Gtk::CheckButton(_("Flatten Transparent Holes")));
+		m_flat_chk->set_active(true);
+
+		Gtk::ComboBoxText *m_seq_combo = Gtk::manage(new Gtk::ComboBoxText());
+		auto refresh_morph_seqs = [m_seq_combo]() {
+			m_seq_combo->remove_all();
+			const std::vector<synfigapp::MorphSequence>& seqs = synfigapp::MorphingEngine::instance().sequences();
+			for (size_t i = 0; i < seqs.size(); ++i)
+				m_seq_combo->append(seqs[i].id, seqs[i].name);
+			if (!seqs.empty())
+				m_seq_combo->set_active(static_cast<int>(seqs.size()) - 1);
+		};
+		morph_pop->signal_show().connect(refresh_morph_seqs);
+
+		Gtk::Button *m_create_btn = Gtk::manage(new Gtk::Button(_("Create Morphing")));
+		Gtk::Button *m_layer_btn  = Gtk::manage(new Gtk::Button(_("New Morph Layer")));
+		Gtk::Button *m_vel_btn    = Gtk::manage(new Gtk::Button(_("Apply Velocity")));
+		Gtk::Button *m_ins_btn    = Gtk::manage(new Gtk::Button(_("Insert Key Drawing")));
+		Gtk::Button *m_del_btn    = Gtk::manage(new Gtk::Button(_("Delete Morphing")));
+
+		m_create_btn->signal_clicked().connect([this, ms_spin, me_spin, mv_combo, m_flat_chk, refresh_morph_seqs]() {
+			if (!get_selection_manager() || !canvas_interface()) return;
+			synfigapp::SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+			if (sel.size() < 2) {
+				get_ui_interface()->warning(_("Select two vector layers (source and target) to create morphing."));
+				return;
+			}
+			synfigapp::SelectionManager::LayerList::iterator it = sel.begin();
+			Layer::Handle l_src = *it++;
+			Layer::Handle l_dst = *it;
+			synfigapp::MorphOptions opts;
+			opts.start_frame = static_cast<int>(ms_spin->get_value());
+			opts.end_frame = static_cast<int>(me_spin->get_value());
+			opts.velocity = synfigapp::MorphVelocityCurve::from_preset(
+				static_cast<synfigapp::MorphEasePreset>(std::max(0, mv_combo->get_active_row_number())));
+			opts.flatten_holes = m_flat_chk->get_active();
+			const String id = synfigapp::MorphingEngine::instance().create_morphing(*canvas_interface(), l_src, l_dst, opts);
+			if (!id.empty()) {
+				refresh_morph_seqs();
+				get_ui_interface()->task(_("Created vector morphing sequence"));
+			} else {
+				get_ui_interface()->warning(_("Selected layers must be vector Region or Outline layers."));
+			}
+		});
+		m_layer_btn->signal_clicked().connect([this]() {
+			if (canvas_interface())
+				synfigapp::MorphingEngine::instance().create_morph_layer(*canvas_interface(), "Morph");
+		});
+		m_vel_btn->signal_clicked().connect([this, m_seq_combo, mv_combo]() {
+			const String id = m_seq_combo->get_active_id();
+			if (!id.empty() && canvas_interface()) {
+				synfigapp::MorphingEngine::instance().update_velocity_curve(
+					*canvas_interface(), id,
+					synfigapp::MorphVelocityCurve::from_preset(
+						static_cast<synfigapp::MorphEasePreset>(std::max(0, mv_combo->get_active_row_number()))));
+			}
+		});
+		m_ins_btn->signal_clicked().connect([this, m_seq_combo, refresh_morph_seqs]() {
+			const String id = m_seq_combo->get_active_id();
+			if (!id.empty() && canvas_interface() && get_canvas()) {
+				const float fps = std::max(1.0f, get_canvas()->rend_desc().get_frame_rate());
+				const int cur_f = static_cast<int>(std::round(double(get_time()) * fps));
+				synfigapp::MorphingEngine::instance().insert_morphing_key_drawing(*canvas_interface(), id, cur_f);
+				refresh_morph_seqs();
+			}
+		});
+		m_del_btn->signal_clicked().connect([this, m_seq_combo, refresh_morph_seqs]() {
+			const String id = m_seq_combo->get_active_id();
+			if (!id.empty() && canvas_interface()) {
+				synfigapp::MorphingEngine::instance().delete_morphing(*canvas_interface(), id);
+				refresh_morph_seqs();
+			}
+		});
+
+		mg->attach(*ms_lbl,       0, mr, 1, 1); mg->attach(*ms_spin,    1, mr++, 1, 1);
+		mg->attach(*me_lbl,       0, mr, 1, 1); mg->attach(*me_spin,    1, mr++, 1, 1);
+		mg->attach(*mv_lbl,       0, mr, 1, 1); mg->attach(*mv_combo,   1, mr++, 1, 1);
+		mg->attach(*m_flat_chk,   0, mr++, 2, 1);
+		mg->attach(*m_create_btn, 0, mr, 1, 1); mg->attach(*m_layer_btn, 1, mr++, 1, 1);
+		mg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, mr++, 2, 1);
+		mg->attach(*m_seq_combo,  0, mr++, 2, 1);
+		mg->attach(*m_vel_btn,    0, mr, 1, 1); mg->attach(*m_ins_btn,   1, mr++, 1, 1);
+		mg->attach(*m_del_btn,    0, mr++, 2, 1);
+
+		mg->show_all();
+		morph_pop->add(*mg);
+		morph_btn->set_popover(*morph_pop);
+		morph_btn->show();
+
+		Gtk::ToolItem *m_item = Gtk::manage(new Gtk::ToolItem());
+		m_item->add(*morph_btn);
+		m_item->show();
+		top_toolbar->append(*m_item);
 	}
 
 	if(App::enable_mainwin_toolbar)
