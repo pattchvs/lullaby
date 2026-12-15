@@ -61,15 +61,24 @@ struct EventStroke : public Smach::event
 	std::shared_ptr<std::list<synfig::Point>> stroke_data;
 	std::shared_ptr<std::list<synfig::Real>> width_data;
 	Gdk::ModifierType modifier;
+	float avg_tilt_x;
+	float avg_tilt_y;
+	float avg_rotation;
 
 	EventStroke(std::shared_ptr<std::list<synfig::Point>> stroke_data,
 	            std::shared_ptr<std::list<synfig::Real>> width_data,
-	            Gdk::ModifierType modifier = Gdk::ModifierType(0)
+	            Gdk::ModifierType modifier = Gdk::ModifierType(0),
+	            float avg_tilt_x = 0.0f,
+	            float avg_tilt_y = 0.0f,
+	            float avg_rotation = 0.0f
 	):
 		Smach::event(EVENT_WORKAREA_STROKE),
 		stroke_data(stroke_data),
 		width_data(width_data),
-		modifier(modifier)
+		modifier(modifier),
+		avg_tilt_x(avg_tilt_x),
+		avg_tilt_y(avg_tilt_y),
+		avg_rotation(avg_rotation)
 	{ }
 }; // END of EventStroke
 

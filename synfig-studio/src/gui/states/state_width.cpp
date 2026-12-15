@@ -34,6 +34,8 @@
 #	include <config.h>
 #endif
 
+#include <gtkmm/comboboxtext.h>
+
 #include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/docks/dock_toolbox.h>
@@ -52,6 +54,7 @@
 #include <synfig/valuenodes/valuenode_wplist.h>
 
 #include <synfigapp/action.h>
+#include <synfigapp/brushmanager.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -109,6 +112,18 @@ class studio::StateWidth_Context : public sigc::trackable
 
 	Gtk::Label growth_label;
 	Gtk::Label radius_label;
+
+	// T8.6 Pencil Retouch Tool controls
+	Gtk::Label retouch_mode_label;
+	Gtk::ComboBoxText retouch_mode_combo;
+	Gtk::Label target_width_label;
+	Glib::RefPtr<Gtk::Adjustment> adj_target_width;
+	Gtk::SpinButton spin_target_width;
+	Gtk::Label cp_smooth_label;
+	Glib::RefPtr<Gtk::Adjustment> adj_cp_smooth;
+	Gtk::SpinButton spin_cp_smooth;
+	Gtk::Button pump_button;
+	Gtk::Button deflate_button;
 
 	void AdjustWidth(Duckmatic::Bezier::Handle c, float t, Real mult, bool invert);
 
@@ -215,7 +230,13 @@ StateWidth_Context::StateWidth_Context(CanvasView* canvas_view):
 	push_state(*get_work_area()),
 	settings(synfigapp::Main::get_selected_input_device()->settings()),
 	adj_delta(Gtk::Adjustment::create(6,0,20,0.01,0.1)),
-	spin_delta(adj_delta,0.01,3)
+	spin_delta(adj_delta,0.01,3),
+	adj_target_width(Gtk::Adjustment::create(1.0, 0.02, 20.0, 0.05, 0.25)),
+	spin_target_width(adj_target_width, 0.05, 2),
+	adj_cp_smooth(Gtk::Adjustment::create(0.0, 0.0, 100.0, 5.0, 10.0)),
+	spin_cp_smooth(adj_cp_smooth, 1.0, 0),
+	pump_button(_("Pump Pressure (+20%)")),
+	deflate_button(_("Deflate Pressure (-20%)"))
 {
 	// Toolbox widgets
 	title_label.set_label(_("Width Tool"));
@@ -264,6 +285,39 @@ StateWidth_Context::StateWidth_Context(CanvasView* canvas_view):
 		1, 2, 1, 1);
 	options_grid.attach(relative_box,
 		0, 3, 2, 1);
+
+	retouch_mode_label.set_label(_("Retouch Mode:"));
+	retouch_mode_label.set_halign(Gtk::ALIGN_START);
+	retouch_mode_combo.append("0", _("Increase"));
+	retouch_mode_combo.append("1", _("Decrease"));
+	retouch_mode_combo.append("2", _("Replace"));
+	retouch_mode_combo.append("3", _("Smooth"));
+	retouch_mode_combo.set_active(0);
+
+	target_width_label.set_label(_("Target Width:"));
+	target_width_label.set_halign(Gtk::ALIGN_START);
+	cp_smooth_label.set_label(_("Control Points Smoothing:"));
+	cp_smooth_label.set_halign(Gtk::ALIGN_START);
+
+	pump_button.signal_clicked().connect([this]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		for (synfigapp::SelectionManager::LayerList::const_iterator it = sel.begin(); it != sel.end(); ++it)
+			synfigapp::PencilEditEngine::pump_deflate_pencil_pressure(get_canvas_interface(), *it, 1.20);
+	});
+	deflate_button.signal_clicked().connect([this]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		for (synfigapp::SelectionManager::LayerList::const_iterator it = sel.begin(); it != sel.end(); ++it)
+			synfigapp::PencilEditEngine::pump_deflate_pencil_pressure(get_canvas_interface(), *it, 0.80);
+	});
+
+	options_grid.attach(retouch_mode_label, 0, 4, 1, 1);
+	options_grid.attach(retouch_mode_combo, 1, 4, 1, 1);
+	options_grid.attach(target_width_label, 0, 5, 1, 1);
+	options_grid.attach(spin_target_width,  1, 5, 1, 1);
+	options_grid.attach(cp_smooth_label,    0, 6, 1, 1);
+	options_grid.attach(spin_cp_smooth,     1, 6, 1, 1);
+	options_grid.attach(pump_button,        0, 7, 2, 1);
+	options_grid.attach(deflate_button,     0, 8, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -527,6 +581,31 @@ StateWidth_Context::event_mouse_handler(const Smach::event& x)
 		const Real rad = get_relative() ? scale * get_radius() : get_radius();
 
 		bool invert = (event.modifier&Gdk::CONTROL_MASK);
+		const int rmode = std::max(0, retouch_mode_combo.get_active_row_number());
+		if (rmode == synfigapp::RETOUCH_DECREASE)
+			invert = !invert;
+
+		// For Replace / Smooth or Control Points Smoothing, apply PencilEditEngine directly
+		if (rmode == synfigapp::RETOUCH_REPLACE || rmode == synfigapp::RETOUCH_SMOOTH || adj_cp_smooth->get_value() > 0.5) {
+			synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+			const float mapped_p = synfigapp::BrushManager::instance().pressure_curve().evaluate(event.pressure);
+			for (synfigapp::SelectionManager::LayerList::const_iterator it = sel.begin(); it != sel.end(); ++it) {
+				synfigapp::PencilEditEngine::retouch_bline_layer(
+					get_canvas_interface(),
+					*it,
+					event.pos,
+					rad,
+					static_cast<synfigapp::PencilRetouchMode>(rmode),
+					std::min(1.0, get_delta() * 0.1),
+					adj_target_width->get_value(),
+					adj_cp_smooth->get_value() / 100.0,
+					mapped_p);
+			}
+			if (rmode == synfigapp::RETOUCH_REPLACE || rmode == synfigapp::RETOUCH_SMOOTH) {
+				get_work_area()->queue_draw();
+				return Smach::RESULT_ACCEPT;
+			}
+		}
 
 		const Real threshold = 0.08;
 

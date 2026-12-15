@@ -36,6 +36,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/breakdown.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/pastespecial.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/previewcache.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/brushmanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/whatsnew.cpp"
 )
 set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/whatsnew.cpp" PROPERTIES COMPILE_DEFINITIONS "LULLABY_VERSION=\"${LULLABY_VERSION}\"")

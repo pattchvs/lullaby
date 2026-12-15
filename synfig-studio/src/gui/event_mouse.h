@@ -59,6 +59,9 @@ struct EventMouse : public Smach::event
 	synfig::Point pos;
 	MouseButton button;
 	float pressure;
+	float tilt_x;
+	float tilt_y;
+	float rotation;
 	Gdk::ModifierType modifier;
 	Duck::Handle duck;
 
@@ -67,15 +70,21 @@ struct EventMouse : public Smach::event
 		pos(pos),
 		button(button),
 		pressure(button==BUTTON_NONE?0.0f:1.0f),
+		tilt_x(0.0f),
+		tilt_y(0.0f),
+		rotation(0.0f),
 		modifier(modifier),
 		duck(duck)
 	{ }
 
-	EventMouse(EventKey id, MouseButton button, const synfig::Point& pos, float pressure, Gdk::ModifierType modifier = Gdk::ModifierType(0), Duck::Handle duck = {}) :
+	EventMouse(EventKey id, MouseButton button, const synfig::Point& pos, float pressure, Gdk::ModifierType modifier = Gdk::ModifierType(0), Duck::Handle duck = {}, float tilt_x = 0.0f, float tilt_y = 0.0f, float rotation = 0.0f) :
 		Smach::event(id),
 		pos(pos),
 		button(button),
 		pressure(pressure),
+		tilt_x(tilt_x),
+		tilt_y(tilt_y),
+		rotation(rotation),
 		modifier(modifier),
 		duck(duck)
 	{ }
