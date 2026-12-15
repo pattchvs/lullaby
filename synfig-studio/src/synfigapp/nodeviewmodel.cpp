@@ -344,11 +344,25 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.has_image_out = true;
 		item.sublabel = "Apply Peg";
 	} else if (n.type == "effect") {
-		if (n.effect_type == "colour_card") {
+		const bool is_gen = (n.effect_type == "colour_card" || n.effect_type == "gradient"
+		                  || n.effect_type == "grid" || n.effect_type == "turbulent_noise");
+		if (is_gen) {
 			item.image_in_count = 0;
 			item.has_image_out = true;
-			item.sublabel = "Colour-Card";
+			item.sublabel = n.effect_type == "colour_card" ? "Colour-Card"
+			              : n.effect_type == "gradient" ? "Gradient"
+			              : n.effect_type == "grid" ? "Grid" : "Turbulent Noise";
+		} else if (n.effect_type == "animated_matte") {
+			item.image_in_count = 1;
+			item.has_image_out = true;
+			item.sublabel = "Animated Matte";
+		} else if (n.effect_type == "cross_dissolve") {
+			item.image_in_count = 2;
+			item.has_image_out = true;
+			item.sublabel = "Cross Dissolve";
 		} else {
+			if (n.effect_type == "motion_blur")
+				item.has_transform_in = true;
 			const bool no_matte = (n.effect_type == "visibility" || n.effect_type == "retime"
 			                    || n.effect_type == "loop" || n.effect_type == "selection_lock"
 			                    || n.effect_type == "port_filter");
@@ -414,7 +428,8 @@ static bool node_accepts_transform_out(const LullabyGraphNode& n)
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return has_transform(n) || n.type == "apply_peg" || n.type == "camera" || n.type == "group";
+	return has_transform(n) || n.type == "apply_peg" || n.type == "camera" || n.type == "group"
+	    || (n.type == "effect" && n.effect_type == "motion_blur");
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
@@ -424,7 +439,8 @@ static bool node_accepts_image_out(const LullabyGraphNode& n)
 
 static bool node_accepts_image_in(const LullabyGraphNode& n)
 {
-	if (n.type == "effect" && n.effect_type == "colour_card")
+	if (n.type == "effect" && (n.effect_type == "colour_card" || n.effect_type == "gradient"
+	                        || n.effect_type == "grid" || n.effect_type == "turbulent_noise"))
 		return false;
 	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
 	    || n.type == "drawing" || n.type == "apply_peg" || n.type == "art_layer"
@@ -1315,27 +1331,51 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "apply_peg", "",                _("Apply-Peg-Transformation"),_("Move"),        "ApplyPeg",   _("Apply a Peg transformation directly to an image stream") });
 	cat.push_back({ "camera",    "",                _("Camera"),                  _("Move"),        "Camera",     _("Scene camera node driven by a Peg") });
 	// Drawings / Generator
-	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",    _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
-	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard", _("Solid background colour generator card") });
+	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
+	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
+	cat.push_back({ "effect",    "gradient",        _("Gradient"),                _("Generator"),   "Gradient",       _("Linear or radial two-colour gradient generator") });
+	cat.push_back({ "effect",    "grid",            _("Grid"),                    _("Generator"),   "Grid",           _("Renderable procedural grid generator") });
+	cat.push_back({ "effect",    "turbulent_noise", _("Turbulent Noise"),         _("Generator"),   "TurbulentNoise", _("Procedural 2D noise texture generator (Perlin, Simplex, Sinusoidal, Sub Scaling, Rocky, Small Bumps)") });
 	// Combine / Compositing
-	cat.push_back({ "composite", "",                _("Composite"),               _("Combine"),     "Composite",  _("Combine multiple image streams in Pass-Through, Bitmap, or Seamless Bitmap mode") });
-	cat.push_back({ "effect",    "blending",        _("Blending"),                _("Combine"),     "Blending",   _("Blend incoming artwork using Multiply, Screen, Overlay, Soft Light, HSL, Erase, Invert, or Replace") });
-	cat.push_back({ "effect",    "port_filter",     _("Port Filter"),             _("Combine"),     "PortFilter", _("Keep or exclude upstream drawings by matching layer name") });
-	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),           _("Filter"),      "Cutter",     _("Cut or mask an image using a matte input") });
-	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),      _("Filter"),      "LineArt",    _("Extract Overlay, Line Art, Colour Art or Underlay from a Drawing") });
-	cat.push_back({ "auto_patch","",                _("Auto-Patch"),              _("Filter"),      "AutoPatch",  _("Seamless joint patch hiding seam lines between connected limbs") });
-	// Filter / Shading / Effects
-	cat.push_back({ "effect",    "blur",            _("Blur"),                    _("Filter"),      "Blur",       _("Gaussian blur effect with animatable radius and optional matte") });
-	cat.push_back({ "effect",    "radial_zoom_blur",_("Radial Zoom Blur"),        _("Filter"),      "RadialZoomBlur", _("Radial zoom blur around a focal point with optional matte isolation") });
-	cat.push_back({ "effect",    "matte_blur",      _("Matte Blur"),              _("Filter"),      "MatteBlur",  _("Soften a matte or alpha silhouette with Gaussian blur") });
-	cat.push_back({ "effect",    "matte_resize",    _("Matte Resize"),            _("Filter"),      "MatteResize",_("Expand (positive) or shrink (negative) a matte silhouette") });
-	cat.push_back({ "effect",    "glow",            _("Glow"),                    _("Filter"),      "Glow",       _("Additive luminous glow with source or custom colour") });
-	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),             _("Shading"),     "DropShadow", _("Offset blurred shadow with optional Multiplicative mode and Use Source Colour") });
-	cat.push_back({ "effect",    "tone",            _("Tone"),                    _("Shading"),     "Tone",       _("Shading using a matte shape with optional Multiplicative mode") });
-	cat.push_back({ "effect",    "highlight",       _("Highlight"),               _("Shading"),     "Highlight",  _("Additive rim/highlight using a matte shape") });
-	cat.push_back({ "effect",    "transparency",    _("Transparency"),            _("Filter"),      "Transparency", _("Fade or animate opacity of an image stream with optional matte") });
-	cat.push_back({ "effect",    "visibility",      _("Visibility"),              _("Filter"),      "Visibility", _("Toggle OpenGL preview and Soft Render visibility independently") });
-	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),         _("Filter"),      "ColourOverride", _("Override or swap palette colours on the fly") });
+	cat.push_back({ "composite", "",                _("Composite"),               _("Combine"),     "Composite",      _("Combine multiple image streams in Pass-Through, Bitmap, or Seamless Bitmap mode") });
+	cat.push_back({ "effect",    "blending",        _("Blending"),                _("Combine"),     "Blending",       _("Blend incoming artwork using Multiply, Screen, Overlay, Soft Light, HSL, Erase, Invert, or Replace") });
+	cat.push_back({ "effect",    "port_filter",     _("Port Filter"),             _("Combine"),     "PortFilter",     _("Keep or exclude upstream drawings by matching layer name") });
+	cat.push_back({ "effect",    "cross_dissolve",  _("Cross Dissolve"),          _("Combine"),     "CrossDissolve",  _("Cross dissolve or fade between two image streams (or dip to colour)") });
+	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),           _("Matte"),       "Cutter",         _("Cut or mask an image using a matte input") });
+	cat.push_back({ "effect",    "animated_matte",  _("Animated Matte"),          _("Matte"),       "AnimatedMatte",  _("Animated polygonal matte with inner/outer feathered contour gradient") });
+	cat.push_back({ "effect",    "matte_blur",      _("Matte Blur"),              _("Matte"),       "MatteBlur",      _("Soften a matte or alpha silhouette with Gaussian blur") });
+	cat.push_back({ "effect",    "matte_resize",    _("Matte Resize"),            _("Matte"),       "MatteResize",    _("Expand (positive) or shrink (negative) a matte silhouette") });
+	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),      _("Filter"),      "LineArt",        _("Extract Overlay, Line Art, Colour Art or Underlay from a Drawing") });
+	cat.push_back({ "auto_patch","",                _("Auto-Patch"),              _("Filter"),      "AutoPatch",      _("Seamless joint patch hiding seam lines between connected limbs") });
+	// Filter / Blur / Distortion / Motion
+	cat.push_back({ "effect",    "blur",            _("Blur (Gaussian)"),         _("Filter"),      "Blur",           _("Gaussian blur with independent horizontal and vertical blurriness and optional matte") });
+	cat.push_back({ "effect",    "blur_box",        _("Blur-Box"),                _("Filter"),      "BlurBox",        _("Fast box blur with horizontal and vertical blurriness") });
+	cat.push_back({ "effect",    "blur_directional",_("Blur-Directional"),        _("Filter"),      "BlurDirectional",_("Directional blur with angle presets and falloff") });
+	cat.push_back({ "effect",    "radial_zoom_blur",_("Blur-Radial-Zoom"),        _("Filter"),      "RadialZoomBlur", _("Radial zoom blur around an animatable focal point") });
+	cat.push_back({ "effect",    "bloom",           _("Bloom"),                   _("Filter"),      "Bloom",          _("Luminance-threshold luminous bloom with gamma and greyscale output") });
+	cat.push_back({ "effect",    "glow",            _("Glow"),                    _("Filter"),      "Glow",           _("Additive luminous glow with source or custom colour") });
+	cat.push_back({ "effect",    "turbulence",      _("Turbulence"),              _("Filter"),      "Turbulence",     _("Procedural noise distortion (Perlin, Simplex, Sinusoidal, Sub Scaling, Rocky, Small Bumps)") });
+	cat.push_back({ "effect",    "grain",           _("Grain"),                   _("Filter"),      "Grain",          _("Film grain with Noise, Smooth, Seed, and Random at Each Frame") });
+	cat.push_back({ "effect",    "motion_blur",     _("Motion Blur"),             _("Filter"),      "MotionBlur",     _("Temporal motion blur with Duration, Samples per Frame, Fall-off Rate, and Preroll") });
+	cat.push_back({ "effect",    "motion_blur_legacy", _("Motion-Blur-Legacy"),   _("Filter"),      "MotionBlurLegacy", _("Legacy trail motion blur with Frames in Trail, Samples, Fall-off, and Mirror Edges") });
+	cat.push_back({ "effect",    "transparency",    _("Transparency"),            _("Filter"),      "Transparency",   _("Fade or animate opacity of an image stream with optional matte") });
+	cat.push_back({ "effect",    "visibility",      _("Visibility"),              _("Filter"),      "Visibility",     _("Toggle OpenGL preview and Soft Render visibility independently") });
+	// Color Adjustment & Grading
+	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),         _("Color"),       "ColourOverride", _("Override palette or individual colours (New RGBA, RGB Only, Alpha Only, Render Selected, Not Visible)") });
+	cat.push_back({ "effect",    "colour_fade",     _("Colour Fade"),             _("Color"),       "ColourFade",     _("Animated fade between original colours and palette or individual colour overrides") });
+	cat.push_back({ "effect",    "colour_scale",    _("Colour-Scale"),            _("Color"),       "ColourScale",    _("Per-channel Red, Green, Blue, and Alpha scale and offset multipliers") });
+	cat.push_back({ "effect",    "colour_curves",   _("Colour-Curves"),           _("Color"),       "ColourCurves",   _("Tone curve and RGB channel response adjustment") });
+	cat.push_back({ "effect",    "colour_levels",   _("Colour-Levels"),           _("Color"),       "ColourLevels",   _("Input/output black, white, and midtone levels adjustment") });
+	cat.push_back({ "effect",    "brightness_contrast", _("Brightness-Contrast"), _("Color"),       "BrightnessContrast", _("Adjust image brightness and contrast") });
+	cat.push_back({ "effect",    "contrast",        _("Contrast"),                _("Color"),       "Contrast",       _("Adjust image contrast around a mid-point") });
+	cat.push_back({ "effect",    "gamma",           _("Gamma"),                   _("Color"),       "Gamma",          _("RGB, Red, Green, Blue, and Alpha gamma correction") });
+	cat.push_back({ "effect",    "greyscale",       _("Greyscale"),               _("Color"),       "Greyscale",      _("Desaturate image to Rec.709 luminance greyscale") });
+	cat.push_back({ "effect",    "hue_saturation",  _("Hue-Saturation"),          _("Color"),       "HueSaturation",  _("Adjust Hue, Saturation, Lightness, or Colorize") });
+	// Shading & Volume Light
+	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),             _("Shading"),     "DropShadow",     _("Offset blurred shadow with optional Multiplicative mode and Use Source Colour") });
+	cat.push_back({ "effect",    "tone",            _("Tone"),                    _("Shading"),     "Tone",           _("Shading with Radial/Directional blur, Directional Falloff, Multiplicative, and Use Matte Colour") });
+	cat.push_back({ "effect",    "highlight",       _("Highlight"),               _("Shading"),     "Highlight",      _("Additive highlight with Radial/Directional blur, Invert Matte, and Use Matte Colour") });
+	cat.push_back({ "effect",    "light_shading",   _("Light Shading"),           _("Shading"),     "LightShading",   _("2D volume bevel light shading from drawing silhouette") });
 	// Misc / Rigging
 	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),          _("Misc"),        "SelectionLock", _("Prevent stage clicks from selecting drawings behind this node") });
 	cat.push_back({ "waypoint",  "",                _("Waypoint"),                _("Misc"),        "Waypoint",   _("Cable junction point to split or route a wire into multiple branches") });
@@ -1513,6 +1553,98 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 	}
 	if (node.params.count("matte_layer"))
 		layer->set_param("matte_layer", ValueBase(node.params.at("matte_layer")));
+	// T6.6 defaults synchronized from node.params into Layer_LullabyNodeParams
+	auto set_real_if = [&](const String& key, Real def_val) {
+		layer->set_param(key, ValueBase(real(key, def_val)));
+	};
+	auto set_int_if = [&](const String& key, int def_val) {
+		std::map<String, String>::const_iterator iit = node.params.find(key);
+		const int v = (iit != node.params.end() && !iit->second.empty()) ? std::atoi(iit->second.c_str()) : def_val;
+		layer->set_param(key, ValueBase(v));
+	};
+	if (effect == "blur" || effect == "blur_gaussian" || effect == "blur_box") {
+		if (node.params.count("radius_y"))
+			set_real_if("radius_y", -1.0);
+	} else if (effect == "blur_directional") {
+		set_real_if("radius", 0.15);
+		set_int_if("blur_direction", 0);
+		set_real_if("blur_angle", 0.0);
+		set_real_if("falloff", 0.5);
+	} else if (effect == "turbulence" || effect == "turbulent_noise") {
+		set_int_if("noise_type", 0);
+		set_real_if("amount", 0.12);
+		set_real_if("frequency", effect == "turbulent_noise" ? 2.5 : 2.0);
+		set_int_if("seed", 1);
+		set_real_if("evolution", 0.0);
+		set_int_if("complexity", effect == "turbulent_noise" ? 4 : 3);
+		set_real_if("gain", 0.5);
+		set_real_if("sub_scaling", 2.0);
+		layer->set_param("random_per_frame", ValueBase(flag("random_per_frame")));
+	} else if (effect == "bloom") {
+		set_real_if("radius", 0.25);
+		set_real_if("intensity", 0.85);
+		set_real_if("threshold", 0.6);
+		set_real_if("gamma_rgb", 1.0);
+		layer->set_param("greyscale_output", ValueBase(flag("greyscale_output")));
+	} else if (effect == "colour_override" || effect == "color_override" || effect == "colour_fade" || effect == "color_fade") {
+		set_int_if("override_mode", 0);
+		set_real_if("fade", 1.0);
+	} else if (effect == "colour_scale" || effect == "color_scale") {
+		set_real_if("scale_r", 1.0); set_real_if("scale_g", 1.0); set_real_if("scale_b", 1.0); set_real_if("scale_a", 1.0);
+		set_real_if("offset_r", 0.0); set_real_if("offset_g", 0.0); set_real_if("offset_b", 0.0); set_real_if("offset_a", 0.0);
+	} else if (effect == "contrast" || effect == "brightness_contrast") {
+		set_real_if("brightness", 0.0);
+		set_real_if("contrast", 0.0);
+		set_real_if("mid_point", 0.5);
+	} else if (effect == "gamma") {
+		set_real_if("gamma_rgb", 1.0); set_real_if("gamma_r", 1.0); set_real_if("gamma_g", 1.0); set_real_if("gamma_b", 1.0); set_real_if("gamma_a", 1.0);
+	} else if (effect == "greyscale" || effect == "grayscale") {
+		set_real_if("amount", 1.0);
+	} else if (effect == "hue_saturation") {
+		set_real_if("hue", 0.0); set_real_if("saturation", 0.0); set_real_if("lightness", 0.0);
+		layer->set_param("colorize", ValueBase(flag("colorize")));
+	} else if (effect == "colour_curves" || effect == "color_curves" || effect == "colour_levels" || effect == "color_levels") {
+		set_real_if("in_black", 0.0); set_real_if("in_white", 1.0); set_real_if("mid_point", 0.5);
+		set_real_if("out_black", 0.0); set_real_if("out_white", 1.0);
+		set_real_if("gamma_r", 1.0); set_real_if("gamma_g", 1.0); set_real_if("gamma_b", 1.0);
+	} else if (effect == "grain") {
+		set_real_if("amount", 0.15); set_real_if("smooth", 0.0); set_int_if("seed", 1);
+		layer->set_param("random_per_frame", ValueBase(flag("random_per_frame")));
+	} else if (effect == "motion_blur_legacy") {
+		set_real_if("trail_frames", 3.0); set_int_if("samples", 5); set_real_if("falloff", 0.5);
+		layer->set_param("mirror_edges", ValueBase(flag("mirror_edges")));
+	} else if (effect == "motion_blur") {
+		set_real_if("duration", 1.0); set_int_if("samples", 5); set_real_if("falloff", 0.5);
+		layer->set_param("preroll", ValueBase(node.params.count("preroll") ? flag("preroll") : true));
+	} else if (effect == "gradient") {
+		set_int_if("gradient_type", 0);
+		layer->set_param("displacement", ValueBase(Vector(real("offset_x", -2.0), real("offset_y", 0.0))));
+		layer->set_param("displacement_b", ValueBase(Vector(real("offset_bx", 2.0), real("offset_by", 0.0))));
+		layer->set_param("color_b", ValueBase(Color::white()));
+	} else if (effect == "grid") {
+		set_real_if("grid_size", 0.5); set_real_if("line_width", 0.02); set_int_if("subdivisions", 1);
+		layer->set_param("color_b", ValueBase(Color::alpha()));
+	} else if (effect == "cross_dissolve") {
+		set_real_if("mix", 0.5); set_int_if("fade_mode", 0);
+	} else if (effect == "animated_matte") {
+		set_real_if("feather_inner", 0.0); set_real_if("feather_outer", 0.15);
+		layer->set_param("color", ValueBase(Color::white()));
+		auto cit = node.params.find("matte_contour");
+		layer->set_param("matte_contour", ValueBase(cit != node.params.end() && !cit->second.empty()
+			? cit->second : String("-1,-1,0;1,-1,0;1,1,0;-1,1,0")));
+		auto kit = node.params.find("matte_keyframes");
+		if (kit != node.params.end())
+			layer->set_param("matte_keyframes", ValueBase(kit->second));
+	} else if (effect == "light_shading") {
+		set_real_if("radius", 0.15); set_real_if("intensity", 0.75); set_real_if("elevation", 0.5);
+		layer->set_param("displacement", ValueBase(Vector(real("offset_x", 1.5), real("offset_y", 1.5))));
+		layer->set_param("color", ValueBase(Color(1.0f, 0.96f, 0.88f, 1.0f)));
+	} else if (effect == "tone" || effect == "highlight") {
+		set_int_if("blur_type", 0);
+		set_real_if("blur_angle", 0.0);
+		set_real_if("falloff", 0.5);
+		layer->set_param("use_matte_color", ValueBase(flag("use_matte_color")));
+	}
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
 
@@ -1699,6 +1831,53 @@ NodeViewModel::add_node(
 		node.params["radius"] = "0.05";
 	} else if (type == "effect" && effect_type == "radial_zoom_blur") {
 		node.params["radius"] = "0.25";
+	} else if (type == "effect" && effect_type == "blur_box") {
+		node.params["radius"] = "0.10";
+	} else if (type == "effect" && effect_type == "blur_directional") {
+		node.params["radius"] = "0.15";
+		node.params["blur_angle"] = "0";
+		node.params["falloff"] = "0.5";
+	} else if (type == "effect" && effect_type == "bloom") {
+		node.params["radius"] = "0.25";
+		node.params["intensity"] = "0.85";
+		node.params["threshold"] = "0.6";
+	} else if (type == "effect" && effect_type == "turbulence") {
+		node.params["amount"] = "0.12";
+		node.params["frequency"] = "2.0";
+		node.params["complexity"] = "3";
+	} else if (type == "effect" && effect_type == "turbulent_noise") {
+		node.params["frequency"] = "2.5";
+		node.params["complexity"] = "4";
+		node.params["color"] = "#000000";
+		node.params["color_b"] = "#FFFFFF";
+	} else if (type == "effect" && effect_type == "grain") {
+		node.params["amount"] = "0.15";
+		node.params["seed"] = "1";
+	} else if (type == "effect" && effect_type == "colour_fade") {
+		node.params["fade"] = "1.0";
+	} else if (type == "effect" && effect_type == "greyscale") {
+		node.params["amount"] = "1.0";
+	} else if (type == "effect" && effect_type == "gradient") {
+		node.params["color"] = "#000000";
+		node.params["color_b"] = "#FFFFFF";
+		node.params["offset_x"] = "-2.0";
+		node.params["offset_bx"] = "2.0";
+	} else if (type == "effect" && effect_type == "grid") {
+		node.params["grid_size"] = "0.5";
+		node.params["line_width"] = "0.02";
+		node.params["color"] = "#333333";
+	} else if (type == "effect" && effect_type == "animated_matte") {
+		node.params["matte_contour"] = "-1,-1,0;1,-1,0;1,1,0;-1,1,0";
+		node.params["feather_inner"] = "0.0";
+		node.params["feather_outer"] = "0.15";
+		node.params["color"] = "#FFFFFF";
+	} else if (type == "effect" && effect_type == "cross_dissolve") {
+		node.params["mix"] = "0.5";
+	} else if (type == "effect" && effect_type == "light_shading") {
+		node.params["radius"] = "0.15";
+		node.params["intensity"] = "0.75";
+		node.params["offset_x"] = "1.5";
+		node.params["offset_y"] = "1.5";
 	} else if (type == "note") {
 		node.color = "#E8D578";
 	}
@@ -5044,5 +5223,431 @@ NodeViewModel::transform_together(
 			group.cancel();
 			return false;
 		}
+	return true;
+}
+
+// =========================================================================
+// T6.6 Effects Library Model Helpers
+// =========================================================================
+
+namespace {
+
+struct MattePt {
+	Real x;
+	Real y;
+	Real feather;
+};
+
+static std::vector<MattePt> parse_matte_contour_str(const String& spec)
+{
+	std::vector<MattePt> out;
+	size_t pos = 0;
+	while (pos < spec.size()) {
+		size_t semi = spec.find(';', pos);
+		if (semi == String::npos) semi = spec.size();
+		const String tok = spec.substr(pos, semi - pos);
+		const size_t c1 = tok.find(',');
+		if (c1 != String::npos) {
+			const size_t c2 = tok.find(',', c1 + 1);
+			MattePt p;
+			p.x = std::atof(tok.substr(0, c1).c_str());
+			p.y = std::atof((c2 == String::npos ? tok.substr(c1 + 1) : tok.substr(c1 + 1, c2 - c1 - 1)).c_str());
+			p.feather = (c2 != String::npos) ? std::atof(tok.substr(c2 + 1).c_str()) : 0.0;
+			out.push_back(p);
+		}
+		pos = semi + 1;
+	}
+	if (out.size() < 3) {
+		out.clear();
+		out.push_back({ -1.0, -1.0, 0.0 });
+		out.push_back({  1.0, -1.0, 0.0 });
+		out.push_back({  1.0,  1.0, 0.0 });
+		out.push_back({ -1.0,  1.0, 0.0 });
+	}
+	return out;
+}
+
+static String format_matte_contour_str(const std::vector<MattePt>& pts)
+{
+	std::ostringstream os;
+	for (size_t i = 0; i < pts.size(); ++i) {
+		if (i > 0) os << ';';
+		os << pts[i].x << ',' << pts[i].y << ',' << pts[i].feather;
+	}
+	return os.str();
+}
+
+static std::vector<std::pair<Real, std::vector<MattePt> > > parse_matte_kf_str(const String& spec)
+{
+	std::vector<std::pair<Real, std::vector<MattePt> > > out;
+	size_t pos = 0;
+	while (pos < spec.size()) {
+		size_t bar = spec.find('|', pos);
+		if (bar == String::npos) bar = spec.size();
+		const String entry = spec.substr(pos, bar - pos);
+		const size_t colon = entry.find(':');
+		if (colon != String::npos) {
+			const Real fr = std::atof(entry.substr(0, colon).c_str());
+			out.push_back(std::make_pair(fr, parse_matte_contour_str(entry.substr(colon + 1))));
+		}
+		pos = bar + 1;
+	}
+	std::sort(out.begin(), out.end(),
+		[](const std::pair<Real, std::vector<MattePt> >& a,
+		   const std::pair<Real, std::vector<MattePt> >& b) { return a.first < b.first; });
+	return out;
+}
+
+static String format_matte_kf_str(const std::vector<std::pair<Real, std::vector<MattePt> > >& kfs)
+{
+	std::ostringstream os;
+	for (size_t i = 0; i < kfs.size(); ++i) {
+		if (i > 0) os << '|';
+		os << kfs[i].first << ':' << format_matte_contour_str(kfs[i].second);
+	}
+	return os.str();
+}
+
+} // anonymous namespace
+
+bool
+NodeViewModel::set_colour_overrides(
+	const String& node_id,
+	const String& overrides_spec,
+	const String& palette_overrides_spec,
+	int override_mode,
+	Real fade )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "effect")
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Edit Colour-Override"));
+	n->params["overrides"] = overrides_spec;
+	n->params["palette_overrides"] = palette_overrides_spec;
+	n->params["override_mode"] = std::to_string(override_mode);
+	if (fade >= 0.0)
+		n->params["fade"] = std::to_string(fade);
+
+	if (Layer::Handle params_layer = find_layer_for_node(node_id)) {
+		canvas_interface_->change_value(ValueDesc(params_layer, "override_mode"), ValueBase(override_mode));
+		if (fade >= 0.0)
+			canvas_interface_->change_value(ValueDesc(params_layer, "fade"), ValueBase(fade));
+	}
+	return commit_graph(updated, _("Edit Colour-Override"));
+}
+
+bool
+NodeViewModel::get_colour_overrides(
+	const String& node_id,
+	String& overrides_spec,
+	String& palette_overrides_spec,
+	int& override_mode,
+	Real& fade ) const
+{
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n)
+		return false;
+	auto it_ov = n->params.find("overrides");
+	overrides_spec = (it_ov != n->params.end()) ? it_ov->second : String();
+	auto it_pal = n->params.find("palette_overrides");
+	palette_overrides_spec = (it_pal != n->params.end()) ? it_pal->second : String();
+	auto it_m = n->params.find("override_mode");
+	override_mode = (it_m != n->params.end() && !it_m->second.empty()) ? std::atoi(it_m->second.c_str()) : 0;
+	auto it_f = n->params.find("fade");
+	fade = (it_f != n->params.end() && !it_f->second.empty()) ? Real(std::atof(it_f->second.c_str())) : Real(1.0);
+	if (Layer::Handle params_layer = find_layer_for_node(node_id)) {
+		ValueBase mv = params_layer->get_param("override_mode");
+		if (mv.get_type() == type_integer) override_mode = mv.get(int());
+		ValueBase fv = params_layer->get_param("fade");
+		if (fv.get_type() == type_real) fade = fv.get(Real());
+	}
+	return true;
+}
+
+String
+NodeViewModel::apply_texture_to_drawing(
+	const String& drawing_id,
+	const String& texture_id )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return String();
+	const LullabyGraphNode* drw = graph_.find_node(drawing_id);
+	const LullabyGraphNode* tex = graph_.find_node(texture_id);
+	if (!drw || !tex || drawing_id == texture_id)
+		return String();
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Apply Texture to Drawing"));
+	const Real bx = drw->x + 140.0;
+	const Real by = drw->y;
+	const String drw_name = drw->name;
+	const String drw_group = drw->group;
+
+	const String curves_id = add_node("effect", drw_name + "_TexCurves", bx, by + 40.0, "colour_curves");
+	const String cutter_id = add_node("cutter", drw_name + "_TexCutter", bx, by + 95.0);
+	const String blend_id  = add_node("effect", drw_name + "_TexBlend",  bx, by + 150.0, "blending");
+	if (curves_id.empty() || cutter_id.empty() || blend_id.empty()) {
+		group.cancel();
+		return String();
+	}
+
+	// Invert Cutter so texture shows INSIDE the Drawing silhouette (Harmony Cutter + Invert Matte)
+	LullabyNodeGraph updated = graph_;
+	if (LullabyGraphNode* cn = updated.find_node(cutter_id))
+		cn->inverted = true;
+	updated.add_link({ texture_id, 0, curves_id, 0, "image" });
+	updated.add_link({ curves_id,  0, cutter_id, 0, "image" });
+	updated.add_link({ drawing_id, 0, cutter_id, 1, "image" });
+	updated.add_link({ cutter_id,  0, blend_id,  0, "image" });
+
+	// Wire Blending (Multiply) into the same downstream Composite(s) as the Drawing, right on top of it.
+	const std::vector<LullabyGraphLink> outs = graph_.outgoing_links(drawing_id, "image");
+	bool wired_out = false;
+	for (size_t i = 0; i < outs.size(); ++i) {
+		const LullabyGraphNode* dst = updated.find_node(outs[i].to);
+		if (dst && dst->type == "composite") {
+			updated.add_link({ blend_id, 0, dst->id, -1, "image" });
+			wired_out = true;
+		}
+	}
+	if (!wired_out) {
+		const String main_comp = find_main_composite(updated, drw_group);
+		if (!main_comp.empty())
+			updated.add_link({ blend_id, 0, main_comp, -1, "image" });
+	}
+	if (!commit_graph(updated, _("Apply Texture to Drawing"))) {
+		group.cancel();
+		return String();
+	}
+	return blend_id;
+}
+
+bool
+NodeViewModel::add_matte_point(
+	const String& node_id,
+	Real x, Real y,
+	Real feather,
+	int insert_index )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "effect" || n->effect_type != "animated_matte")
+		return false;
+
+	Layer::Handle pl = find_layer_for_node(node_id);
+	String contour_str = pl ? pl->get_param("matte_contour").get(String()) : n->params["matte_contour"];
+	String kf_str = pl ? pl->get_param("matte_keyframes").get(String()) : n->params["matte_keyframes"];
+
+	std::vector<MattePt> pts = parse_matte_contour_str(contour_str);
+	size_t idx = (insert_index >= 0 && insert_index <= static_cast<int>(pts.size()))
+		? static_cast<size_t>(insert_index) : pts.size();
+	pts.insert(pts.begin() + idx, { x, y, feather });
+	const String new_contour = format_matte_contour_str(pts);
+
+	// Propagate vertex insertion across every keyframe so vertex topology stays consistent across animation!
+	String new_kf = kf_str;
+	if (!kf_str.empty()) {
+		auto kfs = parse_matte_kf_str(kf_str);
+		for (size_t k = 0; k < kfs.size(); ++k) {
+			auto& kv = kfs[k].second;
+			const size_t kidx = std::min(idx, kv.size());
+			MattePt ins = { x, y, feather };
+			if (!kv.empty()) {
+				const MattePt& prev = kv[(kidx == 0 ? kv.size() : kidx) - 1];
+				const MattePt& next = kv[kidx % kv.size()];
+				ins = { 0.5 * (prev.x + next.x), 0.5 * (prev.y + next.y), 0.5 * (prev.feather + next.feather) };
+			}
+			kv.insert(kv.begin() + kidx, ins);
+		}
+		new_kf = format_matte_kf_str(kfs);
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Matte Point"));
+	n->params["matte_contour"] = new_contour;
+	if (!new_kf.empty()) n->params["matte_keyframes"] = new_kf;
+	if (pl) {
+		canvas_interface_->change_value(ValueDesc(pl, "matte_contour"), ValueBase(new_contour));
+		if (!new_kf.empty())
+			canvas_interface_->change_value(ValueDesc(pl, "matte_keyframes"), ValueBase(new_kf));
+	}
+	return commit_graph(updated, _("Add Matte Point"));
+}
+
+bool
+NodeViewModel::remove_matte_point(const String& node_id, int point_index)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "effect" || n->effect_type != "animated_matte")
+		return false;
+
+	Layer::Handle pl = find_layer_for_node(node_id);
+	String contour_str = pl ? pl->get_param("matte_contour").get(String()) : n->params["matte_contour"];
+	String kf_str = pl ? pl->get_param("matte_keyframes").get(String()) : n->params["matte_keyframes"];
+
+	std::vector<MattePt> pts = parse_matte_contour_str(contour_str);
+	if (pts.size() <= 3 || point_index < 0 || point_index >= static_cast<int>(pts.size()))
+		return false;
+	pts.erase(pts.begin() + point_index);
+	const String new_contour = format_matte_contour_str(pts);
+
+	String new_kf = kf_str;
+	if (!kf_str.empty()) {
+		auto kfs = parse_matte_kf_str(kf_str);
+		for (size_t k = 0; k < kfs.size(); ++k) {
+			auto& kv = kfs[k].second;
+			if (kv.size() > 3 && point_index < static_cast<int>(kv.size()))
+				kv.erase(kv.begin() + point_index);
+		}
+		new_kf = format_matte_kf_str(kfs);
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Remove Matte Point"));
+	n->params["matte_contour"] = new_contour;
+	if (!new_kf.empty()) n->params["matte_keyframes"] = new_kf;
+	if (pl) {
+		canvas_interface_->change_value(ValueDesc(pl, "matte_contour"), ValueBase(new_contour));
+		if (!new_kf.empty())
+			canvas_interface_->change_value(ValueDesc(pl, "matte_keyframes"), ValueBase(new_kf));
+	}
+	return commit_graph(updated, _("Remove Matte Point"));
+}
+
+bool
+NodeViewModel::move_matte_point(
+	const String& node_id,
+	int point_index,
+	Real x, Real y,
+	Real feather,
+	Real frame )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "effect" || n->effect_type != "animated_matte")
+		return false;
+
+	Layer::Handle pl = find_layer_for_node(node_id);
+	String contour_str = pl ? pl->get_param("matte_contour").get(String()) : n->params["matte_contour"];
+	String kf_str = pl ? pl->get_param("matte_keyframes").get(String()) : n->params["matte_keyframes"];
+
+	std::vector<MattePt> pts = parse_matte_contour_str(contour_str);
+	if (point_index < 0 || point_index >= static_cast<int>(pts.size()))
+		return false;
+	pts[point_index] = { x, y, feather };
+	const String new_contour = format_matte_contour_str(pts);
+
+	String new_kf = kf_str;
+	if (frame >= 0.0) {
+		auto kfs = parse_matte_kf_str(kf_str);
+		bool replaced = false;
+		for (size_t k = 0; k < kfs.size(); ++k) {
+			if (std::fabs(kfs[k].first - frame) < 1e-4) {
+				if (point_index < static_cast<int>(kfs[k].second.size()))
+					kfs[k].second[point_index] = { x, y, feather };
+				else
+					kfs[k].second = pts;
+				replaced = true;
+				break;
+			}
+		}
+		if (!replaced)
+			kfs.push_back(std::make_pair(frame, pts));
+		std::sort(kfs.begin(), kfs.end(),
+			[](const std::pair<Real, std::vector<MattePt> >& a,
+			   const std::pair<Real, std::vector<MattePt> >& b) { return a.first < b.first; });
+		new_kf = format_matte_kf_str(kfs);
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Move Matte Point"));
+	n->params["matte_contour"] = new_contour;
+	if (!new_kf.empty()) n->params["matte_keyframes"] = new_kf;
+	if (pl) {
+		canvas_interface_->change_value(ValueDesc(pl, "matte_contour"), ValueBase(new_contour));
+		if (!new_kf.empty())
+			canvas_interface_->change_value(ValueDesc(pl, "matte_keyframes"), ValueBase(new_kf));
+	}
+	return commit_graph(updated, _("Move Matte Point"));
+}
+
+bool
+NodeViewModel::set_matte_feather(const String& node_id, Real inner_feather, Real outer_feather)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "effect" || n->effect_type != "animated_matte")
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Set Matte Feather"));
+	n->params["feather_inner"] = std::to_string(inner_feather);
+	n->params["feather_outer"] = std::to_string(outer_feather);
+	if (Layer::Handle pl = find_layer_for_node(node_id)) {
+		canvas_interface_->change_value(ValueDesc(pl, "feather_inner"), ValueBase(inner_feather));
+		canvas_interface_->change_value(ValueDesc(pl, "feather_outer"), ValueBase(outer_feather));
+	}
+	return commit_graph(updated, _("Set Matte Feather"));
+}
+
+bool
+NodeViewModel::set_drawing_render_props(
+	const String& node_id,
+	int turn_deg, bool flip_h, bool flip_v,
+	int aa_quality, Real aa_exponent,
+	int texture_filter )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "drawing")
+		return false;
+
+	n->params["turn_before_alignment"] = std::to_string(turn_deg);
+	n->params["flip_horizontal"] = flip_h ? "true" : "false";
+	n->params["flip_vertical"] = flip_v ? "true" : "false";
+	n->params["aa_quality"] = std::to_string(std::max(0, std::min(3, aa_quality)));
+	n->params["aa_exponent"] = std::to_string(std::max(Real(0.05), std::min(Real(10.0), aa_exponent)));
+	n->params["texture_filter"] = std::to_string(std::max(0, std::min(2, texture_filter)));
+	return commit_graph(updated, _("Drawing Render Properties"));
+}
+
+bool
+NodeViewModel::get_drawing_render_props(
+	const String& node_id,
+	int& turn_deg, bool& flip_h, bool& flip_v,
+	int& aa_quality, Real& aa_exponent,
+	int& texture_filter ) const
+{
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n || n->type != "drawing")
+		return false;
+	auto get_int = [&](const String& k, int fb) -> int {
+		auto it = n->params.find(k);
+		return (it != n->params.end() && !it->second.empty()) ? std::atoi(it->second.c_str()) : fb;
+	};
+	auto get_bool = [&](const String& k) -> bool {
+		auto it = n->params.find(k);
+		return it != n->params.end() && (it->second == "1" || it->second == "true" || it->second == "TRUE");
+	};
+	auto get_real = [&](const String& k, Real fb) -> Real {
+		auto it = n->params.find(k);
+		return (it != n->params.end() && !it->second.empty()) ? Real(std::atof(it->second.c_str())) : fb;
+	};
+	turn_deg = get_int("turn_before_alignment", 0);
+	flip_h = get_bool("flip_horizontal");
+	flip_v = get_bool("flip_vertical");
+	aa_quality = get_int("aa_quality", 2);
+	aa_exponent = get_real("aa_exponent", 1.0);
+	texture_filter = get_int("texture_filter", 0);
 	return true;
 }

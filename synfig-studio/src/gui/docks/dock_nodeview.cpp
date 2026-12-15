@@ -632,6 +632,41 @@ private:
 	Gtk::Button note_save_btn_;
 	String editing_note_id_;
 
+	// T6.6 Colour-Override / Colour Fade editor popover
+	Gtk::Popover cov_popover_;
+	Gtk::Entry cov_indiv_entry_;
+	Gtk::Entry cov_pal_entry_;
+	Gtk::ComboBoxText cov_mode_combo_;
+	Gtk::SpinButton cov_fade_spin_;
+	Gtk::Button cov_apply_btn_;
+	String editing_cov_id_;
+
+	// T6.6 Animated Matte (Define Matte Point / Add / Remove / Inner-Outer Feather) popover
+	Gtk::Popover matte_popover_;
+	Gtk::SpinButton matte_idx_spin_;
+	Gtk::SpinButton matte_x_spin_;
+	Gtk::SpinButton matte_y_spin_;
+	Gtk::SpinButton matte_vf_spin_;
+	Gtk::SpinButton matte_frame_spin_;
+	Gtk::SpinButton matte_fin_spin_;
+	Gtk::SpinButton matte_fout_spin_;
+	Gtk::Button matte_add_btn_;
+	Gtk::Button matte_move_btn_;
+	Gtk::Button matte_rem_btn_;
+	Gtk::Button matte_feather_btn_;
+	String editing_matte_id_;
+
+	// T6.6 Drawing Render Properties popover (Turn Before Alignment / Flip H/V / AA / Texture Filter)
+	Gtk::Popover drw_props_popover_;
+	Gtk::ComboBoxText drw_turn_combo_;
+	Gtk::CheckButton drw_fliph_chk_;
+	Gtk::CheckButton drw_flipv_chk_;
+	Gtk::ComboBoxText drw_aa_qual_combo_;
+	Gtk::SpinButton drw_aa_exp_spin_;
+	Gtk::ComboBoxText drw_tex_filter_combo_;
+	Gtk::Button drw_props_apply_btn_;
+	String editing_drw_id_;
+
 	Gtk::Box crumb_bar_;
 	Gtk::Button btn_up_;
 	Gtk::Box crumb_buttons_box_;
@@ -1587,8 +1622,8 @@ private:
 	{
 		return {
 			"All", "Favorites", "Recent",
-			"3D", "Combine", "Deformation", "Filter", "Generator",
-			"Group", "Misc", "Move", "Output", "Particle", "Shading", "Timing"
+			"3D", "Color", "Combine", "Deformation", "Filter", "Generator",
+			"Group", "Matte", "Misc", "Move", "Output", "Particle", "Shading", "Timing"
 		};
 	}
 
@@ -1604,11 +1639,13 @@ private:
 		if (id == "Favorites")   return _("Favorites");
 		if (id == "Recent")      return _("Recent (Last 5)");
 		if (id == "3D")          return _("3D");
+		if (id == "Color")       return _("Color");
 		if (id == "Combine")     return _("Combine");
 		if (id == "Deformation") return _("Deformation");
 		if (id == "Filter")      return _("Filter");
 		if (id == "Generator")   return _("Generator");
 		if (id == "Group")       return _("Group");
+		if (id == "Matte")       return _("Matte");
 		if (id == "Misc")        return _("Misc");
 		if (id == "Move")        return _("Move");
 		if (id == "Output")      return _("Output");
@@ -2795,6 +2832,27 @@ private:
 			if (ntype == "note") {
 				add_menu_item(_("Edit Note Text (Double-Click)"), [this, nid]() { action_edit_note(nid); });
 			}
+			if (ntype == "effect" && (item->sublabel == "colour_override" || item->sublabel == "color_override"
+			                       || item->sublabel == "colour_fade" || item->sublabel == "color_fade")) {
+				add_menu_item(_("Edit Colour-Override / Palette..."), [this, nid]() {
+					editing_cov_id_ = nid;
+					String ov, pal;
+					int mode = 0;
+					Real fade = 1.0;
+					model_.get_colour_overrides(nid, ov, pal, mode, fade);
+					cov_indiv_entry_.set_text(ov);
+					cov_pal_entry_.set_text(pal);
+					cov_mode_combo_.set_active_id(std::to_string(mode));
+					cov_fade_spin_.set_value(fade);
+					cov_popover_.popup();
+				});
+			}
+			if (ntype == "effect" && item->sublabel == "Animated Matte") {
+				add_menu_item(_("Define Matte Points (Inner/Outer Feather)..."), [this, nid]() {
+					editing_matte_id_ = nid;
+					matte_popover_.popup();
+				});
+			}
 			if (ntype == "cutter" || ntype == "drawing" || (ntype == "effect" && item->image_in_count == 2)) {
 				Gtk::MenuItem* mi_inv = Gtk::manage(new Gtk::MenuItem(_("Toggle Inverted Matte (Double-Click Matte)")));
 				mi_inv->signal_activate().connect([this, nid]() {
@@ -2850,6 +2908,44 @@ private:
 				Gtk::MenuItem* mi_new = Gtk::manage(new Gtk::MenuItem(_("New Drawing at Current Frame")));
 				mi_new->signal_activate().connect([this, nid]() { action_new_drawing(nid); });
 				active_menu_->append(*mi_new);
+
+				add_menu_item(_("Drawing Render Properties (Turn / Flip / AA / Filter)..."), [this, nid]() {
+					editing_drw_id_ = nid;
+					int turn = 0, aaq = 2, tf = 0;
+					bool fh = false, fv = false;
+					Real aae = 1.0;
+					model_.get_drawing_render_props(nid, turn, fh, fv, aaq, aae, tf);
+					drw_turn_combo_.set_active_id(std::to_string(turn));
+					drw_fliph_chk_.set_active(fh);
+					drw_flipv_chk_.set_active(fv);
+					drw_aa_qual_combo_.set_active_id(std::to_string(aaq));
+					drw_aa_exp_spin_.set_value(aae);
+					drw_tex_filter_combo_.set_active_id(std::to_string(tf));
+					drw_props_popover_.popup();
+				});
+
+				Gtk::MenuItem* mi_tex = Gtk::manage(new Gtk::MenuItem(_("Apply Texture to Drawing")));
+				Gtk::Menu* tsub = Gtk::manage(new Gtk::Menu());
+				bool any_tex = false;
+				for (size_t ti = 0; ti < scene_.items.size(); ++ti) {
+					const NodeViewItem& cand = scene_.items[ti];
+					if (cand.id == nid) continue;
+					if (cand.type == "drawing" || cand.sublabel == "Turbulent Noise" || cand.sublabel == "Gradient" || cand.sublabel == "Grid") {
+						const String tid = cand.id;
+						Gtk::MenuItem* tmi = Gtk::manage(new Gtk::MenuItem(cand.label));
+						tmi->signal_activate().connect([this, nid, tid]() {
+							const String bid = model_.apply_texture_to_drawing(nid, tid);
+							if (!bid.empty())
+								refresh_scene();
+						});
+						tsub->append(*tmi);
+						any_tex = true;
+					}
+				}
+				if (any_tex) {
+					mi_tex->set_submenu(*tsub);
+					active_menu_->append(*mi_tex);
+				}
 			}
 
 			if (ntype == "deformer") {
@@ -4662,6 +4758,17 @@ public:
 		many_apply_btn_(_("Apply to Selected")),
 		note_popover_(),
 		note_save_btn_(_("Save Note")),
+		cov_popover_(),
+		cov_apply_btn_(_("Apply Overrides")),
+		matte_popover_(),
+		matte_add_btn_(_("Add Matte Point")),
+		matte_move_btn_(_("Move / Keyframe Point")),
+		matte_rem_btn_(_("Remove Matte Point")),
+		matte_feather_btn_(_("Apply Inner/Outer Feather")),
+		drw_props_popover_(),
+		drw_fliph_chk_(_("Flip Horizontal")),
+		drw_flipv_chk_(_("Flip Vertical")),
+		drw_props_apply_btn_(_("Apply Drawing Properties")),
 		crumb_bar_(Gtk::ORIENTATION_HORIZONTAL, 4),
 		btn_up_("↑"),
 		crumb_buttons_box_(Gtk::ORIENTATION_HORIZONTAL, 2),
@@ -4703,6 +4810,9 @@ public:
 		add_drawing_popover_.set_relative_to(area_);
 		set_many_popover_.set_relative_to(area_);
 		note_popover_.set_relative_to(area_);
+		cov_popover_.set_relative_to(area_);
+		matte_popover_.set_relative_to(area_);
+		drw_props_popover_.set_relative_to(area_);
 
 		// Custom Category inline popover
 		{
@@ -4948,6 +5058,172 @@ public:
 			nbox->pack_start(note_save_btn_, false, false, 0);
 			nbox->show_all();
 			note_popover_.add(*nbox);
+		}
+
+		// T6.6 Colour-Override / Colour Fade Editor popover
+		{
+			cov_indiv_entry_.set_placeholder_text("#FF0000:#00FF00;#0000FF:#FFFF0080");
+			cov_indiv_entry_.set_width_chars(28);
+			cov_pal_entry_.set_placeholder_text("skin_base:skin_night");
+			cov_pal_entry_.set_width_chars(28);
+			cov_mode_combo_.append("0", _("New RGBA"));
+			cov_mode_combo_.append("1", _("New RGB Only"));
+			cov_mode_combo_.append("2", _("New Alpha Only"));
+			cov_mode_combo_.append("3", _("Render Selected Only"));
+			cov_mode_combo_.append("4", _("Colour Not Visible"));
+			cov_mode_combo_.set_active_id("0");
+			cov_fade_spin_.set_range(0.0, 1.0);
+			cov_fade_spin_.set_increments(0.05, 0.25);
+			cov_fade_spin_.set_digits(2);
+			cov_fade_spin_.set_value(1.0);
+			cov_apply_btn_.signal_clicked().connect([this]() {
+				const int mode = std::atoi(cov_mode_combo_.get_active_id().c_str());
+				const Real fade = cov_fade_spin_.get_value();
+				cov_popover_.popdown();
+				if (!editing_cov_id_.empty()
+				 && model_.set_colour_overrides(editing_cov_id_, cov_indiv_entry_.get_text(), cov_pal_entry_.get_text(), mode, fade))
+					refresh_scene();
+			});
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Individual Overrides:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(cov_indiv_entry_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Palette Overrides:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			g->attach(cov_pal_entry_, 1, 1, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Override Mode:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+			g->attach(cov_mode_combo_, 1, 2, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Fade (0..1):"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+			g->attach(cov_fade_spin_, 1, 3, 1, 1);
+			g->attach(cov_apply_btn_, 0, 4, 2, 1);
+			g->show_all();
+			cov_popover_.add(*g);
+		}
+
+		// T6.6 Animated Matte (Define Matte Point / Add / Remove / Feathered Output) popover
+		{
+			matte_idx_spin_.set_range(0, 128);
+			matte_idx_spin_.set_increments(1, 5);
+			matte_x_spin_.set_range(-20.0, 20.0);
+			matte_x_spin_.set_increments(0.1, 0.5);
+			matte_x_spin_.set_digits(2);
+			matte_y_spin_.set_range(-20.0, 20.0);
+			matte_y_spin_.set_increments(0.1, 0.5);
+			matte_y_spin_.set_digits(2);
+			matte_vf_spin_.set_range(0.0, 5.0);
+			matte_vf_spin_.set_increments(0.05, 0.25);
+			matte_vf_spin_.set_digits(2);
+			matte_frame_spin_.set_range(-1.0, 10000.0);
+			matte_frame_spin_.set_increments(1.0, 10.0);
+			matte_frame_spin_.set_value(-1.0);
+			matte_fin_spin_.set_range(0.0, 5.0);
+			matte_fin_spin_.set_increments(0.05, 0.25);
+			matte_fin_spin_.set_digits(2);
+			matte_fout_spin_.set_range(0.0, 5.0);
+			matte_fout_spin_.set_increments(0.05, 0.25);
+			matte_fout_spin_.set_digits(2);
+			matte_fout_spin_.set_value(0.15);
+
+			matte_add_btn_.signal_clicked().connect([this]() {
+				if (!editing_matte_id_.empty()
+				 && model_.add_matte_point(editing_matte_id_, matte_x_spin_.get_value(), matte_y_spin_.get_value(), matte_vf_spin_.get_value()))
+					refresh_scene();
+			});
+			matte_move_btn_.signal_clicked().connect([this]() {
+				if (!editing_matte_id_.empty()
+				 && model_.move_matte_point(editing_matte_id_, matte_idx_spin_.get_value_as_int(),
+				                            matte_x_spin_.get_value(), matte_y_spin_.get_value(),
+				                            matte_vf_spin_.get_value(), matte_frame_spin_.get_value()))
+					refresh_scene();
+			});
+			matte_rem_btn_.signal_clicked().connect([this]() {
+				if (!editing_matte_id_.empty()
+				 && model_.remove_matte_point(editing_matte_id_, matte_idx_spin_.get_value_as_int()))
+					refresh_scene();
+			});
+			matte_feather_btn_.signal_clicked().connect([this]() {
+				if (!editing_matte_id_.empty()
+				 && model_.set_matte_feather(editing_matte_id_, matte_fin_spin_.get_value(), matte_fout_spin_.get_value()))
+					refresh_scene();
+			});
+
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Point Index:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(matte_idx_spin_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("X / Y:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			auto* xy = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+			xy->pack_start(matte_x_spin_, true, true, 0);
+			xy->pack_start(matte_y_spin_, true, true, 0);
+			g->attach(*xy, 1, 1, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Point Feather:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+			g->attach(matte_vf_spin_, 1, 2, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Keyframe (-1=none):"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+			g->attach(matte_frame_spin_, 1, 3, 1, 1);
+			g->attach(matte_add_btn_, 0, 4, 1, 1);
+			g->attach(matte_move_btn_, 1, 4, 1, 1);
+			g->attach(matte_rem_btn_, 0, 5, 2, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Inner / Outer Feather:"), Gtk::ALIGN_START)), 0, 6, 1, 1);
+			auto* fio = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+			fio->pack_start(matte_fin_spin_, true, true, 0);
+			fio->pack_start(matte_fout_spin_, true, true, 0);
+			g->attach(*fio, 1, 6, 1, 1);
+			g->attach(matte_feather_btn_, 0, 7, 2, 1);
+			g->show_all();
+			matte_popover_.add(*g);
+		}
+
+		// T6.6 Drawing Render Properties popover
+		{
+			drw_turn_combo_.append("0",   _("None (0°)"));
+			drw_turn_combo_.append("90",  _("90° CW"));
+			drw_turn_combo_.append("180", _("180°"));
+			drw_turn_combo_.append("270", _("90° CCW"));
+			drw_turn_combo_.set_active_id("0");
+			drw_aa_qual_combo_.append("0", _("Low (Aliased)"));
+			drw_aa_qual_combo_.append("1", _("Medium Low"));
+			drw_aa_qual_combo_.append("2", _("Medium"));
+			drw_aa_qual_combo_.append("3", _("High"));
+			drw_aa_qual_combo_.set_active_id("2");
+			drw_aa_exp_spin_.set_range(0.1, 10.0);
+			drw_aa_exp_spin_.set_increments(0.1, 0.5);
+			drw_aa_exp_spin_.set_digits(2);
+			drw_aa_exp_spin_.set_value(1.0);
+			drw_tex_filter_combo_.append("0", _("Bilinear"));
+			drw_tex_filter_combo_.append("1", _("Nearest"));
+			drw_tex_filter_combo_.append("2", _("Nearest Filtered"));
+			drw_tex_filter_combo_.set_active_id("0");
+			drw_props_apply_btn_.signal_clicked().connect([this]() {
+				const int turn = std::atoi(drw_turn_combo_.get_active_id().c_str());
+				const int aaq = std::atoi(drw_aa_qual_combo_.get_active_id().c_str());
+				const int tf = std::atoi(drw_tex_filter_combo_.get_active_id().c_str());
+				drw_props_popover_.popdown();
+				if (!editing_drw_id_.empty()
+				 && model_.set_drawing_render_props(editing_drw_id_, turn,
+				                                    drw_fliph_chk_.get_active(), drw_flipv_chk_.get_active(),
+				                                    aaq, drw_aa_exp_spin_.get_value(), tf))
+					refresh_scene();
+			});
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Turn Before Alignment:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(drw_turn_combo_, 1, 0, 1, 1);
+			g->attach(drw_fliph_chk_, 0, 1, 1, 1);
+			g->attach(drw_flipv_chk_, 1, 1, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Antialiasing Quality:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+			g->attach(drw_aa_qual_combo_, 1, 2, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Antialiasing Exponent:"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+			g->attach(drw_aa_exp_spin_, 1, 3, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Texture Filter:"), Gtk::ALIGN_START)), 0, 4, 1, 1);
+			g->attach(drw_tex_filter_combo_, 1, 4, 1, 1);
+			g->attach(drw_props_apply_btn_, 0, 5, 2, 1);
+			g->show_all();
+			drw_props_popover_.add(*g);
 		}
 
 		// Paste Special popover (Create New Columns / Clone / Mirror)

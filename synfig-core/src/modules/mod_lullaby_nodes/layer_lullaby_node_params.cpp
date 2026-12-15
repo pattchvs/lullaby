@@ -69,6 +69,69 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["multiplicative"] = ValueBase(false);
 	values["matte_layer"] = ValueBase(String());
 	values["filter_pattern"] = ValueBase(String());
+	// T6.6 Effects Library parameters
+	values["radius_y"] = ValueBase(Real(-1.0));
+	values["blur_type"] = ValueBase(int(0));
+	values["blur_direction"] = ValueBase(int(0));
+	values["blur_angle"] = ValueBase(Real(0.0));
+	values["falloff"] = ValueBase(Real(0.5));
+	values["use_matte_color"] = ValueBase(false);
+	values["noise_type"] = ValueBase(int(0));
+	values["amount"] = ValueBase(Real(0.15));
+	values["frequency"] = ValueBase(Real(2.0));
+	values["seed"] = ValueBase(int(1));
+	values["evolution"] = ValueBase(Real(0.0));
+	values["complexity"] = ValueBase(int(3));
+	values["gain"] = ValueBase(Real(0.5));
+	values["sub_scaling"] = ValueBase(Real(2.0));
+	values["random_per_frame"] = ValueBase(false);
+	values["smooth"] = ValueBase(Real(0.0));
+	values["threshold"] = ValueBase(Real(0.6));
+	values["greyscale_output"] = ValueBase(false);
+	values["override_mode"] = ValueBase(int(0));
+	values["fade"] = ValueBase(Real(1.0));
+	values["scale_r"] = ValueBase(Real(1.0));
+	values["scale_g"] = ValueBase(Real(1.0));
+	values["scale_b"] = ValueBase(Real(1.0));
+	values["scale_a"] = ValueBase(Real(1.0));
+	values["offset_r"] = ValueBase(Real(0.0));
+	values["offset_g"] = ValueBase(Real(0.0));
+	values["offset_b"] = ValueBase(Real(0.0));
+	values["offset_a"] = ValueBase(Real(0.0));
+	values["brightness"] = ValueBase(Real(0.0));
+	values["contrast"] = ValueBase(Real(0.0));
+	values["mid_point"] = ValueBase(Real(0.5));
+	values["gamma_rgb"] = ValueBase(Real(1.0));
+	values["gamma_r"] = ValueBase(Real(1.0));
+	values["gamma_g"] = ValueBase(Real(1.0));
+	values["gamma_b"] = ValueBase(Real(1.0));
+	values["gamma_a"] = ValueBase(Real(1.0));
+	values["in_black"] = ValueBase(Real(0.0));
+	values["in_white"] = ValueBase(Real(1.0));
+	values["out_black"] = ValueBase(Real(0.0));
+	values["out_white"] = ValueBase(Real(1.0));
+	values["hue"] = ValueBase(Real(0.0));
+	values["saturation"] = ValueBase(Real(0.0));
+	values["lightness"] = ValueBase(Real(0.0));
+	values["colorize"] = ValueBase(false);
+	values["trail_frames"] = ValueBase(Real(3.0));
+	values["duration"] = ValueBase(Real(1.0));
+	values["samples"] = ValueBase(int(5));
+	values["mirror_edges"] = ValueBase(false);
+	values["preroll"] = ValueBase(true);
+	values["color_b"] = ValueBase(Color::white());
+	values["displacement_b"] = ValueBase(Vector(2.0, 0.0));
+	values["gradient_type"] = ValueBase(int(0));
+	values["grid_size"] = ValueBase(Real(0.5));
+	values["line_width"] = ValueBase(Real(0.02));
+	values["subdivisions"] = ValueBase(int(1));
+	values["mix"] = ValueBase(Real(0.5));
+	values["fade_mode"] = ValueBase(int(0));
+	values["feather_inner"] = ValueBase(Real(0.0));
+	values["feather_outer"] = ValueBase(Real(0.15));
+	values["matte_contour"] = ValueBase(String());
+	values["matte_keyframes"] = ValueBase(String());
+	values["elevation"] = ValueBase(Real(0.5));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -114,8 +177,31 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool visibility = effect == "visibility";
 	const bool matte_blur = effect == "matte_blur";
 	const bool matte_resize = effect == "matte_resize";
-	const bool radial_blur = effect == "radial_zoom_blur";
+	const bool radial_blur = effect == "radial_zoom_blur" || effect == "blur_radial_zoom";
 	const bool port_filter = effect == "port_filter";
+	const bool blur_gauss = effect == "blur" || effect == "blur_gaussian";
+	const bool blur_box = effect == "blur_box";
+	const bool blur_dir = effect == "blur_directional";
+	const bool bloom = effect == "bloom";
+	const bool turb = effect == "turbulence";
+	const bool turb_noise = effect == "turbulent_noise";
+	const bool grain = effect == "grain";
+	const bool cov = effect == "colour_override" || effect == "color_override";
+	const bool cfade = effect == "colour_fade" || effect == "color_fade";
+	const bool cscale = effect == "colour_scale" || effect == "color_scale";
+	const bool bc = effect == "brightness_contrast";
+	const bool contrast_only = effect == "contrast";
+	const bool gamma_eff = effect == "gamma";
+	const bool grey = effect == "greyscale" || effect == "grayscale";
+	const bool huesat = effect == "hue_saturation";
+	const bool curves = effect == "colour_curves" || effect == "color_curves" || effect == "colour_levels" || effect == "color_levels";
+	const bool mblur_leg = effect == "motion_blur_legacy";
+	const bool mblur = effect == "motion_blur";
+	const bool grad = effect == "gradient";
+	const bool grid = effect == "grid";
+	const bool xdissolve = effect == "cross_dissolve";
+	const bool anim_matte = effect == "animated_matte";
+	const bool light_sh = effect == "light_shading";
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -127,23 +213,225 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		.set_local_name(_("Enabled"))
 		.set_description(_("When disabled, the image goes through unchanged"))
 	);
-	if (effect == "blur" || glow || shadow || shade || matte_blur || matte_resize || radial_blur)
+	if (blur_gauss || blur_box || blur_dir || glow || bloom || shadow || shade || matte_blur || matte_resize || radial_blur || light_sh)
 		ret.push_back(ParamDesc("radius")
-			.set_local_name(matte_resize ? _("Radius (Grow / Shrink)") : _("Radius"))
+			.set_local_name(matte_resize ? _("Radius (Grow / Shrink)")
+			               : (blur_gauss || blur_box) ? _("Horizontal Blurriness")
+			               : light_sh ? _("Bevel Radius")
+			               : _("Radius"))
 			.set_description(matte_resize
 				? _("Positive values expand the matte, negative values shrink it")
 				: _("Size of the blur"))
 			.set_is_distance()
 		);
-	if (glow)
+	if (blur_gauss || blur_box)
+		ret.push_back(ParamDesc("radius_y")
+			.set_local_name(_("Vertical Blurriness"))
+			.set_description(_("Vertical blur size (negative uses Horizontal Blurriness)"))
+			.set_is_distance()
+		);
+	if (blur_dir) {
+		ret.push_back(ParamDesc("blur_direction")
+			.set_local_name(_("Direction Preset"))
+			.set_hint("enum")
+			.add_enum_value(0, "custom",     _("Custom Angle"))
+			.add_enum_value(1, "horizontal", _("Horizontal (0°)"))
+			.add_enum_value(2, "vertical",   _("Vertical (90°)"))
+			.add_enum_value(3, "diag_45",    _("Diagonal 45°"))
+			.add_enum_value(4, "diag_m45",   _("Diagonal -45°"))
+		);
+	}
+	if (shade) {
+		ret.push_back(ParamDesc("blur_type")
+			.set_local_name(_("Blur Type"))
+			.set_hint("enum")
+			.add_enum_value(0, "radial",      _("Radial"))
+			.add_enum_value(1, "directional", _("Directional"))
+		);
+		ret.push_back(ParamDesc("use_matte_color")
+			.set_local_name(_("Use Matte Colour"))
+			.set_description(_("Tint the effect with the RGB colour of the matte input instead of a solid tint"))
+		);
+	}
+	if (blur_dir || shade) {
+		ret.push_back(ParamDesc("blur_angle")
+			.set_local_name(_("Blur Angle"))
+			.set_description(_("Angle in degrees for directional blur"))
+		);
+		ret.push_back(ParamDesc("falloff")
+			.set_local_name(_("Directional Falloff"))
+			.set_description(_("Fall-off rate along the blur direction (0 = uniform, 1 = soft taper)"))
+		);
+	}
+	if (glow || bloom || light_sh)
 		ret.push_back(ParamDesc("intensity")
 			.set_local_name(_("Intensity"))
 		);
-	if (shadow || shade || radial_blur)
+	if (bloom) {
+		ret.push_back(ParamDesc("threshold")
+			.set_local_name(_("Luminance Threshold"))
+			.set_description(_("Pixels brighter than this threshold emit bloom"))
+		);
+		ret.push_back(ParamDesc("gamma_rgb")
+			.set_local_name(_("Bloom Gamma"))
+		);
+		ret.push_back(ParamDesc("greyscale_output")
+			.set_local_name(_("Greyscale Output"))
+			.set_description(_("Output the bloom luminance mask in greyscale"))
+		);
+	}
+	if (shadow || shade || radial_blur || turb || turb_noise || grad || light_sh)
 		ret.push_back(ParamDesc("displacement") // The file loader renames "offset" to "origin"
-			.set_local_name(radial_blur ? _("Focal Point") : _("Offset"))
+			.set_local_name(radial_blur ? _("Focal Point")
+			               : grad ? _("Point A")
+			               : light_sh ? _("Light Position")
+			               : _("Offset"))
 			.set_is_distance()
 		);
+	if (grad) {
+		ret.push_back(ParamDesc("displacement_b")
+			.set_local_name(_("Point B"))
+			.set_is_distance()
+		);
+		ret.push_back(ParamDesc("gradient_type")
+			.set_local_name(_("Gradient Type"))
+			.set_hint("enum")
+			.add_enum_value(0, "linear", _("Linear"))
+			.add_enum_value(1, "radial", _("Radial"))
+		);
+	}
+	if (light_sh)
+		ret.push_back(ParamDesc("elevation")
+			.set_local_name(_("Light Elevation"))
+		);
+	if (turb || turb_noise) {
+		ret.push_back(ParamDesc("noise_type")
+			.set_local_name(_("Noise Type"))
+			.set_hint("enum")
+			.add_enum_value(0, "perlin",      _("Perlin"))
+			.add_enum_value(1, "simplex",     _("Simplex"))
+			.add_enum_value(2, "sinusoidal",  _("Sinusoidal"))
+			.add_enum_value(3, "sub_scaling", _("Sub Scaling"))
+			.add_enum_value(4, "rocky",       _("Rocky"))
+			.add_enum_value(5, "small_bumps", _("Small Bumps"))
+		);
+		if (turb)
+			ret.push_back(ParamDesc("amount")
+				.set_local_name(_("Amount"))
+				.set_is_distance()
+			);
+		ret.push_back(ParamDesc("frequency")
+			.set_local_name(_("Frequency"))
+		);
+		ret.push_back(ParamDesc("seed")
+			.set_local_name(_("Seed"))
+		);
+		ret.push_back(ParamDesc("evolution")
+			.set_local_name(_("Evolution"))
+		);
+		ret.push_back(ParamDesc("complexity")
+			.set_local_name(_("Complexity"))
+		);
+		ret.push_back(ParamDesc("gain")
+			.set_local_name(_("Gain"))
+		);
+		ret.push_back(ParamDesc("sub_scaling")
+			.set_local_name(_("Sub Scaling"))
+		);
+		ret.push_back(ParamDesc("random_per_frame")
+			.set_local_name(_("Random at Each Frame"))
+			.set_description(_("Shift seed deterministically on every frame for texture shake"))
+		);
+	}
+	if (grain) {
+		ret.push_back(ParamDesc("amount")
+			.set_local_name(_("Noise"))
+		);
+		ret.push_back(ParamDesc("smooth")
+			.set_local_name(_("Smooth"))
+		);
+		ret.push_back(ParamDesc("random_per_frame")
+			.set_local_name(_("Random at Each Frame"))
+		);
+		ret.push_back(ParamDesc("seed")
+			.set_local_name(_("Seed Value"))
+		);
+	}
+	if (cscale) {
+		ret.push_back(ParamDesc("scale_r").set_local_name(_("Red Scale")));
+		ret.push_back(ParamDesc("scale_g").set_local_name(_("Green Scale")));
+		ret.push_back(ParamDesc("scale_b").set_local_name(_("Blue Scale")));
+		ret.push_back(ParamDesc("scale_a").set_local_name(_("Alpha Scale")));
+		ret.push_back(ParamDesc("offset_r").set_local_name(_("Red Offset")));
+		ret.push_back(ParamDesc("offset_g").set_local_name(_("Green Offset")));
+		ret.push_back(ParamDesc("offset_b").set_local_name(_("Blue Offset")));
+		ret.push_back(ParamDesc("offset_a").set_local_name(_("Alpha Offset")));
+	}
+	if (bc)
+		ret.push_back(ParamDesc("brightness").set_local_name(_("Brightness")));
+	if (bc || contrast_only) {
+		ret.push_back(ParamDesc("contrast").set_local_name(_("Contrast")));
+		ret.push_back(ParamDesc("mid_point").set_local_name(_("Mid Point")));
+	}
+	if (gamma_eff) {
+		ret.push_back(ParamDesc("gamma_rgb").set_local_name(_("RGB Gamma")));
+		ret.push_back(ParamDesc("gamma_r").set_local_name(_("Red Gamma")));
+		ret.push_back(ParamDesc("gamma_g").set_local_name(_("Green Gamma")));
+		ret.push_back(ParamDesc("gamma_b").set_local_name(_("Blue Gamma")));
+		ret.push_back(ParamDesc("gamma_a").set_local_name(_("Alpha Gamma")));
+	}
+	if (grey)
+		ret.push_back(ParamDesc("amount").set_local_name(_("Amount")));
+	if (huesat) {
+		ret.push_back(ParamDesc("hue").set_local_name(_("Hue")));
+		ret.push_back(ParamDesc("saturation").set_local_name(_("Saturation")));
+		ret.push_back(ParamDesc("lightness").set_local_name(_("Lightness")));
+		ret.push_back(ParamDesc("colorize").set_local_name(_("Colorize")));
+	}
+	if (curves) {
+		ret.push_back(ParamDesc("in_black").set_local_name(_("Input Black")));
+		ret.push_back(ParamDesc("in_white").set_local_name(_("Input White")));
+		ret.push_back(ParamDesc("mid_point").set_local_name(_("Midtone")));
+		ret.push_back(ParamDesc("out_black").set_local_name(_("Output Black")));
+		ret.push_back(ParamDesc("out_white").set_local_name(_("Output White")));
+		ret.push_back(ParamDesc("gamma_r").set_local_name(_("Red Curve")));
+		ret.push_back(ParamDesc("gamma_g").set_local_name(_("Green Curve")));
+		ret.push_back(ParamDesc("gamma_b").set_local_name(_("Blue Curve")));
+	}
+	if (mblur_leg) {
+		ret.push_back(ParamDesc("trail_frames").set_local_name(_("Number of Frames in Trail")));
+		ret.push_back(ParamDesc("samples").set_local_name(_("Samples")));
+		ret.push_back(ParamDesc("falloff").set_local_name(_("Fall-off Rate")));
+		ret.push_back(ParamDesc("mirror_edges").set_local_name(_("Use Mirror on Edges")));
+	}
+	if (mblur) {
+		ret.push_back(ParamDesc("duration").set_local_name(_("Duration (Frames)")));
+		ret.push_back(ParamDesc("samples").set_local_name(_("Samples per Frame")));
+		ret.push_back(ParamDesc("falloff").set_local_name(_("Fall-off Rate")));
+		ret.push_back(ParamDesc("preroll").set_local_name(_("Preroll Motion")));
+	}
+	if (grid) {
+		ret.push_back(ParamDesc("grid_size").set_local_name(_("Grid Size")).set_is_distance());
+		ret.push_back(ParamDesc("line_width").set_local_name(_("Line Width")).set_is_distance());
+		ret.push_back(ParamDesc("subdivisions").set_local_name(_("Subdivisions")));
+	}
+	if (xdissolve) {
+		ret.push_back(ParamDesc("mix").set_local_name(_("Mix")));
+		ret.push_back(ParamDesc("fade_mode")
+			.set_local_name(_("Transition Mode"))
+			.set_hint("enum")
+			.add_enum_value(0, "cross_dissolve", _("Cross Dissolve"))
+			.add_enum_value(1, "fade_in",        _("Fade In"))
+			.add_enum_value(2, "fade_out",       _("Fade Out"))
+			.add_enum_value(3, "dip_to_color",   _("Dip to Color"))
+		);
+	}
+	if (anim_matte) {
+		ret.push_back(ParamDesc("feather_inner").set_local_name(_("Inner Feather")).set_is_distance());
+		ret.push_back(ParamDesc("feather_outer").set_local_name(_("Outer Feather")).set_is_distance());
+		ret.push_back(ParamDesc("matte_contour").set_local_name(_("Matte Contour")));
+		ret.push_back(ParamDesc("matte_keyframes").set_local_name(_("Matte Keyframes")));
+	}
 	if (glow || shadow)
 		ret.push_back(ParamDesc("use_source_color")
 			.set_local_name(_("Use Source Color"))
@@ -154,11 +442,16 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_local_name(_("Multiplicative"))
 			.set_description(_("Multiply the shadow onto the underlying image instead of normal alpha-over"))
 		);
-	if (glow || shadow || shade || effect == "colour_card")
+	if (glow || shadow || shade || effect == "colour_card" || grad || grid || turb_noise || xdissolve || anim_matte || light_sh)
 		ret.push_back(ParamDesc("color")
-			.set_local_name(_("Color"))
+			.set_local_name(grad ? _("Color A") : grid ? _("Line Color") : turb_noise ? _("Dark Color") : _("Color"))
 		);
-	if (shadow || shade || blending || effect == "opacity" || effect == "transparency" || effect == "fade" || effect == "colour_card")
+	if (grad || grid || turb_noise)
+		ret.push_back(ParamDesc("color_b")
+			.set_local_name(grad ? _("Color B") : grid ? _("Background Color") : _("Light Color"))
+		);
+	if (shadow || shade || blending || effect == "opacity" || effect == "transparency" || effect == "fade"
+	 || effect == "colour_card" || grad || grid || turb_noise || anim_matte || light_sh)
 		ret.push_back(ParamDesc("opacity")
 			.set_local_name(_("Opacity"))
 		);
@@ -197,7 +490,7 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_description(_("Include upstream artwork in final software/GPU render"))
 		);
 	}
-	if (glow)
+	if (glow || bloom)
 		ret.push_back(ParamDesc("glow_only")
 			.set_local_name(_("Glow Only"))
 		);
@@ -245,10 +538,25 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.add_enum_value(2, "repeat_offset", _("Repeat and Offset"))
 		);
 	}
-	if (effect == "colour_override" || effect == "color_override")
+	if (cov || cfade) {
 		ret.push_back(ParamDesc("tolerance")
 			.set_local_name(_("Tolerance"))
 			.set_description(_("How different a color can be and still be replaced"))
+		);
+		ret.push_back(ParamDesc("override_mode")
+			.set_local_name(_("Override Mode"))
+			.set_hint("enum")
+			.add_enum_value(0, "new_rgba",        _("New RGBA"))
+			.add_enum_value(1, "new_rgb_only",    _("New RGB Only"))
+			.add_enum_value(2, "new_alpha_only",  _("New Alpha Only"))
+			.add_enum_value(3, "render_selected", _("Render Selected Only"))
+			.add_enum_value(4, "not_visible",     _("Colour Not Visible"))
+		);
+	}
+	if (cfade)
+		ret.push_back(ParamDesc("fade")
+			.set_local_name(_("Fade"))
+			.set_description(_("Blend between original colours (0) and overridden colours (1)"))
 		);
 	return ret;
 }
