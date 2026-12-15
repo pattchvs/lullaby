@@ -13753,3 +13753,85 @@ msgstr "Fade In / Out:"
 
 msgid "Phoneme:"
 msgstr "Fonema:"
+
+# T8.9 · Biblioteca, símbolos e skins
+msgid "Library, Symbols, Editing Stack, Templates & Skinning View"
+msgstr "Biblioteca, Símbolos, Pilha de Edição, Templates e Skins"
+
+msgid "Library & Symbols"
+msgstr "Biblioteca e Símbolos"
+
+msgid "Editing Stack: Top"
+msgstr "Pilha de Edição: Topo"
+
+msgid "Editing Stack:"
+msgstr "Pilha de Edição:"
+
+msgid "New Symbol"
+msgstr "Novo Símbolo"
+
+msgid "Symbol from Layer"
+msgstr "Símbolo da Camada"
+
+msgid "Duplicate Symbol"
+msgstr "Duplicar Símbolo"
+
+msgid "Expand Symbol"
+msgstr "Expandir Símbolo"
+
+msgid "Edit Symbol"
+msgstr "Editar Símbolo"
+
+msgid "Leave Symbol"
+msgstr "Sair do Símbolo"
+
+msgid "Details"
+msgstr "Detalhes"
+
+msgid "Generate Thumbnails"
+msgstr "Gerar Miniaturas"
+
+msgid "Delete Thumbnails"
+msgstr "Excluir Miniaturas"
+
+msgid "Remove Unused"
+msgstr "Remover Não Usados"
+
+msgid "Refresh Library"
+msgstr "Atualizar Biblioteca"
+
+msgid "Always Create New Drawings"
+msgstr "Sempre Criar Novos Desenhos"
+
+msgid "Link Original Palette"
+msgstr "Vincular Paleta Original"
+
+msgid "Copy Palette to Scene"
+msgstr "Copiar Paleta para a Cena"
+
+msgid "Reuse Existing Palette"
+msgstr "Reusar Paleta Existente"
+
+msgid "Skin name"
+msgstr "Nome da skin"
+
+msgid "Apply Skin"
+msgstr "Aplicar Skin"
+
+msgid "View:"
+msgstr "Vista:"
+
+msgid "Create Symbol"
+msgstr "Criar Símbolo"
+
+msgid "Instantiate Symbol"
+msgstr "Instanciar Símbolo"
+
+msgid "Import From Library"
+msgstr "Importar da Biblioteca"
+
+msgid "Apply Global Skin"
+msgstr "Aplicar Skin Global"
+
+msgid "Apply Group Skin"
+msgstr "Aplicar Skin de Grupo"
