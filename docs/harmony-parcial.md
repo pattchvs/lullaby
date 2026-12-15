@@ -699,19 +699,19 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 26. T8.10 · Som e lip-sync (13)
 
-- [ ] **Enable Sound / Enable Sound Scrubbing:** Som na reprodução e painel de onda; scrubbing sonoro não confirmado
-- [ ] **Sound Display (Sound Name, Mouth Shapes, Waveform):** Painel de onda sonora separado e bocas na Xsheet pelo Switch Group; sem exibição dentro da coluna de som
-- [ ] **Sound Edit:** Camada de som com início, fim e atraso no Synfig
-- [ ] **Sound Layer:** O Synfig tem a camada Sound; o plugin Lip sync (T1.2) e o painel Xsheet (T2.3) usam áudio; opções de camada como no Harmony não confirmado
-- [ ] **Sound Element editor:** Parâmetros da camada Sound (arquivo, atraso, volume); sem editor de trechos
-- [ ] **Crop Sound (start and end frame):** Atraso de início pelo parâmetro; sem corte do fim
-- [ ] **Show Sound Waveforms in Timeline:** Painel Sound mostra a forma de onda; sem onda dentro da Timetrack
-- [ ] **Lip-sync preview and manual phoneme change:** Editar a célula na Xsheet (T2.3); sem painel de prévia das bocas
-- [ ] **Synchronize to audio track:** Painel Sound e reprodução com áudio; não confirmado o ajuste de sincronia
-- [ ] **Import sound formats (.wav, .aiff, .mp3):** Importa wav e outros formatos suportados pelo Synfig; lista exata não confirmada
-- [ ] **Fade in and fade out envelope:** Animar o parâmetro Volume com waypoints; sem editor de envelope na forma de onda
-- [ ] **Enable Sound in playback:** Som toca na reprodução; botão de ligar e desligar não confirmado
-- [ ] **Audio bin detailed view:** Library e painel de som do Synfig; sem colunas detalhadas
+- [x] **Enable Sound / Enable Sound Scrubbing:** `SoundManager::{set_sound_enabled, set_sound_scrubbing_enabled, scrub_frame}` com extração de fatia PCM, RMS, pico e boca ativa por quadro + controles no popover **Som**
+- [x] **Sound Display (Sound Name, Mouth Shapes, Waveform):** Bandeiras combináveis `SoundDisplayFlags` (`SOUND_DISPLAY_NAME`, `SOUND_DISPLAY_MOUTH_SHAPES`, `SOUND_DISPLAY_WAVEFORM`) com seleção direta no popover **Som**
+- [x] **Sound Edit:** Edição completa de `SoundClip` (início, fim, offset de fonte, sincronia, volume, mudo, divisão de clipe e envelope) sincronizada com a camada `sound`
+- [x] **Sound Layer:** `SoundManager::import_sound_layer` criando camada nativa `sound` com ação desfazível (Undo/Redo), metadados de áudio e sincronização de parâmetros
+- [x] **Sound Element editor:** Editor de elemento de áudio com corte de início/fim, divisão de clipe (`split_clip`), fade in/out, pontos de envelope e prévia de forma de onda no popover **Som**
+- [x] **Crop Sound (start and end frame):** `SoundManager::crop_sound` ajustando `start_frame`, `end_frame`, `source_offset_frames`, `delay` e waypoints animados de `volume` para silenciar fora da faixa recortada
+- [x] **Show Sound Waveforms in Timeline:** Opção `show_waveforms_in_timeline` + `SoundManager::compute_timeline_waveform` calculando picos mín/máx e RMS por quadro para exibição inline na timeline
+- [x] **Lip-sync preview and manual phoneme change:** Detecção automática dos 8 fonemas Preston Blair/Harmony (`X/A/B/C/D/E/F/G`) em `auto_detect_lipsync`, prévia por quadro (`preview_mouth_at_frame`), troca manual (`set_phoneme_at_frame`) e aplicação com waypoints constantes em camada `switch` (`apply_lipsync_to_switch_layer`)
+- [x] **Synchronize to audio track:** `SoundManager::synchronize_to_audio_track` alinhando um ponto de referência de áudio a qualquer quadro da timeline, atualizando `delay` e deslocando o mapa de lip-sync automaticamente
+- [x] **Import sound formats (.wav, .aiff, .mp3):** Leitores nativos multiplataforma em `SoundManager::inspect_audio_file` para `.wav` (PCM 8/16/24/32-bit e IEEE float), `.aiff`/`.aifc` (big-endian PCM + taxa IEEE-80) e `.mp3` (ID3v2 + quadros MPEG-1/2/2.5)
+- [x] **Fade in and fade out envelope:** `SoundManager::{apply_fade_in_out, add_envelope_point, evaluate_volume_at_frame}` gerando curva linear por partes sincronizada via `ValueNode_Animated` no parâmetro `volume` da camada `sound`
+- [x] **Enable Sound in playback:** Interruptor dedicado `playback_sound_enabled` (`set_playback_sound_enabled` / `is_playback_sound_enabled`) acessível diretamente no popover **Som**
+- [x] **Audio bin detailed view:** `SoundManager::get_audio_bin` retornando `AudioBinEntry` detalhado (nome, formato, taxa de amostragem, canais, bits, duração, faixa início/fim, fades, volume, contagem de fonemas e camada vinculada) para todos os clipes e camadas `sound` da cena
 
 ## 27. T8.9 · Biblioteca, símbolos e skins (26)
 

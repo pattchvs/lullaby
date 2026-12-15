@@ -13695,3 +13695,61 @@ msgstr "Ordenação:"
 
 msgid "Clear Particle Cache"
 msgstr "Limpar Cache de Partículas"
+
+# T8.10 · Som e lip-sync
+msgid "Sound & Lip-Sync (Playback, Scrubbing, Waveforms, Crop, Fade In/Out, Mouth Shapes, Audio Bin)"
+msgstr "Som e Lip-Sync (Reprodução, Scrubbing, Formas de Onda, Corte, Fade In/Out, Bocas, Bandeja de Áudio)"
+
+msgid "Sound & Lip-Sync"
+msgstr "Som e Lip-Sync"
+
+msgid "Import Sound Layer"
+msgstr "Importar Camada de Som"
+
+msgid "Split Sound Clip"
+msgstr "Dividir Clipe de Som"
+
+msgid "Apply Lip-Sync to Switch Layer"
+msgstr "Aplicar Lip-Sync à Camada Switch"
+
+msgid "Enable Sound in Playback"
+msgstr "Ativar Som na Reprodução"
+
+msgid "Enable Sound Scrubbing"
+msgstr "Ativar Scrubbing de Som"
+
+msgid "Show Waveforms in Timeline"
+msgstr "Mostrar Formas de Onda na Timeline"
+
+msgid "Sound Name"
+msgstr "Nome do Som"
+
+msgid "Mouth Shapes"
+msgstr "Formatos de Boca"
+
+msgid "Waveform"
+msgstr "Forma de Onda"
+
+msgid "Apply Crop & Fade"
+msgstr "Aplicar Corte e Fade"
+
+msgid "Auto Lip-Sync"
+msgstr "Lip-Sync Automático"
+
+msgid "Set Phoneme"
+msgstr "Definir Fonema"
+
+msgid "Apply to Switch"
+msgstr "Aplicar ao Switch"
+
+msgid "Audio Bin: empty"
+msgstr "Bandeja de Áudio: vazia"
+
+msgid "Crop Start / End:"
+msgstr "Corte Início / Fim:"
+
+msgid "Fade In / Out:"
+msgstr "Fade In / Out:"
+
+msgid "Phoneme:"
+msgstr "Fonema:"
