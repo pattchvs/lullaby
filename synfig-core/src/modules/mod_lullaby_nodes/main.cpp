@@ -38,6 +38,7 @@
 #include <synfig/module.h>
 #include <synfig/string.h>
 
+#include "layer_lullaby_camera.h"
 #include "layer_lullaby_node_graph.h"
 #include "layer_lullaby_node_params.h"
 
@@ -55,6 +56,7 @@ MODULE_DESC_END
 
 MODULE_INVENTORY_BEGIN(libmod_lullaby_nodes)
 	BEGIN_LAYERS
+		LAYER(Layer_LullabyCamera)
 		LAYER(Layer_LullabyNodeGraph)
 		LAYER(Layer_LullabyNodeParams)
 	END_LAYERS
