@@ -60,6 +60,7 @@
 #include <synfig/angle.h>
 
 #include <synfigapp/layerkeys.h>
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -255,6 +256,13 @@ public:
 	Smach::event_result event_refresh_tool_options(const Smach::event& x);
 	void refresh_tool_options();
 	Smach::event_result event_layer_click(const Smach::event& x);
+
+	// T8.7 Contour Editor, Z-Order, Fixed-Step Rotate, Smooth, Centerline, Perspective
+	Gtk::MenuButton contour_tools_menu_btn_;
+	Gtk::Popover contour_tools_popover_;
+	Gtk::CheckButton show_contour_ctrl_check_;
+	Gtk::CheckButton snap_contour_check_;
+	Gtk::ComboBoxText tip_style_combo_;
 
 
 };	// END of class StateNormal_Context
@@ -620,6 +628,98 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
 	options_grid.attach(reposition_menu_btn_, 0, r++, 1, 1);
 	options_grid.attach(breakdown_views_btn_, 0, r++, 1, 1);
+
+	// T8.7 Contour Editor, Ordering, Step Rotate, Smooth, Centerline & Perspective Popover
+	{
+		contour_tools_menu_btn_.set_label(_("Contour & Shape Tools..."));
+		contour_tools_menu_btn_.set_popover(contour_tools_popover_);
+		show_contour_ctrl_check_.set_label(_("Show Contour Editor Control"));
+		snap_contour_check_.set_label(_("Snap to Contour"));
+		tip_style_combo_.append("1", _("Tip: Round"));
+		tip_style_combo_.append("4", _("Tip: Flat"));
+		tip_style_combo_.append("2", _("Tip: Squared"));
+		tip_style_combo_.set_active(0);
+
+		Gtk::Grid* cg = manage(new Gtk::Grid());
+		cg->set_border_width(8);
+		cg->set_row_spacing(4);
+		cg->set_column_spacing(4);
+		int cr = 0;
+
+		cg->attach(show_contour_ctrl_check_, 0, cr++, 2, 1);
+		cg->attach(snap_contour_check_, 0, cr++, 2, 1);
+		cg->attach(tip_style_combo_, 0, cr++, 2, 1);
+
+		auto get_sel = [this]() -> std::vector<synfig::Layer::Handle> {
+			synfigapp::SelectionManager::LayerList sl = get_canvas_view()->get_selection_manager()->get_selected_layers();
+			return std::vector<synfig::Layer::Handle>(sl.begin(), sl.end());
+		};
+
+		// Z-Order buttons
+		Gtk::Button* b_front = manage(new Gtk::Button(_("Bring to Front")));
+		Gtk::Button* b_fwd   = manage(new Gtk::Button(_("Bring Forward")));
+		Gtk::Button* b_bwd   = manage(new Gtk::Button(_("Send Backward")));
+		Gtk::Button* b_back  = manage(new Gtk::Button(_("Send to Back")));
+		b_front->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::reorder_layers(get_canvas_interface(), get_sel(), synfigapp::ZORDER_BRING_TO_FRONT);
+		});
+		b_fwd->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::reorder_layers(get_canvas_interface(), get_sel(), synfigapp::ZORDER_BRING_FORWARD);
+		});
+		b_bwd->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::reorder_layers(get_canvas_interface(), get_sel(), synfigapp::ZORDER_SEND_BACKWARD);
+		});
+		b_back->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::reorder_layers(get_canvas_interface(), get_sel(), synfigapp::ZORDER_SEND_TO_BACK);
+		});
+		cg->attach(*b_front, 0, cr, 1, 1);
+		cg->attach(*b_fwd,   1, cr++, 1, 1);
+		cg->attach(*b_bwd,   0, cr, 1, 1);
+		cg->attach(*b_back,  1, cr++, 1, 1);
+
+		// Fixed-step Rotate 90 CW / 90 CCW / 180
+		Gtk::Button* r_cw  = manage(new Gtk::Button(_("Rotate 90° CW")));
+		Gtk::Button* r_ccw = manage(new Gtk::Button(_("Rotate 90° CCW")));
+		Gtk::Button* r_180 = manage(new Gtk::Button(_("Rotate 180°")));
+		r_cw->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::step_transform_layers(get_canvas_interface(), get_sel(), synfigapp::STEP_ROTATE_90_CW);
+		});
+		r_ccw->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::step_transform_layers(get_canvas_interface(), get_sel(), synfigapp::STEP_ROTATE_90_CCW);
+		});
+		r_180->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::step_transform_layers(get_canvas_interface(), get_sel(), synfigapp::STEP_ROTATE_180);
+		});
+		cg->attach(*r_cw,  0, cr, 1, 1);
+		cg->attach(*r_ccw, 1, cr++, 1, 1);
+		cg->attach(*r_180, 0, cr++, 2, 1);
+
+		// Smooth Selected Strokes & Centerline Editor & Perspective
+		Gtk::Button* smooth_btn = manage(new Gtk::Button(_("Smooth Selected Strokes")));
+		Gtk::Button* center_btn = manage(new Gtk::Button(_("Convert to Centerline")));
+		Gtk::Button* persp_btn  = manage(new Gtk::Button(_("Apply Perspective Taper")));
+
+		smooth_btn->signal_clicked().connect([this, get_sel]() {
+			synfigapp::VectorEditTools::smooth_selected_strokes(get_canvas_interface(), get_sel(), 50.0);
+		});
+		center_btn->signal_clicked().connect([this, get_sel]() {
+			std::vector<synfig::Layer::Handle> sel = get_sel();
+			for (size_t i = 0; i < sel.size(); ++i)
+				synfigapp::VectorEditTools::convert_contour_to_centerline(get_canvas_interface(), sel[i]);
+		});
+		persp_btn->signal_clicked().connect([this, get_sel]() {
+			synfig::Point src[4] = { synfig::Point(-2, 2), synfig::Point(2, 2), synfig::Point(2, -2), synfig::Point(-2, -2) };
+			synfig::Point dst[4] = { synfig::Point(-1.4, 2.0), synfig::Point(1.4, 2.0), synfig::Point(2.2, -2.0), synfig::Point(-2.2, -2.0) };
+			synfigapp::VectorEditTools::apply_perspective_to_layers(get_canvas_interface(), get_sel(), src, dst);
+		});
+
+		cg->attach(*smooth_btn, 0, cr++, 2, 1);
+		cg->attach(*center_btn, 0, cr++, 2, 1);
+		cg->attach(*persp_btn,  0, cr++, 2, 1);
+		cg->show_all();
+		contour_tools_popover_.add(*cg);
+		options_grid.attach(contour_tools_menu_btn_, 0, r++, 1, 1);
+	}
 	options_grid.attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, r++, 1, 1);
 	options_grid.attach(hint_label_, 0, r++, 1, 1);
 

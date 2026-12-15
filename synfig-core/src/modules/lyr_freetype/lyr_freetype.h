@@ -74,6 +74,10 @@ private:
 	synfig::ValueBase param_font;
 	//!Parameter: (bool)
 	synfig::ValueBase param_use_kerning;
+	//!Parameter: (synfig::Real) extra manual kerning offset in em units
+	synfig::ValueBase param_kerning;
+	//!Parameter: (synfig::Real) paragraph/first-line indent in em units
+	synfig::ValueBase param_indent;
 	//!Parameter: (bool)
 	synfig::ValueBase param_grid_fit;
 

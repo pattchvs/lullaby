@@ -12853,3 +12853,176 @@ msgstr "Inflar pressão (+20%)"
 msgid "Deflate Pressure (-20%)"
 msgstr "Esvaziar pressão (-20%)"
 
+
+# T8.7 Line & Shape tools parity
+msgid "Auto Kern"
+msgstr "Kerning automático"
+
+msgid "Manual Kerning"
+msgstr "Kerning manual"
+
+msgid "Extra spacing between characters in em units"
+msgstr "Espaçamento extra entre caracteres em unidades em"
+
+msgid "Indent"
+msgstr "Recuo"
+
+msgid "Horizontal paragraph indent in em units"
+msgstr "Recuo horizontal de parágrafo em unidades em"
+
+msgid "Swatch: Brush"
+msgstr "Amostra: Pincel"
+
+msgid "Swatch: Paint"
+msgstr "Amostra: Pintura"
+
+msgid "Swatch: Pencil"
+msgstr "Amostra: Lápis"
+
+msgid "Link or unlink Brush, Paint and Pencil colour swatches"
+msgstr "Vincular ou desvincular amostras de cor de Pincel, Pintura e Lápis"
+
+msgid "Bold"
+msgstr "Negrito"
+
+msgid "Italic"
+msgstr "Itálico"
+
+msgid "Alignment:"
+msgstr "Alinhamento:"
+
+msgid "Kerning:"
+msgstr "Kerning:"
+
+msgid "Indent:"
+msgstr "Recuo:"
+
+msgid "Line Spacing:"
+msgstr "Espaçamento entre linhas:"
+
+msgid "Apply to Selected Text"
+msgstr "Aplicar ao texto selecionado"
+
+msgid "Ellipse Mode (Independent X/Y Radii)"
+msgstr "Modo Elipse (raios X/Y independentes)"
+
+msgid "Draw a true Bezier ellipse with independent X and Y radii (hold Shift for circle)"
+msgstr "Desenha uma elipse Bezier real com raios X e Y independentes (segure Shift para círculo)"
+
+msgid "Edit Gradient Inside Selected Shape"
+msgstr "Editar degradê dentro da forma selecionada"
+
+msgid "Apply or edit an Onto-clipped gradient directly inside the selected vector shape"
+msgstr "Aplica ou edita um degradê recortado (Onto) diretamente dentro da forma vetorial selecionada"
+
+msgid "Contour & Shape Tools..."
+msgstr "Ferramentas de contorno e forma..."
+
+msgid "Show Contour Editor Control"
+msgstr "Mostrar controle do editor de contorno"
+
+msgid "Snap to Contour"
+msgstr "Encaixar no contorno"
+
+msgid "Tip: Round"
+msgstr "Ponta: Redonda"
+
+msgid "Tip: Flat"
+msgstr "Ponta: Plana"
+
+msgid "Tip: Squared"
+msgstr "Ponta: Quadrada"
+
+msgid "Bring to Front"
+msgstr "Trazer para frente"
+
+msgid "Bring Forward"
+msgstr "Avançar um nível"
+
+msgid "Send Backward"
+msgstr "Recuar um nível"
+
+msgid "Send to Back"
+msgstr "Enviar para trás"
+
+msgid "Rotate 90° CW"
+msgstr "Girar 90° horário"
+
+msgid "Rotate 90° CCW"
+msgstr "Girar 90° anti-horário"
+
+msgid "Rotate 180°"
+msgstr "Girar 180°"
+
+msgid "Smooth Selected Strokes"
+msgstr "Suavizar traços selecionados"
+
+msgid "Convert to Centerline"
+msgstr "Converter para linha central"
+
+msgid "Apply Perspective Taper"
+msgstr "Aplicar perspectiva"
+
+msgid "Line Mode:"
+msgstr "Modo de linha:"
+
+msgid "Polyline"
+msgstr "Polilinha"
+
+msgid "Straight Line"
+msgstr "Linha reta"
+
+msgid "Curved Line"
+msgstr "Linha curva"
+
+msgid "S Curve Line"
+msgstr "Linha curva em S"
+
+msgid "Join Style:"
+msgstr "Estilo de junção:"
+
+msgid "Bevel"
+msgstr "Chanfro"
+
+msgid "Miter"
+msgstr "Esquadria"
+
+msgid "Snap to Contour (Alt)"
+msgstr "Encaixar no contorno (Alt)"
+
+msgid "Auto-Close Gap"
+msgstr "Fechar lacuna automaticamente"
+
+msgid "Auto-Flatten"
+msgstr "Achatar automaticamente"
+
+msgid "Line Building Mode"
+msgstr "Modo de construção de linha"
+
+msgid "Create Shape"
+msgstr "Criar forma"
+
+msgid "Transform Selected Contour Points"
+msgstr "Transformar pontos de contorno selecionados"
+
+msgid "Add Width Point"
+msgstr "Adicionar ponto de espessura"
+
+msgid "Adjust Pencil Width Sides"
+msgstr "Ajustar lados de espessura do lápis"
+
+msgid "Perspective Distort"
+msgstr "Distorção de perspectiva"
+
+msgid "Edit Shape Gradient"
+msgstr "Editar degradê da forma"
+
+msgid "Reorder Artwork Layers"
+msgstr "Reordenar camadas de desenho"
+
+msgid "Transform Selected Artwork"
+msgstr "Transformar arte selecionada"
+
+msgid "Edit Text Style"
+msgstr "Editar estilo de texto"
+

@@ -522,6 +522,8 @@ Layer_Freetype::Layer_Freetype()
 	param_direction=ValueBase(TEXT_DIRECTION_AUTO);
 	param_family=ValueBase((const char*)"Sans Serif");
 	param_use_kerning=ValueBase(true);
+	param_kerning=ValueBase(Real(0.0));
+	param_indent=ValueBase(Real(0.0));
 	param_grid_fit=ValueBase(false);
 	param_invert=ValueBase(false);
 	param_font=ValueBase(synfig::String());
@@ -887,6 +889,8 @@ Layer_Freetype::set_shape_param(const String & param, const ValueBase &value)
 	IMPORT_VALUE_PLUS(param_compress,need_sync |= SYNC_COMPRESS);
 	IMPORT_VALUE_PLUS(param_vcompress,need_sync |= SYNC_COMPRESS);
 	IMPORT_VALUE_PLUS(param_use_kerning,need_sync |= SYNC_KERNING);
+	IMPORT_VALUE_PLUS(param_kerning,need_sync |= SYNC_KERNING);
+	IMPORT_VALUE_PLUS(param_indent,need_sync |= SYNC_COMPRESS);
 	IMPORT_VALUE_PLUS(param_grid_fit,need_sync |= SYNC_GRID_FIT);
 
 	if(param=="pos")
@@ -918,6 +922,8 @@ Layer_Freetype::get_param(const String& param)const
 	EXPORT_VALUE(param_compress);
 	EXPORT_VALUE(param_vcompress);
 	EXPORT_VALUE(param_use_kerning);
+	EXPORT_VALUE(param_kerning);
+	EXPORT_VALUE(param_indent);
 	EXPORT_VALUE(param_grid_fit);
 
 	EXPORT_NAME();
@@ -1023,8 +1029,18 @@ Layer_Freetype::get_param_vocab(void)const
 	);
 
 	ret.push_back(ParamDesc("use_kerning")
-		.set_local_name(_("Kerning"))
+		.set_local_name(_("Auto Kern"))
 		.set_description(_("When checked, enables font kerning (If the font supports it)"))
+	);
+
+	ret.push_back(ParamDesc("kerning")
+		.set_local_name(_("Manual Kerning"))
+		.set_description(_("Extra spacing between characters in em units"))
+	);
+
+	ret.push_back(ParamDesc("indent")
+		.set_local_name(_("Indent"))
+		.set_description(_("Horizontal paragraph indent in em units"))
 	);
 
 	ret.push_back(ParamDesc("grid_fit")
@@ -1053,6 +1069,8 @@ Layer_Freetype::sync_vfunc()
 	}
 
 	const bool use_kerning = param_use_kerning.get(bool());
+	const Real extra_kern  = param_kerning.get(Real());
+	const Real indent_em   = param_indent.get(Real());
 	const bool grid_fit    = param_grid_fit.get(bool());
 	const Vector orient    = param_orient.get(Vector());
 	const Real compress    = param_compress.get(Real());
@@ -1162,12 +1180,16 @@ Layer_Freetype::sync_vfunc()
 	std::vector<Real> line_widths;
 	Real initial_y = 0;
 
+	const Real em_units = (face && face->units_per_EM > 0) ? Real(face->units_per_EM) : Real(1000.0);
+	const Real kern_delta_units = extra_kern * em_units;
+	const Real indent_units = indent_em * em_units;
+
 	Vector offset;
 	const FT_UInt kern_mode = grid_fit ? FT_KERNING_DEFAULT : FT_KERNING_UNFITTED;
 	for (const std::vector<uint32_t>& glyph_line : glyph_indices)
 	{
 		uint32_t previous_glyph_index = 0;
-		offset[0] = 0;
+		offset[0] = indent_units;
 		rendering::Contour::ChunkList visual_line;
 
 		for (const uint32_t glyph_index : glyph_line) {
@@ -1196,7 +1218,7 @@ Layer_Freetype::sync_vfunc()
 					initial_y = std::max(initial_y, Real(glyph.bbox.yMax));
 				}
 
-				offset[0] += glyph.advance[0] * compress;
+				offset[0] += (glyph.advance[0] + kern_delta_units) * compress;
 				offset[1] += glyph.advance[1];
 			} catch (std::out_of_range &ex) {
 				continue;

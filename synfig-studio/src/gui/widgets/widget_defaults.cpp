@@ -54,6 +54,7 @@
 #include <gui/widgets/widget_gradient.h>
 
 #include <synfigapp/artlayers.h>
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -407,6 +408,30 @@ Widget_Defaults::Widget_Defaults():
 		widget_art_layer->show();
 		pack_start(*widget_art_layer, Gtk::PACK_SHRINK, 4);
 
+		// T8.7 Per-tool colour swatches (Brush / Paint / Pencil) + Link/Unlink
+		Gtk::Box* swatch_box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 2));
+		Gtk::ComboBoxText* swatch_tool = manage(new Gtk::ComboBoxText());
+		swatch_tool->append("0", _("Swatch: Brush"));
+		swatch_tool->append("1", _("Swatch: Paint"));
+		swatch_tool->append("2", _("Swatch: Pencil"));
+		swatch_tool->set_active(static_cast<int>(synfigapp::ToolColorSwatches::instance().active_tool()));
+		Gtk::ToggleButton* swatch_link = manage(new Gtk::ToggleButton(_("Link")));
+		swatch_link->set_active(synfigapp::ToolColorSwatches::instance().is_linked());
+		swatch_link->set_tooltip_text(_("Link or unlink Brush, Paint and Pencil colour swatches"));
+
+		swatch_tool->signal_changed().connect([swatch_tool]() {
+			int idx = std::max(0, swatch_tool->get_active_row_number());
+			synfigapp::ToolColorSwatches::instance().set_active_tool(static_cast<synfigapp::ToolSwatchSlot>(idx), true);
+		});
+		swatch_link->signal_toggled().connect([swatch_link]() {
+			synfigapp::ToolColorSwatches::instance().set_linked(swatch_link->get_active());
+		});
+
+		swatch_box->pack_start(*swatch_tool, true, true, 0);
+		swatch_box->pack_start(*swatch_link, false, false, 0);
+		swatch_box->show_all();
+		pack_start(*swatch_box, Gtk::PACK_SHRINK, 2);
+
 		//pack_start(*scrolled_window, Gtk::PACK_EXPAND_PADDING, 4);
 		pack_start(*palette, Gtk::PACK_EXPAND_WIDGET|Gtk::PACK_SHRINK, 4);
 
@@ -435,13 +460,19 @@ Widget_Defaults::~Widget_Defaults()
 void
 Widget_Defaults::outline_color_refresh()
 {
-	widget_outline_color->set_value(synfigapp::Main::get_outline_color());
+	const Color c = synfigapp::Main::get_outline_color();
+	widget_outline_color->set_value(c);
+	synfigapp::ToolColorSwatches& sw = synfigapp::ToolColorSwatches::instance();
+	sw.set_outline_color(sw.active_tool(), c, false);
 }
 
 void
 Widget_Defaults::fill_color_refresh()
 {
-	widget_fill_color->set_value(synfigapp::Main::get_fill_color());
+	const Color c = synfigapp::Main::get_fill_color();
+	widget_fill_color->set_value(c);
+	synfigapp::ToolColorSwatches& sw = synfigapp::ToolColorSwatches::instance();
+	sw.set_fill_color(sw.active_tool(), c, false);
 }
 
 void
