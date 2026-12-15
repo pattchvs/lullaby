@@ -13354,3 +13354,100 @@ msgstr "Aplicar a todas as exposições"
 
 msgid "Clear Source Art"
 msgstr "Esvaziar arte de origem"
+
+# T8.8 View, Onion Skin, Shift & Trace, Field Charts & Playback
+msgid "Import Reference"
+msgstr "Importar referência"
+
+msgid "Use Current Drawing as Reference"
+msgstr "Usar desenho atual como referência"
+
+msgid "Setup Rotoscoping Layer"
+msgstr "Configurar camada de rotoscopia"
+
+msgid "View Rotation, Field Charts, Safe Area, Render Modes, Quick Onion Skin, Flipping & References"
+msgstr "Rotação da vista, grades de campos, área segura, modos de render, onion skin rápido, folhear e referências"
+
+msgid "View & Navigation"
+msgstr "Vista e navegação"
+
+msgid "Rot -15°"
+msgstr "Girar -15°"
+
+msgid "Reset Rot"
+msgstr "Zerar rotação"
+
+msgid "Rot +15°"
+msgstr "Girar +15°"
+
+msgid "Close-up"
+msgstr "Aproximação"
+
+msgid "OpenGL Fast View"
+msgstr "Vista rápida OpenGL"
+
+msgid "Matte View"
+msgstr "Vista Matte"
+
+msgid "Show Strokes"
+msgstr "Mostrar traços"
+
+msgid "Strokes + Colour Wash"
+msgstr "Traços + lavagem de cor"
+
+msgid "Auto Render"
+msgstr "Render automático"
+
+msgid "Render Frame"
+msgstr "Renderizar quadro"
+
+msgid "Grid / Field Chart:"
+msgstr "Grade / Field Chart:"
+
+msgid "Square Grid"
+msgstr "Grade quadrada"
+
+msgid "12 Field Chart"
+msgstr "Field Chart 12 campos"
+
+msgid "16 Field Chart"
+msgstr "Field Chart 16 campos"
+
+msgid "Proportion Grid"
+msgstr "Grade de proporção"
+
+msgid "Safe Area"
+msgstr "Área segura"
+
+msgid "Grid Outline Only"
+msgstr "Grade só contorno"
+
+msgid "Proportion Grid divisions"
+msgstr "Divisões da grade de proporção"
+
+msgid "Onion Count:"
+msgstr "Quadros de onion:"
+
+msgid "Shift & Trace Pegs"
+msgstr "Pinos do Shift & Trace"
+
+msgid "Crosshair"
+msgstr "Mira central"
+
+msgid "Prev Drawing"
+msgstr "Desenho anterior"
+
+msgid "Mini Playback"
+msgstr "Mini reprodução"
+
+msgid "Render & Play"
+msgstr "Renderizar e tocar"
+
+msgid "Use Current as Reference"
+msgstr "Usar atual como referência"
+
+msgid "Prev Layer"
+msgstr "Camada anterior"
+
+msgid "Next Layer"
+msgstr "Próxima camada"

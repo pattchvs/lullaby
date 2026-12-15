@@ -579,44 +579,44 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 21. T8.8 · Vista, onion skin e Shift & Trace (38)
 
-- [ ] **Rotate View:** Synfig gira a vista da área de trabalho arrastando (DRAG_ROTATE_WINDOW); sem comandos de giro fixo e reset
-- [ ] **Previous / Next Drawing e Previous / Next Layer:** Setas do teclado na Xsheet (T2.3)
-- [ ] **Drawing view (área de desenho, coordenadas do cursor, Colour Picker):** Área de trabalho única do Synfig com painel Info para coordenadas e cor; sem vista de desenho separada
-- [ ] **Preview Selected Drawings from Xsheet:** Janela de Preview do Synfig toca a cena; não toca só a seleção da Xsheet
-- [ ] **Onion Skin button in Tools toolbar:** Onion skin avançado (T2.5) liga para a cena toda, não só para a seleção
-- [ ] **Advanced Onion Skin:** Onion skin avançado (T2.5) com cores, curva de opacidade e só contorno; sem escolher desenhos um a um
-- [ ] **Onion Skin view:** Popover de onion skin ao lado da barra do canvas (T2.5)
-- [ ] **Onion Skin handles in Timeline:** Quantidade de quadros de onion skin nas opções do canvas; sem alças na linha do tempo
-- [ ] **Disable and Enable Shift and Trace:** Esc sai do Shift & Trace; não confirmado se o ajuste é guardado ao reativar
-- [ ] **Shift and Trace keyboard shortcuts:** Atalhos [ ] R Esc fixos; sem personalização confirmada
-- [ ] **Select reference drawing with Ctrl click:** Ciclo de quadros de referência com [ e ]; sem clique no desenho
-- [ ] **Shift previous or next drawing by clicking its onion skin:** Ciclo de referência com [ e ]; sem clicar no contorno
-- [ ] **Mini Playback:** Limites de reprodução (play bounds) no canvas; sem diálogo de quadros antes e depois
-- [ ] **Preview Selected Drawings (Play window):** Janela de Preview do Synfig; sem tocar apenas a seleção
-- [ ] **Onion Skin quick count commands (0, 1, 2, 3):** Quantidade de quadros ajustável no popover de onion skin
-- [ ] **Import References / Use Current Drawing as Reference / Load Default References / Unload / Delete:** Imagem importada em camada excluída do render serve de referência; sem vista própria
-- [ ] **Shift and Trace tool properties (Enable, Cross Hair, manipuladores, contorno, Show/Hide Pegs, Peg Position):** Shift & Trace com alças de mover e girar, reset e HUD (T2.5); sem cruzes, escala nem furos de pino
-- [ ] **Render and Play:** Diálogo Preview do Synfig renderiza e toca; sem botão direto na barra
-- [ ] **Field Chart (grid with field units):** Grade do Synfig; sem Field Chart de 12 campos
-- [ ] **Camera frame field chart units (fields):** Unidades de cena configuráveis (pixels, pontos, unidades); sem grade de campos
-- [ ] **OpenGL View (modo rápido):** Baixa resolução e render por blocos da área de trabalho; não há modo OpenGL separado
-- [ ] **Matte View:** Fundo xadrez e alfa do Synfig; vista só de matte não confirmada
-- [ ] **Render Current Frame / Auto Render:** Área de trabalho re-renderiza sozinha; sem botão separado de renderizar quadro atual
-- [ ] **Quick Close-up:** Zoom do Synfig; sem alternância rápida. Não confirmado
-- [ ] **Preview Cancel, Jog and Shuttle:** Controles de reprodução do Synfig; jog e shuttle não confirmados
-- [ ] **Safe area:** Não confirmado; o Synfig tem guias e grade, sem área segura pronta
-- [ ] **Flipping (flip through drawings):** Scrub na timeline; sem comando de folhear
-- [ ] **Rotoscoping:** Vídeo importado como camada de fundo; sem ferramenta própria
-- [ ] **Toggle Full Screen:** Tela cheia do sistema; modos de painéis ocultos do Harmony não confirmados
-- [ ] **Rotate View CW / CCW / Reset Rotation:** Vista gira por arrasto na área de trabalho; sem passos fixos nem reset
-- [ ] **Show Strokes / Show Strokes with Colour Wash:** Modo wireframe de pontos e linhas do Synfig; sem destaque das linhas invisíveis
-- [ ] **Show Grid, Grid Outline Only, Underlay, Overlay:** Grade e snap do Synfig; sem modo só contorno nem escolha entre por cima ou por baixo
-- [ ] **Square Grid / 12 Field Grid / 16 Field Grid:** Tamanho da grade ajustável; sem grades de fields
-- [ ] **Default zoom settings (Camera, Top, Side):** Zoom do Synfig; sem valor padrão por vista
-- [ ] **Proportion Grid divisions:** Grade e guias do Synfig; sem grade de proporção
-- [ ] **Quick Close Up Zoom Factor and Maximum Zoom:** Zoom do Synfig; sem atalho de aproximação rápida
-- [ ] **Shortcut Zooms on Mouse:** Zoom com roda centrado no cursor; atalho não confirmado
-- [ ] **Touch Interface gestures (pan, zoom, rotate):** Scroll e pinça no canvas; girar não confirmado
+- [x] **Rotate View:** `ViewTransformState` + rotação ao vivo no `Renderer_Canvas` com passos fixos (`-15°` / `+15°`) e reset instantâneo
+- [x] **Previous / Next Drawing e Previous / Next Layer:** `PlaybackController::{flip_drawing, step_layer}` + botões diretos no popover *View* do `CanvasView`
+- [x] **Drawing view (área de desenho, coordenadas do cursor, Colour Picker):** `WorkspaceViewMode::VIEW_DRAWING` com `cursor_world`, `cursor_color` e conversão de coordenadas em fields
+- [x] **Preview Selected Drawings from Xsheet:** `PlaybackController::compute_selected_drawings_range` delimitando o intervalo de preview apenas para os desenhos selecionados
+- [x] **Onion Skin button in Tools toolbar:** `AdvancedOnionState::selected_layers_only` + controles rápidos de onion skin integrados à barra do `CanvasView`
+- [x] **Advanced Onion Skin:** `AdvancedOnionState::{include_frame, exclude_frame, resolve_frames}` permitindo escolher ou excluir desenhos um a um além dos quadros vizinhos
+- [x] **Onion Skin view:** Popover completo de Onion Skin, Light Table e Shift & Trace no `CanvasView`
+- [x] **Onion Skin handles in Timeline:** `AdvancedOnionState::{timeline_handle_past, timeline_handle_future, set_timeline_handles}` sincronizado com o `WorkArea`
+- [x] **Disable and Enable Shift and Trace:** `ShiftTraceTable::set_enabled(false/true)` preserva todos os offsets, ângulos e escalas ao desativar/reativar
+- [x] **Shift and Trace keyboard shortcuts:** `ShiftTraceProperties::{set_shortcut, get_shortcut, match_shortcut}` personalizáveis para `[` `]` `R` `Esc` no `Renderer_ShiftTrace`
+- [x] **Select reference drawing with Ctrl click:** `Ctrl+Click` no `Renderer_ShiftTrace` usando `ShiftTraceProperties::pick_reference_frame_at` para selecionar o desenho de referência no canvas
+- [x] **Shift previous or next drawing by clicking its onion skin:** Seleção direta do quadro de onion skin mais próximo no canvas para mover/girar imediatamente
+- [x] **Mini Playback:** `PlaybackController::{mini_playback_before, mini_playback_after, compute_mini_playback_range}` + botão *Mini Playback* no `CanvasView` configurando play bounds e iniciando reprodução
+- [x] **Preview Selected Drawings (Play window):** `compute_selected_drawings_range` + *Render & Play* acionando a janela de Preview sobre o intervalo escolhido
+- [x] **Onion Skin quick count commands (0, 1, 2, 3):** Botões rápidos `0`, `1`, `2`, `3` no popover *View* + `AdvancedOnionState::set_quick_count`
+- [x] **Import References / Use Current Drawing as Reference / Load Default References / Unload / Delete:** `ReferenceManager` completo com camadas marcadas `exclude_from_rendering(true)` e undo
+- [x] **Shift and Trace tool properties (Enable, Cross Hair, manipuladores, contorno, Show/Hide Pegs, Peg Position):** `ShiftTraceProperties` + desenho de mira, manipuladores, escala por quadro e barra de pinos Acme (Topo/Base) no `Renderer_ShiftTrace`
+- [x] **Render and Play:** Botão direto *Render & Play* no popover *View* do `CanvasView` acionando `on_preview_option()`
+- [x] **Field Chart (grid with field units):** `GridOverlayConfig::build_field_chart_lines` (12 e 16 campos com diagonais e mira central) desenhado no `Renderer_Grid`
+- [x] **Camera frame field chart units (fields):** `ViewTransformState::{world_to_fields, format_field_coords}` convertendo coordenadas de câmera para formato padrão `E/W, N/S`
+- [x] **OpenGL View (modo rápido):** `ViewportRenderMode::RENDER_OPENGL_FAST` no seletor *Render Mode* do `CanvasView`
+- [x] **Matte View:** `ViewportRenderMode::RENDER_MATTE` + filtro `apply_matte_view_argb32` no `Renderer_Canvas` exibindo silhueta alfa branco-no-preto em tempo real
+- [x] **Render Current Frame / Auto Render:** `ViewControls::{auto_render, set_auto_render, request_render_current_frame}` + controles *Auto Render* e *Render Frame* integrados ao `Renderer_Canvas`
+- [x] **Quick Close-up:** `ViewTransformState::toggle_quick_closeup` + botão *Close-up* alternando entre zoom atual e aproximação rápida
+- [x] **Preview Cancel, Jog and Shuttle:** `PlaybackController::{jog_step, set_shuttle, cancel_preview}` no motor de reprodução
+- [x] **Safe area:** `GridOverlayConfig::build_safe_area_rects` (90% Action Safe + 80% Title Safe) desenhado com tracejado no `Renderer_Grid`
+- [x] **Flipping (flip through drawings):** `PlaybackController::flip_drawing` + comandos *Prev Drawing* / *Next Drawing* no `CanvasView`
+- [x] **Rotoscoping:** `ReferenceManager::setup_rotoscoping_layer` criando camada de vídeo/sequência esmaecida na base da pilha e excluída do render final
+- [x] **Toggle Full Screen:** `ViewTransformState::cycle_fullscreen` alternando entre `FULLSCREEN_OFF`, `FULLSCREEN_CANVAS` e `FULLSCREEN_HIDE_DOCKS`
+- [x] **Rotate View CW / CCW / Reset Rotation:** Comandos *Rot -15°*, *Rot +15°* e *Reset Rot* no popover *View* + `Renderer_Canvas`
+- [x] **Show Strokes / Show Strokes with Colour Wash:** `RENDER_STROKES` e `RENDER_STROKES_COLOUR_WASH` + filtro `apply_strokes_view_argb32` destacando contornos em azul ciano com lavagem opcional de 35%
+- [x] **Show Grid, Grid Outline Only, Underlay, Overlay:** `GridOverlayConfig::{outline_only, placement}` com suporte a contorno apenas e posicionamento *Underlay* / *Overlay*
+- [x] **Square Grid / 12 Field Grid / 16 Field Grid:** Seletor *Grid / Field Chart* no `CanvasView` + `Renderer_Grid`
+- [x] **Default zoom settings (Camera, Top, Side):** `ViewTransformState::{default_zoom_camera, default_zoom_top, default_zoom_side, default_zoom_for}`
+- [x] **Proportion Grid divisions:** `GridOverlayConfig::build_proportion_grid_lines` + spin `2..16` no `CanvasView` e desenho no `Renderer_Grid`
+- [x] **Quick Close Up Zoom Factor and Maximum Zoom:** `ViewTransformState::{quick_closeup_factor, max_zoom, clamp_zoom}`
+- [x] **Shortcut Zooms on Mouse:** `ViewTransformState::shortcut_zooms_on_mouse` configurável
+- [x] **Touch Interface gestures (pan, zoom, rotate):** `ViewTransformState::{touch_pan_enabled, touch_zoom_enabled, touch_rotate_enabled, apply_touch_rotate}`
 
 ## 22. T7.5 · Guias de desenho (13)
 
