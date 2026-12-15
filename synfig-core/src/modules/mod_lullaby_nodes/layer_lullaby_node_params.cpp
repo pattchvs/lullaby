@@ -135,11 +135,11 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.set_local_name(_("Use Source Color"))
 			.set_description(_("Glow with the colors of the image"))
 		);
-	if (glow || shadow || shade)
+	if (glow || shadow || shade || effect == "colour_card")
 		ret.push_back(ParamDesc("color")
 			.set_local_name(_("Color"))
 		);
-	if (shadow || shade || effect == "opacity" || effect == "transparency" || effect == "fade")
+	if (shadow || shade || effect == "opacity" || effect == "transparency" || effect == "fade" || effect == "colour_card")
 		ret.push_back(ParamDesc("opacity")
 			.set_local_name(_("Opacity"))
 		);

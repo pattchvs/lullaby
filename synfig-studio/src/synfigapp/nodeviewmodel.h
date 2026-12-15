@@ -42,7 +42,7 @@ struct NodeViewItem
 {
 	synfig::String id;           //!< Real node ID, group path (for group box), or "__multi_in__" / "__multi_out__"
 	synfig::String label;        //!< Display label
-	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "retime_transform", "loop_transform", "group", "multi_in", "multi_out"
+	synfig::String type;         //!< "peg", "deformer", "drawing", "composite", "cutter", "effect", "art_layer", "auto_patch", "display", "retime_transform", "loop_transform", "waypoint", "note", "camera", "write", "group", "multi_in", "multi_out"
 	synfig::String sublabel;     //!< Secondary badge (e.g. "Pass-Through", "Bitmap", "Inverted", "Blur", "3 nodes")
 	synfig::String group_path;   //!< Full group path for group boxes
 	synfig::Real x;
@@ -133,6 +133,7 @@ struct NodeCatalogEntry
 	synfig::String label;
 	synfig::String category;
 	synfig::String default_name;
+	synfig::String description;
 };
 
 /*!	\class NodeViewModel
@@ -328,11 +329,65 @@ public:
 		int to_index );
 
 	bool toggle_node_enabled(const synfig::String& node_id);
+	bool set_nodes_enabled(const std::vector<synfig::String>& item_ids, bool enabled);
+	bool set_all_nodes_enabled(bool enabled);
+	bool disable_other_nodes(const std::vector<synfig::String>& keep_item_ids);
 	bool toggle_composite_mode(const synfig::String& node_id);
+	bool set_composite_mode(const std::vector<synfig::String>& item_ids, const synfig::String& mode);
 	bool toggle_cutter_inverted(const synfig::String& node_id);
 	bool set_output_node(const synfig::String& node_id);
 	bool rename_node(const synfig::String& node_id, const synfig::String& new_name);
 	bool bind_node_layer(const synfig::String& node_id, const synfig::String& layer_desc);
+
+	//! Add a shared parent Peg (Ctrl+P) or one parent Peg per selected node (Ctrl+Shift+P).
+	std::vector<synfig::String> add_parent_peg(const std::vector<synfig::String>& item_ids, bool one_per_node);
+
+	//! Connect selected items to target node (Alt+click: into Composite/child; Alt+Shift+click: under parent Peg).
+	bool connect_selected_to_target(const std::vector<synfig::String>& item_ids, const synfig::String& target_id, bool as_parent);
+
+	//! Group selected items and automatically join their image outputs through a Composite inside the group (Ctrl+Shift+G).
+	bool group_selection_with_composite(const std::vector<synfig::String>& item_ids, const synfig::String& group_name);
+
+	//! Move selected items into \a target_group (for Cut+Paste between groups) or one level up to parent group.
+	bool move_items_to_group(const std::vector<synfig::String>& item_ids, const synfig::String& target_group);
+	bool move_items_to_parent_group(const std::vector<synfig::String>& item_ids);
+
+	//! Move a backdrop box WITHOUT moving the nodes inside it (Alt+drag).
+	bool move_backdrop_only(int index, const synfig::Vector& offset);
+	//! Remove a backdrop AND every node/group box currently sitting on it.
+	bool remove_backdrop_with_contents(int index);
+	//! Duplicate a backdrop (and optionally all nodes inside it) at \a offset. Returns new backdrop index or -1.
+	int copy_backdrop(int index, bool with_contents, const synfig::Vector& offset = synfig::Vector(36.0, 36.0));
+
+	//! Split a wire by inserting a Waypoint/Junction node that can branch into multiple outputs.
+	synfig::String split_wire_at_waypoint(const synfig::LullabyGraphLink& link, const synfig::Point& pos);
+	//! Move/nudge multiple cable bend points by \a delta in one undo step.
+	bool nudge_bends(const std::vector<std::pair<NodeViewWire, int>>& bends, const synfig::Vector& delta);
+
+	//! Order Node View layout Up or Down with optional arc curvature and spacing.
+	bool order_nodes_layout(bool up_direction, synfig::Real arc_curvature = 0.0, synfig::Real h_spacing = 140.0, synfig::Real v_spacing = 84.0);
+
+	//! Add a free-form sticky Note node or edit its text.
+	synfig::String add_note_node(const synfig::String& title, const synfig::String& text, synfig::Real x, synfig::Real y);
+	bool set_note_text(const synfig::String& node_id, const synfig::String& text);
+
+	//! Clone selected Drawing nodes sharing their drawings but with independent timing (Drawings Only).
+	std::vector<synfig::String> clone_drawings_only(const std::vector<synfig::String>& item_ids);
+
+	//! Add a Drawing node with dialog options (vector/bitmap, extend exposure, optional parent Peg).
+	synfig::String add_drawing_node_ex(
+		const synfig::String& name, bool bitmap, bool extend_exposure, bool add_parent_peg,
+		synfig::Real x, synfig::Real y );
+
+	//! Set common properties (enabled, composite mode, color, opacity, Z depth) across many selected nodes/layers in one undo step.
+	//! enabled_state: -1=unchanged, 0=disabled, 1=enabled. Empty composite_mode/color leaves unchanged.
+	bool set_properties_for_many(
+		const std::vector<synfig::String>& item_ids,
+		int enabled_state,
+		const synfig::String& composite_mode,
+		const synfig::String& color,
+		bool apply_opacity, synfig::Real opacity,
+		bool apply_z, synfig::Real z_depth );
 
 	//! Color of nodes and group boxes ("#RRGGBB"). Empty goes back to the color of the type.
 	bool set_color(const std::vector<synfig::String>& item_ids, const synfig::String& color);

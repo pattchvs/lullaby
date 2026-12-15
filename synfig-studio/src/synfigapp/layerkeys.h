@@ -52,6 +52,9 @@ synfig::Time neighbour_key(const LayerList& layers, const synfig::Time& time, bo
 //! Add a waypoint at \a time to every animated value of \a layers; static position or transformation gets animated.
 bool key_all(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
 
+//! Add a waypoint at \a time to ONLY the position (transformation.offset or origin) of \a layers.
+bool key_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+
 enum ResetMode {
 	RESET_TRANSFORM,   //!< position, rotation, scale and skew
 	RESET_ALL,         //!< also the pivot (origin) and Z depth

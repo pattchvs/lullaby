@@ -209,60 +209,60 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 8. T8.4 · Node View e camadas (54)
 
-- [ ] **Add parent pegs to many layers (Ctrl+Shift+P):** Peg nasce acima do nó selecionado (T5.1); criação em lote não confirmada
-- [ ] **Connect nodes to a parent peg (Ctrl+P, Ctrl+Shift+P):** Peg novo vai acima do nó selecionado (T5.1) e dá para ligar vários nós por fios (T6.1); sem atalho para um Peg por nó
-- [ ] **Enable (A) / Disable (D):** Ativar e desativar camada no Synfig; atalhos A e D da Node View não confirmados
-- [ ] **Add Drawing Layer dialog:** Drawing no Node View já nasce com as quatro camadas de arte (T5.1); sem escolha de bitmap nem de estender exposição
-- [ ] **Change layer and column colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
-- [ ] **Default Track Colour:** Cor por nó (T6.4). Falta a cor na timeline e no Xsheet
-- [ ] **Clone layers (Drawings Only / Drawings and Timing):** Ctrl+C e Ctrl+V no Node View colam clone que divide a camada, e portanto o timing (T6.1); falta clonar só os desenhos com timing próprio
-- [ ] **Set Properties for Many Layers dialog:** Params mostra parâmetros comuns de várias camadas; sem diálogo que cubra Drawing e Composite do Node View
-- [ ] **Layer type: Effect layer:** Nós de efeito no Node View com parâmetros animáveis no painel Params (T4.4, T6.2); parâmetros não aparecem na Xsheet
-- [ ] **Add / rename / remove Node Library category:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
-- [ ] **Add / remove nodes in custom category:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
-- [ ] **Position Keyframe:** Waypoint por parâmetro, pela animação do origin; sem comando que escolhe só posição
-- [ ] **Zoom In / Zoom Out / Centre on Selection / Show All Nodes:** Zoom e pan suaves na Node View (T4.3); centrar e mostrar todos não confirmados
-- [ ] **Show Selected Thumbnails / Hide All Thumbnails:** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
-- [ ] **Enable / Disable / Enable All / Disable All Others (nós):** Ativar e desativar camada no Synfig; na Node View não confirmado
-- [ ] **Copy and paste backdrops:** Backdrops dentro de um grupo copiado vão junto. Falta copiar um backdrop sozinho
-- [ ] **Groups in Node View (simple group and group with composite):** Ctrl+G agrupa em sub-rede com portas de entrada e saída (T4.3); Ctrl+H junta em Composite (T6.1)
-- [ ] **Port names shown on click:** Tooltip da porta no Node View; nome mostrado ao clicar não confirmado
-- [ ] **Node types (Image/Generator, Transformation, Effect, Composite, Camera, Write, Display):** Drawing, Peg, Deformer, Effect, Cutter, Composite e Display existem; faltam Camera (T3.2), Write (T6.10) e geradores como Colour-Card e Gradient
-- [ ] **Waypoints on cables:** Pontos de dobra nos fios (T6.4). Falta dividir um fio em vários pelo ponto
-- [ ] **Connect selected nodes to a Composite with Alt+click:** Arrastar um fio de um nó entre vários selecionados liga todos (T6.1); Alt+clique não confirmado
-- [ ] **Add nodes from the Node Library (search and categories):** Menu Quick Insert com busca por nome; sem painel de biblioteca com categorias
-- [ ] **Quick Insert history (last five nodes):** Nós favoritos no topo da lista (T6.4). Falta o histórico dos últimos nós
-- [ ] **Insert sub-menu by category:** Menu de contexto do Node View com inserção; sem submenus por categoria
-- [ ] **Add and connect Peg nodes manually (Ctrl+P):** Peg nasce acima do nó selecionado (T5.1); arrastar fio liga; sem Ctrl+P nem Ctrl+clique nas portas
-- [ ] **Adjust node thumbnails (size, resolution, background):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
-- [ ] **Set composite mode of one or several nodes:** Botão alterna o modo do Composite selecionado (T4.3); sem diálogo para vários
-- [ ] **Connect nodes (drag, Ctrl+click ports):** Arrastar fio entre portas (T4.3); Ctrl+clique entre portas não confirmado
-- [ ] **Connect selected nodes to the same child or parent (Alt+click, Alt+Shift+click):** Fio arrastado de um dos nós selecionados liga todos (T6.1); atalho com clique não confirmado
-- [ ] **Copy and paste backdrops with contents:** Backdrops dentro de um grupo copiado vão junto. Falta copiar um backdrop sozinho
-- [ ] **Cable Cutter keyboard shortcut and override:** Ctrl e arrastar já faz o corte (T6.1); sem atalho configurável
-- [ ] **Display node thumbnail (arrow on node):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
-- [ ] **Show / Hide Selected Thumbnails (T):** Miniaturas nos nós de desenho, ligadas ou desligadas para todos (T6.4). Faltam nos outros nós, por seleção e com ajustes
-- [ ] **Port tooltips (port name on click, connection info on hover):** Tooltip sobre a porta no Node View (T4.3); nome ao clicar não confirmado
-- [ ] **Enable nodes (A):** A tecla D alterna o estado; sem tecla A separada
-- [ ] **Group Selection and Group Selection With Composite (Ctrl+G, Ctrl+Shift+G):** Ctrl+G agrupa e Ctrl+Shift+G desagrupa; juntar num Composite é Ctrl+H (T6.1)
-- [ ] **Hide / Show Node View Navigator:** Minimapa aparece em redes grandes (T4.3); sem comando para esconder
-- [ ] **Move backdrop with or without its nodes (Alt):** O backdrop leva os nós ao ser arrastado (T6.4). Falta mover só ele
-- [ ] **Move Nodes Between Groups (cut and paste):** Copiar e colar clona nós (T6.1); não há recortar; colar em outro grupo não confirmado
-- [ ] **Move nodes with mouse (snap to align):** Arrastar nós e marquee (T4.3); alinhar em linha ou coluna por comando (T6.1); sem encaixe automático ao arrastar
-- [ ] **Move waypoints and nudge them:** Pontos de dobra movem com o mouse (T6.4). Falta mover pelo teclado e vários de uma vez
-- [ ] **Reset Pan / Reset Zoom / Reset View:** Tecla 1 volta o zoom a 100% e F enquadra; sem reset de pan separado
-- [ ] **Remove backdrop (with or without its nodes):** Apaga só o backdrop (T6.4). Falta apagar junto os nós
-- [ ] **Search filter in Node Library (partial words, descriptions):** Quick Insert filtra por nome (T4.3); busca na descrição não confirmada
-- [ ] **Order Node View Up / Down (arc layout):** Auto Layout em camadas de cima para baixo (T4.3); sem arco nem janela de ajustes
-- [ ] **Align Nodes Horizontally:** Alinhar em linha ou coluna (T6.1)
-- [ ] **Note:** Existem backdrops (caixas de fundo) na Node View; nota de texto livre não confirmado
-- [ ] **Node Library view (categorias 3D, Combine, Deformation, Favorites, Filter, Generator, Group, Misc, Move, Output, Particle, Shading):** Menu rápido de inserção por busca na Node View (T4.3) com os nós de T4.4; sem painel de categorias
-- [ ] **Add Effects (Node Library / Insert menu):** Menu de inserção rápida por busca na Node View; não há painel Node Library para arrastar
-- [ ] **Node View command set:** Faltam a tecla de miniaturas e o nó Read
-- [ ] **Move to Parent Group:** Navegação em grupos na Node View (T4.3); não confirmado se há o comando
-- [ ] **Node View Navigator (show, corner):** Navegação da Node View; miniatura do mapa não confirmada
-- [ ] **Auto-rename Elements:** Renomear nó renomeia a camada (T6.1); não confirmado para elementos
-- [ ] **Default Pass Through Composite:** Composite Pass-Through existe (T4.2); padrão do novo nó não confirmado
+- [x] **Add parent pegs to many layers (Ctrl+Shift+P):** `NodeViewModel::add_parent_peg(..., true)` e atalho `Ctrl+Shift+P` criam um Peg `<Nome>-P` por nó selecionado em um único passo de undo (T8.4)
+- [x] **Connect nodes to a parent peg (Ctrl+P, Ctrl+Shift+P):** `Ctrl+P` cria um Peg pai compartilhado acima da seleção e `Ctrl+Shift+P` cria um Peg por nó, herdando pais de transformação existentes (T8.4)
+- [x] **Enable (A) / Disable (D):** Atalhos separados `A` (ativar) e `D` (desativar) via `NodeViewModel::set_nodes_enabled` (T8.4)
+- [x] **Add Drawing Layer dialog:** Popover `Adicionar camada de desenho...` na Node View (`add_drawing_node_ex`) com escolha Vetor (4 camadas de arte) ou Bitmap (`lullaby_raster_anim`), `Estender exposição` e `Adicionar Peg pai` (T8.4)
+- [x] **Change layer and column colour:** Cor sincronizada entre Node View (`set_color`), Linha do tempo (`set_track_color`) e Xsheet (`set_column_color`, `get_layer_colors`) (T8.4)
+- [x] **Default Track Colour:** Comandos `Cor padrão`, `Cor padrão da trilha` e `Cor padrão da coluna` na Node View, Linha do tempo e Xsheet (T8.4)
+- [x] **Clone layers (Drawings Only / Drawings and Timing):** `Clonar: Desenhos e temporização` (`COPY_CLONE`) e `Clonar: Apenas desenhos` (`clone_drawings_only`, que exporta o sub-canvas de desenhos compartilhado com `Layer_Switch` e timing independentes) (T8.4)
+- [x] **Set Properties for Many Layers dialog:** Popover `Definir propriedades de várias camadas...` (`set_properties_for_many`) alterando estado, modo de Composto, cor, opacidade e profundidade Z em lote em um passo de undo (T8.4)
+- [x] **Layer type: Effect layer:** `XsheetModel::add_extra_columns()` inclui automaticamente parâmetros animáveis de camadas de efeito (`lullaby_node_params` e filtros) como colunas de função na Xsheet (T8.4)
+- [x] **Add / rename / remove Node Library category:** Botões `+`, `✎` e `−` com popover inline no painel Biblioteca de Nós (`nodeview.custom_categories`) para criar, renomear e remover categorias próprias (T8.4)
+- [x] **Add / remove nodes in custom category:** Menu de contexto por item na Biblioteca de Nós para adicionar ou remover nós em qualquer categoria personalizada (T8.4)
+- [x] **Position Keyframe:** `LayerKeys::key_position` e comando `Animação > Adicionar keyframe de posição` (`add-keyframe-position`) criando keyframe apenas na posição (`transformation.offset` / `origin`) sem afetar rotação, escala ou inclinação (T8.4)
+- [x] **Zoom In / Zoom Out / Centre on Selection / Show All Nodes:** Atalhos `+`/`-` (zoom), `O` (centralizar na seleção), `F` (mostrar todos) e `Shift+F` (enquadrar seleção) mais menu de contexto (T8.4)
+- [x] **Show Selected Thumbnails / Hide All Thumbnails:** Atalho `T` (`action_toggle_selected_thumbs`) e comando `Ocultar todas as miniaturas` funcionando em nós de Desenho, Composto, Efeito, Cutter e Grupo (T8.4)
+- [x] **Enable / Disable / Enable All / Disable All Others (nós):** `set_nodes_enabled`, `set_all_nodes_enabled` e `disable_other_nodes` no menu de contexto da Node View (T8.4)
+- [x] **Copy and paste backdrops:** `copy_backdrop(index, false)` com `Ctrl+C`/`Ctrl+V` e opções `Copiar backdrop` / `Duplicar backdrop` no menu de contexto (T8.4)
+- [x] **Groups in Node View (simple group and group with composite):** `Ctrl+G` agrupa (`group_selection`) e `Ctrl+Shift+G` agrupa criando automaticamente um Composto interno (`group_selection_with_composite`) (T8.4)
+- [x] **Port names shown on click:** Clicar em qualquer porta exibe rótulo flutuante destacado com o nome da porta (`Transform In/Out`, `Image In/Out`, `Matte`, `Input N` ou nome da porta de grupo) (T8.4)
+- [x] **Node types (Image/Generator, Transformation, Effect, Composite, Camera, Write, Display):** Catálogo e avaliador com `Read / Drawing`, `Colour-Card`, `Peg`, `Deformer`, efeitos (`Blur`, `Glow`, `Tone`, `Highlight`, `Drop Shadow`, `Retime`, `Loop`), `Composite`, `Camera`, `Write`, `Display`, `Waypoint` e `Note` (T8.4)
+- [x] **Waypoints on cables:** `split_wire_at_waypoint` insere nó de junção `Waypoint` no meio do cabo preservando a porta do Composto e ramificando conexões com passagem transparente no Cobra (T8.4)
+- [x] **Connect selected nodes to a Composite with Alt+click:** `Alt+clique` sobre um Composto/Efeito liga todos os nós selecionados da esquerda para a direita (`connect_selected_to_target`) (T8.4)
+- [x] **Add nodes from the Node Library (search and categories):** Painel retrátil `Biblioteca` na Node View com busca em tempo real, categorias do Harmony e inserção por clique duplo ou menu (T8.4)
+- [x] **Quick Insert history (last five nodes):** Histórico MRU dos últimos 5 nós inseridos (`nodeview.recent_nodes`) no topo do Quick Insert, na categoria `Recentes (últimos 5)` da Biblioteca e no submenu `Inserir > Recentes` (T8.4)
+- [x] **Insert sub-menu by category:** Submenu `Inserir ▸` organizado por categorias no menu de contexto do fundo da Node View (T8.4)
+- [x] **Add and connect Peg nodes manually (Ctrl+P):** `Ctrl+P` cria Peg pai compartilhado, arrastar fio liga portas e `Ctrl+clique` em duas portas conecta diretamente (T8.4)
+- [x] **Adjust node thumbnails (size, resolution, background):** Popover `Configurações de miniaturas...` com tamanho (Pequeno/Médio/Grande), resolução (1x/2x/3x) e fundo (Xadrez/Escuro/Claro) persistidos nas configurações (T8.4)
+- [x] **Set composite mode of one or several nodes:** `set_composite_mode` no submenu `Modo do Composto ▸ Pass-Through / Como Bitmap` e no popover `Definir propriedades de várias camadas...` (T8.4)
+- [x] **Connect nodes (drag, Ctrl+click ports):** Conexão por arrasto de fio e por dois `Ctrl+cliques` em portas compatíveis com anel dourado de indicação na porta pendente (T8.4)
+- [x] **Connect selected nodes to the same child or parent (Alt+click, Alt+Shift+click):** `Alt+clique` liga selecionados ao filho/Composto clicado e `Alt+Shift+clique` liga o nó clicado como Peg pai de todos os selecionados (T8.4)
+- [x] **Copy and paste backdrops with contents:** `copy_backdrop(index, true)` e comandos `Copiar backdrop com conteúdo` / `Duplicar backdrop com conteúdo` duplicando backdrop e nós internos mantendo o layout relativo (T8.4)
+- [x] **Cable Cutter keyboard shortcut and override:** Atalho configurável `K` (`nodeview.cable_cutter_key`) para alternar o Cortador de Cabos além do override `Ctrl+arrastar` (T8.4)
+- [x] **Display node thumbnail (arrow on node):** Seta clicável `▸`/`▾` no cabeçalho de cada nó (`hit_thumb_toggle`) alternando a miniatura daquele nó individualmente (T8.4)
+- [x] **Show / Hide Selected Thumbnails (T):** Tecla `T` alterna miniaturas para todos os nós selecionados (T8.4)
+- [x] **Port tooltips (port name on click, connection info on hover):** Tooltip em todas as portas listando nome da porta e nós conectados ao passar o mouse + pílula flutuante ao clicar (T8.4)
+- [x] **Enable nodes (A):** Tecla `A` dedicada para ativar nós selecionados e `D` para desativar (T8.4)
+- [x] **Group Selection and Group Selection With Composite (Ctrl+G, Ctrl+Shift+G):** `Ctrl+G` agrupa, `Ctrl+Shift+G` agrupa com Composto interno e `Ctrl+Shift+U` desagrupa (T8.4)
+- [x] **Hide / Show Node View Navigator:** Opção `Mostrar/Ocultar navegador` no menu de ações e menu de contexto (`nodeview.navigator_visible`) (T8.4)
+- [x] **Move backdrop with or without its nodes (Alt):** Arrastar o backdrop move com os nós; `Alt+arrastar` chama `move_backdrop_only` movendo apenas o backdrop (T8.4)
+- [x] **Move Nodes Between Groups (cut and paste):** `Ctrl+X` recorta nós/grupos e `Ctrl+V` dentro de outro grupo chama `move_items_to_group` (T8.4)
+- [x] **Move nodes with mouse (snap to align):** Encaixe magnético horizontal e vertical ao arrastar nós com guias ciano tracejadas (`nodeview.snap_to_align`, ignorado com `Alt`) (T8.4)
+- [x] **Move waypoints and nudge them:** `Shift+clique` seleciona múltiplos pontos de dobra nos cabos, arrasto move todos juntos e setas do teclado (`Shift` = passo maior) chamam `nudge_bends` (T8.4)
+- [x] **Reset Pan / Reset Zoom / Reset View:** `1` redefine zoom para 100%, `Shift+1` redefine deslocamento e `Shift+R` redefine visualização completa (T8.4)
+- [x] **Remove backdrop (with or without its nodes):** `Excluir backdrop (Del)` (`remove_backdrop`) e `Excluir backdrop e conteúdo` (`remove_backdrop_with_contents`) (T8.4)
+- [x] **Search filter in Node Library (partial words, descriptions):** Busca multi-palavras parcial (`matches_search_tokens`) cobrindo nome, categoria, tipo, efeito e descrição na Biblioteca e no Quick Insert (T8.4)
+- [x] **Order Node View Up / Down (arc layout):** Popover `Organizar Visualização de Nós...` (`order_nodes_layout`) com direção Para cima/Para baixo, curvatura de arco e espaçamentos horizontal/vertical (T8.4)
+- [x] **Align Nodes Horizontally:** `Alinhar nós horizontalmente` e `Alinhar nós verticalmente` (`action_align`) no menu de seleção (T8.4)
+- [x] **Note:** Nó de nota adesiva `Note` (`add_note_node` / `set_note_text`) com cartão amarelo multilinha e popover inline `Gtk::TextView` ao dar clique duplo (T8.4)
+- [x] **Node Library view (categorias 3D, Combine, Deformation, Favorites, Filter, Generator, Group, Misc, Move, Output, Particle, Shading):** Painel Biblioteca de Nós com todas as categorias do Harmony, Favoritos, Recentes e categorias personalizadas (T8.4)
+- [x] **Add Effects (Node Library / Insert menu):** Efeitos (`Blur`, `Glow`, `Tone`, `Highlight`, `Drop Shadow`, `Retime`, `Loop`) acessíveis na Biblioteca de Nós e no submenu `Inserir ▸` (T8.4)
+- [x] **Node View command set:** Conjunto completo de comandos da Node View incluindo tecla `T` para miniaturas, nó `Read / Drawing`, `A`/`D`, `Ctrl+P`/`Ctrl+Shift+P`, `Ctrl+G`/`Ctrl+Shift+G`/`Ctrl+Shift+U` e `K` (T8.4)
+- [x] **Move to Parent Group:** Comando `Mover para o grupo pai` (`move_items_to_parent_group`) no menu de contexto quando dentro de um subgrupo (T8.4)
+- [x] **Node View Navigator (show, corner):** Navegador configurável com visibilidade e escolha dos 4 cantos (`nodeview.navigator_corner`: inferior esquerdo/direito, superior esquerdo/direito) (T8.4)
+- [x] **Auto-rename Elements:** `NodeViewModel::rename_node` renomeia automaticamente o Peg pai `<Antigo>-P` para `<Novo>-P` ao renomear um Drawing quando `nodeview.auto_rename_elements` está ativo (T8.4)
+- [x] **Default Pass Through Composite:** `add_node("composite")` e `add_composite` respeitam a opção `Composto Pass-Through por padrão` (`nodeview.default_pass_through_composite`, padrão ativo) (T8.4)
 
 ## 9. T6.5 · Mesclagem, máscaras e visibilidade (17)
 

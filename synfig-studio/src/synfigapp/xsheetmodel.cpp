@@ -443,6 +443,21 @@ void collect_sounds(const Canvas::Handle& canvas, const String& prefix, std::set
 	}
 }
 
+void collect_effect_layers(const Canvas::Handle& canvas, std::set<const Canvas*>& visited, std::vector<Layer::Handle>& out)
+{
+	if (!canvas || !visited.insert(canvas.get()).second)
+		return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer::Handle layer(*it);
+		if (!layer)
+			continue;
+		if (NodeViewModel::is_effect_layer(layer) && !layer->dynamic_param_list().empty())
+			out.push_back(layer);
+		if (Layer_PasteCanvas::Handle group = Layer_PasteCanvas::Handle::cast_dynamic(layer))
+			collect_effect_layers(group->get_sub_canvas(), visited, out);
+	}
+}
+
 } // anonymous namespace
 
 String
@@ -581,7 +596,17 @@ XsheetModel::add_extra_columns()
 		column.source = item.second;
 		columns_.push_back(column);
 	}
-	for (const Layer::Handle& layer : function_layers_) {
+	std::vector<Layer::Handle> all_func_layers = function_layers_;
+	{
+		std::set<const Canvas*> eff_canvases;
+		std::vector<Layer::Handle> eff_layers;
+		collect_effect_layers(canvas_interface_->get_canvas(), eff_canvases, eff_layers);
+		for (size_t i = 0; i < eff_layers.size(); ++i) {
+			if (std::find(all_func_layers.begin(), all_func_layers.end(), eff_layers[i]) == all_func_layers.end())
+				all_func_layers.push_back(eff_layers[i]);
+		}
+	}
+	for (const Layer::Handle& layer : all_func_layers) {
 		if (!layer || !layer->get_canvas())
 			continue;
 		std::vector<FunctionParam> functions;
