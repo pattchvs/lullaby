@@ -51,6 +51,7 @@
 #include <synfig/general.h>
 #include <synfig/valuenodes/valuenode_bline.h>
 
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -107,6 +108,7 @@ class studio::StateCircle_Context : public sigc::trackable
 	synfigapp::Settings& settings;
 
 	Gtk::Grid options_grid;
+	Gtk::CheckButton ellipse_mode_check;
 
 	Gtk::Label title_label;
 
@@ -620,6 +622,10 @@ StateCircle_Context::StateCircle_Context(CanvasView* canvas_view):
 		0, 11, 2, 1);
 	options_grid.attach(origins_at_center_box,
 		0, 12, 2, 1);
+	ellipse_mode_check.set_label(_("Ellipse Mode (Independent X/Y Radii)"));
+	ellipse_mode_check.set_tooltip_text(_("Draw a true Bezier ellipse with independent X and Y radii (hold Shift for circle)"));
+	options_grid.attach(ellipse_mode_check,
+		0, 13, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -1281,8 +1287,28 @@ StateCircle_Context::event_mouse_click_handler(const Smach::event& x)
 			if ((point[1] - point_holder[1]) < 0) point[1] = point_holder[1];
 		}
 
-		if (point_holder != point)
-			make_circle(point_holder, point);
+		if (point_holder != point) {
+			if (ellipse_mode_check.get_active() && !(event.modifier & Gdk::SHIFT_MASK)) {
+				const Real rx = std::fabs(point[0] - point_holder[0]);
+				const Real ry = std::fabs(point[1] - point_holder[1]);
+				std::vector<synfig::BLinePoint> ell = synfigapp::ShapeBuilder::build_ellipse(point_holder, rx, ry, 0.0);
+				synfigapp::ShapeBuilder::create_line_or_shape(
+					get_canvas_interface(),
+					ell,
+					true,
+					get_bline_width(),
+					get_layer_region_flag() || get_layer_circle_flag(),
+					get_layer_outline_flag() || get_layer_advanced_outline_flag(),
+					synfigapp::CAP_ROUND,
+					synfigapp::CAP_ROUND,
+					synfigapp::JOIN_ROUND,
+					false,
+					get_id());
+				increment_id();
+			} else {
+				make_circle(point_holder, point);
+			}
+		}
 		get_work_area()->clear_ducks();
 		return Smach::RESULT_ACCEPT;
 	}

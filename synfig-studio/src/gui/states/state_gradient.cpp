@@ -48,6 +48,7 @@
 
 #include <synfig/general.h>
 
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -88,6 +89,7 @@ class studio::StateGradient_Context : public sigc::trackable
 	Point point_holder;
 
 	Duck::Handle point2_duck;
+	Gtk::CheckButton edit_in_shape_check;
 
 	void refresh_ducks();
 
@@ -436,6 +438,10 @@ StateGradient_Context::StateGradient_Context(CanvasView* canvas_view):
 		0, 5, 1, 1);
 	options_grid.attach(opacity_hscl,
 		1, 5, 1, 1);
+	edit_in_shape_check.set_label(_("Edit Gradient Inside Selected Shape"));
+	edit_in_shape_check.set_tooltip_text(_("Apply or edit an Onto-clipped gradient directly inside the selected vector shape"));
+	options_grid.attach(edit_in_shape_check,
+		0, 6, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -546,6 +552,22 @@ StateGradient_Context::make_gradient(const Point& _p1, const Point& _p2)
 	const Point p2(transform.unperform(_p2));
 
 	EgressAvoider egress_guard(egress_on_selection_change);
+
+	if (edit_in_shape_check.get_active() && layer) {
+		Layer::Handle gl = synfigapp::VectorEditTools::edit_shape_gradient(
+			get_canvas_interface(),
+			layer,
+			p1,
+			p2,
+			get_layer_radial_gradient_flag() && !get_layer_linear_gradient_flag(),
+			synfigapp::Main::get_gradient());
+		if (gl) {
+			get_canvas_interface()->get_selection_manager()->clear_selected_layers();
+			get_canvas_interface()->get_selection_manager()->set_selected_layer(gl);
+			reset();
+			return;
+		}
+	}
 
 	if (get_layer_linear_gradient_flag())
 	{

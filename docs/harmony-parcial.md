@@ -483,31 +483,31 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 17. T8.7 · Ferramentas de linha e forma (25)
 
-- [ ] **Alt to connect stroke ends to nearby artwork:** Auto Link e Auto Extend do Draw Tool ligam e estendem splines próximas
-- [ ] **Tool colour swatches (Brush, Paint, Pencil):** Duas cores globais, contorno e preenchimento, na barra de ferramentas; sem amostra separada por ferramenta
-- [ ] **Link and unlink tool colour swatches:** As cores de contorno e preenchimento já valem para todas as ferramentas; não dá para separar por ferramenta
-- [ ] **Contour Editor: multi-point selection (lasso, Shift):** Seleção por retângulo e Shift; sem laço
-- [ ] **Contour Editor: Show Contour Editor Control (scale and rotate selected points):** Scale Tool e Rotate Tool agem nos pontos selecionados; sem caixa de controle na tela
-- [ ] **Centerline Editor tool:** Os traços do Draw Tool já são splines centrais editáveis na Transform Tool; não existe conversão de traço de pincel de contorno
-- [ ] **Pencil Editor: add width points with Ctrl and move both sides with Shift:** Pontos de largura têm largura única centrada; sem controle independente de cada lado
-- [ ] **Perspective tool:** Camada Perspective do Synfig distorce o conteúdo de baixo; não altera os pontos dos traços
-- [ ] **Gradient tool and Edit Gradient/Texture:** Gradient Tool cria camada de degradê com alças; sem editar o degradê de dentro de cada forma
-- [ ] **Bring to Front, Bring Forward, Send Backward, Send to Back:** Raise Layer e Lower Layer reordenam traços; ir ao topo ou ao fundo é arrastando no painel de camadas
-- [ ] **Line tool: Alt snaps end to nearest shape:** Snap to guide e snap to grid do Synfig; sem prender a outras formas
-- [ ] **Line tool: Curved Line Mode:** Spline Tool cria curvas ao arrastar o ponto; sem modo de um clique para a curva
-- [ ] **Line tool: S Curve Line Mode:** Spline Tool permite posicionar as duas tangentes arrastando cada ponto
-- [ ] **Ellipse tool:** Circle Tool cria círculo; elipse só escalando a forma depois
-- [ ] **Polyline: Alt moves only the outer handle, Shift locks handle to 15 degrees:** Spline Tool permite arrastar e quebrar tangentes depois; sem esses modificadores na criação
-- [ ] **Smooth Selected Strokes:** Synfig tem simplificar e suavizar vértices da spline; sem comando único sobre vários traços
-- [ ] **Flip Horizontal/Vertical e Rotate 90 CW, 90 CCW, 180:** Gira e espelha por parâmetros ou Transform; sem comandos de passo fixo
-- [ ] **Contour Editor properties (Snap to Contour, Snap and Align, Snap to Grid, Tip Style):** Snap em grade e guias do Synfig; sem encaixe em contorno de outro desenho
-- [ ] **Pencil Properties (Start, End e Join style, Draw Circle):** Circle e Draw têm Round Ends; sem estilo de junção
-- [ ] **Line tool properties (largura, presets, Snap to Contour, Auto-Close Gap, Auto-Flatten):** Ferramentas Polygon e Spline desenham segmentos com snap em grade e guias; sem presets de lápis
-- [ ] **Line Building Mode:** Auto Link e Auto Extend da Draw tool juntam traços
-- [ ] **Straight Line, Curve Line e S Curve Line modes:** Spline tool desenha Bezier ponto a ponto; sem os três modos prontos de dois e três cliques
-- [ ] **Polyline properties (Snap to Contour, Trim Extra Lines, presets de lápis):** Spline e Polygon tools do Synfig; sem presets de lápis nem snap em contorno de outro desenho
-- [ ] **Text Selection (Font, Bold, Italic, alinhamento, Kerning, Indent, Line Spacing):** Camada Text do Synfig tem família, estilo, alinhamento e espaçamento; sem kerning e recuo
-- [ ] **Text tool properties (Font, Bold, Italic, alinhamento, Kerning, Auto Kern, Indent, Line Spacing):** Camada Text com fonte, estilo, alinhamento e espaçamento; sem kerning automático e recuo
+- [x] **Alt to connect stroke ends to nearby artwork:** `ContourSnapper::connect_stroke_ends` e modificador `Alt` no `StateBLine` conectam pontas do traço ao contorno mais próximo
+- [x] **Tool colour swatches (Brush, Paint, Pencil):** `ToolColorSwatches` com amostras independentes para *Brush*, *Paint* e *Pencil* integradas ao `Widget_Defaults`
+- [x] **Link and unlink tool colour swatches:** Botão *Link* em `Widget_Defaults` vincula ou desvincula as amostras de cor entre as ferramentas
+- [x] **Contour Editor: multi-point selection (lasso, Shift):** `VectorEditTools::select_points_in_lasso` (laço poligonal + `Shift` aditivo) + seletor *Lasso* no `StateNormal`
+- [x] **Contour Editor: Show Contour Editor Control (scale and rotate selected points):** `VectorEditTools::transform_selected_points` + opção *Show Contour Editor Control* no popover do `StateNormal`
+- [x] **Centerline Editor tool:** `VectorEditTools::convert_contour_to_centerline` extraindo linha central com largura variável a partir de contornos fechados de pincel + botão *Convert to Centerline*
+- [x] **Pencil Editor: add width points with Ctrl and move both sides with Shift:** `VectorEditTools::add_width_point` e `adjust_width_sides` (lado independente ou simétrico com `Shift`)
+- [x] **Perspective tool:** `VectorEditTools::apply_perspective_to_layers` aplicando homografia projetiva diretamente nos vértices e tangentes das camadas vetoriais
+- [x] **Gradient tool and Edit Gradient/Texture:** `VectorEditTools::edit_shape_gradient` e opção *Edit Gradient Inside Selected Shape* no `StateGradient` editando degradê com máscara `Onto`
+- [x] **Bring to Front, Bring Forward, Send Backward, Send to Back:** `VectorEditTools::reorder_layers` + os 4 comandos no popover *Contour & Shape Tools*
+- [x] **Line tool: Alt snaps end to nearest shape:** `Alt` ou *Snap to Contour* no `StateBLine` encaixa a extremidade na forma mais próxima via `ContourSnapper::find_nearest_contour_point`
+- [x] **Line tool: Curved Line Mode:** Modo *Curved Line* (3 cliques) via `ShapeBuilder::build_curved_line` no `StateBLine`
+- [x] **Line tool: S Curve Line Mode:** Modo *S Curve Line* (4 cliques) via `ShapeBuilder::build_s_curve_line` no `StateBLine`
+- [x] **Ellipse tool:** Modo *Ellipse Mode (Independent X/Y Radii)* no `StateCircle` gerando elipse Bezier cúbica real (`ShapeBuilder::build_ellipse`)
+- [x] **Polyline: Alt moves only the outer handle, Shift locks handle to 15 degrees:** Modificadores `Alt` (`move_outer_handle_only`) e `Shift` (`quantize_handle_15deg`) no `StateBLine`
+- [x] **Smooth Selected Strokes:** `VectorEditTools::smooth_selected_strokes` suavizando vários traços selecionados em um único passo com Undo
+- [x] **Flip Horizontal/Vertical e Rotate 90 CW, 90 CCW, 180:** `VectorEditTools::step_transform_layers` + botões *Rotate 90° CW*, *Rotate 90° CCW* e *Rotate 180°* no `StateNormal`
+- [x] **Contour Editor properties (Snap to Contour, Snap and Align, Snap to Grid, Tip Style):** `ContourSnapper::snap_and_align` + controles *Snap to Contour* e *Tip Style* no `StateNormal`
+- [x] **Pencil Properties (Start, End e Join style, Draw Circle):** `ShapeBuilder::apply_cap_and_join` (`Round`, `Flat`, `Peak`, `Squared` + `Round`, `Bevel`, `Miter`) e `Shift` para círculo perfeito no `StateCircle`
+- [x] **Line tool properties (largura, presets, Snap to Contour, Auto-Close Gap, Auto-Flatten):** Opções *Snap to Contour*, *Auto-Close Gap*, *Auto-Flatten* e *Join Style* no `StateBLine`
+- [x] **Line Building Mode:** Modo *Line Building Mode* no `StateBLine` unindo segmentos conectados automaticamente
+- [x] **Straight Line, Curve Line e S Curve Line modes:** Seletor *Line Mode* com *Polyline*, *Straight Line*, *Curved Line* e *S Curve Line* no `StateBLine`
+- [x] **Polyline properties (Snap to Contour, Trim Extra Lines, presets de lápis):** Encaixe no contorno, estilo de junção e integração com `ShapeBuilder` no `StateBLine`
+- [x] **Text Selection (Font, Bold, Italic, alinhamento, Kerning, Indent, Line Spacing):** `VectorEditTools::apply_text_style_to_layers` e botão *Apply to Selected Text* no `StateText`
+- [x] **Text tool properties (Font, Bold, Italic, alinhamento, Kerning, Auto Kern, Indent, Line Spacing):** Novos parâmetros `kerning` e `indent` no `Layer_Freetype` + controles completos de tipografia no `StateText`
 
 ## 18. T8.5 · Cor e paletas (43)
 

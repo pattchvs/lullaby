@@ -36,6 +36,7 @@
 
 #include <gui/states/state_bline.h>
 
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/imagemenuitem.h>
 #include <gtkmm/separatormenuitem.h>
 
@@ -55,6 +56,7 @@
 #include <synfig/general.h>
 #include <synfig/valuenodes/valuenode_bline.h>
 
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -98,6 +100,17 @@ class studio::StateBLine_Context : public sigc::trackable
 	Canvas::Handle canvas;
 
 	Gtk::Menu menu;
+
+	// T8.7 Line & Polyline Tool Modes and Properties
+	Gtk::Label line_mode_label;
+	Gtk::ComboBoxText line_mode_combo;
+	Gtk::Label join_style_label;
+	Gtk::ComboBoxText join_style_combo;
+	Gtk::CheckButton snap_contour_check;
+	Gtk::CheckButton auto_close_gap_check;
+	Gtk::CheckButton auto_flatten_check;
+	Gtk::CheckButton line_building_check;
+	std::vector<synfig::Point> line_mode_clicks;
 
 	Duckmatic::Push duckmatic_push;
 
@@ -599,6 +612,36 @@ StateBLine_Context::StateBLine_Context(CanvasView* canvas_view):
 		0, 8, 2, 1);
 	options_grid.attach(auto_export_box,
 		0, 9, 2, 1);
+
+	line_mode_label.set_label(_("Line Mode:"));
+	line_mode_label.set_halign(Gtk::ALIGN_START);
+	line_mode_combo.append("0", _("Polyline"));
+	line_mode_combo.append("1", _("Straight Line"));
+	line_mode_combo.append("2", _("Curved Line"));
+	line_mode_combo.append("3", _("S Curve Line"));
+	line_mode_combo.set_active(0);
+	line_mode_combo.signal_changed().connect([this]() { line_mode_clicks.clear(); });
+
+	join_style_label.set_label(_("Join Style:"));
+	join_style_label.set_halign(Gtk::ALIGN_START);
+	join_style_combo.append("0", _("Round"));
+	join_style_combo.append("1", _("Bevel"));
+	join_style_combo.append("2", _("Miter"));
+	join_style_combo.set_active(0);
+
+	snap_contour_check.set_label(_("Snap to Contour (Alt)"));
+	auto_close_gap_check.set_label(_("Auto-Close Gap"));
+	auto_flatten_check.set_label(_("Auto-Flatten"));
+	line_building_check.set_label(_("Line Building Mode"));
+
+	options_grid.attach(line_mode_label,      0, 10, 1, 1);
+	options_grid.attach(line_mode_combo,      1, 10, 1, 1);
+	options_grid.attach(join_style_label,     0, 11, 1, 1);
+	options_grid.attach(join_style_combo,     1, 11, 1, 1);
+	options_grid.attach(snap_contour_check,   0, 12, 2, 1);
+	options_grid.attach(auto_close_gap_check, 0, 13, 2, 1);
+	options_grid.attach(auto_flatten_check,   0, 14, 2, 1);
+	options_grid.attach(line_building_check,  0, 15, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -1231,6 +1274,19 @@ StateBLine_Context::event_mouse_motion_handler(const Smach::event& x)
 	if(curr_duck)
 	{
 		Point p(get_work_area()->snap_point_to_grid(event.pos));
+		// Shift locks tangent handle to 15-degree increments; Alt moves only outer handle
+		if (curr_duck->get_type() == Duck::TYPE_TANGENT && curr_duck->get_origin_duck()) {
+			const Point origin = curr_duck->get_origin_duck()->get_trans_point();
+			Vector handle = p - origin;
+			if (event.modifier & Gdk::SHIFT_MASK)
+				handle = synfigapp::ShapeBuilder::quantize_handle_15deg(handle);
+			p = origin + handle;
+			if ((event.modifier & Gdk::MOD1_MASK) && !bline_point_list.empty()) {
+				BLinePoint bp = bline_point_list.back()->get_value().get(BLinePoint());
+				synfigapp::ShapeBuilder::move_outer_handle_only(bp, handle * 3.0);
+				bline_point_list.back()->set_value(bp);
+			}
+		}
 		curr_duck->set_trans_point(p);
 		curr_duck->signal_edited()(*curr_duck);
 		if(next_duck)
@@ -1267,11 +1323,61 @@ StateBLine_Context::event_mouse_click_handler(const Smach::event& x)
 	{
 	case BUTTON_LEFT:
 		{
+			Point click_pos = get_work_area()->snap_point_to_grid(event.pos);
+			// Alt or Snap to Contour snaps endpoint to nearest shape contour
+			if (snap_contour_check.get_active() || (event.modifier & Gdk::MOD1_MASK)) {
+				const Real snap_rad = std::max(Real(0.25), get_bline_width() * 3.0);
+				synfigapp::ContourSnapResult sr = synfigapp::ContourSnapper::find_nearest_contour_point(
+					get_canvas(), click_pos, snap_rad, Layer::Handle(), get_canvas_view()->get_time());
+				if (sr.snapped)
+					click_pos = sr.point;
+			}
+
+			const int lmode = std::max(0, line_mode_combo.get_active_row_number());
+			if (lmode != synfigapp::LINE_MODE_POLYLINE) {
+				line_mode_clicks.push_back(click_pos);
+				const size_t needed = (lmode == synfigapp::LINE_MODE_STRAIGHT) ? 2u
+				                    : (lmode == synfigapp::LINE_MODE_CURVED) ? 3u : 4u;
+				if (line_mode_clicks.size() >= needed) {
+					std::vector<BLinePoint> built;
+					if (lmode == synfigapp::LINE_MODE_STRAIGHT)
+						built = synfigapp::ShapeBuilder::build_straight_line(line_mode_clicks[0], line_mode_clicks[1]);
+					else if (lmode == synfigapp::LINE_MODE_CURVED)
+						built = synfigapp::ShapeBuilder::build_curved_line(line_mode_clicks[0], line_mode_clicks[1], line_mode_clicks[2]);
+					else
+						built = synfigapp::ShapeBuilder::build_s_curve_line(line_mode_clicks[0], line_mode_clicks[1], line_mode_clicks[2], line_mode_clicks[3]);
+
+					if (snap_contour_check.get_active() || auto_close_gap_check.get_active()) {
+						synfigapp::ContourSnapper::connect_stroke_ends(
+							get_canvas(), built, std::max(Real(0.25), get_bline_width() * 3.0),
+							auto_close_gap_check.get_active(), Layer::Handle(), get_canvas_view()->get_time());
+					}
+
+					const synfigapp::JoinCornerStyle jstyle =
+						static_cast<synfigapp::JoinCornerStyle>(std::max(0, join_style_combo.get_active_row_number()));
+					synfigapp::ShapeBuilder::create_line_or_shape(
+						get_canvas_interface(),
+						built,
+						false,
+						get_bline_width(),
+						get_layer_region_flag(),
+						true,
+						synfigapp::CAP_ROUND,
+						synfigapp::CAP_ROUND,
+						jstyle,
+						auto_flatten_check.get_active() || line_building_check.get_active(),
+						get_id());
+					line_mode_clicks.clear();
+					increment_id();
+				}
+				return Smach::RESULT_ACCEPT;
+			}
+
 			// If we are already looped up, then don't try to add anything else
 			if(loop_)
 				return Smach::RESULT_OK;
 			BLinePoint bline_point;
-			bline_point.set_vertex(get_work_area()->snap_point_to_grid(event.pos));
+			bline_point.set_vertex(click_pos);
 			bline_point.set_width(1.0f);
 			bline_point.set_origin(0.5f);
 			bline_point.set_split_tangent_radius(false);

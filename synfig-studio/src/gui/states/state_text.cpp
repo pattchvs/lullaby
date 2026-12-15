@@ -37,6 +37,10 @@
 #include "state_text.h"
 #include "widgets/widget_fontfamily.h"
 
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/spinbutton.h>
+
 #include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/docks/dock_toolbox.h>
@@ -51,6 +55,7 @@
 #include <synfig/general.h>
 
 #include <synfigapp/action.h>
+#include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -117,6 +122,24 @@ class studio::StateText_Context
 
 	Gtk::Label size_label;
 	Widget_Vector size_widget;
+
+	// T8.7 Harmony Text properties & selection styling
+	Gtk::CheckButton bold_check;
+	Gtk::CheckButton italic_check;
+	Gtk::Box style_flags_box;
+	Gtk::Label align_label;
+	Gtk::ComboBoxText align_combo;
+	Gtk::Label kerning_label;
+	Glib::RefPtr<Gtk::Adjustment> kerning_adj;
+	Gtk::SpinButton kerning_spin;
+	Gtk::CheckButton auto_kern_check;
+	Gtk::Label indent_label;
+	Glib::RefPtr<Gtk::Adjustment> indent_adj;
+	Gtk::SpinButton indent_spin;
+	Gtk::Label line_spacing_label;
+	Glib::RefPtr<Gtk::Adjustment> line_spacing_adj;
+	Gtk::SpinButton line_spacing_spin;
+	Gtk::Button apply_selection_btn;
 
 	Gtk::Label orientation_label;
 	Widget_Vector orientation_widget;
@@ -348,7 +371,17 @@ StateText_Context::StateText_Context(CanvasView *canvasView):
 	duckmatic_push(get_work_area()),
 	prev_workarea_layer_status_(get_work_area()->get_allow_layer_clicks()),
 	settings(synfigapp::Main::get_selected_input_device()->settings()),
-	opacity_hscl(Gtk::Adjustment::create(1.0, 0.0, 1.0, 0.01, 0.1))
+	opacity_hscl(Gtk::Adjustment::create(1.0, 0.0, 1.0, 0.01, 0.1)),
+	bold_check(_("Bold")),
+	italic_check(_("Italic")),
+	kerning_adj(Gtk::Adjustment::create(0.0, -1.0, 2.0, 0.02, 0.1)),
+	kerning_spin(kerning_adj, 0.02, 2),
+	auto_kern_check(_("Auto Kern")),
+	indent_adj(Gtk::Adjustment::create(0.0, -5.0, 10.0, 0.1, 0.5)),
+	indent_spin(indent_adj, 0.1, 2),
+	line_spacing_adj(Gtk::Adjustment::create(1.0, 0.2, 4.0, 0.05, 0.25)),
+	line_spacing_spin(line_spacing_adj, 0.05, 2),
+	apply_selection_btn(_("Apply to Selected Text"))
 {
 	egress_on_selection_change=true;
 
@@ -451,6 +484,55 @@ StateText_Context::StateText_Context(CanvasView *canvasView):
 		1, 8, 1, 1);
 	options_grid.attach(paragraph_box,
 		0, 9, 2, 1);
+
+	style_flags_box.set_orientation(Gtk::ORIENTATION_HORIZONTAL);
+	style_flags_box.set_spacing(6);
+	style_flags_box.pack_start(bold_check, false, false, 0);
+	style_flags_box.pack_start(italic_check, false, false, 0);
+
+	align_label.set_label(_("Alignment:"));
+	align_label.set_halign(Gtk::ALIGN_START);
+	align_combo.append("0", _("Left"));
+	align_combo.append("1", _("Center"));
+	align_combo.append("2", _("Right"));
+	align_combo.set_active(1);
+
+	kerning_label.set_label(_("Kerning:"));
+	kerning_label.set_halign(Gtk::ALIGN_START);
+	auto_kern_check.set_active(true);
+
+	indent_label.set_label(_("Indent:"));
+	indent_label.set_halign(Gtk::ALIGN_START);
+
+	line_spacing_label.set_label(_("Line Spacing:"));
+	line_spacing_label.set_halign(Gtk::ALIGN_START);
+
+	apply_selection_btn.signal_clicked().connect([this]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		std::vector<synfig::Layer::Handle> layers(sel.begin(), sel.end());
+		synfigapp::TextStyleParams st;
+		st.set_family = true; st.family = get_family();
+		st.set_bold = true; st.bold = bold_check.get_active();
+		st.set_italic = true; st.italic = italic_check.get_active();
+		st.set_alignment = true; st.alignment = std::max(0, align_combo.get_active_row_number());
+		st.set_kerning = true; st.kerning = kerning_adj->get_value();
+		st.set_auto_kern = true; st.auto_kern = auto_kern_check.get_active();
+		st.set_indent = true; st.indent = indent_adj->get_value();
+		st.set_line_spacing = true; st.line_spacing = line_spacing_adj->get_value();
+		synfigapp::VectorEditTools::apply_text_style_to_layers(get_canvas_interface(), layers, st);
+	});
+
+	options_grid.attach(style_flags_box, 0, 10, 2, 1);
+	options_grid.attach(align_label, 0, 11, 1, 1);
+	options_grid.attach(align_combo, 1, 11, 1, 1);
+	options_grid.attach(kerning_label, 0, 12, 1, 1);
+	options_grid.attach(kerning_spin, 1, 12, 1, 1);
+	options_grid.attach(auto_kern_check, 0, 13, 2, 1);
+	options_grid.attach(indent_label, 0, 14, 1, 1);
+	options_grid.attach(indent_spin, 1, 14, 1, 1);
+	options_grid.attach(line_spacing_label, 0, 15, 1, 1);
+	options_grid.attach(line_spacing_spin, 1, 15, 1, 1);
+	options_grid.attach(apply_selection_btn, 0, 16, 2, 1);
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -599,6 +681,20 @@ StateText_Context::make_text(const Point& _point)
 
 	layer->set_param("family",get_family());
 	get_canvas_interface()->signal_layer_param_changed()(layer,"family");
+
+	// Apply T8.7 Bold, Italic, Alignment, Kerning, Auto Kern, Indent, Line Spacing
+	layer->set_param("weight", ValueBase(int(bold_check.get_active() ? 700 : 400)));
+	layer->set_param("style", ValueBase(int(italic_check.get_active() ? 2 : 0)));
+	{
+		Vector ori = get_orientation();
+		const int al = std::max(0, align_combo.get_active_row_number());
+		ori[0] = (al == 0) ? 0.0 : (al == 2 ? 1.0 : 0.5);
+		layer->set_param("orient", ValueBase(ori));
+	}
+	layer->set_param("kerning", ValueBase(Real(kerning_adj->get_value())));
+	layer->set_param("use_kerning", ValueBase(bool(auto_kern_check.get_active())));
+	layer->set_param("indent", ValueBase(Real(indent_adj->get_value())));
+	layer->set_param("vcompress", ValueBase(Real(line_spacing_adj->get_value())));
 	/*
 	layer->set_description(get_id());
 	get_canvas_interface()->signal_layer_new_description()(layer,layer->get_description());
