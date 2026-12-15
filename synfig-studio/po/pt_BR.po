@@ -12349,3 +12349,148 @@ msgstr "Registro de Mensagens"
 msgid "Show Lullaby Message Log entries"
 msgstr "Mostrar entradas do Registro de Mensagens do Lullaby"
 
+# T6.10 Outputs, Cache & Performance
+msgid "Active Display"
+msgstr "Display Ativo"
+
+msgid "Preview Resolution"
+msgstr "Resolução da Prévia"
+
+msgid "Composite Preview Cache"
+msgstr "Cache de Prévia por Composite"
+
+msgid "Preview Mode"
+msgstr "Modo de Prévia"
+
+msgid "Progressive Render Preview"
+msgstr "Prévia de Render Progressiva"
+
+msgid "Performance Report Profiling"
+msgstr "Perfil de Desempenho por Nó"
+
+msgid "Write Enabled"
+msgstr "Gravação Ativada"
+
+msgid "Output Folder"
+msgstr "Pasta de Saída"
+
+msgid "Filename Prefix"
+msgstr "Prefixo do Arquivo"
+
+msgid "File Format"
+msgstr "Formato de Arquivo"
+
+msgid "PNG Sequence"
+msgstr "Sequência PNG"
+
+msgid "OpenEXR"
+msgstr "OpenEXR"
+
+msgid "TGA Sequence"
+msgstr "Sequência TGA"
+
+msgid "JPEG Sequence"
+msgstr "Sequência JPEG"
+
+msgid "Leading Zeros"
+msgstr "Zeros à Esquerda"
+
+msgid "Start Frame"
+msgstr "Quadro Inicial"
+
+msgid "End Frame (-1 = Scene End)"
+msgstr "Quadro Final (-1 = Fim da Cena)"
+
+msgid "Pass Names (semicolon-separated)"
+msgstr "Nomes dos Passes (separados por ponto e vírgula)"
+
+msgid "Resolution Name"
+msgstr "Nome da Resolução"
+
+msgid "Scene Default"
+msgstr "Padrão da Cena"
+
+msgid "Custom Resolution"
+msgstr "Resolução Personalizada"
+
+msgid "Custom Width"
+msgstr "Largura Personalizada"
+
+msgid "Custom Height"
+msgstr "Altura Personalizada"
+
+msgid "Keep Aspect Ratio"
+msgstr "Manter Proporção"
+
+msgid "Multi-Layer Write"
+msgstr "Write Multicamada"
+
+msgid "Scale-Output"
+msgstr "Escala de Saída"
+
+msgid "Switch Active Display"
+msgstr "Trocar Display Ativo"
+
+msgid "Add Write Node"
+msgstr "Adicionar Nó Write"
+
+msgid "Display All"
+msgstr "Mostrar Todos os Displays"
+
+msgid "Render Write Nodes..."
+msgstr "Renderizar Nós Write..."
+
+msgid "Render Mode:"
+msgstr "Modo de Render:"
+
+msgid "Local Sequence"
+msgstr "Sequência Local"
+
+msgid "Chunks (Split + Manifest)"
+msgstr "Blocos (Divisão + Manifesto)"
+
+msgid "Farm Job Descriptor (JSON)"
+msgstr "Descritor de Farm (JSON)"
+
+msgid "Start Frame:"
+msgstr "Quadro Inicial:"
+
+msgid "End Frame (-1 = All):"
+msgstr "Quadro Final (-1 = Todos):"
+
+msgid "Chunks:"
+msgstr "Blocos:"
+
+msgid "Render Now"
+msgstr "Renderizar Agora"
+
+msgid "No active Write nodes found"
+msgstr "Nenhum nó Write ativo encontrado"
+
+msgid "Performance & Cache Manager..."
+msgstr "Desempenho e Gerenciador de Cache..."
+
+msgid "Playback Caching"
+msgstr "Cache de Reprodução"
+
+msgid "Playback Cache Size (MB):"
+msgstr "Tamanho do Cache de Reprodução (MB):"
+
+msgid "Render View Cache RAM (%):"
+msgstr "RAM do Cache de Render View (%):"
+
+msgid "Disk Cache Path:"
+msgstr "Pasta do Cache em Disco:"
+
+msgid "Flush Preview & Composite Cache"
+msgstr "Limpar Cache de Prévia e Composite"
+
+msgid "Camera View Performance Report"
+msgstr "Relatório de Desempenho da Camera View"
+
+msgid "Global Display selector (switch active Display node or Display All)"
+msgstr "Seletor Global Display (alterna Display ativo ou Mostrar Todos)"
+
+msgid "Preview Resolution (1:1 to 1:32)"
+msgstr "Resolução da Prévia (1:1 até 1:32)"
+

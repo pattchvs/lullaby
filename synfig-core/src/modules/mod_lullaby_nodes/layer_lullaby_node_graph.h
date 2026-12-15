@@ -37,8 +37,16 @@ class Layer_LullabyNodeGraph : public Layer_PasteCanvas
 
 private:
 	ValueBase param_graph_xml;
+	ValueBase param_active_display;
+	ValueBase param_preview_resolution;
+	ValueBase param_composite_cache;
+	ValueBase param_preview_mode;
+	ValueBase param_progressive_preview;
+	ValueBase param_profile_enabled;
+
 	mutable String cached_graph_xml_;
 	mutable LullabyNodeGraph cached_graph_;
+	mutable String last_perf_report_;
 
 	const LullabyNodeGraph& get_parsed_graph() const;
 
@@ -56,6 +64,9 @@ public:
 
 	//! Gives the drawing seen at a point, in the order and with the cuts of the graph.
 	virtual Layer::Handle hit_check(Context context, const Point& point) const override;
+
+	//! Clear process-wide Composite preview cache (used by Preview Manager / cache flush).
+	static void clear_composite_preview_cache();
 
 protected:
 	virtual rendering::Task::Handle build_rendering_task_vfunc(Context context) const override;

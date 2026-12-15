@@ -37,10 +37,12 @@
 #include "master_controller.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
@@ -1221,6 +1223,98 @@ struct GraphEvalContext
 	size_t next_order;
 	bool bypass_sprite_cache;
 	bool picking = false; // keep in the items what find_drawing_at() needs
+	// T6.10 Composite preview cache & per-node timing profiler
+	bool composite_cache_enabled = false;
+	bool preview_mode = false;
+	int preview_resolution = 1;
+	bool profile_enabled = false;
+	size_t graph_hash = 0;
+	std::map<String, long long> node_timings_us;
+	std::map<String, bool> node_cache_hits;
+
+	struct CompositeCacheEntry {
+		String key;
+		std::vector<CompositeItem> items;
+	};
+	static std::mutex& composite_cache_mutex()
+	{
+		static std::mutex* m = new std::mutex();
+		return *m;
+	}
+	static std::list<CompositeCacheEntry>& composite_cache_lru()
+	{
+		static std::list<CompositeCacheEntry>* lru = new std::list<CompositeCacheEntry>();
+		return *lru;
+	}
+	static void clear_composite_cache_storage()
+	{
+		std::lock_guard<std::mutex> lock(composite_cache_mutex());
+		composite_cache_lru().clear();
+	}
+	static void erase_composite_cache_for_canvas(const Canvas* sub_c)
+	{
+		if (!sub_c)
+			return;
+		std::ostringstream prefix;
+		prefix << reinterpret_cast<uintptr_t>(sub_c) << ':';
+		const String p = prefix.str();
+		std::lock_guard<std::mutex> lock(composite_cache_mutex());
+		auto& lru = composite_cache_lru();
+		for (auto it = lru.begin(); it != lru.end(); ) {
+			if (it->key.compare(0, p.size(), p) == 0)
+				it = lru.erase(it);
+			else
+				++it;
+		}
+	}
+	static bool lookup_composite_cache(const String& key, std::vector<CompositeItem>& out)
+	{
+		std::lock_guard<std::mutex> lock(composite_cache_mutex());
+		auto& lru = composite_cache_lru();
+		for (auto it = lru.begin(); it != lru.end(); ++it) {
+			if (it->key == key) {
+				out = clone_items(it->items);
+				lru.splice(lru.begin(), lru, it);
+				return true;
+			}
+		}
+		return false;
+	}
+	static void store_composite_cache(const String& key, const std::vector<CompositeItem>& items)
+	{
+		std::lock_guard<std::mutex> lock(composite_cache_mutex());
+		auto& lru = composite_cache_lru();
+		for (auto it = lru.begin(); it != lru.end(); ++it) {
+			if (it->key == key) {
+				it->items = clone_items(items);
+				lru.splice(lru.begin(), lru, it);
+				return;
+			}
+		}
+		CompositeCacheEntry entry;
+		entry.key = key;
+		entry.items = clone_items(items);
+		lru.push_front(std::move(entry));
+		while (lru.size() > 128)
+			lru.pop_back();
+	}
+
+	String format_perf_report() const
+	{
+		std::ostringstream oss;
+		bool first = true;
+		for (auto it = node_timings_us.begin(); it != node_timings_us.end(); ++it) {
+			const LullabyGraphNode* n = graph.find_node(it->first);
+			const String nm = n ? n->name : it->first;
+			const String tp = n ? n->type : String("unknown");
+			auto hit_it = node_cache_hits.find(it->first);
+			const int hit = (hit_it != node_cache_hits.end() && hit_it->second) ? 1 : 0;
+			if (!first) oss << ';';
+			first = false;
+			oss << it->first << '|' << nm << '|' << tp << '|' << it->second << '|' << hit;
+		}
+		return oss.str();
+	}
 
 	GraphEvalContext(const LullabyNodeGraph& g, const ContextParams& cp, Canvas::ConstHandle sub_canvas, Canvas::ConstHandle root_c):
 		graph(g),
@@ -1501,7 +1595,8 @@ struct GraphEvalContext
 		    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
 		    || t == "weighted_deform" || t == "glue"
 		    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller"
-		    || t == "master_controller";
+		    || t == "master_controller"
+		    || t == "write" || t == "multi_layer_write" || t == "scale_output";
 	}
 
 	NodeValues values_of(const LullabyGraphNode& node) const
@@ -2838,6 +2933,33 @@ struct GraphEvalContext
 		const LullabyGraphNode* node = graph.find_node(node_id);
 		if (!node)
 			return {};
+
+		const auto prof_t0 = profile_enabled
+			? std::chrono::steady_clock::now()
+			: std::chrono::steady_clock::time_point();
+
+		// T6.10 Composite Preview Cache (preview_mode only — never affects final render!)
+		String comp_cache_key;
+		if (node->type == "composite" && composite_cache_enabled && preview_mode && !picking) {
+			const long long time_ms = layers_canvas
+				? static_cast<long long>(std::llround(double(layers_canvas->get_time()) * 1000.0))
+				: 0ll;
+			std::ostringstream ks;
+			ks << reinterpret_cast<uintptr_t>(layers_canvas.get()) << ':' << graph_hash << ':'
+			   << node_id << ':' << static_cast<int>(filter) << ':' << time_ms << ':' << preview_resolution;
+			comp_cache_key = ks.str();
+			std::vector<CompositeItem> hit_items;
+			if (lookup_composite_cache(comp_cache_key, hit_items)) {
+				image_cache[cache_key] = clone_items(hit_items);
+				if (profile_enabled) {
+					const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+						std::chrono::steady_clock::now() - prof_t0).count();
+					node_timings_us[node_id] += us;
+					node_cache_hits[node_id] = true;
+				}
+				return hit_items;
+			}
+		}
 		const NodeValues values = values_of(*node);
 		if (!values.enabled()) {
 			// In Harmony, disabling a Cutter or Effect bypasses it (passes port 0 through);
@@ -3934,7 +4056,7 @@ struct GraphEvalContext
 				}
 			}
 			bypass_sprite_cache = prev_bypass;
-		} else if (node->type == "display") {
+		} else if (node->type == "display" || node->type == "write" || node->type == "multi_layer_write") {
 			const auto in_links = graph.incoming_links(node_id, "image");
 			for (const auto& l : in_links) {
 				auto sub = eval_image(l.from, filter);
@@ -3943,10 +4065,54 @@ struct GraphEvalContext
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "scale_output") {
+			const auto in_links = graph.incoming_links(node_id, "image");
+			std::vector<CompositeItem> collected;
+			for (const auto& l : in_links) {
+				auto sub = eval_image(l.from, filter);
+				collected.insert(collected.end(), sub.begin(), sub.end());
+			}
+			const int preset = values.integer("resolution_name", 0);
+			int tw = values.integer("custom_width", 1920);
+			int th = values.integer("custom_height", 1080);
+			if (preset == 1) { tw = 1920; th = 1080; }
+			else if (preset == 2) { tw = 1280; th = 720; }
+			else if (preset == 3) { tw = 3840; th = 2160; }
+			else if (preset == 4) { tw = 2048; th = 1080; }
+			else if (preset == 5) { tw = 720;  th = 480; }
+			else if (preset == 6) { tw = 720;  th = 576; }
+			else if (preset == 7) { tw = 1080; th = 1080; }
+			const int sw = (root_canvas && root_canvas->rend_desc().get_w() > 0) ? root_canvas->rend_desc().get_w() : 1920;
+			const int sh = (root_canvas && root_canvas->rend_desc().get_h() > 0) ? root_canvas->rend_desc().get_h() : 1080;
+			Real sx = (preset == 0) ? Real(1.0) : (Real(std::max(1, tw)) / Real(sw));
+			Real sy = (preset == 0) ? Real(1.0) : (Real(std::max(1, th)) / Real(sh));
+			if (values.flag("keep_aspect", true) && preset != 0) {
+				const Real uni = std::min(sx, sy);
+				sx = sy = uni;
+			}
+			for (size_t i = 0; i < collected.size(); ++i) {
+				if (collected[i].task && (std::fabs(sx - Real(1.0)) > Real(1e-4) || std::fabs(sy - Real(1.0)) > Real(1e-4))) {
+					rendering::TaskTransformationAffine::Handle sf(new rendering::TaskTransformationAffine());
+					sf->transformation->matrix = Matrix().set_scale(sx, sy);
+					sf->interpolation = Color::INTERPOLATION_LINEAR;
+					sf->sub_task() = collected[i].task;
+					collected[i].task = sf;
+				}
+				result.push_back(collected[i]);
+			}
 		}
 
 		image_visiting.erase(cache_key);
 		image_cache[cache_key] = clone_items(result);
+		if (!comp_cache_key.empty())
+			store_composite_cache(comp_cache_key, result);
+		if (profile_enabled) {
+			const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+				std::chrono::steady_clock::now() - prof_t0).count();
+			node_timings_us[node_id] += us;
+			if (node_cache_hits.find(node_id) == node_cache_hits.end())
+				node_cache_hits[node_id] = false;
+		}
 		return result;
 	}
 };
@@ -3974,14 +4140,28 @@ String find_output(const LullabyNodeGraph& graph)
 } // anonymous namespace
 
 Layer_LullabyNodeGraph::Layer_LullabyNodeGraph():
-	param_graph_xml(ValueBase(String()))
+	param_graph_xml(ValueBase(String())),
+	param_active_display(ValueBase(String())),
+	param_preview_resolution(ValueBase(int(1))),
+	param_composite_cache(ValueBase(true)),
+	param_preview_mode(ValueBase(false)),
+	param_progressive_preview(ValueBase(false)),
+	param_profile_enabled(ValueBase(false))
 {
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
 
+void
+Layer_LullabyNodeGraph::clear_composite_preview_cache()
+{
+	GraphEvalContext::clear_composite_cache_storage();
+}
+
 Layer_LullabyNodeGraph::~Layer_LullabyNodeGraph()
 {
+	if (get_sub_canvas())
+		GraphEvalContext::erase_composite_cache_for_canvas(get_sub_canvas().get());
 }
 
 String
@@ -4012,6 +4192,35 @@ Layer_LullabyNodeGraph::set_param(const String& param, const ValueBase& value)
 		param_graph_xml = value;
 		return true;
 	}
+	if (param == "active_display" && value.same_type_as(String())) {
+		param_active_display = value;
+		return true;
+	}
+	if (param == "preview_resolution" && value.same_type_as(int())) {
+		const int v = value.get(int());
+		param_preview_resolution = ValueBase(std::max(1, std::min(32, v)));
+		return true;
+	}
+	if (param == "composite_cache" && value.same_type_as(bool())) {
+		param_composite_cache = value;
+		return true;
+	}
+	if (param == "preview_mode" && value.same_type_as(bool())) {
+		param_preview_mode = value;
+		return true;
+	}
+	if (param == "progressive_preview" && value.same_type_as(bool())) {
+		param_progressive_preview = value;
+		return true;
+	}
+	if (param == "profile_enabled" && value.same_type_as(bool())) {
+		param_profile_enabled = value;
+		return true;
+	}
+	if (param == "flush_composite_cache") {
+		clear_composite_preview_cache();
+		return true;
+	}
 	return Layer_PasteCanvas::set_param(param, value);
 }
 
@@ -4019,6 +4228,14 @@ ValueBase
 Layer_LullabyNodeGraph::get_param(const String& param) const
 {
 	EXPORT_VALUE(param_graph_xml);
+	EXPORT_VALUE(param_active_display);
+	EXPORT_VALUE(param_preview_resolution);
+	EXPORT_VALUE(param_composite_cache);
+	EXPORT_VALUE(param_preview_mode);
+	EXPORT_VALUE(param_progressive_preview);
+	EXPORT_VALUE(param_profile_enabled);
+	if (param == "last_perf_report")
+		return ValueBase(last_perf_report_);
 	EXPORT_NAME();
 	EXPORT_VERSION();
 	return Layer_PasteCanvas::get_param(param);
@@ -4031,6 +4248,38 @@ Layer_LullabyNodeGraph::get_param_vocab() const
 	ret.push_back(ParamDesc("graph_xml")
 		.set_local_name(_("Node Graph"))
 		.set_description(_("Harmony-style compositing and transform node graph definition"))
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("active_display")
+		.set_local_name(_("Active Display"))
+		.set_description(_("Active Display or Write node ID ('__ALL__' shows all displays)"))
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("preview_resolution")
+		.set_local_name(_("Preview Resolution"))
+		.set_hint("enum")
+		.add_enum_value(1,  "1:1",  "1:1")
+		.add_enum_value(2,  "1:2",  "1:2")
+		.add_enum_value(4,  "1:4",  "1:4")
+		.add_enum_value(8,  "1:8",  "1:8")
+		.add_enum_value(16, "1:16", "1:16")
+		.add_enum_value(32, "1:32", "1:32")
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("composite_cache")
+		.set_local_name(_("Composite Preview Cache"))
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("preview_mode")
+		.set_local_name(_("Preview Mode"))
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("progressive_preview")
+		.set_local_name(_("Progressive Render Preview"))
+		.set_static(true)
+	);
+	ret.push_back(ParamDesc("profile_enabled")
+		.set_local_name(_("Performance Report Profiling"))
 		.set_static(true)
 	);
 	return ret;
@@ -4096,7 +4345,8 @@ Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 	if (graph.empty() || !get_sub_canvas())
 		return Layer_PasteCanvas::build_rendering_task_vfunc(context);
 
-	const String output_id = find_output(graph);
+	const String active_disp = param_active_display.get(String());
+	const String output_id = active_disp.empty() ? find_output(graph) : active_disp;
 	if (output_id.empty())
 		return context.build_rendering_task();
 
@@ -4107,7 +4357,36 @@ Layer_LullabyNodeGraph::build_rendering_task_vfunc(Context context) const
 	if (get_canvas())
 		root_c = Canvas::Handle(get_canvas()->get_root());
 	GraphEvalContext eval(graph, sub_params, get_sub_canvas(), root_c);
-	std::vector<CompositeItem> items = eval.eval_image(output_id, ART_DEFAULT);
+	eval.composite_cache_enabled = param_composite_cache.get(bool());
+	eval.preview_mode = param_preview_mode.get(bool());
+	eval.preview_resolution = std::max(1, param_preview_resolution.get(int()));
+	eval.profile_enabled = param_profile_enabled.get(bool());
+	eval.graph_hash = std::hash<std::string>()(cached_graph_xml_);
+
+	std::vector<CompositeItem> items;
+	if (output_id == "__ALL__") {
+		for (size_t i = 0; i < graph.nodes.size(); ++i) {
+			if (graph.nodes[i].type == "display" && graph.nodes[i].enabled) {
+				auto sub = eval.eval_image(graph.nodes[i].id, ART_DEFAULT);
+				items.insert(items.end(), sub.begin(), sub.end());
+			}
+		}
+	} else if (output_id.find('#') != String::npos) {
+		const size_t hash = output_id.find('#');
+		const String nid = output_id.substr(0, hash);
+		const int want_port = std::atoi(output_id.substr(hash + 1).c_str());
+		const auto in_links = graph.incoming_links(nid, "image");
+		for (size_t i = 0; i < in_links.size(); ++i) {
+			if (in_links[i].to_port == want_port) {
+				auto sub = eval.eval_image(in_links[i].from, ART_DEFAULT);
+				items.insert(items.end(), sub.begin(), sub.end());
+			}
+		}
+	} else {
+		items = eval.eval_image(output_id, ART_DEFAULT);
+	}
+	if (eval.profile_enabled)
+		last_perf_report_ = eval.format_perf_report();
 	rendering::Task::Handle sub_task = GraphEvalContext::flatten_items(items);
 
 	if (sub_task) {

@@ -594,6 +594,51 @@ public:
 	bool mc_set_setup_mode(const synfig::String& mc_id, bool enabled);
 	//! Duplicate a character rig Group (including any internal Master Controllers) preserving relative rig paths.
 	synfig::String duplicate_rig_group(const synfig::String& group_path, const synfig::String& new_group_name, synfig::Real offset_x = 180.0);
+
+	// T6.10 Outputs, Multi-Display, Write / Multi-Layer Write, Scale-Output, Cache & Performance Report
+	struct NodePerfEntry {
+		synfig::String id;
+		synfig::String name;
+		synfig::String type;
+		long long microseconds = 0;
+		bool cache_hit = false;
+	};
+	struct WriteRenderReport {
+		bool ok = false;
+		int files_written = 0;
+		std::vector<synfig::String> output_files;
+		synfig::String manifest_path;
+	};
+	//! Add a new Display node (supports multiple Displays per scene).
+	synfig::String add_display_node(const synfig::String& name = synfig::String(), synfig::Real x = 0.0, synfig::Real y = 240.0);
+	//! Return all Display nodes in the active Node Graph as (id, name) pairs.
+	std::vector<std::pair<synfig::String, synfig::String>> list_display_nodes() const;
+	//! Switch Global Display (use "__ALL__" for Display All, or a Display/Write node ID).
+	bool set_active_display(const synfig::String& display_id);
+	synfig::String get_active_display() const;
+	//! Add a Write or Multi-Layer Write node with output folder, filename prefix and format.
+	synfig::String add_write_node(
+		const synfig::String& name,
+		const synfig::String& output_folder,
+		const synfig::String& filename_prefix,
+		int file_format = 0,
+		synfig::Real x = 0.0, synfig::Real y = 240.0,
+		bool multi_layer = false);
+	//! Render all enabled Write & Multi-Layer Write nodes in one command.
+	//! mode: 0 = Local sequence, 1 = Chunks (renders + writes chunk manifest), 2 = Farm job descriptor JSON.
+	WriteRenderReport render_write_nodes(
+		int mode = 0,
+		int start_frame = 0,
+		int end_frame = -1,
+		int chunk_count = 1,
+		const synfig::String& base_dir_override = synfig::String());
+	//! Configure Preview Resolution (1, 2, 4, 8, 16, 32), Composite preview cache, and Progressive Render Preview.
+	bool set_preview_resolution(int divisor);
+	bool set_composite_preview_cache(bool enabled);
+	bool flush_composite_preview_cache();
+	bool set_progressive_preview(bool enabled);
+	//! Run/read per-node Camera View Performance Report (microseconds + cache hit per node).
+	std::vector<NodePerfEntry> get_performance_report(bool trigger_eval = true);
 };
 
 } // namespace synfigapp

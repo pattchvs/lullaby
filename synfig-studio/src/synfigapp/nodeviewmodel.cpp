@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <functional>
 #include <iomanip>
 #include <locale>
@@ -31,10 +32,15 @@
 #include <sstream>
 
 #include <synfig/blinepoint.h>
+#include <synfig/context.h>
+#include <synfig/filesystemnative.h>
 #include <synfig/guid.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/localization.h>
+#include <synfig/rendering/common/task/tasktransformation.h>
+#include <synfig/rendering/renderer.h>
+#include <synfig/rendering/surface.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_bline.h>
 #include <synfig/valuenodes/valuenode_const.h>
@@ -42,6 +48,7 @@
 #include <synfigapp/instance.h>
 #include <synfigapp/layerkeys.h>
 #include <synfigapp/main.h>
+#include <synfigapp/previewcache.h>
 #include <synfigapp/value_desc.h>
 
 #endif
@@ -123,7 +130,8 @@ static bool has_transform(const LullabyGraphNode& n)
 static bool has_params(const LullabyGraphNode& n)
 {
 	return n.type == "effect" || n.type == "cutter" || n.type == "retime_transform"
-	    || n.type == "loop_transform" || is_t67_transform_node(n.type);
+	    || n.type == "loop_transform" || is_t67_transform_node(n.type)
+	    || n.type == "write" || n.type == "multi_layer_write" || n.type == "scale_output";
 }
 
 static Layer::Handle find_node_layer(const LayerIndex& index, const LullabyGraphNode& n)
@@ -438,6 +446,18 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.width = 96.0;
 		item.height = 20.0;
 		item.sublabel = "Write";
+	} else if (n.type == "multi_layer_write") {
+		item.image_in_count = std::max(2, connected_img_in + 1);
+		item.has_image_out = true;
+		item.width = 128.0;
+		item.height = 22.0;
+		item.sublabel = "Multi-Layer Write";
+	} else if (n.type == "scale_output") {
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.width = 116.0;
+		item.height = 22.0;
+		item.sublabel = "Scale-Output";
 	} else if (n.type == "camera") {
 		item.has_transform_in = true;
 		item.has_transform_out = false;
@@ -497,6 +517,7 @@ static bool node_accepts_image_in(const LullabyGraphNode& n)
 	    || n.type == "drawing" || n.type == "apply_peg" || n.type == "apply_image_transformation"
 	    || n.type == "quadmap" || n.type == "art_layer"
 	    || n.type == "auto_patch" || n.type == "display" || n.type == "write"
+	    || n.type == "multi_layer_write" || n.type == "scale_output"
 	    || n.type == "waypoint" || n.type == "group";
 }
 
@@ -1417,6 +1438,11 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "master_controller",  "grid",        _("Master Controller (Grid 2D)"),  _("Deformation"), "MC_Grid2D",     _("N×M bilinear Grid 2D Interpolator controller with presets, center and cell size") });
 	cat.push_back({ "master_controller",  "checkbox",    _("Master Controller (Checkbox)"), _("Deformation"), "MC_Checkbox",   _("Checkbox Function Wizard controller toggling rig attributes") });
 	cat.push_back({ "master_controller",  "line2d",      _("Master Controller (2D Line)"),  _("Deformation"), "MC_Line2D",     _("2D Line Display controller inside the rig") });
+	// Output (T6.10)
+	cat.push_back({ "display",            "",            _("Display"),                    _("Output"),      "Display",       _("Scene display output node (switchable via Global Display toolbar)") });
+	cat.push_back({ "write",              "",            _("Write"),                      _("Output"),      "Write",         _("Render an image sequence pass from this branch") });
+	cat.push_back({ "multi_layer_write",  "",            _("Multi-Layer Write"),          _("Output"),      "MultiLayerWrite", _("Render multiple connected passes separately in one command") });
+	cat.push_back({ "scale_output",       "",            _("Scale-Output"),               _("Output"),      "ScaleOutput",   _("Scale output resolution by preset (HDTV 1080p, 720p, 4K, 2K, NTSC, PAL) or custom size") });
 	// Drawings / Generator
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
@@ -1896,7 +1922,8 @@ NodeViewModel::add_node(
 	if (selected && type == "peg" && selected->type == "drawing")
 		base_name = selected->name + "-P"; // the Harmony name for the Peg of a drawing
 	node.id = updated.make_unique_id(base_name);
-	const bool creates_params = (type == "effect" || type == "retime_transform" || type == "loop_transform" || is_t67_transform_node(type)) && layer_desc.empty();
+	const bool creates_params = (type == "effect" || type == "retime_transform" || type == "loop_transform"
+	    || is_t67_transform_node(type) || type == "write" || type == "multi_layer_write" || type == "scale_output") && layer_desc.empty();
 	if (creates_layer || creates_params) {
 		// Nodes find their layer by name, so it has to be new in both places.
 		const LayerIndex index = index_layers_of(active_layer_);
@@ -6860,4 +6887,335 @@ NodeViewModel::duplicate_rig_group(const String& group_path, const String& new_g
 	}
 	commit_graph(graph_, _("Duplicate Rig Group"));
 	return dst_prefix;
+}
+
+namespace {
+
+std::vector<Color> render_canvas_software_rgba(const Canvas::Handle& canvas, int w, int h, Time t)
+{
+	std::vector<Color> pixels(static_cast<size_t>(w) * h, Color(0, 0, 0, 0));
+	if (!canvas || w <= 0 || h <= 0)
+		return pixels;
+	RendDesc rd = canvas->rend_desc();
+	rd.set_wh(w, h);
+	canvas->set_time(t);
+
+	ContextParams cp;
+	cp.render_excluded_contexts = false;
+	rendering::Task::Handle task = canvas->build_rendering_task(cp);
+	if (!task)
+		return pixels;
+
+	Vector p0 = rd.get_tl();
+	Vector p1 = rd.get_br();
+	if (p0[0] > p1[0] || p0[1] > p1[1]) {
+		Matrix m;
+		if (p0[0] > p1[0]) { m.m00 = -1.0; m.m20 = p0[0] + p1[0]; std::swap(p0[0], p1[0]); }
+		if (p0[1] > p1[1]) { m.m11 = -1.0; m.m21 = p0[1] + p1[1]; std::swap(p0[1], p1[1]); }
+		rendering::TaskTransformationAffine::Handle tr(new rendering::TaskTransformationAffine());
+		tr->transformation->matrix = m;
+		tr->sub_task() = task;
+		task = tr;
+	}
+
+	rendering::SurfaceResource::Handle surf = new rendering::SurfaceResource();
+	surf->create(w, h);
+	task->target_surface = surf;
+	task->target_rect = RectInt(0, 0, w, h);
+	task->source_rect = Rect(p0, p1);
+
+	rendering::Renderer::Handle renderer = rendering::Renderer::get_renderer("software");
+	if (renderer)
+		renderer->run(rendering::Task::List(1, task));
+
+	rendering::SurfaceResource::LockReadBase lock(surf);
+	if (lock.convert(rendering::Surface::Token::Handle(), false, true))
+		lock.get_surface()->get_pixels(&pixels[0]);
+	return pixels;
+}
+
+String pad_frame_num(int frame, int width)
+{
+	std::ostringstream oss;
+	oss << std::setw(std::max(1, width)) << std::setfill('0') << std::max(0, frame);
+	return oss.str();
+}
+
+} // anonymous namespace
+
+String
+NodeViewModel::add_display_node(const String& name, Real x, Real y)
+{
+	if (!canvas_interface_)
+		return String();
+	const String label = name.empty() ? String(_("Display")) : name;
+	return add_node("display", label, x, y);
+}
+
+std::vector<std::pair<String, String>>
+NodeViewModel::list_display_nodes() const
+{
+	std::vector<std::pair<String, String>> out;
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if (n.type == "display")
+			out.push_back(std::make_pair(n.id, n.name.empty() ? n.id : n.name));
+	}
+	return out;
+}
+
+bool
+NodeViewModel::set_active_display(const String& display_id)
+{
+	if (!active_layer_)
+		return false;
+	active_layer_->set_param("active_display", ValueBase(display_id));
+	if (!display_id.empty() && display_id != "__ALL__" && graph_.find_node(display_id)) {
+		graph_.output_node_id = display_id;
+		commit_graph(graph_, _("Switch Active Display"));
+	}
+	return true;
+}
+
+String
+NodeViewModel::get_active_display() const
+{
+	if (!active_layer_)
+		return String();
+	const String s = active_layer_->get_param("active_display").get(String());
+	return s.empty() ? graph_.output_node_id : s;
+}
+
+String
+NodeViewModel::add_write_node(
+	const String& name,
+	const String& output_folder,
+	const String& filename_prefix,
+	int file_format,
+	Real x, Real y,
+	bool multi_layer)
+{
+	if (!canvas_interface_)
+		return String();
+	const String ntype = multi_layer ? String("multi_layer_write") : String("write");
+	const String label = name.empty() ? (multi_layer ? String(_("MultiLayerWrite")) : String(_("Write"))) : name;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Add Write Node"));
+	const String wid = add_node(ntype, label, x, y);
+	if (wid.empty())
+		return String();
+	if (Layer::Handle pl = find_layer_for_node(wid)) {
+		pl->set_param("write_enabled", ValueBase(true));
+		if (!output_folder.empty()) pl->set_param("output_folder", ValueBase(output_folder));
+		if (!filename_prefix.empty()) pl->set_param("filename_prefix", ValueBase(filename_prefix));
+		pl->set_param("file_format", ValueBase(file_format));
+	}
+	return wid;
+}
+
+NodeViewModel::WriteRenderReport
+NodeViewModel::render_write_nodes(
+	int mode,
+	int start_frame,
+	int end_frame,
+	int chunk_count,
+	const String& base_dir_override)
+{
+	WriteRenderReport rep;
+	if (!active_layer_ || !canvas_interface_ || !canvas_interface_->get_canvas())
+		return rep;
+	Canvas::Handle canvas = canvas_interface_->get_canvas();
+	const Real fps = std::max(Real(1.0), Real(canvas->rend_desc().get_frame_rate()));
+	const int scene_end = static_cast<int>(std::floor(double(canvas->rend_desc().get_time_end()) * fps + 0.5));
+	const int f_start = std::max(0, start_frame);
+	const int f_end = (end_frame < 0) ? std::max(f_start, scene_end) : std::max(f_start, end_frame);
+	const int w = std::max(1, canvas->rend_desc().get_w());
+	const int h = std::max(1, canvas->rend_desc().get_h());
+
+	const String saved_display = active_layer_->get_param("active_display").get(String());
+	const bool saved_preview = active_layer_->get_param("preview_mode").get(bool());
+	const Time saved_time = canvas->get_time();
+
+	// Always disable preview cache during Write node final export!
+	active_layer_->set_param("preview_mode", ValueBase(false));
+
+	struct PassJob {
+		String node_id;
+		String display_selector;
+		String pass_name;
+		String folder;
+		String prefix;
+		int leading_zeros;
+		int f0, f1;
+	};
+	std::vector<PassJob> jobs;
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if (!n.enabled || (n.type != "write" && n.type != "multi_layer_write"))
+			continue;
+		Layer::Handle pl = find_layer_for_node(n.id);
+		if (pl && !pl->get_param("write_enabled").get(bool()))
+			continue;
+		String folder = pl ? pl->get_param("output_folder").get(String()) : String("frames");
+		if (!base_dir_override.empty())
+			folder = base_dir_override + "/" + folder;
+		const String prefix = pl ? pl->get_param("filename_prefix").get(String()) : (n.name + "_");
+		const int lz = pl ? std::max(1, pl->get_param("leading_zeros").get(int())) : 4;
+		const int nf0 = pl ? std::max(f_start, pl->get_param("start_frame").get(int())) : f_start;
+		const int raw_end = pl ? pl->get_param("end_frame").get(int()) : -1;
+		const int nf1 = (raw_end < 0) ? f_end : std::min(f_end, raw_end);
+		if (nf1 < nf0) continue;
+
+		if (n.type == "write") {
+			jobs.push_back({ n.id, n.id, n.name, folder, prefix, lz, nf0, nf1 });
+		} else {
+			// Multi-Layer Write: render each connected input port as its own pass!
+			std::vector<String> pnames;
+			const String pspec = pl ? pl->get_param("pass_names").get(String()) : String();
+			size_t pos = 0;
+			while (pos < pspec.size()) {
+				size_t sc = pspec.find(';', pos);
+				if (sc == String::npos) sc = pspec.size();
+				pnames.push_back(pspec.substr(pos, sc - pos));
+				pos = sc + 1;
+			}
+			const auto in_links = graph_.incoming_links(n.id, "image");
+			for (size_t pi = 0; pi < in_links.size(); ++pi) {
+				const int port = in_links[pi].to_port;
+				const String pname = (port >= 0 && static_cast<size_t>(port) < pnames.size() && !pnames[port].empty())
+					? pnames[port]
+					: strprintf("pass%d", port);
+				jobs.push_back({ n.id, n.id + "#" + std::to_string(port), pname, folder, prefix + pname + "_", lz, nf0, nf1 });
+			}
+		}
+	}
+
+	if (jobs.empty()) {
+		active_layer_->set_param("active_display", ValueBase(saved_display));
+		active_layer_->set_param("preview_mode", ValueBase(saved_preview));
+		return rep;
+	}
+
+	// Render frames locally for mode 0 (Local) and mode 1 (Chunks)
+	if (mode == 0 || mode == 1) {
+		for (size_t ji = 0; ji < jobs.size(); ++ji) {
+			const PassJob& jb = jobs[ji];
+			FileSystemNative::instance()->directory_create_recursive(jb.folder);
+			active_layer_->set_param("active_display", ValueBase(jb.display_selector));
+			for (int fr = jb.f0; fr <= jb.f1; ++fr) {
+				const std::vector<Color> rgba = render_canvas_software_rgba(canvas, w, h, Time(Real(fr) / fps));
+				const String out_path = jb.folder + "/" + jb.prefix + pad_frame_num(fr, jb.leading_zeros) + ".png";
+				if (PreviewCacheManager::write_rgba_png(out_path, w, h, rgba)) {
+					rep.output_files.push_back(out_path);
+					++rep.files_written;
+				}
+			}
+		}
+	}
+
+	// Emit Chunk / Farm job manifest JSON for mode 1 (Chunks) or mode 2 (Farm)
+	if (mode == 1 || mode == 2) {
+		const String mdir = base_dir_override.empty() ? jobs.front().folder : base_dir_override;
+		FileSystemNative::instance()->directory_create_recursive(mdir);
+		const String mpath = mdir + (mode == 2 ? "/lullaby_farm_job.json" : "/lullaby_chunks_manifest.json");
+		const int nchunks = std::max(1, chunk_count);
+		std::ofstream ofs(mpath.c_str());
+		if (ofs.is_open()) {
+			ofs << "{\n  \"mode\": \"" << (mode == 2 ? "farm" : "chunks") << "\",\n";
+			ofs << "  \"chunks\": " << nchunks << ",\n";
+			ofs << "  \"start_frame\": " << f_start << ",\n";
+			ofs << "  \"end_frame\": " << f_end << ",\n";
+			ofs << "  \"passes\": [\n";
+			for (size_t ji = 0; ji < jobs.size(); ++ji) {
+				ofs << "    {\"node\": \"" << jobs[ji].node_id << "\", \"pass\": \"" << jobs[ji].pass_name
+				    << "\", \"folder\": \"" << jobs[ji].folder << "\", \"prefix\": \"" << jobs[ji].prefix
+				    << "\", \"start\": " << jobs[ji].f0 << ", \"end\": " << jobs[ji].f1 << "}"
+				    << (ji + 1 < jobs.size() ? "," : "") << "\n";
+			}
+			ofs << "  ]\n}\n";
+			rep.manifest_path = mpath;
+		}
+	}
+
+	active_layer_->set_param("active_display", ValueBase(saved_display));
+	active_layer_->set_param("preview_mode", ValueBase(saved_preview));
+	canvas->set_time(saved_time);
+	rep.ok = (mode == 2) ? !rep.manifest_path.empty() : (rep.files_written > 0);
+	return rep;
+}
+
+bool
+NodeViewModel::set_preview_resolution(int divisor)
+{
+	PreviewCacheManager::instance().set_preview_resolution(divisor);
+	if (active_layer_)
+		active_layer_->set_param("preview_resolution", ValueBase(PreviewCacheManager::instance().preview_resolution()));
+	return true;
+}
+
+bool
+NodeViewModel::set_composite_preview_cache(bool enabled)
+{
+	if (!active_layer_)
+		return false;
+	return active_layer_->set_param("composite_cache", ValueBase(enabled));
+}
+
+bool
+NodeViewModel::flush_composite_preview_cache()
+{
+	PreviewCacheManager::instance().clear_all();
+	if (active_layer_)
+		active_layer_->set_param("flush_composite_cache", ValueBase(true));
+	return true;
+}
+
+bool
+NodeViewModel::set_progressive_preview(bool enabled)
+{
+	PreviewCacheManager::instance().set_progressive_preview(enabled);
+	if (active_layer_)
+		active_layer_->set_param("progressive_preview", ValueBase(enabled));
+	return true;
+}
+
+std::vector<NodeViewModel::NodePerfEntry>
+NodeViewModel::get_performance_report(bool trigger_eval)
+{
+	std::vector<NodePerfEntry> out;
+	if (!active_layer_ || !canvas_interface_ || !canvas_interface_->get_canvas())
+		return out;
+	if (trigger_eval) {
+		active_layer_->set_param("profile_enabled", ValueBase(true));
+		Canvas::Handle canvas = canvas_interface_->get_canvas();
+		ContextParams cp;
+		cp.render_excluded_contexts = false;
+		canvas->build_rendering_task(cp);
+	}
+	const String raw = active_layer_->get_param("last_perf_report").get(String());
+	size_t pos = 0;
+	while (pos < raw.size()) {
+		size_t semi = raw.find(';', pos);
+		if (semi == String::npos) semi = raw.size();
+		const String ent = raw.substr(pos, semi - pos);
+		std::vector<String> cols;
+		size_t cp = 0;
+		while (cp <= ent.size()) {
+			size_t bar = ent.find('|', cp);
+			if (bar == String::npos) bar = ent.size();
+			cols.push_back(ent.substr(cp, bar - cp));
+			if (bar == ent.size()) break;
+			cp = bar + 1;
+		}
+		if (cols.size() >= 5) {
+			NodePerfEntry e;
+			e.id = cols[0];
+			e.name = cols[1];
+			e.type = cols[2];
+			e.microseconds = std::atoll(cols[3].c_str());
+			e.cache_hit = (cols[4] == "1");
+			out.push_back(e);
+		}
+		pos = semi + 1;
+	}
+	return out;
 }

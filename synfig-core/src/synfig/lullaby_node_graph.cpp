@@ -240,7 +240,7 @@ namespace {
 void compact_composite_ports(LullabyNodeGraph& g, const String& node_id)
 {
 	const LullabyGraphNode* node = g.find_node(node_id);
-	if (!node || node->type != "composite")
+	if (!node || (node->type != "composite" && node->type != "multi_layer_write"))
 		return;
 	std::vector<size_t> indices;
 	for (size_t i = 0; i < g.links.size(); ++i) {
@@ -356,7 +356,7 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 					}),
 				links.end());
 		}
-	} else if (dst->type == "composite" && link.kind == "image") {
+	} else if ((dst->type == "composite" || dst->type == "multi_layer_write") && link.kind == "image") {
 		// Prevent duplicate link from the same source into the same composite.
 		for (const auto& l : links) {
 			if (l.from == link.from && l.from_port == link.from_port && l.to == link.to && l.kind == "image")
@@ -391,7 +391,7 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 		links = backup;
 		return false;
 	}
-	if (dst->type == "composite" && link.kind == "image")
+	if ((dst->type == "composite" || dst->type == "multi_layer_write") && link.kind == "image")
 		compact_composite_ports(*this, dst->id);
 	return true;
 }
