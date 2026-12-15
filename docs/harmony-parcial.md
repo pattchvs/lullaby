@@ -620,19 +620,19 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 22. T7.5 · Guias de desenho (13)
 
-- [ ] **Ruler guide:** Guias do Synfig (reta posicionável e rotacionável, com snap de pontos); o traço livre não trava no ângulo da guia
-- [ ] **Square Grid guide:** Grade do Synfig com snap, sem girar
-- [ ] **Enable and disable guides (Shift+G):** Show Guides liga e desliga as guias do Synfig; elas não mudam o comportamento da ferramenta
-- [ ] **Rename, reorder and delete guides:** Diálogo de guia do Synfig apaga e ajusta cada guia; sem lista ordenável
-- [ ] **Guides saved in the scene and undoable:** As guias do Synfig ficam nos metadados da cena; não confirmado se o Undo cobre
-- [ ] **Symmetry mirroring while editing points:** Mirror Tool espelha a edição de pontos de uma spline; não desenha traços espelhados ao vivo
-- [ ] **Drawing Guides list (Guides view):** Guias de linha do Synfig; sem painel de lista com tipos
-- [ ] **Symmetry Guides (Vertical, Horizontal, Dual Axis):** Ferramenta Mirror do Synfig
-- [ ] **Align with Guide, Lock Guides, Enable Guide:** Trava e visibilidade de guias; travar o traço no eixo não confirmado
-- [ ] **Guides view (Enable Guide, Align with Guide, Lock Guide, Show Reference Lines, Full Cursor Display):** Guias de alinhamento e snap do Synfig; sem guias que prendem o traço aos eixos
-- [ ] **New Symmetry Guide (Vertical, Horizontal, Dual Axis):** Ferramenta Mirror do Synfig espelha pontos do desenho; sem guia de simetria nos traços de pincel
-- [ ] **Alignment Guides toolbar (New Horizontal, New Vertical):** Guias do Synfig se criam arrastando das réguas
-- [ ] **Clear Alignment Guides:** Guias removidas uma a uma ou pelas preferências de guias
+- [x] **Ruler guide:** `GUIDE_RULER` posicionável e rotacionável prendendo traços livres no ângulo da régua via `DrawingGuides::constrain_stroke` no `StateDraw`
+- [x] **Square Grid guide:** `GUIDE_SQUARE_GRID` rotacionável com desenho no `Renderer_Guides` e trava automática no eixo ortogonal mais próximo
+- [x] **Enable and disable guides (Shift+G):** Atalho `Shift+G` no `CanvasView` + opção *Enable Guides* ativando/desativando renderização e restrição de traços
+- [x] **Rename, reorder and delete guides:** `rename_guide`, `move_guide_up`, `move_guide_down`, `reorder_guide` e `delete_guide` no `DrawingGuides` e no popover *Guides*
+- [x] **Guides saved in the scene and undoable:** Persistência em metadados da cena (`lullaby_drawing_guides`) via `CanvasInterface::set_meta_data` (`CanvasMetadataSet`) com Undo/Redo completo
+- [x] **Symmetry mirroring while editing points:** `DrawingGuides::mirror_point_edit` espelhando vértice e tangentes no ponto simétrico correspondente durante edição
+- [x] **Drawing Guides list (Guides view):** Popover *Guides* (GTK 4-safe) na barra do `CanvasView` com lista ordenada, ângulo, renomeação, reordenação e remoção
+- [x] **Symmetry Guides (Vertical, Horizontal, Dual Axis):** `GUIDE_SYMMETRY_VERTICAL`, `GUIDE_SYMMETRY_HORIZONTAL` e `GUIDE_SYMMETRY_DUAL` com espelhamento de 1 ou 3 cópias (4 quadrantes)
+- [x] **Align with Guide, Lock Guides, Enable Guide:** Controles independentes travando edição/remoção quando *Lock Guides* está ativo e alinhando traços quando *Align with Guide* está ativo
+- [x] **Guides view (Enable Guide, Align with Guide, Lock Guide, Show Reference Lines, Full Cursor Display):** Todas as 5 opções de visualização integradas ao popover *Guides* e renderizadas ao vivo no `Renderer_Guides`
+- [x] **New Symmetry Guide (Vertical, Horizontal, Dual Axis):** Comandos dedicados no popover *Guides* + criação automática de traços espelhados ao vivo no `StateDraw`
+- [x] **Alignment Guides toolbar (New Horizontal, New Vertical):** Botões `+ H-Align` e `+ V-Align` criando guias de alinhamento horizontal/vertical
+- [x] **Clear Alignment Guides:** Comando *Clear Align* (`DrawingGuides::clear_alignment_guides`) removendo todas as guias de alinhamento destravadas com Undo
 
 ## 23. T7.7 · Morphing entre desenhos (7)
 

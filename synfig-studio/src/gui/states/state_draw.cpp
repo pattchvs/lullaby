@@ -62,6 +62,7 @@
 
 #include <synfigapp/blineconvert.h>
 #include <synfigapp/brushmanager.h>
+#include <synfigapp/drawingguides.h>
 #include <synfigapp/vectorcut.h>
 #include <synfigapp/main.h>
 #include <synfigapp/wplistconverter.h>
@@ -1191,6 +1192,9 @@ StateDraw_Context::process_stroke(StrokeData stroke_data, WidthData width_data, 
 			synfigapp::StrokeSmoother::smooth_contour(*width_data, active_p.contour_smoothing);
 	}
 
+	// Apply Drawing Guide stroke constraint (T7.5: Ruler / Square Grid / Alignment)
+	synfigapp::DrawingGuides::instance().constrain_stroke(*stroke_data);
+
 	blineconv(bline,*stroke_data,*width_data);
 
 	// Apply Pencil Stencil profile if selected
@@ -1310,6 +1314,17 @@ StateDraw_Context::process_stroke(StrokeData stroke_data, WidthData width_data, 
 
 	if(region_flag)
 		return new_region(bline,radius,value_node_origin);
+
+	if (synfigapp::DrawingGuides::instance().has_active_symmetry()) {
+		synfigapp::Action::PassiveGrouper sym_group(get_canvas_interface()->get_instance().get(), _("Symmetry Sketch"));
+		const std::vector<std::list<synfig::BLinePoint> > mirrors = synfigapp::DrawingGuides::instance().mirror_bline(bline);
+		Smach::event_result res = new_bline(bline, wplist, loop_bline_flag, radius, value_node_origin);
+		for (size_t m = 0; m < mirrors.size(); ++m) {
+			ValueNode::Handle mirror_origin = nullptr;
+			new_bline(mirrors[m], wplist, loop_bline_flag, radius, mirror_origin);
+		}
+		return res;
+	}
 
 	return new_bline(bline,wplist,loop_bline_flag,radius,value_node_origin);
 }

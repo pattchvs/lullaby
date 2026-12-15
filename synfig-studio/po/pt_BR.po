@@ -13451,3 +13451,67 @@ msgstr "Camada anterior"
 
 msgid "Next Layer"
 msgstr "Próxima camada"
+
+# T7.5 Drawing Guides (Ruler, Square Grid, Symmetry V/H/Dual, Alignment)
+msgid "Symmetry Sketch"
+msgstr "Traço com simetria"
+
+msgid "Guides"
+msgstr "Guias"
+
+msgid "Drawing Guides (Ruler, Square Grid, Symmetry V/H/Dual, Alignment Guides, Shift+G)"
+msgstr "Guias de desenho (Régua, Grade quadrada, Simetria V/H/Dupla, Guias de alinhamento, Shift+G)"
+
+msgid "Drawing Guides"
+msgstr "Guias de desenho"
+
+msgid "Enable Guides (Shift+G)"
+msgstr "Ativar guias (Shift+G)"
+
+msgid "Align with Guide"
+msgstr "Alinhar à guia"
+
+msgid "Lock Guides"
+msgstr "Travar guias"
+
+msgid "Show Reference Lines"
+msgstr "Mostrar linhas de referência"
+
+msgid "Full Cursor Display"
+msgstr "Cursor estendido"
+
+msgid "Guide name"
+msgstr "Nome da guia"
+
+msgid "+ Ruler"
+msgstr "+ Régua"
+
+msgid "+ Square Grid"
+msgstr "+ Grade quadrada"
+
+msgid "+ Sym Vertical"
+msgstr "+ Sim. vertical"
+
+msgid "+ Sym Horizontal"
+msgstr "+ Sim. horizontal"
+
+msgid "+ Sym Dual"
+msgstr "+ Sim. dupla"
+
+msgid "+ H-Align"
+msgstr "+ Alinh. H"
+
+msgid "+ V-Align"
+msgstr "+ Alinh. V"
+
+msgid "Clear Align"
+msgstr "Limpar alinh."
+
+msgid "Up"
+msgstr "Subir"
+
+msgid "Down"
+msgstr "Descer"
+
+msgid "Delete"
+msgstr "Apagar"
