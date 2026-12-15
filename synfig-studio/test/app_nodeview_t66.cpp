@@ -171,8 +171,11 @@ static Layer::Handle make_graph_scene(Canvas::Handle& out_canvas, etl::handle<In
 
 int main(int, char** argv)
 {
-	const String root = filesystem::Path::dirname(filesystem::Path::dirname(filesystem::Path::dirname(
-		filesystem::Path::absolute_path(argv[0]))));
+#ifdef _WIN32
+	const String root = filesystem::Path::absolute_path(String(argv[0]) + "/../../");
+#else
+	const String root = filesystem::Path::absolute_path(String(argv[0]) + "/../../../");
+#endif
 	synfigapp::Main synfig_main(root);
 
 	// 1. Categorized Node Library check (Effects categories + all new T6.6 nodes)
