@@ -38,10 +38,21 @@
 #include <errno.h>
 #include <sys/stat.h>
 
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/grid.h>
+#include <gtkmm/label.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/image.h>
 #include <gtkmm/imagemenuitem.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/separator.h>
+#include <gtkmm/spinbutton.h>
 #include <gtkmm/stylecontext.h>
 
 #include <gui/app.h>
@@ -52,6 +63,7 @@
 
 #include <synfig/general.h>
 #include <synfigapp/main.h>
+#include <synfigapp/palettemanager.h>
 #include <synfigapp/uimanager.h>
 
 #endif
@@ -227,7 +239,242 @@ Dock_PalEdit::Dock_PalEdit():
 	);
 	*/
 
-	add(table);
+	Gtk::Box* root_vbox = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+	root_vbox->set_border_width(2);
+
+	// T8.5 Harmony Palette Manager bar + GTK 4-safe Palette Operations Popover
+	{
+		Gtk::Box* top_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		Gtk::ComboBoxText* pal_combo = manage(new Gtk::ComboBoxText());
+		Gtk::ComboBoxText* filter_cb = manage(new Gtk::ComboBoxText());
+		filter_cb->append("0", _("All Palettes"));
+		filter_cb->append("1", _("Colour Palettes"));
+		filter_cb->append("2", _("Pencil Textures"));
+		filter_cb->set_active(0);
+
+		Gtk::ComboBoxText* disp_cb = manage(new Gtk::ComboBoxText());
+		disp_cb->append("0", _("Swatch View"));
+		disp_cb->append("1", _("List View"));
+		disp_cb->append("2", _("RGB Values"));
+		disp_cb->set_active(0);
+
+		Gtk::Button* up_btn = manage(new Gtk::Button("↑"));
+		up_btn->set_tooltip_text(_("Move palette higher in priority order"));
+		Gtk::Button* down_btn = manage(new Gtk::Button("↓"));
+		down_btn->set_tooltip_text(_("Move palette lower in priority order"));
+
+		Gtk::MenuButton* ops_btn = manage(new Gtk::MenuButton());
+		ops_btn->set_label(_("Palette Ops..."));
+		Gtk::Popover* ops_pop = manage(new Gtk::Popover(*ops_btn));
+		ops_btn->set_popover(*ops_pop);
+
+		auto sync_palette_view = [this, pal_combo, filter_cb]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			const synfigapp::PaletteFilterMode fm =
+				static_cast<synfigapp::PaletteFilterMode>(std::max(0, filter_cb->get_active_row_number()));
+			std::vector<synfigapp::HarmonyPalette> list = pm.list_palettes(fm);
+			pal_combo->remove_all();
+			for (size_t i = 0; i < list.size(); ++i)
+				pal_combo->append(list[i].palette_id, list[i].name);
+			if (!pm.active_palette_id().empty())
+				pal_combo->set_active_id(pm.active_palette_id());
+			else if (!list.empty())
+				pal_combo->set_active(0);
+
+			if (const synfigapp::HarmonyPalette* cur = pm.find_palette(pm.active_palette_id())) {
+				synfig::Palette sp;
+				for (size_t i = 0; i < cur->swatches.size(); ++i)
+					sp.push_back(synfig::PaletteItem(cur->swatches[i].color, cur->swatches[i].name));
+				if (!sp.empty()) {
+					palette_ = sp;
+					refresh();
+				}
+			}
+		};
+
+		pal_combo->signal_changed().connect([this, pal_combo]() {
+			synfig::String pid = pal_combo->get_active_id();
+			if (pid.empty()) return;
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			pm.set_active_palette_id(pid);
+			if (const synfigapp::HarmonyPalette* cur = pm.find_palette(pid)) {
+				synfig::Palette sp;
+				for (size_t i = 0; i < cur->swatches.size(); ++i)
+					sp.push_back(synfig::PaletteItem(cur->swatches[i].color, cur->swatches[i].name));
+				if (!sp.empty()) {
+					palette_ = sp;
+					refresh();
+				}
+			}
+		});
+		filter_cb->signal_changed().connect([sync_palette_view]() { sync_palette_view(); });
+		disp_cb->signal_changed().connect([disp_cb]() {
+			synfigapp::PaletteManager::instance().set_display_mode(
+				static_cast<synfigapp::SwatchDisplayMode>(std::max(0, disp_cb->get_active_row_number())));
+		});
+		up_btn->signal_clicked().connect([sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			if (pm.move_palette_order(pm.active_palette_id(), -1))
+				sync_palette_view();
+		});
+		down_btn->signal_clicked().connect([sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			if (pm.move_palette_order(pm.active_palette_id(), +1))
+				sync_palette_view();
+		});
+
+		// Build Palette Operations & Colour Space Popover
+		Gtk::Grid* og = manage(new Gtk::Grid());
+		og->set_border_width(8);
+		og->set_row_spacing(4);
+		og->set_column_spacing(6);
+		int r = 0;
+
+		Gtk::Entry* name_en = manage(new Gtk::Entry());
+		name_en->set_placeholder_text(_("New / Clone / Rename name"));
+		og->attach(*name_en, 0, r++, 2, 1);
+
+		Gtk::Button* new_col_btn = manage(new Gtk::Button(_("New Colour Palette")));
+		Gtk::Button* new_tex_btn = manage(new Gtk::Button(_("New Pencil Texture Palette")));
+		Gtk::Button* clone_btn   = manage(new Gtk::Button(_("Clone Palette (Keep IDs)")));
+		Gtk::Button* dup_btn     = manage(new Gtk::Button(_("Duplicate Palette (New IDs)")));
+		Gtk::Button* ren_btn     = manage(new Gtk::Button(_("Rename Palette")));
+		Gtk::Button* rem_btn     = manage(new Gtk::Button(_("Remove Palette")));
+		Gtk::Button* sel_btn     = manage(new Gtk::Button(_("Create Palette from Selection")));
+		Gtk::Button* bind_btn    = manage(new Gtk::Button(_("Bind Scene Colour IDs")));
+		Gtk::Button* over_btn    = manage(new Gtk::Button(_("Apply Whole Palette Override")));
+		Gtk::SpinButton* fade_sp = manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.5, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+		Gtk::Button* fade_btn    = manage(new Gtk::Button(_("Fade to Cloned Palette")));
+		Gtk::Button* opt_c_btn   = manage(new Gtk::Button(_("Optimize Colours (Unused/Dup)")));
+		Gtk::Button* opt_p_btn   = manage(new Gtk::Button(_("Optimize Palettes")));
+
+		Gtk::ComboBoxText* cs_cb = manage(new Gtk::ComboBoxText());
+		cs_cb->append("0", _("Space: sRGB"));
+		cs_cb->append("1", _("Space: Linear Rec.709"));
+		cs_cb->append("2", _("Space: Rec.2020"));
+		cs_cb->append("3", _("Space: ACEScg"));
+		cs_cb->append("4", _("Space: Display P3"));
+		cs_cb->set_active(static_cast<int>(synfigapp::ColourSpaceManager::instance().get_working_space()));
+
+		Gtk::ComboBoxText* bd_cb = manage(new Gtk::ComboBoxText());
+		bd_cb->append("8",  _("8-bit"));
+		bd_cb->append("16", _("16-bit"));
+		bd_cb->append("32", _("32-bit float"));
+		bd_cb->set_active_id("16");
+
+		new_col_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			synfigapp::PaletteManager::instance().create_palette(name_en->get_text(), synfigapp::PALETTE_COLOUR);
+			sync_palette_view();
+		});
+		new_tex_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			synfigapp::PaletteManager::instance().create_palette(name_en->get_text(), synfigapp::PALETTE_PENCIL_TEXTURE);
+			sync_palette_view();
+		});
+		clone_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			synfig::String cid = pm.clone_palette(pm.active_palette_id(), name_en->get_text());
+			if (!cid.empty()) pm.set_active_palette_id(cid);
+			sync_palette_view();
+		});
+		dup_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			synfig::String did = pm.duplicate_palette(pm.active_palette_id(), name_en->get_text());
+			if (!did.empty()) pm.set_active_palette_id(did);
+			sync_palette_view();
+		});
+		ren_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			pm.rename_palette(pm.active_palette_id(), name_en->get_text());
+			sync_palette_view();
+		});
+		rem_btn->signal_clicked().connect([sync_palette_view]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			pm.remove_palette(pm.active_palette_id(), false);
+			sync_palette_view();
+		});
+		sel_btn->signal_clicked().connect([name_en, sync_palette_view]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::SelectionManager::LayerList sl = cv->get_selection_manager()->get_selected_layers();
+				std::vector<synfig::Layer::Handle> layers(sl.begin(), sl.end());
+				synfigapp::PaletteManager::instance().create_palette_from_selection(layers, name_en->get_text());
+				sync_palette_view();
+			}
+		});
+		bind_btn->signal_clicked().connect([]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+				pm.bind_canvas_to_palette(cv->canvas_interface(), pm.active_palette_id());
+			}
+		});
+		over_btn->signal_clicked().connect([]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+				pm.apply_palette_override(cv->canvas_interface(), pm.active_palette_id(), cv->get_time());
+			}
+		});
+		fade_btn->signal_clicked().connect([fade_sp]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+				if (const synfigapp::HarmonyPalette* cur = pm.find_palette(pm.active_palette_id())) {
+					if (!cur->clone_of_id.empty())
+						pm.fade_to_palette(cv->canvas_interface(), cur->clone_of_id, cur->palette_id, fade_sp->get_value(), cv->get_time());
+				}
+			}
+		});
+		opt_c_btn->signal_clicked().connect([sync_palette_view]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+				pm.optimize_colors(cv->canvas_interface(), pm.active_palette_id(), true, true);
+				sync_palette_view();
+			}
+		});
+		opt_p_btn->signal_clicked().connect([sync_palette_view]() {
+			if (CanvasView::Handle cv = App::get_selected_canvas_view()) {
+				synfigapp::PaletteManager::instance().optimize_palettes(cv->canvas_interface(), true, true);
+				sync_palette_view();
+			}
+		});
+		auto apply_cs = [cs_cb, bd_cb]() {
+			const synfigapp::WorkingColorSpace cs =
+				static_cast<synfigapp::WorkingColorSpace>(std::max(0, cs_cb->get_active_row_number()));
+			const int bd_i = std::atoi(bd_cb->get_active_id().c_str());
+			const synfigapp::SceneBitDepth bd = (bd_i == 8) ? synfigapp::BIT_DEPTH_8
+			                                  : (bd_i == 32 ? synfigapp::BIT_DEPTH_32 : synfigapp::BIT_DEPTH_16);
+			synfig::Canvas::Handle c;
+			if (CanvasView::Handle cv = App::get_selected_canvas_view())
+				c = cv->get_canvas();
+			synfigapp::ColourSpaceManager::apply_to_canvas(c, cs, bd);
+		};
+		cs_cb->signal_changed().connect(apply_cs);
+		bd_cb->signal_changed().connect(apply_cs);
+
+		og->attach(*new_col_btn, 0, r, 1, 1); og->attach(*new_tex_btn, 1, r++, 1, 1);
+		og->attach(*clone_btn,   0, r, 1, 1); og->attach(*dup_btn,     1, r++, 1, 1);
+		og->attach(*ren_btn,     0, r, 1, 1); og->attach(*rem_btn,     1, r++, 1, 1);
+		og->attach(*sel_btn,     0, r++, 2, 1);
+		og->attach(*bind_btn,    0, r, 1, 1); og->attach(*over_btn,    1, r++, 1, 1);
+		og->attach(*fade_sp,     0, r, 1, 1); og->attach(*fade_btn,    1, r++, 1, 1);
+		og->attach(*opt_c_btn,   0, r, 1, 1); og->attach(*opt_p_btn,   1, r++, 1, 1);
+		og->attach(*cs_cb,       0, r, 1, 1); og->attach(*bd_cb,       1, r++, 1, 1);
+		og->show_all();
+		ops_pop->add(*og);
+
+		top_row->pack_start(*pal_combo, true, true, 0);
+		top_row->pack_start(*up_btn, false, false, 0);
+		top_row->pack_start(*down_btn, false, false, 0);
+		top_row->pack_start(*ops_btn, false, false, 0);
+
+		Gtk::Box* sub_row = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		sub_row->pack_start(*filter_cb, true, true, 0);
+		sub_row->pack_start(*disp_cb, true, true, 0);
+
+		root_vbox->pack_start(*top_row, false, false, 0);
+		root_vbox->pack_start(*sub_row, false, false, 0);
+		sync_palette_view();
+	}
+
+	root_vbox->pack_start(table, true, true, 0);
+	add(*root_vbox);
 	table.set_homogeneous(true);
 
 	set_default_palette();

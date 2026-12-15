@@ -38,10 +38,14 @@
 
 #include <gui/widgets/widget_coloredit.h>
 
+#include <gtkmm/button.h>
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/notebook.h>
 #include <gtkmm/box.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/stylecontext.h>
+
+#include <synfigapp/palettemanager.h>
 
 #include <gui/app.h>
 #include <gui/exception_guard.h>
@@ -342,6 +346,109 @@ Widget_ColorEdit::AttachSpinButton(int left, int top, Gtk::SpinButton *spin_butt
 	grid->attach(*spin_button, left, top, 1, 1);
 }
 
+namespace {
+
+static Color hsv_to_rgb_local(float h, float s, float v, float a)
+{
+	h = std::fmod(h, 360.0f);
+	if (h < 0.0f) h += 360.0f;
+	s = std::max(0.0f, std::min(1.0f, s));
+	v = std::max(0.0f, std::min(1.0f, v));
+	const float c = v * s;
+	const float x = c * (1.0f - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1.0f));
+	const float m = v - c;
+	float r = 0, g = 0, b = 0;
+	if (h < 60.0f)       { r = c; g = x; b = 0; }
+	else if (h < 120.0f) { r = x; g = c; b = 0; }
+	else if (h < 180.0f) { r = 0; g = c; b = x; }
+	else if (h < 240.0f) { r = 0; g = x; b = c; }
+	else if (h < 300.0f) { r = x; g = 0; b = c; }
+	else                 { r = c; g = 0; b = x; }
+	return Color(r + m, g + m, b + m, a);
+}
+
+class HsvWheelWidget : public Gtk::DrawingArea {
+public:
+	float hue, sat, val;
+	sigc::signal<void, float, float, float> signal_hsv_picked;
+
+	HsvWheelWidget(): hue(0.0f), sat(1.0f), val(1.0f), dragging_(false) {
+		set_size_request(140, 140);
+		add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::POINTER_MOTION_MASK);
+	}
+
+protected:
+	bool dragging_;
+
+	void pick_at(double x, double y) {
+		const double w = get_allocated_width();
+		const double h = get_allocated_height();
+		const double cx = w * 0.5, cy = h * 0.5;
+		const double max_r = std::max(10.0, std::min(w, h) * 0.45);
+		const double dx = x - cx, dy = y - cy;
+		const double dist = std::sqrt(dx * dx + dy * dy);
+		double ang = std::atan2(dy, dx) * 180.0 / 3.14159265358979323846;
+		if (ang < 0.0) ang += 360.0;
+		hue = static_cast<float>(ang);
+		sat = static_cast<float>(std::min(1.0, dist / max_r));
+		queue_draw();
+		signal_hsv_picked.emit(hue, sat, val);
+	}
+
+	bool on_button_press_event(GdkEventButton* ev) override {
+		if (ev->button == 1) { dragging_ = true; pick_at(ev->x, ev->y); return true; }
+		return false;
+	}
+	bool on_button_release_event(GdkEventButton* ev) override {
+		if (ev->button == 1) { dragging_ = false; return true; }
+		return false;
+	}
+	bool on_motion_notify_event(GdkEventMotion* ev) override {
+		if (dragging_) { pick_at(ev->x, ev->y); return true; }
+		return false;
+	}
+	bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr) override {
+		const double w = get_allocated_width();
+		const double h = get_allocated_height();
+		const double cx = w * 0.5, cy = h * 0.5;
+		const double max_r = std::max(10.0, std::min(w, h) * 0.45);
+
+		const int kSectors = 72;
+		const int kRings = 6;
+		for (int ring = 0; ring < kRings; ++ring) {
+			const double r0 = max_r * (double(ring) / kRings);
+			const double r1 = max_r * (double(ring + 1) / kRings);
+			const float s = static_cast<float>(ring + 0.5) / static_cast<float>(kRings);
+			for (int sec = 0; sec < kSectors; ++sec) {
+				const double a0 = (double(sec) / kSectors) * 2.0 * 3.14159265358979323846;
+				const double a1 = (double(sec + 1) / kSectors) * 2.0 * 3.14159265358979323846 + 0.015;
+				const Color c = hsv_to_rgb_local(static_cast<float>(sec) * (360.0f / kSectors), s, val, 1.0f);
+				cr->set_source_rgb(c.get_r(), c.get_g(), c.get_b());
+				cr->begin_new_path();
+				cr->arc(cx, cy, r1, a0, a1);
+				cr->arc_negative(cx, cy, r0, a1, a0);
+				cr->close_path();
+				cr->fill();
+			}
+		}
+
+		const double rad = hue * 3.14159265358979323846 / 180.0;
+		const double hx = cx + std::cos(rad) * sat * max_r;
+		const double hy = cy + std::sin(rad) * sat * max_r;
+		cr->set_source_rgb(1.0, 1.0, 1.0);
+		cr->set_line_width(2.0);
+		cr->arc(hx, hy, 5.0, 0, 2.0 * 3.14159265358979323846);
+		cr->stroke();
+		cr->set_source_rgb(0.0, 0.0, 0.0);
+		cr->set_line_width(1.0);
+		cr->arc(hx, hy, 6.0, 0, 2.0 * 3.14159265358979323846);
+		cr->stroke();
+		return true;
+	}
+};
+
+} // anonymous namespace
+
 Widget_ColorEdit::Widget_ColorEdit():
 	R_adjustment(Gtk::Adjustment::create(0,-10000000,10000000,1,10,0)),
 	G_adjustment(Gtk::Adjustment::create(0,-10000000,10000000,1,10,0)),
@@ -385,6 +492,61 @@ Widget_ColorEdit::Widget_ColorEdit():
         notebook->signal_switch_page().connect(
             sigc::mem_fun(*this, &Widget_ColorEdit::on_palette_tab_switched));
     }
+	{ // T8.5 Harmony Colour Wheel + HSV fields + Tint Mode (Offset / Blend)
+		auto wheel_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+		wheel_box->set_border_width(6);
+		auto* wheel = manage(new HsvWheelWidget());
+		auto* h_spin = manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, 0.0, 360.0, 1.0, 15.0), 1.0, 1));
+		auto* s_spin = manage(new Gtk::SpinButton(Gtk::Adjustment::create(100.0, 0.0, 100.0, 1.0, 10.0), 1.0, 1));
+		auto* v_spin = manage(new Gtk::SpinButton(Gtk::Adjustment::create(100.0, 0.0, 100.0, 1.0, 10.0), 1.0, 1));
+		auto* tint_mode_cb = manage(new Gtk::ComboBoxText());
+		tint_mode_cb->append("0", _("Tint: Offset"));
+		tint_mode_cb->append("1", _("Tint: Blend"));
+		tint_mode_cb->set_active(1);
+		auto* tint_amt_sp = manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.25, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+		auto* apply_tint_btn = manage(new Gtk::Button(_("Tint Active Palette")));
+
+		wheel->signal_hsv_picked.connect([this, h_spin, s_spin, v_spin](float hh, float ss, float vv) {
+			h_spin->set_value(hh);
+			s_spin->set_value(ss * 100.0);
+			v_spin->set_value(vv * 100.0);
+			Color nc = hsv_to_rgb_local(hh, ss, vv, color.get_a());
+			set_value(nc);
+			signal_value_changed_();
+		});
+		auto on_hsv_spin = [this, wheel, h_spin, s_spin, v_spin]() {
+			if (hold_signals) return;
+			wheel->hue = static_cast<float>(h_spin->get_value());
+			wheel->sat = static_cast<float>(s_spin->get_value() / 100.0);
+			wheel->val = static_cast<float>(v_spin->get_value() / 100.0);
+			wheel->queue_draw();
+			Color nc = hsv_to_rgb_local(wheel->hue, wheel->sat, wheel->val, color.get_a());
+			set_value(nc);
+			signal_value_changed_();
+		};
+		h_spin->signal_value_changed().connect(on_hsv_spin);
+		s_spin->signal_value_changed().connect(on_hsv_spin);
+		v_spin->signal_value_changed().connect(on_hsv_spin);
+		apply_tint_btn->signal_clicked().connect([this, tint_mode_cb, tint_amt_sp]() {
+			synfigapp::PaletteManager& pm = synfigapp::PaletteManager::instance();
+			const synfigapp::TintBlendMode tm = (tint_mode_cb->get_active_row_number() == 0)
+				? synfigapp::TINT_OFFSET : synfigapp::TINT_BLEND;
+			pm.tint_palette(pm.active_palette_id(), get_value(), tm, tint_amt_sp->get_value());
+		});
+
+		Gtk::Grid* wg = manage(new Gtk::Grid());
+		wg->set_row_spacing(4);
+		wg->set_column_spacing(6);
+		wg->attach(*manage(new Gtk::Label(_("H:"))), 0, 0, 1, 1); wg->attach(*h_spin, 1, 0, 1, 1);
+		wg->attach(*manage(new Gtk::Label(_("S:"))), 0, 1, 1, 1); wg->attach(*s_spin, 1, 1, 1, 1);
+		wg->attach(*manage(new Gtk::Label(_("V:"))), 0, 2, 1, 1); wg->attach(*v_spin, 1, 2, 1, 1);
+		wg->attach(*tint_mode_cb, 0, 3, 1, 1); wg->attach(*tint_amt_sp, 1, 3, 1, 1);
+		wg->attach(*apply_tint_btn, 0, 4, 2, 1);
+
+		wheel_box->pack_start(*wheel, false, false, 2);
+		wheel_box->pack_start(*wg, false, false, 2);
+		notebook->append_page(*wheel_box, _("Wheel & Tint"));
+	}
 
 	color=Color(0,0,0,0);
 

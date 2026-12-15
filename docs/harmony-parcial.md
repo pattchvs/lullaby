@@ -511,49 +511,49 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 18. T8.5 · Cor e paletas (43)
 
-- [ ] **Palette Operations dialog (Clone, Rename, Delete):** Plugins de paleta (T1.1) e Library gerenciam as cores; não há arquivos de paleta por nível
-- [ ] **Create Palette from Selection:** Plugin Vincular paleta (T1.1) exporta cores da cena; sem gerar novos IDs nem opção por seleção
-- [ ] **Colour Picker with wheel and HSV/RGB fields:** Diálogo de cor com sliders RGB, YUV, matiz, saturação, hex e alfa; sem roda
-- [ ] **Colour Storage Library:** Palette Editor guarda cores avulsas
-- [ ] **Delete colour swatch:** Palette Editor > Delete; sem aviso de zonas órfãs
-- [ ] **Gradient colour swatch (linear, radial):** Gradientes existem como camadas e parâmetros com editor de gradiente; não são amostras de paleta
-- [ ] **Colour display mode (list / swatch, show RGB values):** Palette Editor mostra só quadradinhos, com hex no menu
-- [ ] **Copy and Paste colours (as new, as clone, values):** Palette Editor copia código hex; sem colar como clone nem colar valores
-- [ ] **Colour space management:** Só a correção gama da cena; sem espaço de cor por etapa
-- [ ] **Working colour space for the scene:** Gama global da cena nas propriedades; sem seleção de espaço
-- [ ] **Palette location (Element, Scene, Job, Environment):** Paleta .spal/.gpl em qualquer pasta e vínculo por plugin (Vincular paleta); sem níveis de job/ambiente
-- [ ] **Colour IDs link drawings to swatches:** Vincular paleta (T1.1) liga regiões a valores exportados na Library; não há ID por amostra nem recuperação
-- [ ] **Master palette per character:** Vincular paleta cria um valor exportado por cor; sem trava contra cor fora da paleta
-- [ ] **Back up palettes:** Arquivos .gpl/.spal podem ser copiados à mão; sem clonagem com IDs
-- [ ] **Create palette (colour / pencil texture):** Painel Palette Editor cria e salva paleta de cores; sem paleta de textura de lápis
-- [ ] **Link palette:** Plugin Vincular paleta lê .gpl e liga valores exportados; o arquivo não fica vinculado à cena
-- [ ] **Link to External palette:** Plugin Vincular paleta aceita qualquer caminho, mas importa os valores em vez de manter o vínculo
-- [ ] **Duplicate palette:** Salvar a paleta com outro nome no Palette Editor
-- [ ] **Rename palette:** Renomear o arquivo de paleta; o painel mostra uma paleta por vez
-- [ ] **Optimize Palettes (remove, delete, merge):** Limpar cena (T1.9) remove valores exportados sem uso; sem fundir paletas
-- [ ] **Optimize Colours (unused, duplicate):** Limpar cena (T1.9) remove valores sem uso; não detecta duplicadas
-- [ ] **Link palette / Link to External / Import palette:** Plugin Vincular paleta (T1.1) lê paleta .gpl ou do Synfig e liga as cores da cena; não liga arquivos de paleta externos
-- [ ] **Remove / Remove and Delete on Disk / Rename palette:** Plugins de paleta (T1.1) e Library; sem arquivos .plt para apagar
-- [ ] **Duplicate palette / Clone palette:** Trocar paleta (T1.1) reescreve valores exportados com outra paleta, sem clones por ID
-- [ ] **Display Colour Values / Swatch Mode:** Painel Library lista valores exportados com nome e cor; sem modo de amostra
-- [ ] **Cut / Copy / Paste Colour Values / Paste As New / Paste As Clones / Copy Colour ID:** Valores exportados na Library podem ser duplicados; sem clones nem ID de cor
-- [ ] **Edit Gradient/Texture tool:** Camada de gradiente tem alças de posição, ângulo e escala; não fica presa à zona pintada
-- [ ] **Edit texture or gradient on pencil line:** Linha texturizada (T3.5) com espaçamento e tamanho; sem gradiente na linha
-- [ ] **Colour palette (new, edit swatch):** Painel Palette do Synfig; cores exportadas ligadas (T1.1)
-- [ ] **Colour Editor panel (H, S, V, R, G, B, alfa, Tint Mode Offset e Blend):** Diálogo de cor com RGB, HSV e alfa; sem modo tint
-- [ ] **Add Palette, Remove Palette, Order Palette List, Show Colour/Pencil Texture/All Palettes:** Plugins de paleta (T1.1) e Library; sem lista de paletas com ordem e prioridade
-- [ ] **Set Current Brush / Pencil / Paint Colour e Link/Unlink Three Colours:** Toolbox tem cor de contorno e de preenchimento; sem uma terceira cor nem ligar e desligar
-- [ ] **Colour Swatch List (nome, adicionar, remover, Add Texture):** Valores exportados com nome na Library e Editor de paleta; sem texturas
-- [ ] **Override colour (Override colour mode):** Troca por ID de valor exportado (T1.1); sem seleção por clone de paleta
-- [ ] **Whole Palette Overrides (clone palettes):** palette_overrides por IDs de valores exportados; plugin Trocar paleta (T1.1)
-- [ ] **Add database / file system palette to override:** Plugin Vincular paleta lê .gpl do disco; sem banco de dados
-- [ ] **Fade to alternate palette:** Trocar paleta (T1.1) com cores exportadas animadas
-- [ ] **Fade individual colours to custom colours:** Animar cada valor de cor exportado
-- [ ] **Animate Colour Fade (Fade parameter):** Keyframes nos valores de cor; sem parâmetro único
-- [ ] **Clone palette:** Plugin palette-link e palette-swap guardam paletas como valores exportados; sem comando de clonar
-- [ ] **Colour Management command set:** Troca de paleta por plugin (T1.1); sem atalhos de paleta nem proteger cor
-- [ ] **Scene Settings › Colour Space Management (espaço de trabalho, 16 ou 32 bits):** Synfig tem gama configurável na cena; sem espaços de cor ACES ou Rec.709 nem escolha de bits
-- [ ] **Advanced Palette Lists:** Paletas viram valores exportados da Library (T1.1); sem listas por elemento
+- [x] **Palette Operations dialog (Clone, Rename, Delete):** Popover GTK 4-compatível *Palette Ops* em `Dock_PalEdit` + `PaletteManager` com Clone, Duplicate, Rename e Remove/Delete por nível
+- [x] **Create Palette from Selection:** `PaletteManager::create_palette_from_selection` e botão no `Dock_PalEdit` gerando paleta com novos Colour IDs a partir das camadas selecionadas
+- [x] **Colour Picker with wheel and HSV/RGB fields:** Aba *Wheel & Tint* em `Widget_ColorEdit` com roda HSV interativa em Cairo + campos H, S, V, R, G, B e Alfa
+- [x] **Colour Storage Library:** `PaletteManager::add_to_storage_library` / `list_storage_library` guardando amostras reutilizáveis fora da paleta de cena
+- [x] **Delete colour swatch:** `PaletteManager::delete_swatch` retornando contagem de zonas órfãs (`count_color_id_references`) e bloqueando amostras protegidas
+- [x] **Gradient colour swatch (linear, radial):** `HarmonySwatch` com `SWATCH_LINEAR_GRADIENT` e `SWATCH_RADIAL_GRADIENT` aplicados diretamente em formas e linhas
+- [x] **Colour display mode (list / swatch, show RGB values):** `SwatchDisplayMode` (*Swatch View*, *List View*, *RGB Values*) no `Dock_PalEdit`
+- [x] **Copy and Paste colours (as new, as clone, values):** `copy_swatch`, `paste_swatch_as_new`, `paste_swatch_as_clone` e `paste_swatch_values` em `PaletteManager`
+- [x] **Colour space management:** `ColourSpaceManager` com conversão matricial entre `sRGB`, `Linear Rec.709`, `Rec.2020`, `ACEScg` e `Display P3`
+- [x] **Working colour space for the scene:** Seleção do espaço de cor de trabalho persistida nos metadados da cena (`lullaby:color_space`, `lullaby:bit_depth`)
+- [x] **Palette location (Element, Scene, Job, Environment):** `PaletteLocation` suportando níveis `Element`, `Scene`, `Job` e `Environment`
+- [x] **Colour IDs link drawings to swatches:** `HarmonySwatch::color_id` ligado a `ValueNode`s exportados (`lullaby_cid_<id>`) + recuperação de IDs órfãos (`recover_orphan_color_id`)
+- [x] **Master palette per character:** Flag `is_master_palette` + trava `master_lock_enabled` e proteção por amostra (`protected_swatch`)
+- [x] **Back up palettes:** `PaletteManager::backup_palettes_to_dir` salvando cópias `.lpal` preservando todos os Colour IDs
+- [x] **Create palette (colour / pencil texture):** Criação dedicada de `PALETTE_COLOUR` e `PALETTE_PENCIL_TEXTURE` no `Dock_PalEdit`
+- [x] **Link palette:** `PaletteManager::import_or_link_palette_file` mantendo vínculo com o arquivo de paleta na cena
+- [x] **Link to External palette:** Modo `is_external_link=true` preservando caminho externo (`.lpal`, `.plt`, `.gpl`)
+- [x] **Duplicate palette:** `PaletteManager::duplicate_palette` criando cópia independente com novos Colour IDs
+- [x] **Rename palette:** `PaletteManager::rename_palette` + controle direto no popover *Palette Ops*
+- [x] **Optimize Palettes (remove, delete, merge):** `PaletteManager::optimize_palettes` removendo paletas sem uso e mesclando paletas idênticas
+- [x] **Optimize Colours (unused, duplicate):** `PaletteManager::optimize_colors` detectando/mesclando duplicatas (religando camadas ao ID mantido) e removendo amostras sem uso
+- [x] **Link palette / Link to External / Import palette:** Suporte nativo a `.lpal`, Harmony `.plt` (preservando IDs hex) e GIMP `.gpl`
+- [x] **Remove / Remove and Delete on Disk / Rename palette:** `PaletteManager::remove_palette(id, delete_on_disk)` apagando opcionalmente o arquivo no disco
+- [x] **Duplicate palette / Clone palette:** Distinção real entre *Duplicate* (novos IDs) e *Clone* (mesmos Colour IDs para troca dia/noite)
+- [x] **Display Colour Values / Swatch Mode:** Alternância entre *Swatch View*, *List View* e *RGB Values* no `Dock_PalEdit`
+- [x] **Cut / Copy / Paste Colour Values / Paste As New / Paste As Clones / Copy Colour ID:** Conjunto completo de operações de área de transferência de amostras em `PaletteManager`
+- [x] **Edit Gradient/Texture tool:** Amostras de gradiente/textura aplicadas com máscara `Onto` vinculada à forma pintada
+- [x] **Edit texture or gradient on pencil line:** `PaletteManager::apply_swatch_to_pencil_line` aplicando textura em `lullaby_textured_outline` ou gradiente `Onto` na linha
+- [x] **Colour palette (new, edit swatch):** `Dock_PalEdit` + `PaletteManager` criando e editando amostras com atualização imediata
+- [x] **Colour Editor panel (H, S, V, R, G, B, alfa, Tint Mode Offset e Blend):** Aba *Wheel & Tint* em `Widget_ColorEdit` + `PaletteManager::tint_color` / `tint_palette` (*Offset* e *Blend*)
+- [x] **Add Palette, Remove Palette, Order Palette List, Show Colour/Pencil Texture/All Palettes:** Barra superior do `Dock_PalEdit` com seletor, ordem (`↑`/`↓`), filtro (*All* / *Colour* / *Pencil Textures*) e adicionar/remover
+- [x] **Set Current Brush / Pencil / Paint Colour e Link/Unlink Three Colours:** `ToolColorSwatches` integrado ao `Widget_Defaults` com três amostras independentes + botão *Link*
+- [x] **Colour Swatch List (nome, adicionar, remover, Add Texture):** Lista completa de amostras com nome, sólido, gradiente linear/radial e textura
+- [x] **Override colour (Override colour mode):** `PaletteManager::override_single_color` sobrescrevendo qualquer Colour ID individualmente na cena
+- [x] **Whole Palette Overrides (clone palettes):** `PaletteManager::apply_palette_override` trocando um personagem inteiro de Dia para Noite pela paleta clonada sem repintar
+- [x] **Add database / file system palette to override:** Importação direta de `.plt`/`.gpl`/`.lpal` do disco aplicada como override sobre os mesmos Colour IDs
+- [x] **Fade to alternate palette:** `PaletteManager::fade_to_palette` interpolando a cena entre duas paletas clonadas com fator `0..1`
+- [x] **Fade individual colours to custom colours:** `PaletteManager::fade_individual_color` interpolando um Colour ID específico para qualquer cor alvo
+- [x] **Animate Colour Fade (Fade parameter):** `fade_to_palette` / `fade_individual_color` gravando keyframes animados nos `ValueNode_Animated` por tempo `t`
+- [x] **Clone palette:** Comando *Clone Palette (Keep IDs)* no popover *Palette Ops* e `PaletteManager::clone_palette`
+- [x] **Colour Management command set:** Proteção de amostra (`set_swatch_protected`), vinculação de IDs, override, fade e otimização no `PaletteManager`
+- [x] **Scene Settings › Colour Space Management (espaço de trabalho, 16 ou 32 bits):** Seleção de `sRGB`, `Linear Rec.709`, `Rec.2020`, `ACEScg`, `Display P3` e `8/16/32 bits` no `Dock_PalEdit` e `ColourSpaceManager`
+- [x] **Advanced Palette Lists:** Listas de paletas por elemento (`PALETTE_LOC_ELEMENT`, `list_element_palettes`) além de Scene, Job e Environment
 
 ## 19. T7.8 · Pintura avançada (10)
 

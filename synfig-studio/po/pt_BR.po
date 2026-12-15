@@ -13026,3 +13026,110 @@ msgstr "Transformar arte selecionada"
 msgid "Edit Text Style"
 msgstr "Editar estilo de texto"
 
+
+# T8.5 Color & Palettes parity
+msgid "Bind Palette Colour IDs"
+msgstr "Vincular IDs de cor da paleta"
+
+msgid "Tint: Offset"
+msgstr "Matiz: Deslocamento"
+
+msgid "Tint: Blend"
+msgstr "Matiz: Mesclagem"
+
+msgid "Tint Active Palette"
+msgstr "Tingir paleta ativa"
+
+msgid "Wheel & Tint"
+msgstr "Roda e matiz"
+
+msgid "All Palettes"
+msgstr "Todas as paletas"
+
+msgid "Colour Palettes"
+msgstr "Paletas de cor"
+
+msgid "Pencil Textures"
+msgstr "Texturas de lápis"
+
+msgid "Swatch View"
+msgstr "Modo de amostras"
+
+msgid "List View"
+msgstr "Modo de lista"
+
+msgid "RGB Values"
+msgstr "Valores RGB"
+
+msgid "Move palette higher in priority order"
+msgstr "Subir paleta na ordem de prioridade"
+
+msgid "Move palette lower in priority order"
+msgstr "Descer paleta na ordem de prioridade"
+
+msgid "Palette Ops..."
+msgstr "Operações de paleta..."
+
+msgid "New / Clone / Rename name"
+msgstr "Nome para criar / clonar / renomear"
+
+msgid "New Colour Palette"
+msgstr "Nova paleta de cor"
+
+msgid "New Pencil Texture Palette"
+msgstr "Nova paleta de textura de lápis"
+
+msgid "Clone Palette (Keep IDs)"
+msgstr "Clonar paleta (manter IDs)"
+
+msgid "Duplicate Palette (New IDs)"
+msgstr "Duplicar paleta (novos IDs)"
+
+msgid "Rename Palette"
+msgstr "Renomear paleta"
+
+msgid "Remove Palette"
+msgstr "Remover paleta"
+
+msgid "Create Palette from Selection"
+msgstr "Criar paleta da seleção"
+
+msgid "Bind Scene Colour IDs"
+msgstr "Vincular IDs de cor da cena"
+
+msgid "Apply Whole Palette Override"
+msgstr "Aplicar substituição total de paleta"
+
+msgid "Fade to Cloned Palette"
+msgstr "Transição para paleta clonada"
+
+msgid "Optimize Colours (Unused/Dup)"
+msgstr "Otimizar cores (sem uso/duplicadas)"
+
+msgid "Optimize Palettes"
+msgstr "Otimizar paletas"
+
+msgid "Space: sRGB"
+msgstr "Espaço: sRGB"
+
+msgid "Space: Linear Rec.709"
+msgstr "Espaço: Rec.709 linear"
+
+msgid "Space: Rec.2020"
+msgstr "Espaço: Rec.2020"
+
+msgid "Space: ACEScg"
+msgstr "Espaço: ACEScg"
+
+msgid "Space: Display P3"
+msgstr "Espaço: Display P3"
+
+msgid "8-bit"
+msgstr "8 bits"
+
+msgid "16-bit"
+msgstr "16 bits"
+
+msgid "32-bit float"
+msgstr "32 bits flutuante"
+
