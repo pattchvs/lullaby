@@ -1035,3 +1035,27 @@ def test_master_controller_import_zero_warnings(tmp_path):
     gxml = scene.find("Node Graph").param("graph_xml").get()
     assert 'type="master_controller"' in gxml
     assert 'Head_MC' in gxml
+
+
+def test_write_and_scale_output_import_zero_warnings(tmp_path):
+    (tmp_path / "outputs.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0"><elements/><options/><scenes><scene name="Top" nbframes="1"><columns/>
+<rootgroup name="Top"><nodeslist>
+  <module type="READ" name="Char"/>
+  <module type="SCALEOUTPUT" name="Scale_720p"/>
+  <module type="WRITE" name="Write_Char"/>
+  <module type="MULTILAYERWRITE" name="MLW_Passes"/>
+  <module type="DISPLAY" name="Display"/>
+</nodeslist><linkedlist>
+  <link out="Char" in="Scale_720p" inport="0"/>
+  <link out="Scale_720p" in="Write_Char" inport="0"/>
+  <link out="Char" in="MLW_Passes" inport="0"/>
+  <link out="Char" in="Display" inport="0"/>
+</linkedlist></rootgroup></scene></scenes></project>
+""", encoding="utf-8")
+    scene, report = harmony_import.import_harmony_scene(tmp_path / "outputs.xstage", decoder="")
+    assert report.untranslated_nodes == []
+    gxml = scene.find("Node Graph").param("graph_xml").get()
+    assert 'type="write"' in gxml
+    assert 'type="multi_layer_write"' in gxml
+    assert 'type="scale_output"' in gxml

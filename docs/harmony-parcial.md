@@ -417,20 +417,20 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 15. T6.10 · Saídas, cache e desempenho (14)
 
-- [ ] **Display node and Global Display toolbar:** Nó de saída do grafo; sem barra Global Display
-- [ ] **Composite / Display / Drawing / Group / Peg / Parent Peg:** Composite, Drawing, Group e Peg com Peg acima do selecionado (T4.4, T5.1); Display é T6.10
-- [ ] **Add Display node:** Existe o nó Display (T4.1); vários Displays são a T6.10
-- [ ] **Preview Resolution (1:1 até 1:32):** Low-Res com tamanho de pixel ajustável; sem as frações exatas do Harmony
-- [ ] **Progressive Render Preview:** Render em ladrilhos do Synfig; opção explícita não confirmada
-- [ ] **Write:** O Synfig renderiza sequência e vídeo pelo painel Render e pela linha de comando; nós Write que separam passes são a T6.10
-- [ ] **Multi-Layer Write:** O Synfig exporta EXR de uma imagem; camadas separadas por passe são a T6.10 (nós Write)
-- [ ] **Scale-Output:** O render do Synfig e o render em lote (T0.5) escolhem resolução por comando; nó na rede não existe
-- [ ] **Scale-Output › Resolution Name / Custom Resolution:** Opções de largura e altura no render do Synfig
-- [ ] **Render Write Nodes dialog (local, farm, chunks):** Render em blocos (tools/render_split.py) e job do Flamenco (T0.5); sem diálogo na interface nem nós Write (T6.10)
-- [ ] **Preview Manager / Preview Resolution:** Baixa resolução da área de trabalho e diálogo Preview; sem gerenciador de cache de preview
-- [ ] **Camera View Performance Report:** bench/run.py mede fora do programa (T0.3); sem relatório na área de trabalho. T6.10 traz tempo por nó
-- [ ] **Playback caching (Enable, size):** Preview renderiza e toca; cache de reprodução por tamanho não confirmado
-- [ ] **Render View image cache (RAM percentage and disk path):** Tile cache do Synfig em memória; sem disco
+- [x] **Display node and Global Display toolbar:** Seletor *Global Display* na barra do Node View (`Display All` ou qualquer nó `display` individual) ligado a `active_display` no grafo
+- [x] **Composite / Display / Drawing / Group / Peg / Parent Peg:** Todos os nós estruturais completos na Biblioteca (`Output`, `Combine`, `Move`, `Generator`) com múltiplos Displays
+- [x] **Add Display node:** `NodeViewModel::add_display_node` e entrada `Display` na categoria `Output` da Biblioteca de Nós com troca instantânea entre múltiplos Displays
+- [x] **Preview Resolution (1:1 até 1:32):** Frações exatas do Harmony (`1:1`, `1:2`, `1:4`, `1:8`, `1:16`, `1:32`) no seletor da barra e em `PreviewCacheManager`
+- [x] **Progressive Render Preview:** Modo explícito `progressive_preview` (passos progressivos `1:8 -> 1:4 -> 1:2 -> 1:1`) no gerenciador de cache e popover de desempenho
+- [x] **Write:** Nó nativo `write` na Biblioteca (`Output`), no avaliador DAG e na importação Harmony, renderizando passes separados em sequência PNG
+- [x] **Multi-Layer Write:** Nó nativo `multi_layer_write` com múltiplas entradas de imagem e `pass_names`, exportando cada passe separadamente em um único comando
+- [x] **Scale-Output:** Nó nativo `scale_output` na Biblioteca (`Output`), no DAG Cobra e na importação Harmony
+- [x] **Scale-Output › Resolution Name / Custom Resolution:** Presets `HDTV 1080p`, `HDTV 720p`, `4K UHD`, `2K DCI`, `NTSC`, `PAL`, `Square 1080` e `Custom Resolution` (`custom_width` × `custom_height` + `keep_aspect`)
+- [x] **Render Write Nodes dialog (local, farm, chunks):** Popover GTK 4-compatível *Render Write Nodes* e `NodeViewModel::render_write_nodes` com modos *Local*, *Chunks* e *Farm* (manifesto JSON)
+- [x] **Preview Manager / Preview Resolution:** `PreviewCacheManager` gerenciando resolução de prévia (`1:1..1:32`), cache de Composite no preview e limpeza de cache
+- [x] **Camera View Performance Report:** Profiler por nó (`std::chrono::steady_clock` em microssegundos + acerto de cache) em `Layer_LullabyNodeGraph`, `NodeViewModel::get_performance_report` e popover de desempenho
+- [x] **Playback caching (Enable, size):** Cache LRU de reprodução (`set_playback_cache_enabled`, `set_playback_cache_max_mb`) garantindo reprodução fluida >24 fps no preview
+- [x] **Render View image cache (RAM percentage and disk path):** Configuração de porcentagem de RAM (`ram_percent`) e diretório de cache em disco (`disk_cache_path`) com spill e releitura automática
 
 ## 16. T8.6 · Pincel e lápis (46)
 

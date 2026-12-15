@@ -67,6 +67,7 @@
 #include <synfig/rendering/software/surfacesw.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
+#include <synfigapp/previewcache.h>
 #include <synfigapp/xsheetmodel.h>
 
 #endif
@@ -567,6 +568,12 @@ private:
 	Gtk::CheckButton chk_snap_align_;
 	Gtk::CheckButton chk_navigator_;
 	Gtk::ComboBoxText combo_nav_corner_;
+	// T6.10 Global Display toolbar, Preview Resolution, Render Write Nodes & Performance/Cache popovers
+	Gtk::ComboBoxText display_combo_;
+	bool updating_display_combo_ = false;
+	Gtk::ComboBoxText preview_res_combo_;
+	Gtk::Button btn_render_write_;
+	Gtk::Button btn_perf_cache_;
 
 	// Collapsible Harmony Node Library drawer
 	Gtk::Box content_box_;
@@ -1159,6 +1166,25 @@ private:
 		}
 	}
 
+	void refresh_display_combo()
+	{
+		updating_display_combo_ = true;
+		display_combo_.remove_all();
+		display_combo_.append("__ALL__", _("Display All"));
+		const auto displays = model_.list_display_nodes();
+		for (size_t i = 0; i < displays.size(); ++i)
+			display_combo_.append(displays[i].first, displays[i].second);
+		const String cur = model_.get_active_display();
+		if (!cur.empty() && display_combo_.set_active_id(cur)) {
+			// selected active display
+		} else if (!displays.empty()) {
+			display_combo_.set_active_id(displays.front().first);
+		} else {
+			display_combo_.set_active_id("__ALL__");
+		}
+		updating_display_combo_ = false;
+	}
+
 	void refresh_layer_combo()
 	{
 		updating_layer_combo_ = true;
@@ -1175,6 +1201,7 @@ private:
 			if (graph_layers_[i] == cur)
 				active_idx = static_cast<int>(i);
 		}
+		refresh_display_combo();
 		if (active_idx < 0 && !graph_layers_.empty()) {
 			active_idx = 0;
 			model_.set_active_layer(graph_layers_[0]);
@@ -5530,11 +5557,177 @@ public:
 		});
 		actions_box_.pack_start(combo_nav_corner_, false, false, 2);
 
+		// T6.10 Render Write Nodes popover (Local / Chunks / Farm)
+		btn_render_write_.set_label(_("Render Write Nodes..."));
+		btn_render_write_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
+			auto* pop = Gtk::manage(new Gtk::Popover());
+			pop->set_relative_to(btn_actions_);
+			auto* grid = Gtk::manage(new Gtk::Grid());
+			grid->set_row_spacing(6);
+			grid->set_column_spacing(8);
+			grid->set_border_width(10);
+
+			auto* lbl_mode = Gtk::manage(new Gtk::Label(_("Render Mode:")));
+			auto* cb_mode = Gtk::manage(new Gtk::ComboBoxText());
+			cb_mode->append("0", _("Local Sequence"));
+			cb_mode->append("1", _("Chunks (Split + Manifest)"));
+			cb_mode->append("2", _("Farm Job Descriptor (JSON)"));
+			cb_mode->set_active(0);
+
+			auto* lbl_f0 = Gtk::manage(new Gtk::Label(_("Start Frame:")));
+			auto* sp_f0 = Gtk::manage(new Gtk::SpinButton());
+			sp_f0->set_range(0, 100000); sp_f0->set_increments(1, 10); sp_f0->set_value(0);
+
+			auto* lbl_f1 = Gtk::manage(new Gtk::Label(_("End Frame (-1 = All):")));
+			auto* sp_f1 = Gtk::manage(new Gtk::SpinButton());
+			sp_f1->set_range(-1, 100000); sp_f1->set_increments(1, 10); sp_f1->set_value(-1);
+
+			auto* lbl_ch = Gtk::manage(new Gtk::Label(_("Chunks:")));
+			auto* sp_ch = Gtk::manage(new Gtk::SpinButton());
+			sp_ch->set_range(1, 64); sp_ch->set_increments(1, 4); sp_ch->set_value(4);
+
+			auto* lbl_status = Gtk::manage(new Gtk::Label(""));
+			auto* btn_go = Gtk::manage(new Gtk::Button(_("Render Now")));
+			btn_go->signal_clicked().connect([this, cb_mode, sp_f0, sp_f1, sp_ch, lbl_status]() {
+				const int mode = std::atoi(cb_mode->get_active_id().c_str());
+				const auto rep = model_.render_write_nodes(mode, sp_f0->get_value_as_int(), sp_f1->get_value_as_int(), sp_ch->get_value_as_int());
+				if (rep.ok)
+					lbl_status->set_text(strprintf(_("Done: %d file(s) written"), rep.files_written));
+				else
+					lbl_status->set_text(_("No active Write nodes found"));
+			});
+
+			grid->attach(*lbl_mode, 0, 0, 1, 1); grid->attach(*cb_mode, 1, 0, 1, 1);
+			grid->attach(*lbl_f0, 0, 1, 1, 1);   grid->attach(*sp_f0, 1, 1, 1, 1);
+			grid->attach(*lbl_f1, 0, 2, 1, 1);   grid->attach(*sp_f1, 1, 2, 1, 1);
+			grid->attach(*lbl_ch, 0, 3, 1, 1);   grid->attach(*sp_ch, 1, 3, 1, 1);
+			grid->attach(*btn_go, 0, 4, 2, 1);
+			grid->attach(*lbl_status, 0, 5, 2, 1);
+			pop->add(*grid);
+			pop->show_all();
+			pop->popup();
+		});
+		actions_box_.pack_start(btn_render_write_, false, false, 2);
+
+		// T6.10 Camera View Performance Report & Preview/Playback/Disk Cache Manager popover
+		btn_perf_cache_.set_label(_("Performance & Cache Manager..."));
+		btn_perf_cache_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
+			auto* pop = Gtk::manage(new Gtk::Popover());
+			pop->set_relative_to(btn_actions_);
+			auto* grid = Gtk::manage(new Gtk::Grid());
+			grid->set_row_spacing(6);
+			grid->set_column_spacing(8);
+			grid->set_border_width(10);
+
+			auto& pcm = synfigapp::PreviewCacheManager::instance();
+			auto* chk_comp = Gtk::manage(new Gtk::CheckButton(_("Composite Preview Cache")));
+			chk_comp->set_active(true);
+			chk_comp->signal_toggled().connect([this, chk_comp]() {
+				model_.set_composite_preview_cache(chk_comp->get_active());
+			});
+
+			auto* chk_prog = Gtk::manage(new Gtk::CheckButton(_("Progressive Render Preview")));
+			chk_prog->set_active(pcm.progressive_preview());
+			chk_prog->signal_toggled().connect([this, chk_prog]() {
+				model_.set_progressive_preview(chk_prog->get_active());
+			});
+
+			auto* chk_play = Gtk::manage(new Gtk::CheckButton(_("Playback Caching")));
+			chk_play->set_active(pcm.playback_cache_enabled());
+			chk_play->signal_toggled().connect([chk_play]() {
+				synfigapp::PreviewCacheManager::instance().set_playback_cache_enabled(chk_play->get_active());
+			});
+
+			auto* lbl_mb = Gtk::manage(new Gtk::Label(_("Playback Cache Size (MB):")));
+			auto* sp_mb = Gtk::manage(new Gtk::SpinButton());
+			sp_mb->set_range(16, 8192); sp_mb->set_increments(32, 128);
+			sp_mb->set_value(static_cast<double>(pcm.playback_cache_max_mb()));
+			sp_mb->signal_value_changed().connect([sp_mb]() {
+				synfigapp::PreviewCacheManager::instance().set_playback_cache_max_mb(static_cast<size_t>(sp_mb->get_value_as_int()));
+			});
+
+			auto* lbl_ram = Gtk::manage(new Gtk::Label(_("Render View Cache RAM (%):")));
+			auto* sp_ram = Gtk::manage(new Gtk::SpinButton());
+			sp_ram->set_range(5, 85); sp_ram->set_increments(5, 10);
+			sp_ram->set_value(pcm.ram_percent());
+			sp_ram->signal_value_changed().connect([sp_ram]() {
+				synfigapp::PreviewCacheManager::instance().set_ram_percent(sp_ram->get_value_as_int());
+			});
+
+			auto* lbl_disk = Gtk::manage(new Gtk::Label(_("Disk Cache Path:")));
+			auto* ent_disk = Gtk::manage(new Gtk::Entry());
+			ent_disk->set_text(pcm.disk_cache_path());
+			ent_disk->signal_changed().connect([ent_disk]() {
+				synfigapp::PreviewCacheManager::instance().set_disk_cache_path(ent_disk->get_text());
+			});
+
+			auto* btn_flush = Gtk::manage(new Gtk::Button(_("Flush Preview & Composite Cache")));
+			btn_flush->signal_clicked().connect([this]() { model_.flush_composite_preview_cache(); });
+
+			// Per-node Camera View Performance Report
+			const auto entries = model_.get_performance_report(true);
+			std::ostringstream rep_ss;
+			rep_ss << _("Camera View Performance Report") << ":\n";
+			if (entries.empty()) {
+				rep_ss << _("  (No active nodes evaluated)");
+			} else {
+				for (size_t i = 0; i < entries.size() && i < 12; ++i) {
+					rep_ss << "  " << entries[i].name << " [" << entries[i].type << "]: "
+					       << strprintf("%.2f ms", entries[i].microseconds / 1000.0)
+					       << (entries[i].cache_hit ? " (cache)" : "") << "\n";
+				}
+			}
+			auto* lbl_rep = Gtk::manage(new Gtk::Label(rep_ss.str()));
+			lbl_rep->set_halign(Gtk::ALIGN_START);
+
+			grid->attach(*chk_comp, 0, 0, 2, 1);
+			grid->attach(*chk_prog, 0, 1, 2, 1);
+			grid->attach(*chk_play, 0, 2, 2, 1);
+			grid->attach(*lbl_mb, 0, 3, 1, 1);    grid->attach(*sp_mb, 1, 3, 1, 1);
+			grid->attach(*lbl_ram, 0, 4, 1, 1);   grid->attach(*sp_ram, 1, 4, 1, 1);
+			grid->attach(*lbl_disk, 0, 5, 1, 1);  grid->attach(*ent_disk, 1, 5, 1, 1);
+			grid->attach(*btn_flush, 0, 6, 2, 1);
+			grid->attach(*lbl_rep, 0, 7, 2, 1);
+			pop->add(*grid);
+			pop->show_all();
+			pop->popup();
+		});
+		actions_box_.pack_start(btn_perf_cache_, false, false, 2);
+
 		actions_popover_.add(actions_box_);
 		actions_box_.show_all();
 		btn_actions_.set_popover(actions_popover_);
 
+		// Global Display selector & Harmony Preview Resolution (1:1..1:32) in toolbar
+		display_combo_.set_tooltip_text(_("Global Display selector (switch active Display node or Display All)"));
+		display_combo_.append("__ALL__", _("Display All"));
+		display_combo_.set_active_id("__ALL__");
+		display_combo_.signal_changed().connect([this]() {
+			if (updating_display_combo_) return;
+			const String id = display_combo_.get_active_id();
+			if (!id.empty() && model_.set_active_display(id))
+				refresh_scene();
+		});
+
+		preview_res_combo_.set_tooltip_text(_("Preview Resolution (1:1 to 1:32)"));
+		preview_res_combo_.append("1",  "1:1");
+		preview_res_combo_.append("2",  "1:2");
+		preview_res_combo_.append("4",  "1:4");
+		preview_res_combo_.append("8",  "1:8");
+		preview_res_combo_.append("16", "1:16");
+		preview_res_combo_.append("32", "1:32");
+		preview_res_combo_.set_active_id("1");
+		preview_res_combo_.signal_changed().connect([this]() {
+			const int div = std::atoi(preview_res_combo_.get_active_id().c_str());
+			if (div >= 1)
+				model_.set_preview_resolution(div);
+		});
+
 		toolbar_.pack_start(layer_combo_, true, true, 0);
+		toolbar_.pack_start(display_combo_, false, false, 2);
+		toolbar_.pack_start(preview_res_combo_, false, false, 2);
 		toolbar_.pack_end(btn_actions_, false, false, 0);
 		toolbar_.pack_end(btn_fit_, false, false, 0);
 		toolbar_.pack_end(btn_zoom_100_, false, false, 0);

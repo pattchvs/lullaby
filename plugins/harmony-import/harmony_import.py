@@ -26,6 +26,7 @@ _STRUCTURAL_TYPES = frozenset({
     "TRANSFORMATIONSWITCH", "DEFORMATIONCOMPOSITE", "FREEFORMDEFORMATION",
     "ENVELOPEMODULE", "GLUE",
     "MASTERCONTROLLER", "MASTER_CONTROLLER", "MASTERCONTROLLERNODE",
+    "MULTILAYERWRITE", "MULTI_LAYER_WRITE", "SCALEOUTPUT", "SCALE_OUTPUT",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -1120,6 +1121,14 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
         elif mtype_u == "DISPLAY":
             attrs["type"] = "display"
             display_ids.append(full_name)
+        elif mtype_u == "WRITE":
+            attrs["type"] = "write"
+            extra_params.append(("filename_prefix", mod["name"] + "_"))
+        elif mtype_u in ("MULTILAYERWRITE", "MULTI_LAYER_WRITE"):
+            attrs["type"] = "multi_layer_write"
+            extra_params.append(("filename_prefix", mod["name"] + "_"))
+        elif mtype_u in ("SCALEOUTPUT", "SCALE_OUTPUT"):
+            attrs["type"] = "scale_output"
         else:
             continue
 

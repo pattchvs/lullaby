@@ -243,6 +243,19 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["target_paths"] = ValueBase(String(""));
 	values["target_attribute"] = ValueBase(String("pos"));
 	values["pose_bank"] = ValueBase(String(""));
+	// T6.10 Outputs, Write, Multi-Layer Write & Scale-Output parameters
+	values["output_folder"] = ValueBase(String("frames"));
+	values["filename_prefix"] = ValueBase(String("render_"));
+	values["file_format"] = ValueBase(int(0));       // 0=PNG, 1=EXR, 2=TGA, 3=JPEG
+	values["leading_zeros"] = ValueBase(int(4));
+	values["start_frame"] = ValueBase(int(0));
+	values["end_frame"] = ValueBase(int(-1));        // -1 = scene end
+	values["write_enabled"] = ValueBase(true);
+	values["pass_names"] = ValueBase(String(""));
+	values["resolution_name"] = ValueBase(int(0));   // 0=Scene, 1=1080p, 2=720p, 3=4K, 4=2K, 5=NTSC, 6=PAL, 7=Square1080, 8=Custom
+	values["custom_width"] = ValueBase(int(1920));
+	values["custom_height"] = ValueBase(int(1080));
+	values["keep_aspect"] = ValueBase(true);
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -333,10 +346,14 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool skel_nail = effect == "ik_nail";
 	const bool skel_ctrl = effect == "skeleton_controller";
 	const bool mc_node = effect == "master_controller";
+	const bool out_write = effect == "write";
+	const bool out_mlwrite = effect == "multi_layer_write";
+	const bool out_scale = effect == "scale_output";
 	const bool is_tx_node = tx_offset || tx_quake || tx_shake || tx_quad || tx_c1 || tx_c2 || tx_cm
 	                     || tx_limit || tx_switch || tx_gate || tx_spring
 	                     || def_kin || def_bone || def_sw || def_wd || def_glue
-	                     || skel_bone || skel_nail || skel_ctrl || mc_node;
+	                     || skel_bone || skel_nail || skel_ctrl || mc_node
+	                     || out_write || out_mlwrite || out_scale;
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -847,6 +864,42 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		ret.push_back(ParamDesc("target_attribute").set_local_name(_("Target Attribute")));
 		ret.push_back(ParamDesc("pose_bank").set_local_name(_("Pose Bank")));
 		ret.push_back(ParamDesc("weight").set_local_name(_("Controller Weight")));
+	}
+	if (out_write || out_mlwrite) {
+		ret.push_back(ParamDesc("write_enabled").set_local_name(_("Write Enabled")));
+		ret.push_back(ParamDesc("output_folder").set_local_name(_("Output Folder")));
+		ret.push_back(ParamDesc("filename_prefix").set_local_name(_("Filename Prefix")));
+		ret.push_back(ParamDesc("file_format")
+			.set_local_name(_("File Format"))
+			.set_hint("enum")
+			.add_enum_value(0, "png",  _("PNG Sequence"))
+			.add_enum_value(1, "exr",  _("OpenEXR"))
+			.add_enum_value(2, "tga",  _("TGA Sequence"))
+			.add_enum_value(3, "jpeg", _("JPEG Sequence"))
+		);
+		ret.push_back(ParamDesc("leading_zeros").set_local_name(_("Leading Zeros")));
+		ret.push_back(ParamDesc("start_frame").set_local_name(_("Start Frame")));
+		ret.push_back(ParamDesc("end_frame").set_local_name(_("End Frame (-1 = Scene End)")));
+		if (out_mlwrite)
+			ret.push_back(ParamDesc("pass_names").set_local_name(_("Pass Names (semicolon-separated)")));
+	}
+	if (out_scale) {
+		ret.push_back(ParamDesc("resolution_name")
+			.set_local_name(_("Resolution Name"))
+			.set_hint("enum")
+			.add_enum_value(0, "scene",       _("Scene Default"))
+			.add_enum_value(1, "hdtv_1080p",  _("HDTV 1080p (1920x1080)"))
+			.add_enum_value(2, "hdtv_720p",   _("HDTV 720p (1280x720)"))
+			.add_enum_value(3, "uhd_4k",      _("4K UHD (3840x2160)"))
+			.add_enum_value(4, "dci_2k",      _("2K DCI (2048x1080)"))
+			.add_enum_value(5, "ntsc",        _("NTSC (720x480)"))
+			.add_enum_value(6, "pal",         _("PAL (720x576)"))
+			.add_enum_value(7, "square_1080", _("Square (1080x1080)"))
+			.add_enum_value(8, "custom",      _("Custom Resolution"))
+		);
+		ret.push_back(ParamDesc("custom_width").set_local_name(_("Custom Width")));
+		ret.push_back(ParamDesc("custom_height").set_local_name(_("Custom Height")));
+		ret.push_back(ParamDesc("keep_aspect").set_local_name(_("Keep Aspect Ratio")));
 	}
 	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
 	 && effect != "loop" && effect != "loop_transform" && !visibility && !is_tx_node) {
