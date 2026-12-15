@@ -245,6 +245,17 @@ static void item_accent_color(const String& type, double& r, double& g, double& 
 	else                          { r = 0.55; g = 0.60; b = 0.68; }
 }
 
+static bool is_matte_port(const NodeViewItem& item, const PortHit& p)
+{
+	if (p.is_output || p.kind != "image")
+		return false;
+	if (item.type == "drawing" && p.port_index == 0)
+		return true;
+	if ((item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) && p.port_index == 1)
+		return true;
+	return false;
+}
+
 static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 {
 	out.clear();
@@ -290,7 +301,7 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 
 	if (item.image_in_count > 0) {
 		const double x_start = item.has_transform_in ? (left + 34.0) : (left + 11.0);
-		const double x_end = left + item.width - 11.0;
+		const double x_end = left + item.width - (item.has_z_in ? 22.0 : 11.0);
 		if (item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) {
 			// Harmony Matte convention: Matte (port 1) on left, Image (port 0) on right
 			PortHit p_matte;
@@ -334,6 +345,17 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 		}
 	}
 
+	if (item.has_z_in) {
+		PortHit pz;
+		pz.item_id = item.id;
+		pz.port_index = 0;
+		pz.kind = "z";
+		pz.is_output = false;
+		pz.wx = left + item.width - 9.0;
+		pz.wy = top;
+		out.push_back(pz);
+	}
+
 	// Bottom outputs
 	if (item.has_transform_out && item.has_image_out) {
 		PortHit pt;
@@ -362,6 +384,24 @@ static void get_item_ports(const NodeViewItem& item, std::vector<PortHit>& out)
 		pt.wx = item.x;
 		pt.wy = bot;
 		out.push_back(pt);
+	} else if (item.has_image_out && item.has_z_out) {
+		PortHit pi;
+		pi.item_id = item.id;
+		pi.port_index = 0;
+		pi.kind = "image";
+		pi.is_output = true;
+		pi.wx = item.x - 10.0;
+		pi.wy = bot;
+		out.push_back(pi);
+
+		PortHit pz;
+		pz.item_id = item.id;
+		pz.port_index = 1;
+		pz.kind = "z";
+		pz.is_output = true;
+		pz.wx = item.x + 14.0;
+		pz.wy = bot;
+		out.push_back(pz);
 	} else if (item.has_image_out) {
 		PortHit pi;
 		pi.item_id = item.id;
@@ -1395,8 +1435,10 @@ private:
 			return p.name;
 		if (p.kind == "transform")
 			return p.is_output ? _("Transform Out") : _("Transform In");
-		if (!p.is_output && (item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) && p.port_index == 1)
-			return _("Matte");
+		if (p.kind == "z")
+			return p.is_output ? _("Output Z") : _("Input Z");
+		if (is_matte_port(item, p))
+			return item.is_inverted ? _("Matte (Inverted)") : _("Matte");
 		if (!p.is_output && item.type == "composite")
 			return strprintf(_("Input %d"), p.port_index + 1);
 		return p.is_output ? _("Image Out") : _("Image In");
@@ -2739,21 +2781,51 @@ private:
 					if (model_.set_composite_mode(selected_ids(), "bitmap"))
 						refresh_scene();
 				});
+				Gtk::MenuItem* mi_sb = Gtk::manage(new Gtk::MenuItem(_("As Seamless Bitmap")));
+				mi_sb->signal_activate().connect([this]() {
+					if (model_.set_composite_mode(selected_ids(), "seamless_bitmap"))
+						refresh_scene();
+				});
 				msub->append(*mi_pt);
 				msub->append(*mi_bm);
+				msub->append(*mi_sb);
 				mi_mode->set_submenu(*msub);
 				active_menu_->append(*mi_mode);
 			}
 			if (ntype == "note") {
 				add_menu_item(_("Edit Note Text (Double-Click)"), [this, nid]() { action_edit_note(nid); });
 			}
-			if (ntype == "cutter") {
-				Gtk::MenuItem* mi_inv = Gtk::manage(new Gtk::MenuItem(_("Toggle Inverted Matte")));
+			if (ntype == "cutter" || ntype == "drawing" || (ntype == "effect" && item->image_in_count == 2)) {
+				Gtk::MenuItem* mi_inv = Gtk::manage(new Gtk::MenuItem(_("Toggle Inverted Matte (Double-Click Matte)")));
 				mi_inv->signal_activate().connect([this, nid]() {
 					if (model_.toggle_cutter_inverted(nid))
 						refresh_scene();
 				});
 				active_menu_->append(*mi_inv);
+			}
+			if (ntype == "cutter" || (ntype == "effect" && item->image_in_count == 2)) {
+				Gtk::MenuItem* mi_matte = Gtk::manage(new Gtk::MenuItem(_("Set Matte Drawing")));
+				Gtk::Menu* msub = Gtk::manage(new Gtk::Menu());
+				Gtk::MenuItem* mi_clear = Gtk::manage(new Gtk::MenuItem(_("None (Use Matte Port Wire)")));
+				mi_clear->signal_activate().connect([this, nid]() {
+					if (model_.set_effect_matte_layer(nid, String()))
+						refresh_scene();
+				});
+				msub->append(*mi_clear);
+				const std::vector<String> child_layers = model_.available_child_layers();
+				if (!child_layers.empty())
+					msub->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				for (size_t i = 0; i < child_layers.size(); ++i) {
+					const String ldesc = child_layers[i];
+					Gtk::MenuItem* li = Gtk::manage(new Gtk::MenuItem(ldesc));
+					li->signal_activate().connect([this, nid, ldesc]() {
+						if (model_.set_effect_matte_layer(nid, ldesc))
+							refresh_scene();
+					});
+					msub->append(*li);
+				}
+				mi_matte->set_submenu(*msub);
+				active_menu_->append(*mi_matte);
 			}
 			if (ntype == "drawing" || ntype == "peg" || ntype == "deformer") {
 				const std::vector<String> child_layers = model_.available_child_layers();
@@ -3182,12 +3254,16 @@ private:
 				} else if (is_attached) {
 					if (wire.kind == "transform")
 						cr->set_source_rgba(0.42, 0.94, 0.66, 1.0);
+					else if (wire.kind == "z")
+						cr->set_source_rgba(0.82, 0.62, 1.0, 1.0);
 					else
 						cr->set_source_rgba(0.54, 0.84, 1.0, 1.0);
 					cr->set_line_width(std::max(2.1, std::min(12.0, 1.7 * inv_zoom)));
 				} else {
 					if (wire.kind == "transform")
 						cr->set_source_rgba(0.32, 0.78, 0.54, 0.74);
+					else if (wire.kind == "z")
+						cr->set_source_rgba(0.72, 0.52, 0.92, 0.76);
 					else
 						cr->set_source_rgba(0.42, 0.70, 0.90, 0.72);
 					cr->set_line_width(std::max(1.35, std::min(8.0, 0.85 * inv_zoom)));
@@ -3483,10 +3559,12 @@ private:
 				get_item_ports(it, ports);
 				for (size_t k = 0; k < ports.size(); ++k) {
 					const PortHit& p = ports[k];
+					const bool matte_pin = is_matte_port(it, p);
 					if (p.kind == "transform")
 						cr->set_source_rgb(0.32, 0.82, 0.54);
-					else if ((it.type == "cutter" || (it.type == "effect" && it.image_in_count == 2))
-					      && !p.is_output && p.port_index == 1)
+					else if (p.kind == "z")
+						cr->set_source_rgb(0.76, 0.56, 0.96); // Composite / Drawing Z port in violet
+					else if (matte_pin)
 						cr->set_source_rgb(0.92, 0.52, 0.74); // Matte port in pink
 					else
 						cr->set_source_rgb(0.45, 0.76, 0.96);
@@ -3497,6 +3575,13 @@ private:
 					cr->set_source_rgb(0.08, 0.10, 0.12);
 					cr->set_line_width(0.95);
 					cr->stroke();
+					if (matte_pin && it.is_inverted) {
+						// Inverted Matte icon indicator (dark center dot, double-click to toggle)
+						cr->begin_new_sub_path();
+						cr->arc(p.wx, p.wy, kPortRadius * 0.45, 0.0, 2.0 * 3.14159265358979323846);
+						cr->set_source_rgb(0.08, 0.10, 0.12);
+						cr->fill();
+					}
 					if (has_pending_port_ && pending_port_.item_id == p.item_id
 					 && pending_port_.is_output == p.is_output && pending_port_.port_index == p.port_index
 					 && pending_port_.kind == p.kind) {
@@ -3838,8 +3923,17 @@ private:
 			return true;
 		}
 
-		// Double-click a Group box to enter it
+		// Double-click Matte port icon to toggle Inverted Matte, or Group box to enter it
 		if (ev->type == GDK_2BUTTON_PRESS) {
+			PortHit dph;
+			if (hit_port(wx, wy, dph)) {
+				const NodeViewItem* owner = scene_.find_item(dph.item_id);
+				if (owner && is_matte_port(*owner, dph)) {
+					if (model_.toggle_cutter_inverted(owner->id))
+						refresh_scene();
+					return true;
+				}
+			}
 			if (const NodeViewItem* it = hit_item(wx, wy)) {
 				if (it->is_group_box && model_.enter_group(it->group_path)) {
 					selected_items_.clear();
@@ -4787,6 +4881,7 @@ public:
 			many_comp_combo_.append("keep", _("Unchanged"));
 			many_comp_combo_.append("passthrough", _("Pass-Through"));
 			many_comp_combo_.append("bitmap", _("As Bitmap"));
+			many_comp_combo_.append("seamless_bitmap", _("As Seamless Bitmap"));
 			many_comp_combo_.set_active_id("keep");
 			many_opacity_spin_.set_range(0.0, 1.0);
 			many_opacity_spin_.set_increments(0.05, 0.2);

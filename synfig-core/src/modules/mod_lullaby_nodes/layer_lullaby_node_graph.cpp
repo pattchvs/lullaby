@@ -178,6 +178,24 @@ struct NodeValues
 		return layer->get_param(key).get(Real());
 	}
 
+	int integer(const String& key, int fallback) const
+	{
+		if (layer)
+			return layer->get_param(key).get(int());
+		auto it = node.params.find(key);
+		if (it == node.params.end() || it->second.empty())
+			return fallback;
+		return std::atoi(it->second.c_str());
+	}
+
+	String str(const String& key, const String& fallback = String()) const
+	{
+		if (layer)
+			return layer->get_param(key).get(String());
+		auto it = node.params.find(key);
+		return (it == node.params.end()) ? fallback : it->second;
+	}
+
 	bool flag(const String& key, bool fallback) const
 	{
 		return layer ? layer->get_param(key).get(bool()) : param_bool(node, key, fallback);
@@ -341,6 +359,569 @@ public:
 SYNFIG_EXPORT rendering::Task::Token TaskNodeColourOverrideSW::token(
 	DescReal<TaskNodeColourOverrideSW, TaskNodeColourOverride>("LullabyNodeColourOverrideSW") );
 
+// Harmony Blending modes (0..18) + Seamless Bitmap conjoint-over (19)
+enum HarmonyBlendMode {
+	HBLEND_NORMAL = 0,
+	HBLEND_MULTIPLY = 1,
+	HBLEND_SCREEN = 2,
+	HBLEND_OVERLAY = 3,
+	HBLEND_HARD_LIGHT = 4,
+	HBLEND_SOFT_LIGHT = 5,
+	HBLEND_DIFFERENCE = 6,
+	HBLEND_ADD = 7,
+	HBLEND_SUBTRACT = 8,
+	HBLEND_DIVIDE = 9,
+	HBLEND_DARKEN = 10,
+	HBLEND_LIGHTEN = 11,
+	HBLEND_COLOR = 12,
+	HBLEND_HUE = 13,
+	HBLEND_SATURATION = 14,
+	HBLEND_LUMINOSITY = 15,
+	HBLEND_ERASE = 16,
+	HBLEND_INVERT = 17,
+	HBLEND_REPLACE = 18,
+	HBLEND_SEAMLESS = 19
+};
+
+static inline float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+
+static void rgb_to_hsl(float r, float g, float b, float& h, float& s, float& l)
+{
+	const float mx = std::max(r, std::max(g, b));
+	const float mn = std::min(r, std::min(g, b));
+	l = 0.5f * (mx + mn);
+	const float d = mx - mn;
+	if (d < 1e-6f) {
+		h = 0.0f; s = 0.0f;
+		return;
+	}
+	s = (l > 0.5f) ? (d / std::max(1e-6f, 2.0f - mx - mn)) : (d / std::max(1e-6f, mx + mn));
+	if (mx == r)      h = (g - b) / d + (g < b ? 6.0f : 0.0f);
+	else if (mx == g) h = (b - r) / d + 2.0f;
+	else              h = (r - g) / d + 4.0f;
+	h /= 6.0f;
+}
+
+static float hue_to_rgb(float p, float q, float t)
+{
+	if (t < 0.0f) t += 1.0f;
+	if (t > 1.0f) t -= 1.0f;
+	if (t < 1.0f / 6.0f) return p + (q - p) * 6.0f * t;
+	if (t < 0.5f)        return q;
+	if (t < 2.0f / 3.0f) return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
+	return p;
+}
+
+static void hsl_to_rgb(float h, float s, float l, float& r, float& g, float& b)
+{
+	if (s < 1e-6f) {
+		r = g = b = l;
+		return;
+	}
+	const float q = (l < 0.5f) ? (l * (1.0f + s)) : (l + s - l * s);
+	const float p = 2.0f * l - q;
+	r = hue_to_rgb(p, q, h + 1.0f / 3.0f);
+	g = hue_to_rgb(p, q, h);
+	b = hue_to_rgb(p, q, h - 1.0f / 3.0f);
+}
+
+static Color blend_harmony_pixel(const Color& bot, const Color& top, int mode, float amount)
+{
+	const float ba = clamp01(bot.get_a());
+	const float ta = clamp01(top.get_a() * amount);
+	if (mode == HBLEND_REPLACE) {
+		if (amount >= 1.0f - 1e-5f)
+			return top;
+		const float out_a = ba * (1.0f - amount) + top.get_a() * amount;
+		if (out_a <= 1e-6f)
+			return Color::alpha();
+		const float r = (bot.get_r() * ba * (1.0f - amount) + top.get_r() * top.get_a() * amount) / out_a;
+		const float g = (bot.get_g() * ba * (1.0f - amount) + top.get_g() * top.get_a() * amount) / out_a;
+		const float b = (bot.get_b() * ba * (1.0f - amount) + top.get_b() * top.get_a() * amount) / out_a;
+		return Color(r, g, b, out_a);
+	}
+	if (ta <= 1e-6f)
+		return bot;
+	if (mode == HBLEND_ERASE) {
+		const float out_a = ba * (1.0f - ta);
+		return (out_a <= 1e-6f) ? Color::alpha() : Color(bot.get_r(), bot.get_g(), bot.get_b(), out_a);
+	}
+	if (mode == HBLEND_SEAMLESS) {
+		// Porter-Duff conjoint-over: adjacent anti-aliased edges combine without dark seams.
+		const float out_a = std::min(1.0f, ba + ta);
+		if (out_a <= 1e-6f)
+			return Color::alpha();
+		const float w_bot = std::max(0.0f, out_a - ta);
+		const float r = (top.get_r() * ta + bot.get_r() * w_bot) / out_a;
+		const float g = (top.get_g() * ta + bot.get_g() * w_bot) / out_a;
+		const float b = (top.get_b() * ta + bot.get_b() * w_bot) / out_a;
+		return Color(r, g, b, out_a);
+	}
+	if (ba <= 1e-6f) {
+		// Over transparent backdrop: ONTO/destructive modes produce nothing; additive/normal modes emit top.
+		if (mode == HBLEND_MULTIPLY || mode == HBLEND_OVERLAY || mode == HBLEND_HARD_LIGHT
+		 || mode == HBLEND_SOFT_LIGHT || mode == HBLEND_DARKEN || mode == HBLEND_SUBTRACT
+		 || mode == HBLEND_DIVIDE || mode == HBLEND_COLOR || mode == HBLEND_HUE
+		 || mode == HBLEND_SATURATION || mode == HBLEND_LUMINOSITY || mode == HBLEND_INVERT)
+			return Color::alpha();
+		return Color(top.get_r(), top.get_g(), top.get_b(), ta);
+	}
+
+	const float br = clamp01(bot.get_r()), bg = clamp01(bot.get_g()), bb = clamp01(bot.get_b());
+	const float tr = clamp01(top.get_r()), tg = clamp01(top.get_g()), tb = clamp01(top.get_b());
+	float rr = tr, rg = tg, rb = tb;
+
+	auto chan_overlay = [](float b, float t) -> float {
+		return (b < 0.5f) ? (2.0f * b * t) : (1.0f - 2.0f * (1.0f - b) * (1.0f - t));
+	};
+	auto chan_soft = [](float b, float t) -> float {
+		return (1.0f - 2.0f * t) * b * b + 2.0f * t * b;
+	};
+
+	switch (mode) {
+	case HBLEND_NORMAL:
+		break;
+	case HBLEND_MULTIPLY:
+		rr = br * tr; rg = bg * tg; rb = bb * tb;
+		break;
+	case HBLEND_SCREEN:
+		rr = 1.0f - (1.0f - br) * (1.0f - tr);
+		rg = 1.0f - (1.0f - bg) * (1.0f - tg);
+		rb = 1.0f - (1.0f - bb) * (1.0f - tb);
+		break;
+	case HBLEND_OVERLAY:
+		rr = chan_overlay(br, tr); rg = chan_overlay(bg, tg); rb = chan_overlay(bb, tb);
+		break;
+	case HBLEND_HARD_LIGHT:
+		rr = chan_overlay(tr, br); rg = chan_overlay(tg, bg); rb = chan_overlay(tb, bb);
+		break;
+	case HBLEND_SOFT_LIGHT:
+		rr = chan_soft(br, tr); rg = chan_soft(bg, tg); rb = chan_soft(bb, tb);
+		break;
+	case HBLEND_DIFFERENCE:
+		rr = std::fabs(br - tr); rg = std::fabs(bg - tg); rb = std::fabs(bb - tb);
+		break;
+	case HBLEND_ADD:
+		rr = clamp01(br + tr); rg = clamp01(bg + tg); rb = clamp01(bb + tb);
+		break;
+	case HBLEND_SUBTRACT:
+		rr = clamp01(br - tr); rg = clamp01(bg - tg); rb = clamp01(bb - tb);
+		break;
+	case HBLEND_DIVIDE:
+		rr = clamp01(br / std::max(0.004f, tr));
+		rg = clamp01(bg / std::max(0.004f, tg));
+		rb = clamp01(bb / std::max(0.004f, tb));
+		break;
+	case HBLEND_DARKEN:
+		rr = std::min(br, tr); rg = std::min(bg, tg); rb = std::min(bb, tb);
+		break;
+	case HBLEND_LIGHTEN:
+		rr = std::max(br, tr); rg = std::max(bg, tg); rb = std::max(bb, tb);
+		break;
+	case HBLEND_INVERT:
+		rr = 1.0f - br; rg = 1.0f - bg; rb = 1.0f - bb;
+		break;
+	case HBLEND_COLOR:
+	case HBLEND_HUE:
+	case HBLEND_SATURATION:
+	case HBLEND_LUMINOSITY: {
+		float bh, bs, bl, th, ts, tl;
+		rgb_to_hsl(br, bg, bb, bh, bs, bl);
+		rgb_to_hsl(tr, tg, tb, th, ts, tl);
+		if (mode == HBLEND_COLOR)           hsl_to_rgb(th, ts, bl, rr, rg, rb);
+		else if (mode == HBLEND_HUE)        hsl_to_rgb(th, bs, bl, rr, rg, rb);
+		else if (mode == HBLEND_SATURATION) hsl_to_rgb(bh, ts, bl, rr, rg, rb);
+		else                                hsl_to_rgb(bh, bs, tl, rr, rg, rb);
+		break;
+	}
+	default:
+		break;
+	}
+
+	const bool is_onto_mode = (mode == HBLEND_MULTIPLY || mode == HBLEND_OVERLAY || mode == HBLEND_HARD_LIGHT
+	                        || mode == HBLEND_SOFT_LIGHT || mode == HBLEND_DARKEN || mode == HBLEND_SUBTRACT
+	                        || mode == HBLEND_DIVIDE || mode == HBLEND_COLOR || mode == HBLEND_HUE
+	                        || mode == HBLEND_SATURATION || mode == HBLEND_LUMINOSITY || mode == HBLEND_INVERT);
+	if (is_onto_mode) {
+		// Preserve bottom alpha; interpolate bottom RGB toward blended RGB by ta.
+		return Color(
+			br * (1.0f - ta) + rr * ta,
+			bg * (1.0f - ta) + rg * ta,
+			bb * (1.0f - ta) + rb * ta,
+			ba );
+	}
+	// Standard Porter-Duff compositing with blended overlap region:
+	const float out_a = ta + ba * (1.0f - ta);
+	if (out_a <= 1e-6f)
+		return Color::alpha();
+	const float r = (ta * (1.0f - ba) * tr + ba * (1.0f - ta) * br + ta * ba * rr) / out_a;
+	const float g = (ta * (1.0f - ba) * tg + ba * (1.0f - ta) * bg + ta * ba * rg) / out_a;
+	const float b = (ta * (1.0f - ba) * tb + ba * (1.0f - ta) * bb + ta * ba * rb) / out_a;
+	return Color(clamp01(r), clamp01(g), clamp01(b), clamp01(out_a));
+}
+
+class TaskNodeBlendEx : public rendering::Task
+{
+public:
+	typedef etl::handle<TaskNodeBlendEx> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	int mode;
+	float amount;
+
+	TaskNodeBlendEx(): mode(HBLEND_NORMAL), amount(1.0f) {}
+
+	Rect calc_bounds() const override
+	{
+		Rect ra = sub_task(0) ? sub_task(0)->get_bounds() : Rect::zero();
+		Rect rb = sub_task(1) ? sub_task(1)->get_bounds() : Rect::zero();
+		return ra | rb;
+	}
+
+	void set_coords_sub_tasks() override
+	{
+		if (!is_valid_coords()) {
+			Task::set_coords_sub_tasks();
+			return;
+		}
+		for (size_t i = 0; i < sub_tasks.size(); ++i) {
+			if (sub_tasks[i] && !sub_tasks[i]->target_surface)
+				sub_tasks[i]->set_coords(source_rect, target_rect.get_size());
+		}
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeBlendEx::token(
+	DescAbstract<TaskNodeBlendEx>("LullabyNodeBlendEx") );
+
+class TaskNodeBlendExSW : public TaskNodeBlendEx, public rendering::TaskSW
+{
+public:
+	typedef etl::handle<TaskNodeBlendExSW> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool run(RunParams&) const override
+	{
+		RectInt r = target_rect;
+		if (!r.valid())
+			return true;
+		LockWrite ldst(this);
+		if (!ldst) return false;
+		Surface& dst = ldst->get_surface();
+
+		const Task::Handle ta = sub_task(0);
+		const Task::Handle tb = sub_task(1);
+		const bool has_a = ta && ta->is_valid();
+		const bool has_b = tb && tb->is_valid();
+		LockRead la(has_a ? ta : Task::Handle());
+		LockRead lb(has_b ? tb : Task::Handle());
+		const Surface* sa = (has_a && la) ? &la->get_surface() : nullptr;
+		const Surface* sb = (has_b && lb) ? &lb->get_surface() : nullptr;
+		const RectInt ra = sa ? ta->target_rect : RectInt::zero();
+		const RectInt rb = sb ? tb->target_rect : RectInt::zero();
+		const Vector my_upp = get_units_per_pixel();
+		const Vector pa_ppu = sa ? ta->get_pixels_per_unit() : Vector();
+		const Vector pb_ppu = sb ? tb->get_pixels_per_unit() : Vector();
+		const bool same_a = sa && approximate_equal(get_pixels_per_unit()[0], pa_ppu[0]) && approximate_equal(get_pixels_per_unit()[1], pa_ppu[1]);
+		const bool same_b = sb && approximate_equal(get_pixels_per_unit()[0], pb_ppu[0]) && approximate_equal(get_pixels_per_unit()[1], pb_ppu[1]);
+		const VectorInt oa = same_a ? rendering::TaskList::calc_target_offset(*this, *ta) : VectorInt();
+		const VectorInt ob = same_b ? rendering::TaskList::calc_target_offset(*this, *tb) : VectorInt();
+
+		for (int y = r.miny; y < r.maxy; ++y) {
+			Color* d = &dst[y][r.minx];
+			const double wy = source_rect.miny + (y - r.miny + 0.5) * my_upp[1];
+			const int ya = same_a ? (y + oa[1]) : (sa ? (ra.miny + static_cast<int>(std::floor((wy - ta->source_rect.miny) * pa_ppu[1]))) : -1);
+			const int yb = same_b ? (y + ob[1]) : (sb ? (rb.miny + static_cast<int>(std::floor((wy - tb->source_rect.miny) * pb_ppu[1]))) : -1);
+			const bool ya_ok = sa && ya >= ra.miny && ya < ra.maxy;
+			const bool yb_ok = sb && yb >= rb.miny && yb < rb.maxy;
+			for (int x = r.minx; x < r.maxx; ++x, ++d) {
+				const double wx = source_rect.minx + (x - r.minx + 0.5) * my_upp[0];
+				const int xa = same_a ? (x + oa[0]) : (sa ? (ra.minx + static_cast<int>(std::floor((wx - ta->source_rect.minx) * pa_ppu[0]))) : -1);
+				const int xb = same_b ? (x + ob[0]) : (sb ? (rb.minx + static_cast<int>(std::floor((wx - tb->source_rect.minx) * pb_ppu[0]))) : -1);
+				const Color ca = (ya_ok && xa >= ra.minx && xa < ra.maxx) ? (*sa)[ya][xa] : Color::alpha();
+				const Color cb = (yb_ok && xb >= rb.minx && xb < rb.maxx) ? (*sb)[yb][xb] : Color::alpha();
+				*d = blend_harmony_pixel(ca, cb, mode, amount);
+			}
+		}
+		return true;
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeBlendExSW::token(
+	DescReal<TaskNodeBlendExSW, TaskNodeBlendEx>("LullabyNodeBlendExSW") );
+
+//! Seam-free universal matte mixer: mixes sub_task(0)=original and sub_task(1)=effected by sub_task(2)=matte alpha.
+class TaskNodeMatteMix : public rendering::Task
+{
+public:
+	typedef etl::handle<TaskNodeMatteMix> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool inverted;
+	TaskNodeMatteMix(): inverted(false) {}
+
+	Rect calc_bounds() const override
+	{
+		Rect r = sub_task(0) ? sub_task(0)->get_bounds() : Rect::zero();
+		if (sub_task(1)) r |= sub_task(1)->get_bounds();
+		return r;
+	}
+
+	void set_coords_sub_tasks() override
+	{
+		if (!is_valid_coords()) {
+			Task::set_coords_sub_tasks();
+			return;
+		}
+		for (size_t i = 0; i < sub_tasks.size(); ++i) {
+			if (sub_tasks[i])
+				sub_tasks[i]->set_coords(source_rect, target_rect.get_size());
+		}
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeMatteMix::token(
+	DescAbstract<TaskNodeMatteMix>("LullabyNodeMatteMix") );
+
+class TaskNodeMatteMixSW : public TaskNodeMatteMix, public rendering::TaskSW
+{
+public:
+	typedef etl::handle<TaskNodeMatteMixSW> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool run(RunParams&) const override
+	{
+		RectInt r = target_rect;
+		if (!r.valid())
+			return true;
+		LockWrite ldst(this);
+		if (!ldst) return false;
+		Surface& dst = ldst->get_surface();
+
+		const Task::Handle t0 = sub_task(0), t1 = sub_task(1), t2 = sub_task(2);
+		LockRead l0(t0 && t0->is_valid() ? t0 : Task::Handle());
+		LockRead l1(t1 && t1->is_valid() ? t1 : Task::Handle());
+		LockRead l2(t2 && t2->is_valid() ? t2 : Task::Handle());
+		const Surface* s0 = l0 ? &l0->get_surface() : nullptr;
+		const Surface* s1 = l1 ? &l1->get_surface() : nullptr;
+		const Surface* s2 = l2 ? &l2->get_surface() : nullptr;
+		const VectorInt o0 = s0 ? rendering::TaskList::calc_target_offset(*this, *t0) : VectorInt();
+		const VectorInt o1 = s1 ? rendering::TaskList::calc_target_offset(*this, *t1) : VectorInt();
+		const VectorInt o2 = s2 ? rendering::TaskList::calc_target_offset(*this, *t2) : VectorInt();
+		const RectInt r0 = s0 ? t0->target_rect : RectInt::zero();
+		const RectInt r1 = s1 ? t1->target_rect : RectInt::zero();
+		const RectInt r2 = s2 ? t2->target_rect : RectInt::zero();
+
+		for (int y = r.miny; y < r.maxy; ++y) {
+			Color* d = &dst[y][r.minx];
+			for (int x = r.minx; x < r.maxx; ++x, ++d) {
+				const int x0 = x + o0[0], y0 = y + o0[1];
+				const int x1 = x + o1[0], y1 = y + o1[1];
+				const int x2 = x + o2[0], y2 = y + o2[1];
+				const Color c0 = (s0 && x0 >= r0.minx && x0 < r0.maxx && y0 >= r0.miny && y0 < r0.maxy) ? (*s0)[y0][x0] : Color::alpha();
+				const Color c1 = (s1 && x1 >= r1.minx && x1 < r1.maxx && y1 >= r1.miny && y1 < r1.maxy) ? (*s1)[y1][x1] : Color::alpha();
+				const float m = (s2 && x2 >= r2.minx && x2 < r2.maxx && y2 >= r2.miny && y2 < r2.maxy) ? clamp01((*s2)[y2][x2].get_a()) : 0.0f;
+				const float w = inverted ? (1.0f - m) : m;
+				const float iw = 1.0f - w;
+				const float a0 = clamp01(c0.get_a()), a1 = clamp01(c1.get_a());
+				const float out_a = a0 * iw + a1 * w;
+				if (out_a <= 1e-6f) {
+					*d = Color::alpha();
+				} else {
+					const float rr = (c0.get_r() * a0 * iw + c1.get_r() * a1 * w) / out_a;
+					const float rg = (c0.get_g() * a0 * iw + c1.get_g() * a1 * w) / out_a;
+					const float rb = (c0.get_b() * a0 * iw + c1.get_b() * a1 * w) / out_a;
+					*d = Color(rr, rg, rb, out_a);
+				}
+			}
+		}
+		return true;
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeMatteMixSW::token(
+	DescReal<TaskNodeMatteMixSW, TaskNodeMatteMix>("LullabyNodeMatteMixSW") );
+
+//! Morphological Matte Resize (positive radius expands alpha, negative shrinks alpha).
+class TaskNodeMatteResize : public rendering::Task
+{
+public:
+	typedef etl::handle<TaskNodeMatteResize> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	Real radius;
+	TaskNodeMatteResize(): radius(0.0) {}
+
+	Rect calc_bounds() const override
+	{
+		Rect b = sub_task(0) ? sub_task(0)->get_bounds() : Rect::zero();
+		if (b.is_valid() && radius > 0.0)
+			b.expand_x(radius).expand_y(radius);
+		return b;
+	}
+
+	void set_coords_sub_tasks() override
+	{
+		if (!is_valid_coords()) {
+			Task::set_coords_sub_tasks();
+			return;
+		}
+		if (sub_task(0) && !sub_task(0)->target_surface)
+			sub_task(0)->set_coords(source_rect, target_rect.get_size());
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeMatteResize::token(
+	DescAbstract<TaskNodeMatteResize>("LullabyNodeMatteResize") );
+
+class TaskNodeMatteResizeSW : public TaskNodeMatteResize, public rendering::TaskSW
+{
+public:
+	typedef etl::handle<TaskNodeMatteResizeSW> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool run(RunParams&) const override
+	{
+		RectInt r = target_rect;
+		if (!r.valid() || !sub_task(0) || !sub_task(0)->is_valid())
+			return true;
+		LockWrite ldst(this);
+		if (!ldst) return false;
+		LockRead lsrc(sub_task(0));
+		if (!lsrc) return false;
+
+		const Surface& src = lsrc->get_surface();
+		Surface& dst = ldst->get_surface();
+		const VectorInt off = rendering::TaskList::calc_target_offset(*this, *sub_task(0));
+		const RectInt sr = sub_task(0)->target_rect;
+		const Vector ppu = get_pixels_per_unit();
+		const int pr = std::min(24, std::max(0, static_cast<int>(std::round(std::fabs(radius) * std::max(std::fabs(ppu[0]), std::fabs(ppu[1]))))));
+		const bool dilate = (radius >= 0.0);
+
+		for (int y = r.miny; y < r.maxy; ++y) {
+			Color* d = &dst[y][r.minx];
+			for (int x = r.minx; x < r.maxx; ++x, ++d) {
+				const int cx = x + off[0], cy = y + off[1];
+				const Color center = (cx >= sr.minx && cx < sr.maxx && cy >= sr.miny && cy < sr.maxy) ? src[cy][cx] : Color::alpha();
+				if (pr == 0) {
+					*d = center;
+					continue;
+				}
+				float best_a = dilate ? 0.0f : 1.0f;
+				Color best_c = center;
+				const int pr2 = pr * pr;
+				for (int dy = -pr; dy <= pr; ++dy) {
+					const int sy = cy + dy;
+					for (int dx = -pr; dx <= pr; ++dx) {
+						if (dx * dx + dy * dy > pr2)
+							continue;
+						const int sx = cx + dx;
+						const Color c = (sx >= sr.minx && sx < sr.maxx && sy >= sr.miny && sy < sr.maxy) ? src[sy][sx] : Color::alpha();
+						const float a = clamp01(c.get_a());
+						if (dilate) {
+							if (a > best_a) { best_a = a; best_c = c; }
+						} else {
+							if (a < best_a) { best_a = a; }
+						}
+					}
+				}
+				*d = (best_a <= 1e-6f) ? Color::alpha() : Color(best_c.get_r(), best_c.get_g(), best_c.get_b(), best_a);
+			}
+		}
+		return true;
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeMatteResizeSW::token(
+	DescReal<TaskNodeMatteResizeSW, TaskNodeMatteResize>("LullabyNodeMatteResizeSW") );
+
+//! Radial Zoom Blur centered at `focal_point` in scene coordinates.
+class TaskNodeRadialZoomBlur : public rendering::TaskPixelProcessor
+{
+public:
+	typedef etl::handle<TaskNodeRadialZoomBlur> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	Real strength;
+	Point focal_point;
+	TaskNodeRadialZoomBlur(): strength(0.25), focal_point(0.0, 0.0) {}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeRadialZoomBlur::token(
+	DescAbstract<TaskNodeRadialZoomBlur>("LullabyNodeRadialZoomBlur") );
+
+class TaskNodeRadialZoomBlurSW : public TaskNodeRadialZoomBlur, public rendering::TaskSW
+{
+public:
+	typedef etl::handle<TaskNodeRadialZoomBlurSW> Handle;
+	SYNFIG_EXPORT static Token token;
+	Token::Handle get_token() const override { return token.handle(); }
+
+	bool run(RunParams&) const override
+	{
+		RectInt r = target_rect;
+		if (!r.valid() || !sub_task() || !sub_task()->is_valid())
+			return true;
+		LockWrite ldst(this);
+		if (!ldst) return false;
+		LockRead lsrc(sub_task());
+		if (!lsrc) return false;
+
+		const Surface& src = lsrc->get_surface();
+		Surface& dst = ldst->get_surface();
+		const VectorInt off = rendering::TaskList::calc_target_offset(*this, *sub_task());
+		const RectInt sr = sub_task()->target_rect;
+		const Vector ppu = get_pixels_per_unit();
+		const double fpx = r.minx + (focal_point[0] - source_rect.minx) * ppu[0];
+		const double fpy = r.miny + (focal_point[1] - source_rect.miny) * ppu[1];
+		const double s = std::max(0.0, std::min(1.0, static_cast<double>(strength)));
+		const int kSamples = 16;
+
+		for (int y = r.miny; y < r.maxy; ++y) {
+			Color* d = &dst[y][r.minx];
+			for (int x = r.minx; x < r.maxx; ++x, ++d) {
+				if (s < 1e-4) {
+					const int sx = x + off[0], sy = y + off[1];
+					*d = (sx >= sr.minx && sx < sr.maxx && sy >= sr.miny && sy < sr.maxy) ? src[sy][sx] : Color::alpha();
+					continue;
+				}
+				double acc_r = 0.0, acc_g = 0.0, acc_b = 0.0, acc_a = 0.0;
+				const double dx = fpx - x;
+				const double dy = fpy - y;
+				for (int i = 0; i < kSamples; ++i) {
+					const double t = (static_cast<double>(i) / static_cast<double>(kSamples - 1)) * s;
+					const int sx = static_cast<int>(std::round(x + dx * t)) + off[0];
+					const int sy = static_cast<int>(std::round(y + dy * t)) + off[1];
+					if (sx >= sr.minx && sx < sr.maxx && sy >= sr.miny && sy < sr.maxy) {
+						const Color& c = src[sy][sx];
+						const double a = clamp01(c.get_a());
+						acc_r += c.get_r() * a;
+						acc_g += c.get_g() * a;
+						acc_b += c.get_b() * a;
+						acc_a += a;
+					}
+				}
+				const double out_a = acc_a / kSamples;
+				if (out_a <= 1e-6)
+					*d = Color::alpha();
+				else
+					*d = Color(static_cast<float>(acc_r / acc_a), static_cast<float>(acc_g / acc_a), static_cast<float>(acc_b / acc_a), static_cast<float>(out_a));
+			}
+		}
+		return true;
+	}
+};
+
+SYNFIG_EXPORT rendering::Task::Token TaskNodeRadialZoomBlurSW::token(
+	DescReal<TaskNodeRadialZoomBlurSW, TaskNodeRadialZoomBlur>("LullabyNodeRadialZoomBlurSW") );
+
 struct TransformResult
 {
 	Matrix matrix;        // parent_matrix * local_matrix
@@ -360,6 +941,7 @@ struct CompositeItem
 	rendering::Task::Handle task;
 	Real z_depth;
 	Real amount;
+	int harmony_blend;
 	std::vector<int> port_path;
 	size_t stable_order;
 
@@ -370,7 +952,7 @@ struct CompositeItem
 	bool is_cut;
 	bool is_locked;
 
-	CompositeItem(): z_depth(0.0), amount(1.0), stable_order(0), is_cut(false), is_locked(false) {}
+	CompositeItem(): z_depth(0.0), amount(1.0), harmony_blend(HBLEND_NORMAL), stable_order(0), is_cut(false), is_locked(false) {}
 };
 
 // Preview/WorkArea Drawing Sprite Cache (Harmony-style texture cache for cutout rigs):
@@ -547,6 +1129,7 @@ struct GraphEvalContext
 	std::unordered_map<String, std::vector<CompositeItem>> image_cache;
 	std::set<String> image_visiting;
 	size_t next_order;
+	bool bypass_sprite_cache;
 	bool picking = false; // keep in the items what find_drawing_at() needs
 
 	GraphEvalContext(const LullabyNodeGraph& g, const ContextParams& cp, Canvas::ConstHandle sub_canvas, Canvas::ConstHandle root_c):
@@ -554,7 +1137,8 @@ struct GraphEvalContext
 		context_params(cp),
 		layers_canvas(sub_canvas),
 		root_canvas(root_c),
-		next_order(0)
+		next_order(0),
+		bypass_sprite_cache(false)
 	{
 		if (sub_canvas)
 			index_layers(sub_canvas);
@@ -595,6 +1179,7 @@ struct GraphEvalContext
 			copy.task = clone_task(item.task);
 			copy.z_depth = item.z_depth;
 			copy.amount = item.amount;
+			copy.harmony_blend = item.harmony_blend;
 			copy.port_path = item.port_path;
 			copy.stable_order = item.stable_order;
 			copy.drawing = item.drawing;
@@ -699,7 +1284,23 @@ struct GraphEvalContext
 		return Layer::Handle();
 	}
 
-	static rendering::Task::Handle flatten_items(std::vector<CompositeItem> items)
+	static rendering::Task::Handle blend_harmony(
+		const rendering::Task::Handle& bottom,
+		const rendering::Task::Handle& top,
+		int mode,
+		Real amount = 1.0)
+	{
+		if (!top)
+			return bottom;
+		TaskNodeBlendEx::Handle tb(new TaskNodeBlendEx());
+		tb->mode = mode;
+		tb->amount = static_cast<float>(amount);
+		tb->sub_task(0) = bottom;
+		tb->sub_task(1) = top;
+		return tb;
+	}
+
+	static rendering::Task::Handle flatten_items(std::vector<CompositeItem> items, bool seamless = false)
 	{
 		if (items.empty())
 			return rendering::Task::Handle();
@@ -710,15 +1311,80 @@ struct GraphEvalContext
 			if (!item.task)
 				continue;
 			if (!acc) {
-				if (item.amount < Real(1.0) - Real(1e-6))
+				if (item.harmony_blend != HBLEND_NORMAL)
+					acc = blend_harmony(rendering::Task::Handle(), item.task, item.harmony_blend, item.amount);
+				else if (item.amount < Real(1.0) - Real(1e-6))
 					acc = blend_pair(rendering::Task::Handle(), item.task, Color::BLEND_COMPOSITE, item.amount);
 				else
 					acc = item.task;
+			} else if (item.harmony_blend != HBLEND_NORMAL) {
+				acc = blend_harmony(acc, item.task, item.harmony_blend, item.amount);
+			} else if (seamless) {
+				acc = blend_harmony(acc, item.task, HBLEND_SEAMLESS, item.amount);
 			} else {
 				acc = blend_pair(acc, item.task, Color::BLEND_COMPOSITE, item.amount);
 			}
 		}
 		return acc;
+	}
+
+	//! Optional Composite Output Z port override (incoming `kind == "z"` wire).
+	bool eval_z_override(const String& node_id, Real& out_z)
+	{
+		const auto zlinks = graph.incoming_links(node_id, "z");
+		if (zlinks.empty())
+			return false;
+		// Walk all upstream image nodes feeding the source Composite to find its frontmost (min) Z depth.
+		std::set<String> visited;
+		std::vector<String> queue(1, zlinks.front().from);
+		visited.insert(zlinks.front().from);
+		bool found = false;
+		Real best_z = 0.0;
+		for (size_t qi = 0; qi < queue.size(); ++qi) {
+			const LullabyGraphNode* n = graph.find_node(queue[qi]);
+			if (!n)
+				continue;
+			if (n->type == "drawing") {
+				const Real z = eval_transform(n->id).z_depth;
+				if (!found || z < best_z) {
+					best_z = z;
+					found = true;
+				}
+			}
+			const auto inc = graph.incoming_links(n->id, "image");
+			for (size_t k = 0; k < inc.size(); ++k) {
+				if (visited.insert(inc[k].from).second)
+					queue.push_back(inc[k].from);
+			}
+		}
+		if (!found)
+			return false;
+		out_z = best_z;
+		return true;
+	}
+
+	//! Resolve optional Timeline `matte_layer` parameter when no Matte wire is connected on port 1.
+	rendering::Task::Handle resolve_matte_layer_task(const String& self_id, const NodeValues& values)
+	{
+		const String matte_name = values.str("matte_layer");
+		if (matte_name.empty())
+			return rendering::Task::Handle();
+		for (size_t i = 0; i < graph.nodes.size(); ++i) {
+			const LullabyGraphNode& n = graph.nodes[i];
+			if (n.id == self_id)
+				continue;
+			if (n.id == matte_name || n.name == matte_name || n.layer == matte_name)
+				return flatten_items(eval_image(n.id, ART_DEFAULT));
+		}
+		auto it = layers_by_desc.find(matte_name);
+		if (it != layers_by_desc.end() && it->second) {
+			CanvasBase cb;
+			cb.push_back(it->second);
+			cb.push_back(Layer::Handle());
+			Context ctx(cb.begin(), context_params);
+			return ctx.build_rendering_task();
+		}
+		return rendering::Task::Handle();
 	}
 
 	Layer::Handle find_layer(const LullabyGraphNode& node) const
@@ -1008,6 +1674,7 @@ struct GraphEvalContext
 		// as tight uncompressed SurfaceSW sprites so playback composites sprites instead of
 		// re-rasterizing Bezier contours every frame. Final renders stay 100% vector.
 		const bool use_sprite_cache = context_params.render_excluded_contexts
+			&& !bypass_sprite_cache
 			&& static_cast<bool>(etl::handle<Layer_PasteCanvas>::cast_dynamic(active_frame));
 		SpriteKey sprite_key;
 		bool can_cache_sprite = false;
@@ -1286,6 +1953,24 @@ struct GraphEvalContext
 				task = build(filter);
 			}
 			if (task) {
+				// Optional Matte port directly on Drawing node (incoming image wire).
+				const auto drw_mattes = graph.incoming_links(node_id, "image");
+				if (!drw_mattes.empty()) {
+					std::vector<CompositeItem> matte_items;
+					for (const auto& ml : drw_mattes) {
+						auto sub = eval_image(ml.from, ART_DEFAULT);
+						matte_items.insert(matte_items.end(), sub.begin(), sub.end());
+					}
+					rendering::Task::Handle matte_task = flatten_items(matte_items);
+					if (matte_task) {
+						const Color::BlendMethod cm = values.inverted() ? Color::BLEND_ALPHA_OVER : Color::BLEND_ALPHA;
+						task = blend_pair(task, matte_task, cm, 1.0);
+					} else if (!values.inverted()) {
+						task = rendering::Task::Handle();
+					}
+				}
+			}
+			if (task) {
 				Real amount = node->opacity;
 				if (auto pc_layer = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
 					amount *= pc_layer->get_amount();
@@ -1295,9 +1980,11 @@ struct GraphEvalContext
 						task = tb->sub_task_b();
 					}
 				}
+				Real drw_z = tr.z_depth;
+				eval_z_override(node_id, drw_z);
 				CompositeItem item;
 				item.task = task;
-				item.z_depth = tr.z_depth;
+				item.z_depth = drw_z;
 				item.amount = amount;
 				item.stable_order = next_order++;
 				item.drawing = layer;
@@ -1350,6 +2037,8 @@ struct GraphEvalContext
 
 				rendering::Task::Handle img_task = flatten_items(img_items);
 				rendering::Task::Handle matte_task = flatten_items(matte_items);
+				if (!matte_task)
+					matte_task = resolve_matte_layer_task(node_id, values);
 				rendering::Task::Handle cut_task;
 				if (!matte_task) {
 					// Inverted cutter with empty matte -> nothing passes through;
@@ -1367,12 +2056,14 @@ struct GraphEvalContext
 					item.task = cut_task;
 					item.z_depth = z;
 					item.is_cut = true;
+					if (img_items.size() == 1)
+						item.drawing = img_items.front().drawing;
 					keep_parts(item, img_items);
 					item.stable_order = next_order++;
 					result.push_back(item);
 				}
 			}
-		} else if (node->type == "composite" && node->mode == "bitmap" && filter == ART_PATCH) {
+		} else if (node->type == "composite" && (node->mode == "bitmap" || node->mode == "seamless_bitmap") && filter == ART_PATCH) {
 			// A bitmap Composite makes one picture that still has its art layers, so it has a single patch:
 			// all the Color Art without all the Line Art. A hand painted in the Line Art is not
 			// covered by the patch of the arm behind it.
@@ -1392,12 +2083,16 @@ struct GraphEvalContext
 					collected.push_back(item);
 				}
 			}
-			if (node->mode == "bitmap") {
+			Real z_override = 0.0;
+			const bool has_z_override = eval_z_override(node_id, z_override);
+			if (node->mode == "bitmap" || node->mode == "seamless_bitmap") {
 				if (!collected.empty()) {
 					Real z = collected.front().z_depth;
 					for (const auto& it : collected)
 						z = std::min(z, it.z_depth);
-					rendering::Task::Handle flat = flatten_items(collected);
+					if (has_z_override)
+						z = z_override;
+					rendering::Task::Handle flat = flatten_items(collected, node->mode == "seamless_bitmap");
 					if (flat) {
 						CompositeItem item;
 						item.task = flat;
@@ -1409,6 +2104,10 @@ struct GraphEvalContext
 				}
 			} else {
 				// Pass-Through Composite: preserve individual (z_depth, port_path) items!
+				if (has_z_override) {
+					for (auto& item : collected)
+						item.z_depth = z_override;
+				}
 				result = collected;
 			}
 		} else if (node->type == "apply_peg") {
@@ -1454,6 +2153,40 @@ struct GraphEvalContext
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "effect" && node->effect_type == "visibility") {
+			// Harmony Visibility: separate OpenGL preview & final Soft Render visibility switches.
+			const bool show_ogl = values.flag("display_in_ogl", true);
+			const bool show_render = values.flag("softrender", node->opacity > Real(1e-6));
+			const bool visible = context_params.render_excluded_contexts ? show_ogl : show_render;
+			if (visible) {
+				for (const auto& l : graph.incoming_links(node_id, "image"))
+					if (l.to_port == 0)
+						for (const CompositeItem& item : eval_image(l.from, filter))
+							result.push_back(item);
+			}
+		} else if (node->type == "effect" && node->effect_type == "port_filter") {
+			// Port Filter: keep (or exclude when Inverted) upstream items whose drawing name matches pattern.
+			String pat = values.str("filter_pattern");
+			for (size_t k = 0; k < pat.size(); ++k)
+				pat[k] = static_cast<char>(std::tolower(static_cast<unsigned char>(pat[k])));
+			const bool inv = values.inverted();
+			for (const auto& l : graph.incoming_links(node_id, "image")) {
+				if (l.to_port != 0)
+					continue;
+				for (const CompositeItem& item : eval_image(l.from, filter)) {
+					if (pat.empty()) {
+						if (!inv)
+							result.push_back(item);
+						continue;
+					}
+					String dname = item.drawing ? item.drawing->get_description() : String();
+					for (size_t k = 0; k < dname.size(); ++k)
+						dname[k] = static_cast<char>(std::tolower(static_cast<unsigned char>(dname[k])));
+					const bool matched = (dname.find(pat) != String::npos);
+					if (matched != inv)
+						result.push_back(item);
+				}
+			}
 		} else if (node->type == "effect" && node->effect_type == "selection_lock") {
 			// Harmony Selection Lock: the image does not change, but clicks go through it.
 			for (const auto& l : graph.incoming_links(node_id, "image"))
@@ -1483,6 +2216,8 @@ struct GraphEvalContext
 			for (CompositeItem& item : result)
 				item.stable_order = next_order++;
 		} else if (node->type == "effect") {
+			const bool prev_bypass = bypass_sprite_cache;
+			bypass_sprite_cache = true;
 			const auto in_links = graph.incoming_links(node_id, "image");
 			std::vector<CompositeItem> img_items;
 			std::vector<CompositeItem> matte_items;
@@ -1501,15 +2236,49 @@ struct GraphEvalContext
 					z = std::min(z, it.z_depth);
 				rendering::Task::Handle flat = flatten_items(img_items);
 				rendering::Task::Handle matte_task = flatten_items(matte_items);
+				if (!matte_task)
+					matte_task = resolve_matte_layer_task(node_id, values);
 				if (flat) {
-					if (node->effect_type == "blur") {
-						const Real radius = std::max(Real(0.0), values.real("radius", 0.05));
+					const bool custom_matte = (node->effect_type == "drop_shadow" || node->effect_type == "shadow"
+					                        || node->effect_type == "tone" || node->effect_type == "highlight"
+					                        || node->effect_type == "blending");
+					rendering::Task::Handle orig_flat = (!custom_matte && matte_task) ? clone_task(flat) : rendering::Task::Handle();
+					int out_blend = HBLEND_NORMAL;
+					Real out_amount = 1.0;
+
+					if (node->effect_type == "blur" || node->effect_type == "matte_blur") {
+						const Real radius = std::max(Real(0.0), values.real("radius", node->effect_type == "matte_blur" ? 0.12 : 0.05));
 						if (radius > Real(1e-5)) {
 							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
 							blur->blur.size = Vector(radius, radius);
 							blur->blur.type = rendering::Blur::GAUSSIAN;
 							blur->sub_task() = flat;
 							flat = blur;
+						}
+					} else if (node->effect_type == "matte_resize") {
+						const Real radius = values.real("radius", 0.05);
+						if (std::fabs(radius) > Real(1e-5)) {
+							TaskNodeMatteResize::Handle mr(new TaskNodeMatteResize());
+							mr->radius = radius;
+							mr->sub_task(0) = flat;
+							flat = mr;
+						}
+					} else if (node->effect_type == "radial_zoom_blur") {
+						const Real strength = std::max(Real(0.0), values.real("radius", 0.25));
+						if (strength > Real(1e-5)) {
+							TaskNodeRadialZoomBlur::Handle rzb(new TaskNodeRadialZoomBlur());
+							rzb->strength = strength;
+							rzb->focal_point = Point(values.real("offset_x", 0.0), values.real("offset_y", 0.0));
+							rzb->sub_task() = flat;
+							flat = rzb;
+						}
+					} else if (node->effect_type == "blending") {
+						out_blend = values.integer("blend_mode", HBLEND_MULTIPLY);
+						out_amount = std::max(Real(0.0), std::min(Real(1.0),
+							values.layer ? values.real("opacity", 1.0) : node->opacity));
+						if (matte_task) {
+							const Color::BlendMethod cm = values.inverted() ? Color::BLEND_ALPHA_OVER : Color::BLEND_ALPHA;
+							flat = blend_pair(flat, matte_task, cm, 1.0);
 						}
 					} else if (node->effect_type == "glow") {
 						const Real radius = std::max(Real(0.0), values.real("radius", 0.25));
@@ -1551,15 +2320,24 @@ struct GraphEvalContext
 						const Real radius = std::max(Real(0.0), values.real("radius", 0.18));
 						const Real sh_opacity = std::max(Real(0.0), std::min(Real(1.0), values.real("opacity", node->opacity < 0.999 ? node->opacity : Real(0.55))));
 						const bool shadow_only = values.flag("shadow_only", false);
+						const bool use_source = values.flag("use_source_color", false);
+						const bool multiplicative = values.flag("multiplicative", false);
 						Color sh_col(0.0f, 0.0f, 0.0f, 1.0f);
 						values.color(root_canvas, sh_col);
 
 						rendering::Task::Handle shadow_src = matte_task ? matte_task : clone_task(flat);
-						TaskNodeColorizeAlpha::Handle col(new TaskNodeColorizeAlpha());
-						col->tint = sh_col;
-						col->alpha_scale = static_cast<float>(sh_opacity);
-						col->sub_task() = shadow_src;
-						rendering::Task::Handle shadow_task = col;
+						rendering::Task::Handle shadow_task;
+						if (use_source) {
+							shadow_task = (sh_opacity < Real(1.0) - Real(1e-5))
+								? blend_pair(rendering::Task::Handle(), shadow_src, Color::BLEND_COMPOSITE, sh_opacity)
+								: shadow_src;
+						} else {
+							TaskNodeColorizeAlpha::Handle col(new TaskNodeColorizeAlpha());
+							col->tint = sh_col;
+							col->alpha_scale = static_cast<float>(sh_opacity);
+							col->sub_task() = shadow_src;
+							shadow_task = col;
+						}
 
 						if (std::fabs(ox) > 1e-6 || std::fabs(oy) > 1e-6) {
 							rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
@@ -1574,14 +2352,21 @@ struct GraphEvalContext
 							blur->sub_task() = shadow_task;
 							shadow_task = blur;
 						}
-						flat = shadow_only
-							? shadow_task
-							: blend_pair(shadow_task, flat, Color::BLEND_COMPOSITE, 1.0);
+						if (shadow_only) {
+							flat = shadow_task;
+							if (multiplicative)
+								out_blend = HBLEND_MULTIPLY;
+						} else if (multiplicative) {
+							flat = blend_harmony(flat, shadow_task, HBLEND_MULTIPLY, 1.0);
+						} else {
+							flat = blend_pair(shadow_task, flat, Color::BLEND_COMPOSITE, 1.0);
+						}
 					} else if (node->effect_type == "tone" || node->effect_type == "highlight") {
 						const bool is_hl = (node->effect_type == "highlight");
 						const Real radius = std::max(Real(0.0), values.real("radius", 0.05));
 						const Real eff_opacity = std::max(Real(0.0), std::min(Real(1.0),
 							values.real("opacity", node->opacity < 0.999 ? node->opacity : (is_hl ? Real(0.55) : Real(0.45)))));
+						const bool multiplicative = !is_hl && values.flag("multiplicative", false);
 						Color eff_col = is_hl
 							? Color(1.0f, 0.97f, 0.85f, 1.0f)
 							: Color(0.10f, 0.14f, 0.25f, 1.0f);
@@ -1617,10 +2402,14 @@ struct GraphEvalContext
 							? Color::BLEND_ALPHA_OVER
 							: Color::BLEND_ALPHA;
 						rendering::Task::Handle masked = blend_pair(sil, m, clip_mode, 1.0);
-						const Color::BlendMethod comp_mode = is_hl
-							? Color::BLEND_SCREEN
-							: Color::BLEND_COMPOSITE;
-						flat = blend_pair(flat, masked, comp_mode, eff_opacity);
+						if (multiplicative) {
+							flat = blend_harmony(flat, masked, HBLEND_MULTIPLY, eff_opacity);
+						} else {
+							const Color::BlendMethod comp_mode = is_hl
+								? Color::BLEND_SCREEN
+								: Color::BLEND_COMPOSITE;
+							flat = blend_pair(flat, masked, comp_mode, eff_opacity);
+						}
 					} else if (node->effect_type == "colour_override" || node->effect_type == "color_override") {
 						const float tol = static_cast<float>(std::max(Real(0.001), values.real("tolerance", 0.08)));
 						std::vector<ColorOverrideRule> rules;
@@ -1671,16 +2460,30 @@ struct GraphEvalContext
 						else if (opacity < Real(1.0) - Real(1e-6))
 							flat = blend_pair(rendering::Task::Handle(), flat, Color::BLEND_COMPOSITE, opacity);
 					}
+					if (!custom_matte && matte_task && orig_flat) {
+						// Universal Matte port on all effects (Blur, Radial Zoom Blur, Glow, Transparency, Colour-Override, etc.)
+						TaskNodeMatteMix::Handle mix(new TaskNodeMatteMix());
+						mix->inverted = values.inverted();
+						mix->sub_task(0) = orig_flat;
+						mix->sub_task(1) = flat;
+						mix->sub_task(2) = matte_task;
+						flat = mix;
+					}
 					if (flat) {
 						CompositeItem item;
 						item.task = flat;
 						item.z_depth = z;
+						item.amount = out_amount;
+						item.harmony_blend = out_blend;
 						item.stable_order = next_order++;
+						if (img_items.size() == 1)
+							item.drawing = img_items.front().drawing;
 						keep_parts(item, img_items);
 						result.push_back(item);
 					}
 				}
 			}
+			bypass_sprite_cache = prev_bypass;
 		} else if (node->type == "display") {
 			const auto in_links = graph.incoming_links(node_id, "image");
 			for (const auto& l : in_links) {

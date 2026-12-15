@@ -63,6 +63,12 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["loop_start"] = ValueBase(Time(0.0));
 	values["loop_end"] = ValueBase(Time(1.0));
 	values["loop_type"] = ValueBase(int(0));
+	values["blend_mode"] = ValueBase(int(1)); // Multiply default for Blending node
+	values["display_in_ogl"] = ValueBase(true);
+	values["softrender"] = ValueBase(true);
+	values["multiplicative"] = ValueBase(false);
+	values["matte_layer"] = ValueBase(String());
+	values["filter_pattern"] = ValueBase(String());
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -104,6 +110,12 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool glow = effect == "glow";
 	const bool shadow = effect == "drop_shadow" || effect == "shadow";
 	const bool shade = effect == "tone" || effect == "highlight";
+	const bool blending = effect == "blending";
+	const bool visibility = effect == "visibility";
+	const bool matte_blur = effect == "matte_blur";
+	const bool matte_resize = effect == "matte_resize";
+	const bool radial_blur = effect == "radial_zoom_blur";
+	const bool port_filter = effect == "port_filter";
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -115,34 +127,76 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		.set_local_name(_("Enabled"))
 		.set_description(_("When disabled, the image goes through unchanged"))
 	);
-	if (effect == "blur" || glow || shadow || shade)
+	if (effect == "blur" || glow || shadow || shade || matte_blur || matte_resize || radial_blur)
 		ret.push_back(ParamDesc("radius")
-			.set_local_name(_("Radius"))
-			.set_description(_("Size of the blur"))
+			.set_local_name(matte_resize ? _("Radius (Grow / Shrink)") : _("Radius"))
+			.set_description(matte_resize
+				? _("Positive values expand the matte, negative values shrink it")
+				: _("Size of the blur"))
 			.set_is_distance()
 		);
 	if (glow)
 		ret.push_back(ParamDesc("intensity")
 			.set_local_name(_("Intensity"))
 		);
-	if (shadow || shade)
+	if (shadow || shade || radial_blur)
 		ret.push_back(ParamDesc("displacement") // The file loader renames "offset" to "origin"
-			.set_local_name(_("Offset"))
+			.set_local_name(radial_blur ? _("Focal Point") : _("Offset"))
 			.set_is_distance()
 		);
-	if (glow)
+	if (glow || shadow)
 		ret.push_back(ParamDesc("use_source_color")
 			.set_local_name(_("Use Source Color"))
-			.set_description(_("Glow with the colors of the image"))
+			.set_description(_("Use the colors of the source image instead of a solid tint"))
+		);
+	if (shadow || effect == "tone")
+		ret.push_back(ParamDesc("multiplicative")
+			.set_local_name(_("Multiplicative"))
+			.set_description(_("Multiply the shadow onto the underlying image instead of normal alpha-over"))
 		);
 	if (glow || shadow || shade || effect == "colour_card")
 		ret.push_back(ParamDesc("color")
 			.set_local_name(_("Color"))
 		);
-	if (shadow || shade || effect == "opacity" || effect == "transparency" || effect == "fade" || effect == "colour_card")
+	if (shadow || shade || blending || effect == "opacity" || effect == "transparency" || effect == "fade" || effect == "colour_card")
 		ret.push_back(ParamDesc("opacity")
 			.set_local_name(_("Opacity"))
 		);
+	if (blending)
+		ret.push_back(ParamDesc("blend_mode")
+			.set_local_name(_("Blend Mode"))
+			.set_description(_("How the incoming image blends over layers behind it"))
+			.set_hint("enum")
+			.add_enum_value(0,  "normal",     _("Normal"))
+			.add_enum_value(1,  "multiply",   _("Multiply"))
+			.add_enum_value(2,  "screen",     _("Screen"))
+			.add_enum_value(3,  "overlay",    _("Overlay"))
+			.add_enum_value(4,  "hard_light", _("Hard Light"))
+			.add_enum_value(5,  "soft_light", _("Soft Light"))
+			.add_enum_value(6,  "difference", _("Difference"))
+			.add_enum_value(7,  "add",        _("Add"))
+			.add_enum_value(8,  "subtract",   _("Subtract"))
+			.add_enum_value(9,  "divide",     _("Divide"))
+			.add_enum_value(10, "darken",     _("Darken"))
+			.add_enum_value(11, "lighten",    _("Lighten"))
+			.add_enum_value(12, "color",      _("Colour"))
+			.add_enum_value(13, "hue",        _("Hue"))
+			.add_enum_value(14, "saturation", _("Saturation"))
+			.add_enum_value(15, "luminosity", _("Luminosity"))
+			.add_enum_value(16, "erase",      _("Erase"))
+			.add_enum_value(17, "invert",     _("Invert"))
+			.add_enum_value(18, "replace",    _("Replace"))
+		);
+	if (visibility) {
+		ret.push_back(ParamDesc("display_in_ogl")
+			.set_local_name(_("Display in OpenGL View"))
+			.set_description(_("Show upstream artwork in interactive viewport preview"))
+		);
+		ret.push_back(ParamDesc("softrender")
+			.set_local_name(_("Soft Render"))
+			.set_description(_("Include upstream artwork in final software/GPU render"))
+		);
+	}
 	if (glow)
 		ret.push_back(ParamDesc("glow_only")
 			.set_local_name(_("Glow Only"))
@@ -151,11 +205,23 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		ret.push_back(ParamDesc("shadow_only")
 			.set_local_name(_("Shadow Only"))
 		);
-	if (shade || effect == "cutter")
-		ret.push_back(ParamDesc("inverted")
-			.set_local_name(_("Inverted"))
-			.set_description(_("Invert the matte"))
+	if (port_filter)
+		ret.push_back(ParamDesc("filter_pattern")
+			.set_local_name(_("Name Filter"))
+			.set_description(_("Keep (or exclude when Inverted) drawings whose name matches this text"))
 		);
+	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
+	 && effect != "loop" && effect != "loop_transform" && !visibility) {
+		ret.push_back(ParamDesc("inverted")
+			.set_local_name(_("Invert Matte"))
+			.set_description(_("Invert the matte mask"))
+		);
+		if (!port_filter)
+			ret.push_back(ParamDesc("matte_layer")
+				.set_local_name(_("Matte"))
+				.set_description(_("Optional drawing layer name used as matte when no Matte wire is connected"))
+			);
+	}
 	if (effect == "retime" || effect == "retime_transform")
 		ret.push_back(ParamDesc("source_time")
 			.set_local_name(_("Source Time"))
