@@ -11215,3 +11215,417 @@ msgstr "Luminosidade"
 msgid "Erase"
 msgstr "Apagar"
 
+
+msgid "Turbulence"
+msgstr "Turbulência"
+
+msgid "Turbulent Noise"
+msgstr "Ruído Turbulento"
+
+msgid "Blur (Gaussian)"
+msgstr "Desfoque (Gaussiano)"
+
+msgid "Blur-Box"
+msgstr "Desfoque em Caixa"
+
+msgid "Blur-Directional"
+msgstr "Desfoque Direcional"
+
+msgid "Blur-Radial-Zoom"
+msgstr "Desfoque Radial Zoom"
+
+msgid "Bloom"
+msgstr "Bloom"
+
+msgid "Grain"
+msgstr "Grão"
+
+msgid "Motion Blur"
+msgstr "Desfoque de Movimento"
+
+msgid "Motion-Blur-Legacy"
+msgstr "Desfoque de Movimento (Legado)"
+
+msgid "Colour Fade"
+msgstr "Transição de Cor (Colour Fade)"
+
+msgid "Colour-Scale"
+msgstr "Escala de Cor (Colour-Scale)"
+
+msgid "Colour-Curves"
+msgstr "Curvas de Cor (Colour-Curves)"
+
+msgid "Colour-Levels"
+msgstr "Níveis de Cor (Colour-Levels)"
+
+msgid "Brightness-Contrast"
+msgstr "Brilho e Contraste"
+
+msgid "Contrast"
+msgstr "Contraste"
+
+msgid "Gamma"
+msgstr "Gama"
+
+msgid "Greyscale"
+msgstr "Tons de Cinza"
+
+msgid "Hue-Saturation"
+msgstr "Matiz e Saturação"
+
+msgid "Cross Dissolve"
+msgstr "Fusão Cruzada (Cross Dissolve)"
+
+msgid "Animated Matte"
+msgstr "Máscara Animada"
+
+msgid "Light Shading"
+msgstr "Sombreamento de Luz (Volume)"
+
+msgid "Horizontal Blurriness"
+msgstr "Desfoque horizontal"
+
+msgid "Vertical Blurriness"
+msgstr "Desfoque vertical"
+
+msgid "Direction Preset"
+msgstr "Predefinição de direção"
+
+msgid "Custom Angle"
+msgstr "Ângulo personalizado"
+
+msgid "Horizontal (0°)"
+msgstr "Horizontal (0°)"
+
+msgid "Vertical (90°)"
+msgstr "Vertical (90°)"
+
+msgid "Diagonal 45°"
+msgstr "Diagonal 45°"
+
+msgid "Diagonal -45°"
+msgstr "Diagonal -45°"
+
+msgid "Blur Type"
+msgstr "Tipo de desfoque"
+
+msgid "Directional"
+msgstr "Direcional"
+
+msgid "Use Matte Colour"
+msgstr "Usar cor da máscara"
+
+msgid "Blur Angle"
+msgstr "Ângulo do desfoque"
+
+msgid "Directional Falloff"
+msgstr "Decaimento direcional"
+
+msgid "Luminance Threshold"
+msgstr "Limiar de luminância"
+
+msgid "Bloom Gamma"
+msgstr "Gama do Bloom"
+
+msgid "Greyscale Output"
+msgstr "Saída em tons de cinza"
+
+msgid "Noise Type"
+msgstr "Tipo de ruído"
+
+msgid "Perlin"
+msgstr "Perlin"
+
+msgid "Simplex"
+msgstr "Simplex"
+
+msgid "Sinusoidal"
+msgstr "Sinusoidal"
+
+msgid "Sub Scaling"
+msgstr "Subescala"
+
+msgid "Rocky"
+msgstr "Rochoso"
+
+msgid "Small Bumps"
+msgstr "Pequenos relevos"
+
+msgid "Frequency"
+msgstr "Frequência"
+
+msgid "Evolution"
+msgstr "Evolução"
+
+msgid "Complexity"
+msgstr "Complexidade"
+
+msgid "Gain"
+msgstr "Ganho"
+
+msgid "Random at Each Frame"
+msgstr "Aleatório em cada quadro"
+
+msgid "Seed Value"
+msgstr "Valor da semente"
+
+msgid "Override Mode"
+msgstr "Modo de substituição"
+
+msgid "New RGBA"
+msgstr "Novo RGBA"
+
+msgid "New RGB Only"
+msgstr "Somente novo RGB"
+
+msgid "New Alpha Only"
+msgstr "Somente novo Alfa"
+
+msgid "Render Selected Only"
+msgstr "Renderizar somente selecionadas"
+
+msgid "Colour Not Visible"
+msgstr "Cor não visível"
+
+msgid "Fade"
+msgstr "Transição (Fade)"
+
+msgid "Red Scale"
+msgstr "Escala Vermelho"
+
+msgid "Green Scale"
+msgstr "Escala Verde"
+
+msgid "Blue Scale"
+msgstr "Escala Azul"
+
+msgid "Alpha Scale"
+msgstr "Escala Alfa"
+
+msgid "Red Offset"
+msgstr "Deslocamento Vermelho"
+
+msgid "Green Offset"
+msgstr "Deslocamento Verde"
+
+msgid "Blue Offset"
+msgstr "Deslocamento Azul"
+
+msgid "Alpha Offset"
+msgstr "Deslocamento Alfa"
+
+msgid "Mid Point"
+msgstr "Ponto médio"
+
+msgid "RGB Gamma"
+msgstr "Gama RGB"
+
+msgid "Red Gamma"
+msgstr "Gama Vermelho"
+
+msgid "Green Gamma"
+msgstr "Gama Verde"
+
+msgid "Blue Gamma"
+msgstr "Gama Azul"
+
+msgid "Alpha Gamma"
+msgstr "Gama Alfa"
+
+msgid "Colorize"
+msgstr "Colorir"
+
+msgid "Input Black"
+msgstr "Preto de entrada"
+
+msgid "Input White"
+msgstr "Branco de entrada"
+
+msgid "Midtone"
+msgstr "Meio-tom"
+
+msgid "Output Black"
+msgstr "Preto de saída"
+
+msgid "Output White"
+msgstr "Branco de saída"
+
+msgid "Red Curve"
+msgstr "Curva Vermelho"
+
+msgid "Green Curve"
+msgstr "Curva Verde"
+
+msgid "Blue Curve"
+msgstr "Curva Azul"
+
+msgid "Number of Frames in Trail"
+msgstr "Número de quadros no rastro"
+
+msgid "Samples"
+msgstr "Amostras"
+
+msgid "Fall-off Rate"
+msgstr "Taxa de decaimento"
+
+msgid "Use Mirror on Edges"
+msgstr "Usar espelho nas bordas"
+
+msgid "Duration (Frames)"
+msgstr "Duração (Quadros)"
+
+msgid "Samples per Frame"
+msgstr "Amostras por quadro"
+
+msgid "Preroll Motion"
+msgstr "Movimento prévio (Preroll)"
+
+msgid "Gradient Type"
+msgstr "Tipo de gradiente"
+
+msgid "Grid Size"
+msgstr "Tamanho da grade"
+
+msgid "Line Width"
+msgstr "Espessura da linha"
+
+msgid "Subdivisions"
+msgstr "Subdivisões"
+
+msgid "Transition Mode"
+msgstr "Modo de transição"
+
+msgid "Fade In"
+msgstr "Aparecer (Fade In)"
+
+msgid "Fade Out"
+msgstr "Desaparecer (Fade Out)"
+
+msgid "Dip to Color"
+msgstr "Transição para cor"
+
+msgid "Inner Feather"
+msgstr "Suavização interna"
+
+msgid "Outer Feather"
+msgstr "Suavização externa"
+
+msgid "Matte Contour"
+msgstr "Contorno da máscara"
+
+msgid "Matte Keyframes"
+msgstr "Quadros-chave da máscara"
+
+msgid "Light Position"
+msgstr "Posição da luz"
+
+msgid "Light Elevation"
+msgstr "Elevação da luz"
+
+msgid "Bevel Radius"
+msgstr "Raio do relevo"
+
+msgid "Edit Colour-Override / Palette..."
+msgstr "Editar Colour-Override / Paleta..."
+
+msgid "Define Matte Points (Inner/Outer Feather)..."
+msgstr "Definir pontos da máscara (Suavização)..."
+
+msgid "Drawing Render Properties (Turn / Flip / AA / Filter)..."
+msgstr "Propriedades de render do Drawing (Girar / Espelhar / AA / Filtro)..."
+
+msgid "Apply Texture to Drawing"
+msgstr "Aplicar textura ao desenho"
+
+msgid "Apply Overrides"
+msgstr "Aplicar substituições"
+
+msgid "Individual Overrides:"
+msgstr "Substituições individuais:"
+
+msgid "Palette Overrides:"
+msgstr "Substituições de paleta:"
+
+msgid "Override Mode:"
+msgstr "Modo de substituição:"
+
+msgid "Fade (0..1):"
+msgstr "Transição (0..1):"
+
+msgid "Add Matte Point"
+msgstr "Adicionar ponto da máscara"
+
+msgid "Move / Keyframe Point"
+msgstr "Mover / Quadro-chave do ponto"
+
+msgid "Remove Matte Point"
+msgstr "Remover ponto da máscara"
+
+msgid "Apply Inner/Outer Feather"
+msgstr "Aplicar suavização interna/externa"
+
+msgid "Point Index:"
+msgstr "Índice do ponto:"
+
+msgid "Point Feather:"
+msgstr "Suavização do ponto:"
+
+msgid "Keyframe (-1=none):"
+msgstr "Quadro-chave (-1=nenhum):"
+
+msgid "Inner / Outer Feather:"
+msgstr "Suavização interna / externa:"
+
+msgid "Turn Before Alignment:"
+msgstr "Girar antes do alinhamento:"
+
+msgid "None (0°)"
+msgstr "Nenhum (0°)"
+
+msgid "90° CW"
+msgstr "90° horário"
+
+msgid "180°"
+msgstr "180°"
+
+msgid "90° CCW"
+msgstr "90° anti-horário"
+
+msgid "Antialiasing Quality:"
+msgstr "Qualidade de antialiasing:"
+
+msgid "Low (Aliased)"
+msgstr "Baixa (Sem suavização)"
+
+msgid "Medium Low"
+msgstr "Média-baixa"
+
+msgid "Antialiasing Exponent:"
+msgstr "Expoente de antialiasing:"
+
+msgid "Texture Filter:"
+msgstr "Filtro de textura:"
+
+msgid "Bilinear"
+msgstr "Bilinear"
+
+msgid "Nearest"
+msgstr "Vizinho mais próximo"
+
+msgid "Nearest Filtered"
+msgstr "Vizinho mais próximo filtrado"
+
+msgid "Apply Drawing Properties"
+msgstr "Aplicar propriedades do Drawing"
+
+msgid "Edit Colour-Override"
+msgstr "Editar Colour-Override"
+
+msgid "Move Matte Point"
+msgstr "Mover ponto da máscara"
+
+msgid "Set Matte Feather"
+msgstr "Definir suavização da máscara"
+
+msgid "Drawing Render Properties"
+msgstr "Propriedades de render do Drawing"

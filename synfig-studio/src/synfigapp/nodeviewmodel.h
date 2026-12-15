@@ -459,6 +459,53 @@ public:
 		const synfig::String& new_desc,
 		synfig::String& out_xml );
 	std::vector<NodeSearchHit> search_nodes(const synfig::String& query) const;
+
+	// T6.6 Effects Library helpers (Colour-Override/Fade editor, Apply Texture to Drawing,
+	// Animated Matte point editing, and Drawing rendering properties).
+	bool set_colour_overrides(
+		const synfig::String& node_id,
+		const synfig::String& overrides_spec,
+		const synfig::String& palette_overrides_spec,
+		int override_mode,
+		synfig::Real fade = -1.0 );
+	bool get_colour_overrides(
+		const synfig::String& node_id,
+		synfig::String& overrides_spec,
+		synfig::String& palette_overrides_spec,
+		int& override_mode,
+		synfig::Real& fade ) const;
+
+	//! Build a Harmony texture-to-drawing chain: texture -> Colour-Curves -> Cutter (matte=drawing) -> Blending (Multiply) -> Composite.
+	synfig::String apply_texture_to_drawing(
+		const synfig::String& drawing_id,
+		const synfig::String& texture_id );
+
+	//! Animated Matte vertex editing (Define Matte Point / Add Matte Point / Remove Matte Point / Feathered inner/outer).
+	bool add_matte_point(
+		const synfig::String& node_id,
+		synfig::Real x, synfig::Real y,
+		synfig::Real feather = 0.0,
+		int insert_index = -1 );
+	bool remove_matte_point(const synfig::String& node_id, int point_index);
+	bool move_matte_point(
+		const synfig::String& node_id,
+		int point_index,
+		synfig::Real x, synfig::Real y,
+		synfig::Real feather = 0.0,
+		synfig::Real frame = -1.0 );
+	bool set_matte_feather(const synfig::String& node_id, synfig::Real inner_feather, synfig::Real outer_feather);
+
+	//! Drawing rendering properties: Turn Before Alignment (0/90/180/270), Flip H/V, AA Quality/Exponent, Texture Filter.
+	bool set_drawing_render_props(
+		const synfig::String& node_id,
+		int turn_deg, bool flip_h, bool flip_v,
+		int aa_quality, synfig::Real aa_exponent,
+		int texture_filter );
+	bool get_drawing_render_props(
+		const synfig::String& node_id,
+		int& turn_deg, bool& flip_h, bool& flip_v,
+		int& aa_quality, synfig::Real& aa_exponent,
+		int& texture_filter ) const;
 };
 
 } // namespace synfigapp

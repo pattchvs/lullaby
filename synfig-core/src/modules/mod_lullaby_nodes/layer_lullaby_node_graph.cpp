@@ -33,6 +33,7 @@
 #include "layer_lullaby_node_graph.h"
 
 #include "curve_deformation.h"
+#include "lullaby_effect_tasks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -175,13 +176,19 @@ struct NodeValues
 			return param_real(node, key, fallback);
 		if (key == "offset_x" || key == "offset_y")
 			return layer->get_param("displacement").get(Vector())[key == "offset_x" ? 0 : 1];
-		return layer->get_param(key).get(Real());
+		if (key == "offset_bx" || key == "offset_by")
+			return layer->get_param("displacement_b").get(Vector())[key == "offset_bx" ? 0 : 1];
+		ValueBase vb = layer->get_param(key);
+		return vb.get_type() == type_real ? vb.get(Real()) : param_real(node, key, fallback);
 	}
 
 	int integer(const String& key, int fallback) const
 	{
-		if (layer)
-			return layer->get_param(key).get(int());
+		if (layer) {
+			ValueBase vb = layer->get_param(key);
+			if (vb.get_type() == type_integer)
+				return vb.get(int());
+		}
 		auto it = node.params.find(key);
 		if (it == node.params.end() || it->second.empty())
 			return fallback;
@@ -190,15 +197,39 @@ struct NodeValues
 
 	String str(const String& key, const String& fallback = String()) const
 	{
-		if (layer)
-			return layer->get_param(key).get(String());
+		if (layer) {
+			ValueBase vb = layer->get_param(key);
+			if (vb.get_type() == type_string) {
+				const String s = vb.get(String());
+				if (!s.empty())
+					return s;
+			}
+		}
 		auto it = node.params.find(key);
 		return (it == node.params.end()) ? fallback : it->second;
 	}
 
 	bool flag(const String& key, bool fallback) const
 	{
-		return layer ? layer->get_param(key).get(bool()) : param_bool(node, key, fallback);
+		if (layer) {
+			ValueBase vb = layer->get_param(key);
+			if (vb.get_type() == type_bool)
+				return vb.get(bool());
+		}
+		return param_bool(node, key, fallback);
+	}
+
+	bool color_b(const Canvas::ConstHandle& root, Color& out) const
+	{
+		if (layer) {
+			ValueBase vb = layer->get_param("color_b");
+			if (vb.get_type() == type_color) {
+				out = vb.get(Color());
+				return true;
+			}
+		}
+		std::map<String, String>::const_iterator it = node.params.find("color_b");
+		return it != node.params.end() && resolve_color_or_palette(root, it->second, out);
 	}
 
 	bool inverted() const
@@ -295,6 +326,10 @@ public:
 	Token::Handle get_token() const override { return token.handle(); }
 
 	std::vector<ColorOverrideRule> rules;
+	int override_mode;
+	float fade;
+
+	TaskNodeColourOverride(): override_mode(LULLABY_COV_RGBA), fade(1.0f) {}
 };
 
 SYNFIG_EXPORT rendering::Task::Token TaskNodeColourOverride::token(
@@ -327,29 +362,61 @@ public:
 
 		const Surface& src = lsrc->get_surface();
 		Surface& dst = ldst->get_surface();
+		const float f = fade < 0.0f ? 0.0f : (fade > 1.0f ? 1.0f : fade);
 
 		for (int y = ra.miny; y < ra.maxy; ++y) {
 			const Color* s = &src[y - r.miny + offset[1]][ra.minx - r.minx + offset[0]];
 			Color* d = &dst[y][ra.minx];
 			for (int x = ra.minx; x < ra.maxx; ++x, ++s, ++d) {
-				Color out = *s;
-				if (out.get_a() > 1e-4f) {
+				const Color orig = *s;
+				Color target = orig;
+				bool matched = false;
+				if (orig.get_a() > 1e-4f) {
 					for (size_t k = 0; k < rules.size(); ++k) {
 						const ColorOverrideRule& rule = rules[k];
-						const float dr = out.get_r() - rule.src.get_r();
-						const float dg = out.get_g() - rule.src.get_g();
-						const float db = out.get_b() - rule.src.get_b();
+						const float dr = orig.get_r() - rule.src.get_r();
+						const float dg = orig.get_g() - rule.src.get_g();
+						const float db = orig.get_b() - rule.src.get_b();
 						const float dist2 = dr*dr + dg*dg + db*db;
 						if (dist2 <= rule.tolerance * rule.tolerance) {
-							out.set_r(rule.dst.get_r());
-							out.set_g(rule.dst.get_g());
-							out.set_b(rule.dst.get_b());
-							out.set_a(out.get_a() * rule.dst.get_a());
+							matched = true;
+							if (override_mode == LULLABY_COV_RGB_ONLY) {
+								target.set_r(rule.dst.get_r());
+								target.set_g(rule.dst.get_g());
+								target.set_b(rule.dst.get_b());
+								target.set_a(orig.get_a());
+							} else if (override_mode == LULLABY_COV_ALPHA_ONLY) {
+								target.set_r(orig.get_r());
+								target.set_g(orig.get_g());
+								target.set_b(orig.get_b());
+								target.set_a(orig.get_a() * rule.dst.get_a());
+							} else if (override_mode == LULLABY_COV_NOT_VISIBLE) {
+								target.set_a(0.0f);
+							} else {
+								// LULLABY_COV_RGBA or LULLABY_COV_RENDER_SELECTED
+								target.set_r(rule.dst.get_r());
+								target.set_g(rule.dst.get_g());
+								target.set_b(rule.dst.get_b());
+								target.set_a(orig.get_a() * rule.dst.get_a());
+							}
 							break;
 						}
 					}
+					if (!matched && override_mode == LULLABY_COV_RENDER_SELECTED)
+						target.set_a(0.0f);
 				}
-				*d = out;
+				if (f >= 1.0f - 1e-5f) {
+					*d = target;
+				} else if (f <= 1e-5f) {
+					*d = orig;
+				} else {
+					*d = Color(
+						orig.get_r() + (target.get_r() - orig.get_r()) * f,
+						orig.get_g() + (target.get_g() - orig.get_g()) * f,
+						orig.get_b() + (target.get_b() - orig.get_b()) * f,
+						orig.get_a() + (target.get_a() - orig.get_a()) * f
+					);
+				}
 			}
 		}
 		return true;
@@ -1426,6 +1493,7 @@ struct GraphEvalContext
 		other.transform_visiting = transform_visiting;
 		other.image_visiting = image_visiting;
 		other.picking = picking;
+		other.bypass_sprite_cache = bypass_sprite_cache;
 
 		if (!layers_canvas || !values.enabled() || source.is_equal(now)) {
 			evaluate(other);
@@ -1926,17 +1994,38 @@ struct GraphEvalContext
 			const TransformResult tr = eval_transform(node_id);
 			const std::vector<CurveDeformation> deformations = find_deformations(node_id);
 			// Deformed drawings come back already placed by their own transform.
-			const Matrix& matrix = deformations.empty() ? tr.matrix : tr.parent_matrix;
+			Matrix matrix = deformations.empty() ? tr.matrix : tr.parent_matrix;
+
+			// T6.6 Drawing › Turn Before Alignment / Flip Horizontal / Flip Vertical
+			const int turn_deg = values.integer("turn_before_alignment", 0);
+			const bool flip_h = values.flag("flip_horizontal", false);
+			const bool flip_v = values.flag("flip_vertical", false);
+			if (turn_deg != 0 || flip_h || flip_v) {
+				Matrix pre;
+				pre.set_identity();
+				if (turn_deg != 0)
+					pre *= Matrix().set_rotate(Angle::deg(Real(turn_deg)));
+				if (flip_h || flip_v)
+					pre *= Matrix().set_scale(flip_h ? -1.0 : 1.0, flip_v ? -1.0 : 1.0);
+				matrix = pre * matrix;
+			}
+
+			// T6.6 Drawing › Texture Filter (0=Bilinear, 1=Nearest, 2=Nearest Filtered)
+			const int tex_filter = values.integer("texture_filter", 0);
+			Color::Interpolation interp = Color::INTERPOLATION_LINEAR;
+			if (tex_filter == 1)
+				interp = Color::INTERPOLATION_NEAREST;
+			else if (tex_filter == 2)
+				interp = Color::INTERPOLATION_COSINE;
 
 			auto build = [&](ArtFilter art) -> rendering::Task::Handle {
 				bool is_sprite = false;
 				rendering::Task::Handle art_task =
 					build_drawing_art_task(*node, layer, art, deformations, tr.local_matrix, &is_sprite);
-				if (art_task && (is_sprite || !matrix.is_identity())) {
+				if (art_task && (is_sprite || !matrix.is_identity() || tex_filter != 0)) {
 					rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
 					txf->transformation->matrix = matrix;
-					if (is_sprite)
-						txf->interpolation = Color::INTERPOLATION_LINEAR;
+					txf->interpolation = interp;
 					txf->sub_task() = art_task;
 					art_task = txf;
 				}
@@ -1951,6 +2040,16 @@ struct GraphEvalContext
 						task = blend_pair(task, line_task, Color::BLEND_ALPHA_OVER, 1.0);
 			} else {
 				task = build(filter);
+			}
+			// T6.6 Drawing › Antialiasing Quality & Exponent
+			const int aa_qual = values.integer("aa_quality", 2);
+			const float aa_exp = static_cast<float>(values.real("aa_exponent", 1.0));
+			if (task && (aa_qual == 0 || std::fabs(aa_exp - 1.0f) > 1e-4f)) {
+				TaskNodeDrawingAA::Handle aa(new TaskNodeDrawingAA());
+				aa->aa_quality = aa_qual;
+				aa->aa_exponent = aa_exp;
+				aa->sub_task() = task;
+				task = aa;
 			}
 			if (task) {
 				// Optional Matte port directly on Drawing node (incoming image wire).
@@ -2148,11 +2247,263 @@ struct GraphEvalContext
 				if (rendering::Task::Handle t = ctx.build_rendering_task()) {
 					CompositeItem item;
 					item.task = t;
-					item.z_depth = 1000.0; // behind artwork by default
+					item.z_depth = values.real("z_offset", 1000.0); // behind artwork by default
 					item.stable_order = next_order++;
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "effect" && node->effect_type == "gradient") {
+			TaskNodeGradient::Handle g(new TaskNodeGradient());
+			g->gradient_type = values.integer("gradient_type", 0);
+			g->point_a = Point(values.real("offset_x", -2.0), values.real("offset_y", 0.0));
+			g->point_b = Point(values.real("offset_bx", 2.0), values.real("offset_by", 0.0));
+			Color ca = Color::black(), cb_col = Color::white();
+			values.color(root_canvas, ca);
+			values.color_b(root_canvas, cb_col);
+			g->color_a = ca;
+			g->color_b = cb_col;
+			g->opacity = values.real("opacity", 1.0);
+			CompositeItem item;
+			item.task = g;
+			item.z_depth = 0.0;
+			item.stable_order = next_order++;
+			result.push_back(item);
+		} else if (node->type == "effect" && node->effect_type == "grid") {
+			TaskNodeGrid::Handle gr(new TaskNodeGrid());
+			gr->grid_size = std::max(Real(0.01), values.real("grid_size", 0.5));
+			gr->line_width = std::max(Real(0.001), values.real("line_width", 0.02));
+			gr->subdivisions = std::max(1, values.integer("subdivisions", 1));
+			Color lc(0.2f, 0.2f, 0.2f, 1.0f), bg(0.0f, 0.0f, 0.0f, 0.0f);
+			values.color(root_canvas, lc);
+			if (values.color_b(root_canvas, bg))
+				gr->bg_color = bg;
+			gr->line_color = lc;
+			gr->opacity = values.real("opacity", 1.0);
+			CompositeItem item;
+			item.task = gr;
+			item.z_depth = 0.0;
+			item.stable_order = next_order++;
+			result.push_back(item);
+		} else if (node->type == "effect" && node->effect_type == "turbulent_noise") {
+			const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+				? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+			const int frame_idx = layers_canvas ? static_cast<int>(std::floor(layers_canvas->get_time() * fps + 0.5)) : 0;
+			TaskNodeTurbulentNoise::Handle tn(new TaskNodeTurbulentNoise());
+			tn->noise_type = values.integer("noise_type", LULLABY_NOISE_PERLIN);
+			tn->frequency = values.real("frequency", 2.5);
+			tn->offset = Vector(values.real("offset_x", 0.0), values.real("offset_y", 0.0));
+			const bool rpf = values.flag("random_per_frame", false);
+			tn->seed = values.integer("seed", 1) + (rpf ? frame_idx * 997 : 0);
+			tn->evolution = values.real("evolution", 0.0);
+			tn->complexity = values.integer("complexity", 4);
+			tn->gain = values.real("gain", 0.5);
+			tn->sub_scaling = values.real("sub_scaling", 2.0);
+			Color ca = Color::black(), cb_col = Color::white();
+			values.color(root_canvas, ca);
+			values.color_b(root_canvas, cb_col);
+			tn->color_a = ca;
+			tn->color_b = cb_col;
+			tn->opacity = values.real("opacity", 1.0);
+			CompositeItem item;
+			item.task = tn;
+			item.z_depth = 0.0;
+			item.stable_order = next_order++;
+			result.push_back(item);
+		} else if (node->type == "effect" && node->effect_type == "animated_matte") {
+			auto parse_verts = [](const String& spec) -> std::vector<AnimatedMatteVertex> {
+				std::vector<AnimatedMatteVertex> out;
+				size_t pos = 0;
+				while (pos < spec.size()) {
+					size_t semi = spec.find(';', pos);
+					if (semi == String::npos) semi = spec.size();
+					const String tok = spec.substr(pos, semi - pos);
+					const size_t c1 = tok.find(',');
+					if (c1 != String::npos) {
+						const size_t c2 = tok.find(',', c1 + 1);
+						AnimatedMatteVertex v;
+						v.x = std::atof(tok.substr(0, c1).c_str());
+						v.y = std::atof((c2 == String::npos ? tok.substr(c1 + 1) : tok.substr(c1 + 1, c2 - c1 - 1)).c_str());
+						v.feather = (c2 != String::npos) ? std::atof(tok.substr(c2 + 1).c_str()) : 0.0;
+						out.push_back(v);
+					}
+					pos = semi + 1;
+				}
+				return out;
+			};
+
+			const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+				? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+			const Real cur_frame = layers_canvas ? Real(layers_canvas->get_time()) * fps : Real(0.0);
+			std::vector<AnimatedMatteVertex> verts;
+			const String kf_spec = values.str("matte_keyframes");
+			if (!kf_spec.empty()) {
+				std::vector<std::pair<Real, std::vector<AnimatedMatteVertex>>> keys;
+				size_t pos = 0;
+				while (pos < kf_spec.size()) {
+					size_t bar = kf_spec.find('|', pos);
+					if (bar == String::npos) bar = kf_spec.size();
+					const String entry = kf_spec.substr(pos, bar - pos);
+					const size_t colon = entry.find(':');
+					if (colon != String::npos) {
+						Real fr = std::atof(entry.substr(0, colon).c_str());
+						auto vlist = parse_verts(entry.substr(colon + 1));
+						if (!vlist.empty())
+							keys.push_back(std::make_pair(fr, vlist));
+					}
+					pos = bar + 1;
+				}
+				std::sort(keys.begin(), keys.end(),
+					[](const std::pair<Real, std::vector<AnimatedMatteVertex>>& a,
+					   const std::pair<Real, std::vector<AnimatedMatteVertex>>& b) { return a.first < b.first; });
+				if (!keys.empty()) {
+					if (cur_frame <= keys.front().first || keys.size() == 1) {
+						verts = keys.front().second;
+					} else if (cur_frame >= keys.back().first) {
+						verts = keys.back().second;
+					} else {
+						for (size_t ki = 0; ki + 1 < keys.size(); ++ki) {
+							if (cur_frame >= keys[ki].first && cur_frame <= keys[ki + 1].first) {
+								const Real span = keys[ki + 1].first - keys[ki].first;
+								const Real t = span > 1e-6 ? (cur_frame - keys[ki].first) / span : Real(0.0);
+								const auto& va = keys[ki].second;
+								const auto& vb = keys[ki + 1].second;
+								const size_t nv = std::min(va.size(), vb.size());
+								verts.resize(nv);
+								for (size_t vi = 0; vi < nv; ++vi) {
+									verts[vi].x = va[vi].x + (vb[vi].x - va[vi].x) * t;
+									verts[vi].y = va[vi].y + (vb[vi].y - va[vi].y) * t;
+									verts[vi].feather = va[vi].feather + (vb[vi].feather - va[vi].feather) * t;
+								}
+								break;
+							}
+						}
+					}
+				}
+			}
+			if (verts.empty())
+				verts = parse_verts(values.str("matte_contour"));
+			if (verts.size() < 3) {
+				verts.clear();
+				verts.push_back({ -1.0, -1.0, 0.0 });
+				verts.push_back({  1.0, -1.0, 0.0 });
+				verts.push_back({  1.0,  1.0, 0.0 });
+				verts.push_back({ -1.0,  1.0, 0.0 });
+			}
+
+			TaskNodeAnimatedMatte::Handle am(new TaskNodeAnimatedMatte());
+			am->vertices = verts;
+			am->feather_inner = values.real("feather_inner", 0.0);
+			am->feather_outer = values.real("feather_outer", 0.15);
+			am->opacity = values.real("opacity", 1.0);
+			am->inverted = values.inverted();
+			Color mcol = Color::white();
+			values.color(root_canvas, mcol);
+			am->color = mcol;
+
+			// If an upstream drawing is wired into port 0, apply the animated matte directly to it;
+			// otherwise emit the feathered matte itself (usable as a Matte wire source!).
+			const auto in_links = graph.incoming_links(node_id, "image");
+			std::vector<CompositeItem> img_items;
+			for (const auto& l : in_links)
+				if (l.to_port == 0) {
+					auto sub = eval_image(l.from, filter);
+					img_items.insert(img_items.end(), sub.begin(), sub.end());
+				}
+			CompositeItem item;
+			if (!img_items.empty()) {
+				rendering::Task::Handle flat_src = flatten_items(img_items);
+				item.task = blend_pair(flat_src, am, Color::BLEND_ALPHA, 1.0);
+				item.z_depth = img_items.front().z_depth;
+			} else {
+				item.task = am;
+				item.z_depth = 0.0;
+			}
+			item.stable_order = next_order++;
+			result.push_back(item);
+		} else if (node->type == "effect" && (node->effect_type == "motion_blur_legacy" || node->effect_type == "motion_blur")) {
+			const bool prev_bypass = bypass_sprite_cache;
+			bypass_sprite_cache = true;
+			const bool is_legacy = (node->effect_type == "motion_blur_legacy");
+			const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+				? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+			const Time now = layers_canvas ? layers_canvas->get_time() : Time(0.0);
+			const Real span_frames = std::max(Real(0.0), is_legacy
+				? values.real("trail_frames", 3.0)
+				: values.real("duration", 1.0));
+			const int samples = std::max(1, std::min(32, values.integer("samples", 5)));
+			const float falloff = static_cast<float>(std::max(Real(0.0), std::min(Real(1.0), values.real("falloff", 0.5))));
+			const bool mirror = is_legacy && values.flag("mirror_edges", false);
+			const bool preroll = is_legacy ? true : values.flag("preroll", true);
+
+			TaskNodeMotionTrail::Handle trail(new TaskNodeMotionTrail());
+			trail->mirror_edges = mirror;
+			Real z = 0.0;
+			bool has_z = false;
+
+			const auto in_links = graph.incoming_links(node_id, "image");
+			for (int si = 0; si < samples; ++si) {
+				const Real u = (samples > 1) ? (Real(si) / Real(samples - 1)) : Real(0.0);
+				// u = 0 is current frame (newest); u = 1 is oldest frame in trail
+				const Real offset_frames = preroll ? (-u * span_frames) : ((0.5 - u) * span_frames);
+				const Time st = now + Time(offset_frames / fps);
+				std::vector<CompositeItem> sub_items;
+				at_time(*node, st, [&](GraphEvalContext& other) {
+					for (const auto& l : in_links)
+						if (l.to_port == 0) {
+							auto sub = other.eval_image(l.from, filter);
+							sub_items.insert(sub_items.end(), sub.begin(), sub.end());
+						}
+				});
+				if (!sub_items.empty()) {
+					if (!has_z) { z = sub_items.front().z_depth; has_z = true; }
+					if (rendering::Task::Handle stask = flatten_items(sub_items)) {
+						const int idx = static_cast<int>(trail->weights.size());
+						trail->sub_task(idx) = stask;
+						const float w = std::pow(1.0f - falloff * 0.85f, static_cast<float>(u) * 3.0f);
+						trail->weights.push_back(std::max(0.05f, w));
+					}
+				}
+			}
+			if (!trail->weights.empty()) {
+				CompositeItem item;
+				item.task = (trail->weights.size() == 1 && !mirror) ? trail->sub_task(0) : rendering::Task::Handle(trail);
+				item.z_depth = z;
+				item.stable_order = next_order++;
+				result.push_back(item);
+			}
+			bypass_sprite_cache = prev_bypass;
+		} else if (node->type == "effect" && node->effect_type == "cross_dissolve") {
+			const bool prev_bypass = bypass_sprite_cache;
+			bypass_sprite_cache = true;
+			const auto in_links = graph.incoming_links(node_id, "image");
+			std::vector<CompositeItem> items_a, items_b;
+			for (const auto& l : in_links) {
+				if (l.to_port == 1) {
+					auto sub = eval_image(l.from, filter);
+					items_b.insert(items_b.end(), sub.begin(), sub.end());
+				} else {
+					auto sub = eval_image(l.from, filter);
+					items_a.insert(items_a.end(), sub.begin(), sub.end());
+				}
+			}
+			rendering::Task::Handle ta = flatten_items(items_a);
+			rendering::Task::Handle tb = flatten_items(items_b);
+			if (ta || tb) {
+				TaskNodeCrossDissolve::Handle xd(new TaskNodeCrossDissolve());
+				xd->mix = static_cast<float>(values.real("mix", 0.5));
+				xd->fade_mode = values.integer("fade_mode", 0);
+				Color dip = Color::black();
+				values.color(root_canvas, dip);
+				xd->dip_color = dip;
+				xd->sub_task(0) = ta;
+				xd->sub_task(1) = tb;
+				CompositeItem item;
+				item.task = xd;
+				item.z_depth = !items_a.empty() ? items_a.front().z_depth : (!items_b.empty() ? items_b.front().z_depth : 0.0);
+				item.stable_order = next_order++;
+				result.push_back(item);
+			}
+			bypass_sprite_cache = prev_bypass;
 		} else if (node->type == "effect" && node->effect_type == "visibility") {
 			// Harmony Visibility: separate OpenGL preview & final Soft Render visibility switches.
 			const bool show_ogl = values.flag("display_in_ogl", true);
@@ -2246,15 +2597,168 @@ struct GraphEvalContext
 					int out_blend = HBLEND_NORMAL;
 					Real out_amount = 1.0;
 
-					if (node->effect_type == "blur" || node->effect_type == "matte_blur") {
-						const Real radius = std::max(Real(0.0), values.real("radius", node->effect_type == "matte_blur" ? 0.12 : 0.05));
-						if (radius > Real(1e-5)) {
+					if (node->effect_type == "blur" || node->effect_type == "blur_gaussian" || node->effect_type == "matte_blur") {
+						const Real rx = std::max(Real(0.0), values.real("radius", node->effect_type == "matte_blur" ? 0.12 : 0.05));
+						const Real raw_ry = values.real("radius_y", -1.0);
+						const Real ry = raw_ry >= Real(0.0) ? raw_ry : rx;
+						if (rx > Real(1e-5) || ry > Real(1e-5)) {
 							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
-							blur->blur.size = Vector(radius, radius);
+							blur->blur.size = Vector(rx, ry);
 							blur->blur.type = rendering::Blur::GAUSSIAN;
 							blur->sub_task() = flat;
 							flat = blur;
 						}
+					} else if (node->effect_type == "blur_box") {
+						const Real rx = std::max(Real(0.0), values.real("radius", 0.08));
+						const Real raw_ry = values.real("radius_y", -1.0);
+						const Real ry = raw_ry >= Real(0.0) ? raw_ry : rx;
+						if (rx > Real(1e-5) || ry > Real(1e-5)) {
+							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
+							blur->blur.size = Vector(rx, ry);
+							blur->blur.type = rendering::Blur::BOX;
+							blur->sub_task() = flat;
+							flat = blur;
+						}
+					} else if (node->effect_type == "blur_directional") {
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.15));
+						const int preset = values.integer("blur_direction", 0);
+						Real angle = values.real("blur_angle", 0.0);
+						if (preset == 1) angle = 0.0;
+						else if (preset == 2) angle = 90.0;
+						else if (preset == 3) angle = 45.0;
+						else if (preset == 4) angle = -45.0;
+						if (radius > Real(1e-5)) {
+							TaskNodeDirectionalBlur::Handle db(new TaskNodeDirectionalBlur());
+							db->radius = radius;
+							db->angle_deg = angle;
+							db->falloff = values.real("falloff", 0.5);
+							db->sub_task(0) = flat;
+							flat = db;
+						}
+					} else if (node->effect_type == "turbulence") {
+						const Real amt = values.real("amount", 0.12);
+						if (std::fabs(amt) > Real(1e-5)) {
+							const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+								? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+							const int frame_idx = layers_canvas ? static_cast<int>(std::floor(layers_canvas->get_time() * fps + 0.5)) : 0;
+							const bool rpf = values.flag("random_per_frame", false);
+							TaskNodeTurbulence::Handle tb(new TaskNodeTurbulence());
+							tb->noise_type = values.integer("noise_type", LULLABY_NOISE_PERLIN);
+							tb->amount = amt;
+							tb->frequency = values.real("frequency", 2.0);
+							tb->offset = Vector(values.real("offset_x", 0.0), values.real("offset_y", 0.0));
+							tb->seed = values.integer("seed", 1) + (rpf ? frame_idx * 997 : 0);
+							tb->evolution = values.real("evolution", 0.0);
+							tb->complexity = values.integer("complexity", 3);
+							tb->gain = values.real("gain", 0.5);
+							tb->sub_scaling = values.real("sub_scaling", 2.0);
+							tb->sub_task(0) = flat;
+							flat = tb;
+						}
+					} else if (node->effect_type == "bloom") {
+						const Real radius = std::max(Real(0.0), values.real("radius", 0.25));
+						const Real intensity = std::max(Real(0.0), values.real("intensity", 0.85));
+						const bool glow_only = values.flag("glow_only", false);
+						const bool grey_out = values.flag("greyscale_output", false);
+
+						TaskNodeBloomExtract::Handle ext(new TaskNodeBloomExtract());
+						ext->threshold = static_cast<float>(values.real("threshold", 0.6));
+						ext->gamma = static_cast<float>(values.real("gamma_rgb", 1.0));
+						ext->greyscale_output = grey_out;
+						ext->sub_task() = clone_task(flat);
+
+						rendering::Task::Handle halo = ext;
+						if (radius > Real(1e-5)) {
+							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
+							blur->blur.size = Vector(radius, radius);
+							blur->blur.type = rendering::Blur::FASTGAUSSIAN;
+							blur->sub_task() = halo;
+							halo = blur;
+						}
+						if (grey_out || glow_only) {
+							flat = (std::fabs(intensity - Real(1.0)) < 1e-6)
+								? halo
+								: blend_pair(rendering::Task::Handle(), halo, Color::BLEND_COMPOSITE, intensity);
+						} else if (intensity > Real(1e-5)) {
+							flat = blend_pair(flat, halo, Color::BLEND_ADD, intensity);
+						}
+					} else if (node->effect_type == "colour_scale" || node->effect_type == "color_scale") {
+						TaskNodeColourScale::Handle cs(new TaskNodeColourScale());
+						cs->scale_r = static_cast<float>(values.real("scale_r", 1.0));
+						cs->scale_g = static_cast<float>(values.real("scale_g", 1.0));
+						cs->scale_b = static_cast<float>(values.real("scale_b", 1.0));
+						cs->scale_a = static_cast<float>(values.real("scale_a", 1.0));
+						cs->offset_r = static_cast<float>(values.real("offset_r", 0.0));
+						cs->offset_g = static_cast<float>(values.real("offset_g", 0.0));
+						cs->offset_b = static_cast<float>(values.real("offset_b", 0.0));
+						cs->offset_a = static_cast<float>(values.real("offset_a", 0.0));
+						cs->sub_task() = flat;
+						flat = cs;
+					} else if (node->effect_type == "contrast" || node->effect_type == "brightness_contrast") {
+						TaskNodeBrightnessContrast::Handle bc(new TaskNodeBrightnessContrast());
+						bc->brightness = (node->effect_type == "brightness_contrast") ? static_cast<float>(values.real("brightness", 0.0)) : 0.0f;
+						bc->contrast = static_cast<float>(values.real("contrast", 0.0));
+						bc->mid_point = static_cast<float>(values.real("mid_point", 0.5));
+						bc->sub_task() = flat;
+						flat = bc;
+					} else if (node->effect_type == "gamma") {
+						TaskNodeGamma::Handle gm(new TaskNodeGamma());
+						gm->gamma_rgb = static_cast<float>(values.real("gamma_rgb", 1.0));
+						gm->gamma_r = static_cast<float>(values.real("gamma_r", 1.0));
+						gm->gamma_g = static_cast<float>(values.real("gamma_g", 1.0));
+						gm->gamma_b = static_cast<float>(values.real("gamma_b", 1.0));
+						gm->gamma_a = static_cast<float>(values.real("gamma_a", 1.0));
+						gm->sub_task() = flat;
+						flat = gm;
+					} else if (node->effect_type == "greyscale" || node->effect_type == "grayscale") {
+						TaskNodeGreyscale::Handle gs(new TaskNodeGreyscale());
+						gs->amount = static_cast<float>(values.real("amount", 1.0));
+						gs->sub_task() = flat;
+						flat = gs;
+					} else if (node->effect_type == "hue_saturation") {
+						TaskNodeHueSaturation::Handle hs(new TaskNodeHueSaturation());
+						hs->hue_deg = static_cast<float>(values.real("hue", 0.0));
+						hs->saturation = static_cast<float>(values.real("saturation", 0.0));
+						hs->lightness = static_cast<float>(values.real("lightness", 0.0));
+						hs->colorize = values.flag("colorize", false);
+						hs->sub_task() = flat;
+						flat = hs;
+					} else if (node->effect_type == "colour_curves" || node->effect_type == "color_curves"
+					        || node->effect_type == "colour_levels" || node->effect_type == "color_levels") {
+						TaskNodeColourCurves::Handle cc(new TaskNodeColourCurves());
+						cc->in_black = static_cast<float>(values.real("in_black", 0.0));
+						cc->in_white = static_cast<float>(values.real("in_white", 1.0));
+						cc->midtone = static_cast<float>(values.real("mid_point", 0.5));
+						cc->out_black = static_cast<float>(values.real("out_black", 0.0));
+						cc->out_white = static_cast<float>(values.real("out_white", 1.0));
+						cc->gamma_r = static_cast<float>(values.real("gamma_r", 1.0));
+						cc->gamma_g = static_cast<float>(values.real("gamma_g", 1.0));
+						cc->gamma_b = static_cast<float>(values.real("gamma_b", 1.0));
+						cc->sub_task() = flat;
+						flat = cc;
+					} else if (node->effect_type == "grain") {
+						const Real fps = (root_canvas && root_canvas->rend_desc().get_frame_rate() > 0.0)
+							? Real(root_canvas->rend_desc().get_frame_rate()) : Real(24.0);
+						const int frame_idx = layers_canvas ? static_cast<int>(std::floor(layers_canvas->get_time() * fps + 0.5)) : 0;
+						TaskNodeGrain::Handle gr(new TaskNodeGrain());
+						gr->noise_amount = static_cast<float>(values.real("amount", 0.15));
+						gr->smooth = static_cast<float>(values.real("smooth", 0.0));
+						gr->seed = values.integer("seed", 1);
+						gr->frame_salt = values.flag("random_per_frame", false) ? frame_idx : 0;
+						gr->sub_task() = flat;
+						flat = gr;
+					} else if (node->effect_type == "light_shading") {
+						TaskNodeLightShading::Handle ls(new TaskNodeLightShading());
+						ls->light_pos = Point(values.real("offset_x", 1.5), values.real("offset_y", 1.5));
+						ls->elevation = values.real("elevation", 0.5);
+						ls->radius = std::max(Real(0.01), values.real("radius", 0.15));
+						ls->intensity = values.real("intensity", 0.75);
+						ls->opacity = values.real("opacity", 1.0);
+						Color lcol(1.0f, 0.96f, 0.88f, 1.0f);
+						values.color(root_canvas, lcol);
+						ls->light_color = lcol;
+						ls->sub_task(0) = flat;
+						flat = ls;
 					} else if (node->effect_type == "matte_resize") {
 						const Real radius = values.real("radius", 0.05);
 						if (std::fabs(radius) > Real(1e-5)) {
@@ -2263,7 +2767,7 @@ struct GraphEvalContext
 							mr->sub_task(0) = flat;
 							flat = mr;
 						}
-					} else if (node->effect_type == "radial_zoom_blur") {
+					} else if (node->effect_type == "radial_zoom_blur" || node->effect_type == "blur_radial_zoom") {
 						const Real strength = std::max(Real(0.0), values.real("radius", 0.25));
 						if (strength > Real(1e-5)) {
 							TaskNodeRadialZoomBlur::Handle rzb(new TaskNodeRadialZoomBlur());
@@ -2364,6 +2868,10 @@ struct GraphEvalContext
 					} else if (node->effect_type == "tone" || node->effect_type == "highlight") {
 						const bool is_hl = (node->effect_type == "highlight");
 						const Real radius = std::max(Real(0.0), values.real("radius", 0.05));
+						const int blur_type = values.integer("blur_type", 0); // 0=Radial, 1=Directional
+						const Real blur_angle = values.real("blur_angle", 0.0);
+						const Real falloff = values.real("falloff", 0.5);
+						const bool use_matte_col = values.flag("use_matte_color", false);
 						const Real eff_opacity = std::max(Real(0.0), std::min(Real(1.0),
 							values.real("opacity", node->opacity < 0.999 ? node->opacity : (is_hl ? Real(0.55) : Real(0.45)))));
 						const bool multiplicative = !is_hl && values.flag("multiplicative", false);
@@ -2385,23 +2893,41 @@ struct GraphEvalContext
 							invert_matte = !invert_matte;
 						}
 						if (radius > Real(1e-5)) {
-							rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
-							blur->blur.size = Vector(radius, radius);
-							blur->blur.type = rendering::Blur::FASTGAUSSIAN;
-							blur->sub_task() = m;
-							m = blur;
+							if (blur_type == 1) {
+								TaskNodeDirectionalBlur::Handle db(new TaskNodeDirectionalBlur());
+								db->radius = radius;
+								db->angle_deg = blur_angle;
+								db->falloff = falloff;
+								db->sub_task(0) = m;
+								m = db;
+							} else {
+								rendering::TaskBlur::Handle blur(new rendering::TaskBlur());
+								blur->blur.size = Vector(radius, radius);
+								blur->blur.type = rendering::Blur::FASTGAUSSIAN;
+								blur->sub_task() = m;
+								m = blur;
+							}
 						}
 
-						// Build silhouette of `flat` in `eff_col`, clip by matte -> zero bleed outside character!
+						// Build silhouette of `flat` in `eff_col`, clip by matte (or tint with matte RGB when Use Matte Colour is enabled)
 						TaskNodeColorizeAlpha::Handle sil(new TaskNodeColorizeAlpha());
 						sil->tint = eff_col;
 						sil->alpha_scale = 1.0f;
 						sil->sub_task() = clone_task(flat);
 
-						const Color::BlendMethod clip_mode = invert_matte
-							? Color::BLEND_ALPHA_OVER
-							: Color::BLEND_ALPHA;
-						rendering::Task::Handle masked = blend_pair(sil, m, clip_mode, 1.0);
+						rendering::Task::Handle masked;
+						if (use_matte_col) {
+							TaskNodeMatteTint::Handle mt(new TaskNodeMatteTint());
+							mt->inverted = invert_matte;
+							mt->sub_task(0) = sil;
+							mt->sub_task(1) = m;
+							masked = mt;
+						} else {
+							const Color::BlendMethod clip_mode = invert_matte
+								? Color::BLEND_ALPHA_OVER
+								: Color::BLEND_ALPHA;
+							masked = blend_pair(sil, m, clip_mode, 1.0);
+						}
 						if (multiplicative) {
 							flat = blend_harmony(flat, masked, HBLEND_MULTIPLY, eff_opacity);
 						} else {
@@ -2410,8 +2936,12 @@ struct GraphEvalContext
 								: Color::BLEND_COMPOSITE;
 							flat = blend_pair(flat, masked, comp_mode, eff_opacity);
 						}
-					} else if (node->effect_type == "colour_override" || node->effect_type == "color_override") {
+					} else if (node->effect_type == "colour_override" || node->effect_type == "color_override"
+					        || node->effect_type == "colour_fade" || node->effect_type == "color_fade") {
+						const bool is_fade = (node->effect_type == "colour_fade" || node->effect_type == "color_fade");
 						const float tol = static_cast<float>(std::max(Real(0.001), values.real("tolerance", 0.08)));
+						const int ov_mode = values.integer("override_mode", LULLABY_COV_RGBA);
+						const float fade_val = is_fade ? static_cast<float>(values.real("fade", 1.0)) : 1.0f;
 						std::vector<ColorOverrideRule> rules;
 
 						auto parse_list = [&](const String& spec) {
@@ -2447,9 +2977,11 @@ struct GraphEvalContext
 						if (it_pal != node->params.end())
 							parse_list(it_pal->second);
 
-						if (!rules.empty()) {
+						if (!rules.empty() || ov_mode == LULLABY_COV_RENDER_SELECTED) {
 							TaskNodeColourOverride::Handle cov(new TaskNodeColourOverride());
 							cov->rules = rules;
+							cov->override_mode = ov_mode;
+							cov->fade = fade_val;
 							cov->sub_task() = flat;
 							flat = cov;
 						}

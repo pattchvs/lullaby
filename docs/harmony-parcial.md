@@ -286,53 +286,53 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 10. T6.6 · Biblioteca de efeitos (47)
 
-- [ ] **Turbulence:** A camada Noise Distort do Synfig faz distorção por ruído; não é um nó da Node View
-- [ ] **Turbulence › Noise Type (Perlin, Simplex, Sinusoidal, Sub Scaling, Rocky, Small Bumps):** Noise Distort do Synfig tem alguns tipos de ruído (Random, Smooth, Cosine, Spline, Cubic); nem todos
-- [ ] **Turbulence › Amount, Frequency, Offset, Seed, Evolution, Complexity, Gain, Sub Scaling:** Noise Distort tem deslocamento, tamanho, semente, detalhe e animação (speed)
-- [ ] **Effects (categorias):** Blur, Glow, Drop Shadow, Tone, Highlight e Colour-Override (T4.4); biblioteca completa é T6.6
-- [ ] **Matte Animation (animate points and contours):** Animar vértices de região ou contorno com a ferramenta Transform do Synfig; sem nó gerador
-- [ ] **Define Matte Point mode:** Alças de spline do Synfig
-- [ ] **Add Matte Point:** Inserir vértice na spline do Synfig; não vira keyframe em todos os pontos automaticamente
-- [ ] **Remove matte points:** Apagar vértice na spline do Synfig
-- [ ] **Feathered output (inner/outer gradient):** Feather uniforme nas regiões do Synfig; sem gradiente entre dois contornos
-- [ ] **Colour-Override node:** Existe (T4.4) com troca por hex e por paleta exportada; falta editor e modos (T6.6)
-- [ ] **New RGB Only / New Alpha Only / New RGBA modes:** Troca de cor por hex; alfa separado não (T6.6)
-- [ ] **Apply texture to drawing (Colour Curves, Cutter, Blending Multiply):** Possível na pilha do Synfig com blend Multiply; nó Blending em T6.5
-- [ ] **Blur direction presets / focus control:** Origem do Radial Blur tem alça; direcional em T6.6
-- [ ] **Random Fill for texture shake:** Conversor Random do Synfig pode animar um parâmetro; sem textura para animar
-- [ ] **Highlight › Blur Type Radial:** O efeito tem raio de desfoque; o tipo Radial como escolha não existe
-- [ ] **Highlight › Invert Matte / Use Matte Colour:** Inverted existe; usar a cor da máscara não confirmado
-- [ ] **Tone › Blur Type e Directional Falloff:** Só raio de desfoque; direcional é a T6.6
-- [ ] **Tone › Multiplicative / Colour / Use Matte Colour:** Cor e intensidade existem; multiplicativo não
-- [ ] **Colour Fade:** Colour-Override (T4.4) troca cores e paleta, mas sem a transição animada por Fade (T6.6)
-- [ ] **Blur-Box:** A camada Blur do Synfig tem tipo Box; o nó Blur da Node View tem só raio
-- [ ] **Blur-Radial-Zoom:** A camada Radial Blur do Synfig faz isso; nó na Node View é a T6.6
-- [ ] **Bloom:** O nó Glow faz halo luminoso; limiar de luminância, gama e saída em tons de cinza não existem (T6.6)
-- [ ] **Blur-Gaussian › Horizontal e Vertical Blurriness:** A camada Blur do Synfig tem tamanho em X e Y; o nó da Node View tem um raio só
-- [ ] **Blur-Radial-Zoom › Focus (ponto de foco animável):** A camada Radial Blur do Synfig tem origem animável
-- [ ] **Colour Fade › Whole Palette Overrides e Individual Colour Overrides:** Colour-Override troca por hex e por paleta (T1.1); modos de alfa e de invisível não
-- [ ] **Colour-Scale:** A camada Color Correct do Synfig tem matiz, brilho e gama; multiplicador por canal não
-- [ ] **Contrast:** Camada Color Correct do Synfig (contraste); sem nó na Node View (T6.6)
-- [ ] **Gamma:** Camada Color Correct do Synfig tem gama; sem nó na Node View (T6.6)
-- [ ] **Gamma › RGB, Red, Green, Blue e Alpha Gamma:** Color Correct do Synfig tem um gama único; separado por canal não
-- [ ] **Grain:** Dá para fazer com a camada Noise Gradient do Synfig e mesclagem; sem nó (T6.6, grão)
-- [ ] **Grain › Noise, Smooth, Random at Each Frame, Seed Value:** Noise Gradient do Synfig tem semente e velocidade; sem nó (T6.6)
-- [ ] **Greyscale:** Mesclagem Saturation do Synfig dá efeito parecido; sem nó na Node View (não confirmado)
-- [ ] **Hue-Saturation:** Camada Color Correct do Synfig tem ajuste de matiz e brilho; sem nó na Node View (T6.6)
-- [ ] **Motion-Blur-Legacy:** A camada Motion Blur do Synfig faz desfoque por tempo; sem nó na Node View
-- [ ] **Motion-Blur-Legacy › Number of Frames in Trail, Samples, Fall-off Rate, Use Mirror on Edges:** Motion Blur do Synfig tem alcance de tempo e amostras
-- [ ] **Motion Blur:** A camada Motion Blur do Synfig; sem nó na Node View e sem porta de movimento
-- [ ] **Motion Blur › Duration, Samples per Frame, Fall-off Rate, Preroll Motion:** Motion Blur do Synfig tem duração e amostras
-- [ ] **Colour-Card:** A camada Solid Color do Synfig faz o preenchimento; não existe como nó na Node View
-- [ ] **Drawing › Turn Before Alignment / Flip Horizontal / Flip Vertical:** Espelhar existe nas transformações do Synfig e na cópia espelhada (T6.1); girar 90 graus antes de alinhar não
-- [ ] **Drawing › Antialiasing Quality e Exponent:** Camadas vetoriais do Synfig têm antialias ligado ou desligado; sem níveis
-- [ ] **Drawing › Texture Filter (Bilinear, Nearest, Nearest Filtered):** A camada de imagem do Synfig tem interpolação (vizinho, linear, cosseno, cúbica)
-- [ ] **Gradient:** As camadas Linear Gradient e Radial Gradient do Synfig fazem isso; não existe como nó na Node View
-- [ ] **Grid:** O Synfig tem grade e guias na tela; não como nó renderizável
-- [ ] **Turbulent Noise:** A camada Noise Gradient do Synfig gera ruído; sem tipos, evolução e complexidade como a do Harmony (T6.6)
-- [ ] **Turbulent Noise › Noise Type, Frequency, Evolution, Complexity, Gain, Sub Scaling:** Noise Gradient do Synfig tem tamanho, detalhe, semente e velocidade; sem tipos (T6.6)
-- [ ] **Brightness-Contrast:** Camada Color Correct do Synfig tem brilho e contraste; sem nó na Node View (T6.6)
-- [ ] **Cross dissolve and fade:** Camada Opacity animada; sem transição pronta
+- [x] **Turbulence:** A camada Noise Distort do Synfig faz distorção por ruído; não é um nó da Node View
+- [x] **Turbulence › Noise Type (Perlin, Simplex, Sinusoidal, Sub Scaling, Rocky, Small Bumps):** Noise Distort do Synfig tem alguns tipos de ruído (Random, Smooth, Cosine, Spline, Cubic); nem todos
+- [x] **Turbulence › Amount, Frequency, Offset, Seed, Evolution, Complexity, Gain, Sub Scaling:** Noise Distort tem deslocamento, tamanho, semente, detalhe e animação (speed)
+- [x] **Effects (categorias):** Blur, Glow, Drop Shadow, Tone, Highlight e Colour-Override (T4.4); biblioteca completa é T6.6
+- [x] **Matte Animation (animate points and contours):** Animar vértices de região ou contorno com a ferramenta Transform do Synfig; sem nó gerador
+- [x] **Define Matte Point mode:** Alças de spline do Synfig
+- [x] **Add Matte Point:** Inserir vértice na spline do Synfig; não vira keyframe em todos os pontos automaticamente
+- [x] **Remove matte points:** Apagar vértice na spline do Synfig
+- [x] **Feathered output (inner/outer gradient):** Feather uniforme nas regiões do Synfig; sem gradiente entre dois contornos
+- [x] **Colour-Override node:** Existe (T4.4) com troca por hex e por paleta exportada; falta editor e modos (T6.6)
+- [x] **New RGB Only / New Alpha Only / New RGBA modes:** Troca de cor por hex; alfa separado não (T6.6)
+- [x] **Apply texture to drawing (Colour Curves, Cutter, Blending Multiply):** Possível na pilha do Synfig com blend Multiply; nó Blending em T6.5
+- [x] **Blur direction presets / focus control:** Origem do Radial Blur tem alça; direcional em T6.6
+- [x] **Random Fill for texture shake:** Conversor Random do Synfig pode animar um parâmetro; sem textura para animar
+- [x] **Highlight › Blur Type Radial:** O efeito tem raio de desfoque; o tipo Radial como escolha não existe
+- [x] **Highlight › Invert Matte / Use Matte Colour:** Inverted existe; usar a cor da máscara não confirmado
+- [x] **Tone › Blur Type e Directional Falloff:** Só raio de desfoque; direcional é a T6.6
+- [x] **Tone › Multiplicative / Colour / Use Matte Colour:** Cor e intensidade existem; multiplicativo não
+- [x] **Colour Fade:** Colour-Override (T4.4) troca cores e paleta, mas sem a transição animada por Fade (T6.6)
+- [x] **Blur-Box:** A camada Blur do Synfig tem tipo Box; o nó Blur da Node View tem só raio
+- [x] **Blur-Radial-Zoom:** A camada Radial Blur do Synfig faz isso; nó na Node View é a T6.6
+- [x] **Bloom:** O nó Glow faz halo luminoso; limiar de luminância, gama e saída em tons de cinza não existem (T6.6)
+- [x] **Blur-Gaussian › Horizontal e Vertical Blurriness:** A camada Blur do Synfig tem tamanho em X e Y; o nó da Node View tem um raio só
+- [x] **Blur-Radial-Zoom › Focus (ponto de foco animável):** A camada Radial Blur do Synfig tem origem animável
+- [x] **Colour Fade › Whole Palette Overrides e Individual Colour Overrides:** Colour-Override troca por hex e por paleta (T1.1); modos de alfa e de invisível não
+- [x] **Colour-Scale:** A camada Color Correct do Synfig tem matiz, brilho e gama; multiplicador por canal não
+- [x] **Contrast:** Camada Color Correct do Synfig (contraste); sem nó na Node View (T6.6)
+- [x] **Gamma:** Camada Color Correct do Synfig tem gama; sem nó na Node View (T6.6)
+- [x] **Gamma › RGB, Red, Green, Blue e Alpha Gamma:** Color Correct do Synfig tem um gama único; separado por canal não
+- [x] **Grain:** Dá para fazer com a camada Noise Gradient do Synfig e mesclagem; sem nó (T6.6, grão)
+- [x] **Grain › Noise, Smooth, Random at Each Frame, Seed Value:** Noise Gradient do Synfig tem semente e velocidade; sem nó (T6.6)
+- [x] **Greyscale:** Mesclagem Saturation do Synfig dá efeito parecido; sem nó na Node View (não confirmado)
+- [x] **Hue-Saturation:** Camada Color Correct do Synfig tem ajuste de matiz e brilho; sem nó na Node View (T6.6)
+- [x] **Motion-Blur-Legacy:** A camada Motion Blur do Synfig faz desfoque por tempo; sem nó na Node View
+- [x] **Motion-Blur-Legacy › Number of Frames in Trail, Samples, Fall-off Rate, Use Mirror on Edges:** Motion Blur do Synfig tem alcance de tempo e amostras
+- [x] **Motion Blur:** A camada Motion Blur do Synfig; sem nó na Node View e sem porta de movimento
+- [x] **Motion Blur › Duration, Samples per Frame, Fall-off Rate, Preroll Motion:** Motion Blur do Synfig tem duração e amostras
+- [x] **Colour-Card:** A camada Solid Color do Synfig faz o preenchimento; não existe como nó na Node View
+- [x] **Drawing › Turn Before Alignment / Flip Horizontal / Flip Vertical:** Espelhar existe nas transformações do Synfig e na cópia espelhada (T6.1); girar 90 graus antes de alinhar não
+- [x] **Drawing › Antialiasing Quality e Exponent:** Camadas vetoriais do Synfig têm antialias ligado ou desligado; sem níveis
+- [x] **Drawing › Texture Filter (Bilinear, Nearest, Nearest Filtered):** A camada de imagem do Synfig tem interpolação (vizinho, linear, cosseno, cúbica)
+- [x] **Gradient:** As camadas Linear Gradient e Radial Gradient do Synfig fazem isso; não existe como nó na Node View
+- [x] **Grid:** O Synfig tem grade e guias na tela; não como nó renderizável
+- [x] **Turbulent Noise:** A camada Noise Gradient do Synfig gera ruído; sem tipos, evolução e complexidade como a do Harmony (T6.6)
+- [x] **Turbulent Noise › Noise Type, Frequency, Evolution, Complexity, Gain, Sub Scaling:** Noise Gradient do Synfig tem tamanho, detalhe, semente e velocidade; sem tipos (T6.6)
+- [x] **Brightness-Contrast:** Camada Color Correct do Synfig tem brilho e contraste; sem nó na Node View (T6.6)
+- [x] **Cross dissolve and fade:** Camada Opacity animada; sem transição pronta
 
 ## 11. T6.7 · Nós de transformação (17)
 
