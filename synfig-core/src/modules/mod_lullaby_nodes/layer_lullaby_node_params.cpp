@@ -204,6 +204,19 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["influence_radius"] = ValueBase(Real(1.5));
 	values["influence_fade"] = ValueBase(Real(0.5));
 	values["game_bone"] = ValueBase(false);
+	// T8.15 IK & Skeleton parameters
+	values["local_skew"] = ValueBase(Real(0.0));
+	values["chain_to_parent"] = ValueBase(true);
+	values["rest_pose_mode"] = ValueBase(false);
+	values["apply_constraints"] = ValueBase(true);
+	values["constraint_weight"] = ValueBase(Real(1.0));
+	values["nailed"] = ValueBase(false);
+	values["nail_pos"] = ValueBase(Vector(0.0, 0.0));
+	values["lock_rotation"] = ValueBase(false);
+	values["nail_angle"] = ValueBase(Real(0.0));
+	values["skeleton_layer"] = ValueBase(String(""));
+	values["bindings"] = ValueBase(String(""));
+	values["active_bone"] = ValueBase(String(""));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -290,9 +303,13 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool def_sw = effect == "deformation_switch";
 	const bool def_wd = effect == "weighted_deform";
 	const bool def_glue = effect == "glue";
+	const bool skel_bone = effect == "skeleton_bone";
+	const bool skel_nail = effect == "ik_nail";
+	const bool skel_ctrl = effect == "skeleton_controller";
 	const bool is_tx_node = tx_offset || tx_quake || tx_shake || tx_quad || tx_c1 || tx_c2 || tx_cm
 	                     || tx_limit || tx_switch || tx_gate || tx_spring
-	                     || def_kin || def_bone || def_sw || def_wd || def_glue;
+	                     || def_kin || def_bone || def_sw || def_wd || def_glue
+	                     || skel_bone || skel_nail || skel_ctrl;
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -723,6 +740,43 @@ Layer_LullabyNodeParams::get_param_vocab() const
 			.add_enum_value(2, "corner", _("Corner"))
 		);
 		ret.push_back(ParamDesc("glue_tension").set_local_name(_("Glue Tension")));
+	}
+	if (skel_bone) {
+		ret.push_back(ParamDesc("displacement").set_local_name(_("Origin")).set_is_distance());
+		ret.push_back(ParamDesc("angle_deg").set_local_name(_("Angle")));
+		ret.push_back(ParamDesc("bone_length").set_local_name(_("Length")).set_is_distance());
+		ret.push_back(ParamDesc("local_skew").set_local_name(_("Local Skew")));
+		ret.push_back(ParamDesc("scale_x").set_local_name(_("Scale X")));
+		ret.push_back(ParamDesc("scale_y").set_local_name(_("Scale Y")));
+		ret.push_back(ParamDesc("chain_to_parent").set_local_name(_("Chain to Parent")));
+		ret.push_back(ParamDesc("rest_pose_mode").set_local_name(_("Edit Skeleton Rest-Pose")));
+		ret.push_back(ParamDesc("rest_offset").set_local_name(_("Rest Origin")).set_is_distance());
+		ret.push_back(ParamDesc("rest_angle").set_local_name(_("Rest Angle")));
+		ret.push_back(ParamDesc("rest_length").set_local_name(_("Rest Length")).set_is_distance());
+		ret.push_back(ParamDesc("apply_constraints").set_local_name(_("Apply IK Constraints")));
+		ret.push_back(ParamDesc("min_angle").set_local_name(_("Min Angle")));
+		ret.push_back(ParamDesc("max_angle").set_local_name(_("Max Angle")));
+		ret.push_back(ParamDesc("constraint_weight").set_local_name(_("Constraint Weight")));
+		ret.push_back(ParamDesc("nailed").set_local_name(_("IK Nail")));
+		ret.push_back(ParamDesc("nail_pos").set_local_name(_("Nail Position")).set_is_distance());
+		ret.push_back(ParamDesc("weight").set_local_name(_("Nail Weight")));
+	}
+	if (skel_nail) {
+		ret.push_back(ParamDesc("nailed").set_local_name(_("Nail Active")));
+		ret.push_back(ParamDesc("nail_pos").set_local_name(_("Nail Position")).set_is_distance());
+		ret.push_back(ParamDesc("weight").set_local_name(_("Nail Weight")));
+		ret.push_back(ParamDesc("lock_rotation").set_local_name(_("Lock Rotation")));
+		ret.push_back(ParamDesc("nail_angle").set_local_name(_("Nail Angle")));
+	}
+	if (skel_ctrl) {
+		ret.push_back(ParamDesc("skeleton_layer").set_local_name(_("Skeleton Layer")));
+		ret.push_back(ParamDesc("bindings").set_local_name(_("Bone Bindings")));
+		ret.push_back(ParamDesc("active_bone").set_local_name(_("Active Bone")));
+		ret.push_back(ParamDesc("rest_pose_mode").set_local_name(_("Edit Skeleton Rest-Pose")));
+		ret.push_back(ParamDesc("apply_constraints").set_local_name(_("Apply IK Constraints")));
+		ret.push_back(ParamDesc("constraint_weight").set_local_name(_("Constraint Weight")));
+		ret.push_back(ParamDesc("local_skew").set_local_name(_("Local Skew")));
+		ret.push_back(ParamDesc("chain_to_parent").set_local_name(_("Chain to Parent")));
 	}
 	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
 	 && effect != "loop" && effect != "loop_transform" && !visibility && !is_tx_node) {

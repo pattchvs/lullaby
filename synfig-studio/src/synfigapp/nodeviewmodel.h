@@ -533,6 +533,26 @@ public:
 	bool set_deformer_chain_visibility(const synfig::String& selected_deformer_id, bool show_all);
 	//! Move a rest point with optional Curve Handle Modifier (offset_following shifts downstream points by delta).
 	bool move_rest_point_ex(const synfig::Layer::Handle& deformer, int index, const synfig::Point& point, bool offset_following);
+
+	// T8.15 IK & Skeleton helpers
+	//! Add a Skeleton Controller node bound to \a skeleton_layer_desc (or first skeleton layer in canvas).
+	synfig::String add_skeleton_controller(const synfig::String& skeleton_layer_desc = synfig::String(), synfig::Real x = 0.0, synfig::Real y = 0.0);
+	//! Batch-bind rig nodes to skeleton bones through a Skeleton Controller in one undoable step.
+	bool bind_nodes_to_skeleton(const synfig::String& controller_id, const std::vector<std::pair<synfig::String, synfig::String>>& node_to_bone);
+	//! Update existing bone bindings on a Skeleton Controller (keeping unrelated bindings intact).
+	bool update_skeleton_bindings(const synfig::String& controller_id, const std::vector<std::pair<synfig::String, synfig::String>>& updates);
+	//! Delete bone bindings for \a node_ids and unwire them from the Skeleton Controller.
+	bool delete_skeleton_bindings(const synfig::String& controller_id, const std::vector<synfig::String>& node_ids);
+	//! Return current node_id -> bone_name bindings stored on a Skeleton Controller.
+	std::map<synfig::String, synfig::String> get_skeleton_bindings(const synfig::String& controller_id) const;
+	//! Insert an IK Nail node above \a target_node_id locking its world position to \a nail_world_pos.
+	synfig::String insert_ik_nail(const synfig::String& target_node_id, const synfig::Point& nail_world_pos, bool lock_rotation = false);
+	//! Toggle Edit Skeleton Rest-Pose mode on a skeleton_controller or skeleton_bone node (and its chain).
+	bool set_skeleton_rest_pose_mode(const synfig::String& node_id, bool enabled);
+	//! Snapshot live bone pose into Rest-Pose on a skeleton_bone node.
+	bool apply_current_as_rest_pose(const synfig::String& bone_node_id);
+	//! Reset live bone pose back to Rest-Pose on a skeleton_bone node.
+	bool reset_to_rest_pose(const synfig::String& bone_node_id);
 };
 
 } // namespace synfigapp

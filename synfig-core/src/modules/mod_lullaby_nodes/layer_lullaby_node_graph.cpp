@@ -50,6 +50,7 @@
 
 #include <synfig/context.h>
 #include <synfig/general.h>
+#include <synfig/layers/layer_skeleton.h>
 #include <synfig/layers/layer_switch.h>
 #include <synfig/localization.h>
 #include <synfig/rendering/common/task/taskblend.h>
@@ -60,6 +61,7 @@
 #include <synfig/rendering/software/task/tasksw.h>
 #include <synfig/valuenode.h>
 #include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/valuenodes/valuenode_bone.h>
 
 #endif
 
@@ -1493,7 +1495,8 @@ struct GraphEvalContext
 		    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
 		    || t == "transform_gate" || t == "dynamic_spring"
 		    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
-		    || t == "weighted_deform" || t == "glue";
+		    || t == "weighted_deform" || t == "glue"
+		    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller";
 	}
 
 	NodeValues values_of(const LullabyGraphNode& node) const
@@ -1697,6 +1700,110 @@ struct GraphEvalContext
 			// Repeat or Repeat and Offset
 			out_source = Time(d0 + rem);
 		}
+	}
+
+	//! Resolve the bone transform matrix driven by a `skeleton_controller` for a bound child node.
+	Matrix eval_skeleton_controller_bone_matrix(
+		const LullabyGraphNode& ctrl_node,
+		const String& child_id,
+		const String& child_name) const
+	{
+		Matrix out;
+		out.set_identity();
+		const NodeValues cv = values_of(ctrl_node);
+		if (!cv.enabled())
+			return out;
+
+		// Parse bindings ("node_id=BoneName;node_name=BoneName;...")
+		String target_bone = cv.str("active_bone", "");
+		const String bindings_str = cv.str("bindings", "");
+		if (!bindings_str.empty()) {
+			size_t pos = 0;
+			while (pos < bindings_str.size()) {
+				size_t semi = bindings_str.find(';', pos);
+				if (semi == String::npos) semi = bindings_str.size();
+				const String entry = bindings_str.substr(pos, semi - pos);
+				const size_t eq = entry.find('=');
+				if (eq != String::npos) {
+					const String key = entry.substr(0, eq);
+					const String bname = entry.substr(eq + 1);
+					if (key == child_id || (!child_name.empty() && key == child_name)) {
+						target_bone = bname;
+						break;
+					}
+				}
+				pos = semi + 1;
+			}
+		}
+
+		// Locate skeleton layer by description (inside node graph OR on root canvas)
+		const String skel_desc = cv.str("skeleton_layer", "");
+		Layer::Handle skel_layer;
+		if (!skel_desc.empty()) {
+			auto it = layers_by_desc.find(skel_desc);
+			if (it != layers_by_desc.end() && it->second->get_name() == "skeleton")
+				skel_layer = it->second;
+		}
+		if (!skel_layer) {
+			for (auto it = layers_by_desc.begin(); it != layers_by_desc.end(); ++it) {
+				if (it->second && it->second->get_name() == "skeleton") {
+					skel_layer = it->second;
+					break;
+				}
+			}
+		}
+		if (!skel_layer && root_canvas) {
+			for (auto it = root_canvas->begin(); it != root_canvas->end(); ++it) {
+				if (!*it || (*it)->get_name() != "skeleton") continue;
+				if (skel_desc.empty() || (*it)->get_description() == skel_desc) {
+					skel_layer = *it;
+					break;
+				}
+			}
+		}
+		if (!skel_layer)
+			return out;
+
+		const ValueBase bones_vb = skel_layer->get_param("bones");
+		if (bones_vb.get_type() != type_list)
+			return out;
+		const ValueBase::List& blist = bones_vb.get_list();
+		const Bone* found_bone = nullptr;
+		Bone chosen;
+		for (size_t i = 0; i < blist.size(); ++i) {
+			if (blist[i].get_type() != type_bone_object)
+				continue;
+			const Bone b = blist[i].get(Bone());
+			if (!target_bone.empty() && b.get_name() == target_bone) {
+				chosen = b;
+				found_bone = &chosen;
+				break;
+			}
+			if (target_bone.empty() && !found_bone) {
+				chosen = b;
+				found_bone = &chosen;
+			}
+		}
+		if (!found_bone)
+			return out;
+
+		const bool rest_mode = cv.flag("rest_pose_mode", false);
+		if (rest_mode) {
+			out = Matrix().set_translate(found_bone->get_origin())
+			    * Matrix().set_rotate(found_bone->get_angle())
+			    * Matrix().set_scale(found_bone->get_scalex() * found_bone->get_scalelx(), Real(1.0));
+		} else {
+			out = found_bone->get_animated_matrix();
+		}
+		const Real lskew = cv.real("local_skew", 0.0);
+		if (std::fabs(lskew) > Real(1e-6)) {
+			const Real rad = lskew * (3.14159265358979323846 / 180.0);
+			Matrix shear;
+			shear.set_identity();
+			shear.m10 = std::tan(rad);
+			out = out * shear;
+		}
+		return out;
 	}
 
 	TransformResult eval_transform(const String& node_id)
@@ -1952,6 +2059,19 @@ struct GraphEvalContext
 			if ((!parent_node || parent_node->type != "kinematic_output")
 			 && (node->type == "peg" || node->type == "apply_peg" || node->type == "apply_image_transformation"))
 				parent_m = parent_m*find_tip_matrix(node_id);
+			// Chain to Parent for Skeleton Bone: start at parent bone tip (parent.length, 0)
+			if (parent_node && parent_node->type == "skeleton_bone" && node->type == "skeleton_bone"
+			 && values.flag("chain_to_parent", true)) {
+				const NodeValues pv = values_of(*parent_node);
+				const bool p_rest = pv.flag("rest_pose_mode", false);
+				const Real p_len = p_rest ? pv.real("rest_length", 1.0) : pv.real("bone_length", 1.0);
+				parent_m = parent_m * Matrix().set_translate(p_len, Real(0.0));
+			}
+			// Skeleton Controller drives each bound child Drawing/Peg by its bound Skeleton Bone
+			if (parent_node && parent_node->type == "skeleton_controller") {
+				const Matrix bone_m = eval_skeleton_controller_bone_matrix(*parent_node, node->id, node->name);
+				parent_m = parent_m * bone_m;
+			}
 		}
 
 		// Post-parent filtering modifiers: Transform Limit & Transform Gate
@@ -1989,6 +2109,21 @@ struct GraphEvalContext
 			if (p_sk)  { out.skew = d.skew * w; }
 			parent_m = compose_matrix_2d(out);
 			parent_z *= (p_tr ? w : Real(0.0));
+		} else if (values.enabled() && node->type == "ik_nail") {
+			if (values.flag("nailed", true)) {
+				const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+				if (w > Real(1e-7)) {
+					const Vector nail_p = values.vec("nail_pos", Vector(0.0, 0.0));
+					Decomposed2D d = decompose_matrix_2d(parent_m);
+					d.tx = d.tx + (nail_p[0] - d.tx) * w;
+					d.ty = d.ty + (nail_p[1] - d.ty) * w;
+					if (values.flag("lock_rotation", false)) {
+						const Real target_rad = values.real("nail_angle", 0.0) * (3.14159265358979323846 / 180.0);
+						d.angle_rad = d.angle_rad + shortest_angle_diff(d.angle_rad, target_rad) * w;
+					}
+					parent_m = compose_matrix_2d(d);
+				}
+			}
 		}
 
 		Matrix local_m;
@@ -2096,6 +2231,33 @@ struct GraphEvalContext
 			local_m.m00 = ex[0]; local_m.m01 = ex[1];
 			local_m.m10 = ey[0]; local_m.m11 = ey[1];
 			local_m.m20 = center[0]; local_m.m21 = center[1];
+		} else if (values.enabled() && node->type == "skeleton_bone") {
+			const bool rest_mode = values.flag("rest_pose_mode", false);
+			const Vector pos = rest_mode
+				? values.vec("rest_offset", Vector(0.0, 0.0))
+				: values.vec("displacement", Vector(0.0, 0.0));
+			Real ang_deg = rest_mode
+				? values.real("rest_angle", 0.0)
+				: values.real("angle_deg", 0.0);
+			if (!rest_mode && values.flag("apply_constraints", true)) {
+				const Real cw = std::max(Real(0.0), std::min(Real(1.0), values.real("constraint_weight", 1.0)));
+				Real lo = values.real("min_angle", -180.0);
+				Real hi = values.real("max_angle", 180.0);
+				if (lo > hi) std::swap(lo, hi);
+				const Real clamped = std::max(lo, std::min(hi, ang_deg));
+				ang_deg = ang_deg + (clamped - ang_deg) * cw;
+			}
+			const Real sx = values.real("scale_x", 1.0);
+			const Real sy = values.real("scale_y", 1.0);
+			const Real lskew_deg = values.real("local_skew", 0.0);
+			const Real lskew_rad = std::max(Real(-85.0), std::min(Real(85.0), lskew_deg)) * (3.14159265358979323846 / 180.0);
+			Matrix shear;
+			shear.set_identity();
+			shear.m10 = std::tan(lskew_rad);
+			local_m = Matrix().set_translate(pos)
+			        * Matrix().set_rotate(Angle::deg(ang_deg))
+			        * shear
+			        * Matrix().set_scale(sx, sy);
 		}
 
 		// Synfig Matrix3::operator*(rhs) computes row_i = (*this).get_transformed(rhs.row_i),
@@ -2104,6 +2266,16 @@ struct GraphEvalContext
 		result.parent_matrix = parent_m;
 		result.local_matrix = local_m;
 		result.matrix = parent_m * local_m;
+		if (values.enabled() && node->type == "skeleton_bone" && values.flag("nailed", false)) {
+			const Real nw = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
+			if (nw > Real(1e-7)) {
+				const Vector nail_p = values.vec("nail_pos", Vector(0.0, 0.0));
+				Decomposed2D d = decompose_matrix_2d(result.matrix);
+				d.tx = d.tx + (nail_p[0] - d.tx) * nw;
+				d.ty = d.ty + (nail_p[1] - d.ty) * nw;
+				result.matrix = compose_matrix_2d(d);
+			}
+		}
 		result.z_depth = parent_z + local_z;
 
 		transform_visiting.erase(node_id);

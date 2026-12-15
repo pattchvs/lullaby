@@ -2969,6 +2969,64 @@ private:
 						refresh_scene();
 				});
 			}
+			if (ntype == "drawing" || ntype == "peg" || ntype == "skeleton_bone" || ntype == "bone_deformer") {
+				add_menu_item(_("Insert IK Nail (Lock Position)"), [this, nid]() {
+					select_new_node(model_.insert_ik_nail(nid, Point(0.0, 0.0), false));
+				});
+			}
+			if (ntype == "skeleton_controller") {
+				add_menu_item(_("Bind Selected Nodes to Skeleton"), [this, nid]() {
+					std::vector<std::pair<String, String>> pairs;
+					const auto& nodes = model_.graph().nodes;
+					for (const auto& s : selected_ids()) {
+						if (s == nid) continue;
+						for (const auto& n : nodes) {
+							if (n.id == s) {
+								pairs.push_back(std::make_pair(s, n.name));
+								break;
+							}
+						}
+					}
+					if (!pairs.empty() && model_.bind_nodes_to_skeleton(nid, pairs))
+						refresh_scene();
+				});
+				add_menu_item(_("Update Bone Bindings"), [this, nid]() {
+					const auto cur = model_.get_skeleton_bindings(nid);
+					std::vector<std::pair<String, String>> updates(cur.begin(), cur.end());
+					if (!updates.empty() && model_.update_skeleton_bindings(nid, updates))
+						refresh_scene();
+				});
+				add_menu_item(_("Delete Bone Bindings"), [this, nid]() {
+					std::vector<String> ids;
+					for (const auto& s : selected_ids()) {
+						if (s != nid) ids.push_back(s);
+					}
+					if (!ids.empty() && model_.delete_skeleton_bindings(nid, ids))
+						refresh_scene();
+				});
+				add_menu_item(_("Edit Skeleton Rest-Pose"), [this, nid]() {
+					Layer::Handle pl = model_.find_layer_for_node(nid);
+					const bool cur = pl && pl->get_param("rest_pose_mode").get(bool());
+					if (model_.set_skeleton_rest_pose_mode(nid, !cur))
+						refresh_scene();
+				});
+			}
+			if (ntype == "skeleton_bone") {
+				add_menu_item(_("Edit Skeleton Rest-Pose"), [this, nid]() {
+					Layer::Handle pl = model_.find_layer_for_node(nid);
+					const bool cur = pl && pl->get_param("rest_pose_mode").get(bool());
+					if (model_.set_skeleton_rest_pose_mode(nid, !cur))
+						refresh_scene();
+				});
+				add_menu_item(_("Apply Current Pose as Rest-Pose"), [this, nid]() {
+					if (model_.apply_current_as_rest_pose(nid))
+						refresh_scene();
+				});
+				add_menu_item(_("Reset Bone to Rest-Pose"), [this, nid]() {
+					if (model_.reset_to_rest_pose(nid))
+						refresh_scene();
+				});
+			}
 			if (ntype == "camera") {
 				add_menu_item(_("Add Camera Quake"), [this]() { select_new_node(model_.add_camera_shake(false)); });
 				add_menu_item(_("Add Camera Shake"), [this]() { select_new_node(model_.add_camera_shake(true)); });

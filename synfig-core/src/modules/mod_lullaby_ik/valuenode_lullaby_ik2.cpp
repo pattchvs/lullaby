@@ -58,6 +58,11 @@ inline Real clamp_unit(Real v)
 	return std::max(Real(-1.0), std::min(Real(1.0), v));
 }
 
+inline Real wrap_pi(Real r)
+{
+	return std::atan2(std::sin(r), std::cos(r));
+}
+
 inline Angle blend_angle_shortest(const Angle& from, const Angle& to, Real weight)
 {
 	const Real w = std::max(Real(0.0), std::min(Real(1.0), weight));
@@ -68,6 +73,23 @@ inline Angle blend_angle_shortest(const Angle& from, const Angle& to, Real weigh
 	const Real raw = Angle::rad(to - from).get();
 	const Real shortest = std::atan2(std::sin(raw), std::cos(raw));
 	return from + Angle::rad(shortest * w);
+}
+
+inline Real clamp_angle_rad(Real r, Real lo, Real hi)
+{
+	if (lo > hi)
+		std::swap(lo, hi);
+	if (hi - lo >= Real(2.0) * IK_PI - Real(1e-5))
+		return r;
+	// Shift r by multiples of 2*pi to be closest to interval center
+	const Real mid = Real(0.5) * (lo + hi);
+	const Real rel = wrap_pi(r - mid);
+	const Real shifted = mid + rel;
+	if (shifted < lo)
+		return lo;
+	if (shifted > hi)
+		return hi;
+	return shifted;
 }
 
 } // anonymous namespace
@@ -121,6 +143,51 @@ synfig::solve_lullaby_ik2(
 	return sol;
 }
 
+LullabyIK2Solution
+synfig::solve_lullaby_ik2_constrained(
+	const Vector& delta,
+	Real length1,
+	Real length2,
+	bool bend_positive,
+	const LullabyIK2Constraints& c)
+{
+	const LullabyIK2Solution raw = solve_lullaby_ik2(delta, length1, length2, bend_positive);
+	if (!c.enabled)
+		return raw;
+	const Real cw = std::max(Real(0.0), std::min(Real(1.0), c.weight));
+	if (cw <= IK_EPSILON)
+		return raw;
+
+	const Real l1 = std::max(std::fabs(length1), IK_EPSILON);
+	const Real l2 = std::max(std::fabs(length2), IK_EPSILON);
+
+	const Real raw_lower = Angle::rad(raw.lower_angle).get();
+	const Real clamped_lower = clamp_angle_rad(
+		raw_lower,
+		Angle::rad(c.min_lower).get(),
+		Angle::rad(c.max_lower).get());
+
+	// When the lower joint is clamped, re-aim the upper joint so the tip aligns with the target ray.
+	Real aimed_upper = Angle::rad(raw.upper_angle).get();
+	if (std::fabs(wrap_pi(clamped_lower - raw_lower)) > Real(1e-6) && delta.mag() > IK_EPSILON) {
+		const Real alpha = std::atan2(delta[1], delta[0]);
+		const Real eff_x = l1 + l2 * std::cos(clamped_lower);
+		const Real eff_y = l2 * std::sin(clamped_lower);
+		const Real eff_angle = std::atan2(eff_y, eff_x);
+		aimed_upper = wrap_pi(alpha - eff_angle);
+	}
+
+	const Real clamped_upper = clamp_angle_rad(
+		aimed_upper,
+		Angle::rad(c.min_upper).get(),
+		Angle::rad(c.max_upper).get());
+
+	LullabyIK2Solution out;
+	out.upper_angle = blend_angle_shortest(raw.upper_angle, Angle::rad(clamped_upper), cw);
+	out.lower_angle = blend_angle_shortest(raw.lower_angle, Angle::rad(clamped_lower), cw);
+	return out;
+}
+
 ValueNode_LullabyIK2::ValueNode_LullabyIK2(const ValueBase& value):
 	LinkableValueNode(value.get_type())
 {
@@ -139,6 +206,12 @@ ValueNode_LullabyIK2::ValueNode_LullabyIK2(const ValueBase& value):
 		set_link("parent_bone", ValueNode_Const::create(ValueNode_Bone::get_root_bone()));
 		set_link("weight", ValueNode_Const::create(Real(1.0)));
 		set_link("fk_angle", ValueNode_Const::create(value.get(Angle())));
+		set_link("apply_constraints", ValueNode_Const::create(false));
+		set_link("min_angle_upper", ValueNode_Const::create(Angle::deg(-180.0)));
+		set_link("max_angle_upper", ValueNode_Const::create(Angle::deg(180.0)));
+		set_link("min_angle_lower", ValueNode_Const::create(Angle::deg(-180.0)));
+		set_link("max_angle_lower", ValueNode_Const::create(Angle::deg(180.0)));
+		set_link("constraint_weight", ValueNode_Const::create(Real(1.0)));
 	} else {
 		throw Exception::BadType(value.get_type().description.local_name);
 	}
@@ -173,6 +246,20 @@ ValueNode_LullabyIK2::operator()(Time t) const
 	const Real weight = (*weight_)(t).get(Real());
 	const Angle fk_angle = (*fk_angle_)(t).get(Angle());
 
+	LullabyIK2Constraints constraints;
+	if (apply_constraints_)
+		constraints.enabled = (*apply_constraints_)(t).get(bool());
+	if (min_angle_upper_)
+		constraints.min_upper = (*min_angle_upper_)(t).get(Angle());
+	if (max_angle_upper_)
+		constraints.max_upper = (*max_angle_upper_)(t).get(Angle());
+	if (min_angle_lower_)
+		constraints.min_lower = (*min_angle_lower_)(t).get(Angle());
+	if (max_angle_lower_)
+		constraints.max_lower = (*max_angle_lower_)(t).get(Angle());
+	if (constraint_weight_)
+		constraints.weight = (*constraint_weight_)(t).get(Real());
+
 	ValueNode_Bone::ConstHandle parent_bone;
 	if (parent_bone_)
 		parent_bone = (*parent_bone_)(t).get(ValueNode_Bone::Handle());
@@ -190,7 +277,7 @@ ValueNode_LullabyIK2::operator()(Time t) const
 		}
 	}
 
-	const LullabyIK2Solution sol = solve_lullaby_ik2(delta, length1, length2, bend_positive);
+	const LullabyIK2Solution sol = solve_lullaby_ik2_constrained(delta, length1, length2, bend_positive, constraints);
 	const Angle ik_angle = (joint == JOINT_LOWER) ? sol.lower_angle : sol.upper_angle;
 	return blend_angle_shortest(fk_angle, ik_angle, weight);
 }
@@ -206,15 +293,21 @@ ValueNode_LullabyIK2::set_link_vfunc(int i, ValueNode::Handle value)
 {
 	assert(i >= 0 && i < link_count());
 	switch (i) {
-	case 0: CHECK_TYPE_AND_SET_VALUE(origin_, type_vector);
-	case 1: CHECK_TYPE_AND_SET_VALUE(target_, type_vector);
-	case 2: CHECK_TYPE_AND_SET_VALUE(length1_, type_real);
-	case 3: CHECK_TYPE_AND_SET_VALUE(length2_, type_real);
-	case 4: CHECK_TYPE_AND_SET_VALUE(bend_positive_, type_bool);
-	case 5: CHECK_TYPE_AND_SET_VALUE(joint_, type_integer);
-	case 6: CHECK_TYPE_AND_SET_VALUE(parent_bone_, type_bone_valuenode);
-	case 7: CHECK_TYPE_AND_SET_VALUE(weight_, type_real);
-	case 8: CHECK_TYPE_AND_SET_VALUE(fk_angle_, type_angle);
+	case 0:  CHECK_TYPE_AND_SET_VALUE(origin_, type_vector);
+	case 1:  CHECK_TYPE_AND_SET_VALUE(target_, type_vector);
+	case 2:  CHECK_TYPE_AND_SET_VALUE(length1_, type_real);
+	case 3:  CHECK_TYPE_AND_SET_VALUE(length2_, type_real);
+	case 4:  CHECK_TYPE_AND_SET_VALUE(bend_positive_, type_bool);
+	case 5:  CHECK_TYPE_AND_SET_VALUE(joint_, type_integer);
+	case 6:  CHECK_TYPE_AND_SET_VALUE(parent_bone_, type_bone_valuenode);
+	case 7:  CHECK_TYPE_AND_SET_VALUE(weight_, type_real);
+	case 8:  CHECK_TYPE_AND_SET_VALUE(fk_angle_, type_angle);
+	case 9:  CHECK_TYPE_AND_SET_VALUE(apply_constraints_, type_bool);
+	case 10: CHECK_TYPE_AND_SET_VALUE(min_angle_upper_, type_angle);
+	case 11: CHECK_TYPE_AND_SET_VALUE(max_angle_upper_, type_angle);
+	case 12: CHECK_TYPE_AND_SET_VALUE(min_angle_lower_, type_angle);
+	case 13: CHECK_TYPE_AND_SET_VALUE(max_angle_lower_, type_angle);
+	case 14: CHECK_TYPE_AND_SET_VALUE(constraint_weight_, type_real);
 	}
 	return false;
 }
@@ -224,15 +317,21 @@ ValueNode_LullabyIK2::get_link_vfunc(int i) const
 {
 	assert(i >= 0 && i < link_count());
 	switch (i) {
-	case 0: return origin_;
-	case 1: return target_;
-	case 2: return length1_;
-	case 3: return length2_;
-	case 4: return bend_positive_;
-	case 5: return joint_;
-	case 6: return parent_bone_;
-	case 7: return weight_;
-	case 8: return fk_angle_;
+	case 0:  return origin_;
+	case 1:  return target_;
+	case 2:  return length1_;
+	case 3:  return length2_;
+	case 4:  return bend_positive_;
+	case 5:  return joint_;
+	case 6:  return parent_bone_;
+	case 7:  return weight_;
+	case 8:  return fk_angle_;
+	case 9:  return apply_constraints_;
+	case 10: return min_angle_upper_;
+	case 11: return max_angle_upper_;
+	case 12: return min_angle_lower_;
+	case 13: return max_angle_lower_;
+	case 14: return constraint_weight_;
 	}
 	return nullptr;
 }
@@ -280,6 +379,30 @@ ValueNode_LullabyIK2::get_children_vocab_vfunc() const
 	ret.push_back(ParamDesc("fk_angle")
 		.set_local_name(_("FK Angle"))
 		.set_description(_("Fallback FK angle used when IK Weight < 1"))
+	);
+	ret.push_back(ParamDesc("apply_constraints")
+		.set_local_name(_("Apply IK Constraints"))
+		.set_description(_("Enforce Min/Max angle limits on both joints"))
+	);
+	ret.push_back(ParamDesc("min_angle_upper")
+		.set_local_name(_("Min Angle (Upper)"))
+		.set_description(_("Minimum allowed angle for the upper bone"))
+	);
+	ret.push_back(ParamDesc("max_angle_upper")
+		.set_local_name(_("Max Angle (Upper)"))
+		.set_description(_("Maximum allowed angle for the upper bone"))
+	);
+	ret.push_back(ParamDesc("min_angle_lower")
+		.set_local_name(_("Min Angle (Lower)"))
+		.set_description(_("Minimum allowed bend angle for the lower bone (prevents knee inversion)"))
+	);
+	ret.push_back(ParamDesc("max_angle_lower")
+		.set_local_name(_("Max Angle (Lower)"))
+		.set_description(_("Maximum allowed bend angle for the lower bone"))
+	);
+	ret.push_back(ParamDesc("constraint_weight")
+		.set_local_name(_("Constraint Weight"))
+		.set_description(_("Strength of Min/Max angle constraints (0 = free, 1 = hard limit)"))
 	);
 
 	return ret;

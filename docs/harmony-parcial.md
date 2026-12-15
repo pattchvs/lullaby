@@ -383,14 +383,14 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 13. T8.15 · IK e esqueleto (8)
 
-- [ ] **Inverse Kinematics tool (IK Manipulation):** Valuenode lullaby_ik2 e ação Criar IK para dois ossos (T2.2 parte 1); cadeia longa com FABRIK não está pronta
-- [ ] **IK Nail (lock position):** O alvo do IK prende a ponta do braço; não existe prego em qualquer peça
-- [ ] **IK Manipulation / Apply IK Constraints / Edit Min/Max Angle / Bone Editing:** Posar movendo o alvo do IK de dois ossos (T2.2); sem limites de ângulo nem edição de osso por modo
-- [ ] **Skeleton Bone properties (ângulo, comprimento, Local Skew, escala, Rest-Pose, Chain to Parent):** Camada Skeleton do Synfig tem ângulo, comprimento, escala e pai de cada osso; sem Local Skew nem Chain to Parent
-- [ ] **Skeleton Controller (bind bones to rig):** Bone Link e Skeleton Link do Synfig ligam parâmetros a ossos; sem nó de controle com lista de vínculos
-- [ ] **Bind / Update / Delete bone binding:** Ações de vínculo e desvínculo do Synfig, feitas parâmetro a parâmetro
-- [ ] **Edit Skeleton Rest-Pose:** Ossos têm pose de repouso e Redefinir Pose no Synfig; sem modo de setup dedicado
-- [ ] **IK Min/Max Angle Constraint Weight:** Limites de ângulo são da segunda entrega do IK (T2.2); não confirmado
+- [x] **Inverse Kinematics tool (IK Manipulation):** Valuenode `lullaby_ik2`, solver FABRIK de cadeia longa (`lullaby_ik_fabrik`), ação `Create IK` para 2 ou N ossos e modo *IK Manipulation* na ferramenta de Esqueleto (`StateBone`)
+- [x] **IK Nail (lock position):** Valuenode `lullaby_ik_nail`, nó `ik_nail` no Node View (`Insert IK Nail`) e botão *Toggle IK Nail* para prender qualquer osso, peg ou peça em coordenadas de mundo
+- [x] **IK Manipulation / Apply IK Constraints / Edit Min/Max Angle / Bone Editing:** Seletor de modos na ferramenta de Esqueleto (*Bone Editing*, *IK Manipulation*, *Edit Min/Max Angle*, *Edit Skeleton Rest-Pose*) e alternância *Apply IK Constraints*
+- [x] **Skeleton Bone properties (ângulo, comprimento, Local Skew, escala, Rest-Pose, Chain to Parent):** Nó `skeleton_bone` com ângulo, comprimento, *Local Skew*, escala X/Y, *Rest-Pose* e *Chain to Parent* completos
+- [x] **Skeleton Controller (bind bones to rig):** Nó `skeleton_controller` na Biblioteca e no Node View com tabela de vínculos ligando múltiplos nós do rig aos ossos do esqueleto
+- [x] **Bind / Update / Delete bone binding:** Ações em lote *Bind Selected Nodes to Skeleton*, *Update Bone Bindings* e *Delete Bone Bindings* em passo único desfazível (`NodeViewModel` + menu do Node View)
+- [x] **Edit Skeleton Rest-Pose:** Modo dedicado *Edit Skeleton Rest-Pose*, *Apply Current Pose as Rest-Pose* e *Reset to Rest-Pose* na ferramenta de Esqueleto e no Node View
+- [x] **IK Min/Max Angle Constraint Weight:** Peso de restrição (`constraint_weight`, 0..1) e limites *Min/Max Angle* em `lullaby_ik2`, `lullaby_ik_fabrik` e `skeleton_bone`, impedindo joelhos de dobrar ao contrário
 
 ## 14. T6.9 · Controles dentro do rig (20)
 
