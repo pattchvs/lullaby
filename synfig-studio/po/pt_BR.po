@@ -13896,3 +13896,46 @@ msgstr "Importar Vídeo"
 
 msgid "Link External Timing Column"
 msgstr "Vincular Coluna Externa de Tempo"
+
+# T8.13 · Exportar, render e jogos
+msgid "Export, Render & Games (EXR/PNG16/TGA/TIFF/PSD/SGI/DPX, ProRes/H.264/Alpha, GIF Dither, Batch Farm, Sprite Sheet & Metadata)"
+msgstr "Exportar, Render e Jogos (EXR/PNG16/TGA/TIFF/PSD/SGI/DPX, ProRes/H.264/Alfa, Dither GIF, Lote, Sprite Sheet e Metadados)"
+
+msgid "Export, Render & Games"
+msgstr "Exportar, Render e Jogos"
+
+msgid "Diffusion"
+msgstr "Difusão"
+
+msgid "Pattern"
+msgstr "Padrão"
+
+msgid "EXR Cryptomatte Channels"
+msgstr "Canais Cryptomatte EXR"
+
+msgid "Open in Player After Export"
+msgstr "Abrir no Player Após Exportar"
+
+msgid "Include Movie Audio (48kHz Stereo)"
+msgstr "Incluir Áudio no Vídeo (48kHz Estéreo)"
+
+msgid "Send to Batch Render"
+msgstr "Enviar para Render em Lote"
+
+msgid "Render Log: idle"
+msgstr "Log de Render: ocioso"
+
+msgid "Render Log: %d entries, %d queued"
+msgstr "Log de Render: %d registros, %d na fila"
+
+msgid "Image Format:"
+msgstr "Formato de Imagem:"
+
+msgid "Movie Codec:"
+msgstr "Codec de Vídeo:"
+
+msgid "GIF Dither:"
+msgstr "Pontilhado GIF:"
+
+msgid "Quality / kbps:"
+msgstr "Qualidade / kbps:"
