@@ -41,6 +41,10 @@ private:
 	ValueDesc value_desc;
 	std::list<ValueDesc> selected_value_descs;
 	synfig::Time time;
+	bool apply_constraints;
+	synfig::Real constraint_weight;
+	synfig::String min_angles_spec;
+	synfig::String max_angles_spec;
 
 public:
 	ValueDescCreateIK();

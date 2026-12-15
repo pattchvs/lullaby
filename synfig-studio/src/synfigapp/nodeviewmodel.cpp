@@ -105,7 +105,8 @@ static bool is_t67_transform_node(const String& t)
 	    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
 	    || t == "transform_gate" || t == "dynamic_spring"
 	    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
-	    || t == "weighted_deform" || t == "glue";
+	    || t == "weighted_deform" || t == "glue"
+	    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller";
 }
 
 //! Nodes that pass a movement on
@@ -382,6 +383,9 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		else if (n.type == "deformation_switch") item.sublabel = "Deformation Switch";
 		else if (n.type == "weighted_deform")  item.sublabel = "Weighted Deform";
 		else if (n.type == "glue")             item.sublabel = "Glue";
+		else if (n.type == "skeleton_bone")    item.sublabel = "Skeleton Bone";
+		else if (n.type == "ik_nail")          item.sublabel = "IK Nail";
+		else if (n.type == "skeleton_controller") item.sublabel = "Skeleton Controller";
 		else                                   item.sublabel = n.type;
 	} else if (n.type == "effect") {
 		const bool is_gen = (n.effect_type == "colour_card" || n.effect_type == "gradient"
@@ -1399,6 +1403,10 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "kinematic_output",   "",            _("Kinematic Output"),        _("Deformation"), "KinematicOutput",  _("Follow position, rotation and scale at any normalized point t along a deformer") });
 	cat.push_back({ "kinematic_output",   "point",       _("Point Kinematic Output"),  _("Deformation"), "PointKinematic",   _("Follow any free rest-space point through single or chained deformers") });
 	cat.push_back({ "glue",               "",            _("Glue"),                    _("Deformation"), "Glue",             _("Control articulation joint style (Curve, Line, Corner) and tension between deformers") });
+	// IK & Skeleton (T8.15)
+	cat.push_back({ "skeleton_controller","",            _("Skeleton Controller"),     _("Deformation"), "SkeletonController", _("Bind skeleton bones to multiple rig nodes in batch with Rest-Pose and IK constraints") });
+	cat.push_back({ "skeleton_bone",      "",            _("Skeleton Bone"),           _("Deformation"), "SkeletonBone",     _("Rig bone with Angle, Length, Local Skew, Scale, Rest-Pose, Chain to Parent, Min/Max Angle and IK Nail") });
+	cat.push_back({ "ik_nail",            "",            _("IK Nail"),                 _("Deformation"), "IKNail",           _("Lock any bone, peg or rig piece at a world-space pin position") });
 	// Drawings / Generator
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
@@ -6077,4 +6085,325 @@ NodeViewModel::move_rest_point_ex(const Layer::Handle& deformer, int index, cons
 	for (int i = index; i < static_cast<int>(pts.size()); ++i)
 		ok = move_rest_point(deformer, i, pts[i] + delta) && ok;
 	return ok;
+}
+
+namespace {
+
+std::map<String, String> parse_skeleton_bindings_str(const String& spec)
+{
+	std::map<String, String> out;
+	size_t pos = 0;
+	while (pos < spec.size()) {
+		size_t semi = spec.find(';', pos);
+		if (semi == String::npos) semi = spec.size();
+		const String entry = spec.substr(pos, semi - pos);
+		const size_t eq = entry.find('=');
+		if (eq != String::npos && eq > 0) {
+			const String k = entry.substr(0, eq);
+			const String v = entry.substr(eq + 1);
+			if (!k.empty() && !v.empty())
+				out[k] = v;
+		}
+		pos = semi + 1;
+	}
+	return out;
+}
+
+String serialize_skeleton_bindings_map(const std::map<String, String>& m)
+{
+	String out;
+	for (auto it = m.begin(); it != m.end(); ++it) {
+		if (!out.empty()) out.push_back(';');
+		out += it->first;
+		out.push_back('=');
+		out += it->second;
+	}
+	return out;
+}
+
+} // anonymous namespace
+
+String
+NodeViewModel::add_skeleton_controller(const String& skeleton_layer_desc, Real x, Real y)
+{
+	if (!canvas_interface_ || !canvas_interface_->get_canvas())
+		return String();
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Skeleton Controller"));
+	const String cid = add_node("skeleton_controller", _("SkeletonController"), x, y);
+	if (cid.empty())
+		return String();
+
+	String skel_name = skeleton_layer_desc;
+	if (skel_name.empty()) {
+		Canvas::Handle c = canvas_interface_->get_canvas();
+		for (auto it = c->begin(); it != c->end(); ++it) {
+			if (*it && (*it)->get_name() == "skeleton") {
+				skel_name = (*it)->get_description();
+				break;
+			}
+		}
+	}
+	if (!skel_name.empty()) {
+		Layer::Handle pl = find_layer_for_node(cid);
+		if (pl)
+			pl->set_param("skeleton_layer", ValueBase(skel_name));
+		if (LullabyGraphNode* n = graph_.find_node(cid)) {
+			n->params["skeleton_layer"] = skel_name;
+			commit_graph(graph_, _("Configure Skeleton Controller"));
+		}
+	}
+	return cid;
+}
+
+std::map<String, String>
+NodeViewModel::get_skeleton_bindings(const String& controller_id) const
+{
+	const LullabyGraphNode* ctrl = graph_.find_node(controller_id);
+	if (!ctrl || ctrl->type != "skeleton_controller")
+		return std::map<String, String>();
+	Layer::Handle pl = find_layer_for_node(controller_id);
+	String spec;
+	if (pl) {
+		const ValueBase vb = pl->get_param("bindings");
+		if (vb.get_type() == type_string)
+			spec = vb.get(String());
+	}
+	if (spec.empty()) {
+		auto it = ctrl->params.find("bindings");
+		if (it != ctrl->params.end())
+			spec = it->second;
+	}
+	return parse_skeleton_bindings_str(spec);
+}
+
+bool
+NodeViewModel::bind_nodes_to_skeleton(
+	const String& controller_id,
+	const std::vector<std::pair<String, String>>& node_to_bone)
+{
+	if (!canvas_interface_ || node_to_bone.empty())
+		return false;
+	const LullabyGraphNode* ctrl = graph_.find_node(controller_id);
+	if (!ctrl || ctrl->type != "skeleton_controller")
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Bind Bones to Rig"));
+	std::map<String, String> bindings = get_skeleton_bindings(controller_id);
+	bool any = false;
+	for (size_t i = 0; i < node_to_bone.size(); ++i) {
+		const String& nid = node_to_bone[i].first;
+		const String& bname = node_to_bone[i].second;
+		if (nid.empty() || bname.empty() || !graph_.find_node(nid))
+			continue;
+		bindings[nid] = bname;
+		// Wire transform link controller -> nid if not already connected
+		bool has_link = false;
+		for (size_t k = 0; k < graph_.links.size(); ++k) {
+			if (graph_.links[k].from == controller_id && graph_.links[k].to == nid && graph_.links[k].kind == "transform") {
+				has_link = true;
+				break;
+			}
+		}
+		if (!has_link) {
+			LullabyGraphLink link;
+			link.from = controller_id;
+			link.to = nid;
+			link.kind = "transform";
+			graph_.add_link(link);
+		}
+		any = true;
+	}
+	if (!any)
+		return false;
+
+	const String serialized = serialize_skeleton_bindings_map(bindings);
+	if (Layer::Handle pl = find_layer_for_node(controller_id))
+		pl->set_param("bindings", ValueBase(serialized));
+	if (LullabyGraphNode* cn = graph_.find_node(controller_id))
+		cn->params["bindings"] = serialized;
+	return commit_graph(graph_, _("Bind Bones to Rig"));
+}
+
+bool
+NodeViewModel::update_skeleton_bindings(
+	const String& controller_id,
+	const std::vector<std::pair<String, String>>& updates)
+{
+	return bind_nodes_to_skeleton(controller_id, updates);
+}
+
+bool
+NodeViewModel::delete_skeleton_bindings(
+	const String& controller_id,
+	const std::vector<String>& node_ids)
+{
+	if (!canvas_interface_ || node_ids.empty())
+		return false;
+	const LullabyGraphNode* ctrl = graph_.find_node(controller_id);
+	if (!ctrl || ctrl->type != "skeleton_controller")
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Bone Bindings"));
+	std::map<String, String> bindings = get_skeleton_bindings(controller_id);
+	bool changed = false;
+	for (size_t i = 0; i < node_ids.size(); ++i) {
+		const String& nid = node_ids[i];
+		if (bindings.erase(nid) > 0)
+			changed = true;
+		for (size_t k = graph_.links.size(); k > 0; --k) {
+			const LullabyGraphLink& l = graph_.links[k - 1];
+			if (l.from == controller_id && l.to == nid && l.kind == "transform") {
+				graph_.links.erase(graph_.links.begin() + static_cast<ptrdiff_t>(k - 1));
+				changed = true;
+			}
+		}
+	}
+	if (!changed)
+		return false;
+
+	const String serialized = serialize_skeleton_bindings_map(bindings);
+	if (Layer::Handle pl = find_layer_for_node(controller_id))
+		pl->set_param("bindings", ValueBase(serialized));
+	if (LullabyGraphNode* cn = graph_.find_node(controller_id))
+		cn->params["bindings"] = serialized;
+	return commit_graph(graph_, _("Delete Bone Bindings"));
+}
+
+String
+NodeViewModel::insert_ik_nail(const String& target_node_id, const Point& nail_world_pos, bool lock_rotation)
+{
+	if (!canvas_interface_)
+		return String();
+	const LullabyGraphNode* target = graph_.find_node(target_node_id);
+	if (!target)
+		return String();
+
+	// Copy target metadata by value BEFORE add_node() reallocates graph_.nodes!
+	const String target_name = target->name;
+	const String target_group = target->group;
+	const Real nx = target->x;
+	const Real ny = target->y - 96.0;
+	std::vector<String> old_parents;
+	for (size_t i = 0; i < graph_.links.size(); ++i) {
+		if (graph_.links[i].to == target_node_id && graph_.links[i].kind == "transform")
+			old_parents.push_back(graph_.links[i].from);
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Insert IK Nail"));
+	const String nail_id = add_node("ik_nail", target_name + "_Nail", nx, ny);
+	if (nail_id.empty())
+		return String();
+
+	if (LullabyGraphNode* nn = graph_.find_node(nail_id)) {
+		nn->group = target_group;
+		nn->params["nailed"] = "1";
+		nn->params["lock_rotation"] = lock_rotation ? "1" : "0";
+	}
+	if (Layer::Handle pl = find_layer_for_node(nail_id)) {
+		pl->set_param("nailed", ValueBase(true));
+		pl->set_param("nail_pos", ValueBase(Vector(nail_world_pos[0], nail_world_pos[1])));
+		pl->set_param("weight", ValueBase(Real(1.0)));
+		pl->set_param("lock_rotation", ValueBase(lock_rotation));
+	}
+
+	// Rewire existing upstream transform parent -> nail -> target
+	for (size_t i = 0; i < old_parents.size(); ++i) {
+		LullabyGraphLink up;
+		up.from = old_parents[i];
+		up.to = nail_id;
+		up.kind = "transform";
+		graph_.add_link(up);
+	}
+	LullabyGraphLink down;
+	down.from = nail_id;
+	down.to = target_node_id;
+	down.kind = "transform";
+	graph_.add_link(down);
+
+	commit_graph(graph_, _("Insert IK Nail"));
+	return nail_id;
+}
+
+bool
+NodeViewModel::set_skeleton_rest_pose_mode(const String& node_id, bool enabled)
+{
+	if (!canvas_interface_)
+		return false;
+	const LullabyGraphNode* root = graph_.find_node(node_id);
+	if (!root)
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Edit Skeleton Rest-Pose"));
+	std::vector<String> targets;
+	targets.push_back(node_id);
+	// If toggling a skeleton_bone, propagate along connected skeleton_bone chain
+	if (root->type == "skeleton_bone") {
+		std::set<String> seen;
+		seen.insert(node_id);
+		for (size_t qi = 0; qi < targets.size(); ++qi) {
+			const String cur = targets[qi];
+			for (size_t i = 0; i < graph_.links.size(); ++i) {
+				const LullabyGraphLink& l = graph_.links[i];
+				if (l.kind != "transform") continue;
+				const String other = (l.from == cur) ? l.to : (l.to == cur ? l.from : String());
+				if (other.empty() || seen.count(other)) continue;
+				const LullabyGraphNode* on = graph_.find_node(other);
+				if (on && on->type == "skeleton_bone") {
+					seen.insert(other);
+					targets.push_back(other);
+				}
+			}
+		}
+	}
+
+	bool changed = false;
+	for (size_t i = 0; i < targets.size(); ++i) {
+		if (Layer::Handle pl = find_layer_for_node(targets[i])) {
+			pl->set_param("rest_pose_mode", ValueBase(enabled));
+			changed = true;
+		}
+		if (LullabyGraphNode* n = graph_.find_node(targets[i])) {
+			n->params["rest_pose_mode"] = enabled ? "1" : "0";
+			changed = true;
+		}
+	}
+	if (changed)
+		commit_graph(graph_, _("Edit Skeleton Rest-Pose"));
+	return changed;
+}
+
+bool
+NodeViewModel::apply_current_as_rest_pose(const String& bone_node_id)
+{
+	if (!canvas_interface_)
+		return false;
+	const LullabyGraphNode* bn = graph_.find_node(bone_node_id);
+	if (!bn || bn->type != "skeleton_bone")
+		return false;
+	Layer::Handle pl = find_layer_for_node(bone_node_id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Apply Current Pose as Rest-Pose"));
+	pl->set_param("rest_offset", pl->get_param("displacement"));
+	pl->set_param("rest_angle", pl->get_param("angle_deg"));
+	pl->set_param("rest_length", pl->get_param("bone_length"));
+	return true;
+}
+
+bool
+NodeViewModel::reset_to_rest_pose(const String& bone_node_id)
+{
+	if (!canvas_interface_)
+		return false;
+	const LullabyGraphNode* bn = graph_.find_node(bone_node_id);
+	if (!bn || bn->type != "skeleton_bone")
+		return false;
+	Layer::Handle pl = find_layer_for_node(bone_node_id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Reset Bone to Rest-Pose"));
+	pl->set_param("displacement", pl->get_param("rest_offset"));
+	pl->set_param("angle_deg", pl->get_param("rest_angle"));
+	pl->set_param("bone_length", pl->get_param("rest_length"));
+	return true;
 }

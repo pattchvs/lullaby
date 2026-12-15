@@ -34,8 +34,15 @@
 
 #include <gui/states/state_bone.h>
 
+#include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/radiobutton.h>
 #include <gtkmm/separatormenuitem.h>
+#include <gtkmm/spinbutton.h>
+
+#include <synfig/valuenode_registry.h>
+#include <synfig/valuenodes/valuenode_const.h>
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
@@ -127,6 +134,40 @@ class studio::StateBone_Context : public sigc::trackable
 	Gtk::RadioButton radiobutton_skel;
 	Gtk::RadioButton radiobutton_skel_deform;
 	Gtk::Button create_layer;
+
+	// T8.15 IK & Skeleton tool modes, constraints, nail, and rest-pose controls
+	enum IKToolMode {
+		MODE_BONE_EDIT = 0,
+		MODE_IK_MANIPULATION = 1,
+		MODE_EDIT_LIMITS = 2,
+		MODE_EDIT_REST_POSE = 3
+	};
+	Gtk::Label ik_mode_label;
+	Gtk::ComboBoxText ik_mode_combo;
+	Gtk::CheckButton check_apply_constraints;
+	Gtk::Label min_angle_label;
+	Gtk::SpinButton spin_min_angle;
+	Gtk::Label max_angle_label;
+	Gtk::SpinButton spin_max_angle;
+	Gtk::Label constraint_weight_label;
+	Gtk::SpinButton spin_constraint_weight;
+	Gtk::Button btn_create_ik_chain;
+	Gtk::Button btn_toggle_ik_nail;
+	Gtk::Button btn_reset_rest_pose;
+	bool ik_dragging;
+
+	IKToolMode get_ik_mode() const {
+		int idx = ik_mode_combo.get_active_row_number();
+		if (idx < 0 || idx > 3) return MODE_BONE_EDIT;
+		return static_cast<IKToolMode>(idx);
+	}
+	void on_ik_mode_changed();
+	void on_ik_constraints_changed();
+	void on_create_ik_chain();
+	void on_toggle_ik_nail();
+	void on_reset_rest_pose();
+	ValueNode_Bone::Handle active_bone_handle() const;
+	bool update_ik_target_at(const Point& world_pos);
 
 	void update_width_duck_status(SkeletonLayerType type);
 
@@ -337,7 +378,8 @@ StateBone_Context::StateBone_Context(CanvasView *canvas_view) :
 	drawing(false),
 	settings(synfigapp::Main::get_selected_input_device()->settings()),
 	radiobutton_skel(radiogroup,_("Skeleton Layer")),
-	radiobutton_skel_deform(radiogroup,_("Skeleton Deform Layer"))
+	radiobutton_skel_deform(radiogroup,_("Skeleton Deform Layer")),
+	ik_dragging(false)
 	
 {
 	egress_on_selection_change=true;
@@ -376,6 +418,38 @@ StateBone_Context::StateBone_Context(CanvasView *canvas_view) :
 	create_layer.set_label(_("Create Layer"));
 	create_layer.set_sensitive(true);
 
+	// T8.15 IK & Skeleton controls
+	ik_mode_label.set_label(_("Tool Mode:"));
+	ik_mode_combo.append(_("Bone Editing"));
+	ik_mode_combo.append(_("IK Manipulation"));
+	ik_mode_combo.append(_("Edit Min/Max Angle"));
+	ik_mode_combo.append(_("Edit Skeleton Rest-Pose"));
+	ik_mode_combo.set_active(0);
+
+	check_apply_constraints.set_label(_("Apply IK Constraints"));
+	check_apply_constraints.set_active(true);
+
+	min_angle_label.set_label(_("Min Angle:"));
+	spin_min_angle.set_range(-180.0, 180.0);
+	spin_min_angle.set_increments(5.0, 15.0);
+	spin_min_angle.set_digits(1);
+	spin_min_angle.set_value(0.0);
+
+	max_angle_label.set_label(_("Max Angle:"));
+	spin_max_angle.set_range(-180.0, 180.0);
+	spin_max_angle.set_increments(5.0, 15.0);
+	spin_max_angle.set_digits(1);
+	spin_max_angle.set_value(165.0);
+
+	constraint_weight_label.set_label(_("Constraint Weight:"));
+	spin_constraint_weight.set_range(0.0, 1.0);
+	spin_constraint_weight.set_increments(0.05, 0.25);
+	spin_constraint_weight.set_digits(2);
+	spin_constraint_weight.set_value(1.0);
+
+	btn_create_ik_chain.set_label(_("Create IK Chain"));
+	btn_toggle_ik_nail.set_label(_("Toggle IK Nail"));
+	btn_reset_rest_pose.set_label(_("Reset to Rest-Pose"));
 
 	// pack all options to the options_table
 
@@ -393,9 +467,30 @@ StateBone_Context::StateBone_Context(CanvasView *canvas_view) :
 	options_table.attach(radiobutton_skel,0, 5,2,1);
 	options_table.attach(radiobutton_skel_deform,2, 5,2,1);
 	options_table.attach(create_layer,2,6,2,1);
+	// 4, T8.15 IK & Skeleton controls
+	options_table.attach(ik_mode_label, 0, 7, 1, 1);
+	options_table.attach(ik_mode_combo, 2, 7, 3, 1);
+	options_table.attach(check_apply_constraints, 0, 8, 4, 1);
+	options_table.attach(min_angle_label, 0, 9, 1, 1);
+	options_table.attach(spin_min_angle, 2, 9, 3, 1);
+	options_table.attach(max_angle_label, 0, 10, 1, 1);
+	options_table.attach(spin_max_angle, 2, 10, 3, 1);
+	options_table.attach(constraint_weight_label, 0, 11, 1, 1);
+	options_table.attach(spin_constraint_weight, 2, 11, 3, 1);
+	options_table.attach(btn_create_ik_chain, 0, 12, 2, 1);
+	options_table.attach(btn_toggle_ik_nail, 2, 12, 2, 1);
+	options_table.attach(btn_reset_rest_pose, 0, 13, 4, 1);
 
 	create_layer.signal_clicked().connect(sigc::mem_fun(*this,&StateBone_Context::make_layer));
 	radiobutton_skel.signal_toggled().connect(sigc::mem_fun(*this,&StateBone_Context::update_layer));
+	ik_mode_combo.signal_changed().connect(sigc::mem_fun(*this,&StateBone_Context::on_ik_mode_changed));
+	check_apply_constraints.signal_toggled().connect(sigc::mem_fun(*this,&StateBone_Context::on_ik_constraints_changed));
+	spin_min_angle.signal_value_changed().connect(sigc::mem_fun(*this,&StateBone_Context::on_ik_constraints_changed));
+	spin_max_angle.signal_value_changed().connect(sigc::mem_fun(*this,&StateBone_Context::on_ik_constraints_changed));
+	spin_constraint_weight.signal_value_changed().connect(sigc::mem_fun(*this,&StateBone_Context::on_ik_constraints_changed));
+	btn_create_ik_chain.signal_clicked().connect(sigc::mem_fun(*this,&StateBone_Context::on_create_ik_chain));
+	btn_toggle_ik_nail.signal_clicked().connect(sigc::mem_fun(*this,&StateBone_Context::on_toggle_ik_nail));
+	btn_reset_rest_pose.signal_clicked().connect(sigc::mem_fun(*this,&StateBone_Context::on_reset_rest_pose));
 
 	// fine-tune options layout
 	options_table.set_border_width(GAP*2); // border width
@@ -542,6 +637,13 @@ StateBone_Context::event_mouse_click_handler(const Smach::event& x)
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
 	Point p(get_work_area()->snap_point_to_grid(event.pos));
 
+	if (event.button == BUTTON_LEFT && get_ik_mode() == MODE_IK_MANIPULATION) {
+		if (update_ik_target_at(p)) {
+			ik_dragging = true;
+			return Smach::RESULT_ACCEPT;
+		}
+	}
+
 	switch(event.button)
 	{
 		case BUTTON_LEFT:
@@ -582,6 +684,11 @@ StateBone_Context::event_mouse_click_handler(const Smach::event& x)
 Smach::event_result StateBone_Context::event_mouse_drag_handler(const Smach::event &x) {
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
 
+	if (event.button == BUTTON_LEFT && ik_dragging && get_ik_mode() == MODE_IK_MANIPULATION) {
+		update_ik_target_at(get_work_area()->snap_point_to_grid(event.pos));
+		return Smach::RESULT_ACCEPT;
+	}
+
 	if(event.button==BUTTON_LEFT){
 		if (!point2_duck) return Smach::RESULT_OK;
 		point2_duck->set_point(clickOrigin-get_work_area()->snap_point_to_grid(event.pos));
@@ -595,6 +702,12 @@ Smach::event_result
 StateBone_Context::event_mouse_release_handler(const Smach::event& x)
 {
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
+
+	if (ik_dragging) {
+		ik_dragging = false;
+		get_canvas_view()->queue_rebuild_ducks();
+		return Smach::RESULT_ACCEPT;
+	}
 
 	Point releaseOrigin(get_work_area()->snap_point_to_grid(event.pos));
 
@@ -1070,4 +1183,173 @@ StateBone_Context::_on_signal_duck_selection_single(const Duck::Handle &duck)
 			set_active_bone(parent);
 		}
 	}
+}
+
+ValueNode_Bone::Handle
+StateBone_Context::active_bone_handle() const
+{
+	if (auto b = ValueNode_Bone::Handle::cast_dynamic(active_bone))
+		return b;
+	if (auto comp = ValueNode_Composite::Handle::cast_dynamic(active_bone))
+		return ValueNode_Bone::Handle::cast_dynamic(comp->get_link("first"));
+	return nullptr;
+}
+
+bool
+StateBone_Context::update_ik_target_at(const Point& world_pos)
+{
+	ValueNode_Bone::Handle bone = active_bone_handle();
+	if (!bone)
+		return false;
+	LinkableValueNode::Handle ik = LinkableValueNode::Handle::cast_dynamic(bone->get_link("angle"));
+	if (!ik || (ik->get_name() != "lullaby_ik2" && ik->get_name() != "lullaby_ik_fabrik"))
+		return false;
+	ValueNode::Handle target_vn = ik->get_link("target");
+	if (auto c = ValueNode_Const::Handle::cast_dynamic(target_vn)) {
+		c->set_value(ValueBase(world_pos));
+		get_work_area()->queue_draw();
+		return true;
+	}
+	return false;
+}
+
+void
+StateBone_Context::on_ik_mode_changed()
+{
+	const IKToolMode mode = get_ik_mode();
+	Layer::Handle layer = get_canvas_interface()->get_selection_manager()->get_selected_layer();
+	if (auto deform_layer = Layer_SkeletonDeformation::Handle::cast_dynamic(layer)) {
+		const bool want_active = (mode != MODE_EDIT_REST_POSE);
+		if (deform_layer->active() != want_active) {
+			if (want_active) deform_layer->enable();
+			else deform_layer->disable();
+			get_canvas_interface()->signal_layer_status_changed()(layer, want_active);
+		}
+	}
+	get_work_area()->queue_draw();
+}
+
+void
+StateBone_Context::on_ik_constraints_changed()
+{
+	ValueNode_Bone::Handle bone = active_bone_handle();
+	if (!bone)
+		return;
+	LinkableValueNode::Handle ik = LinkableValueNode::Handle::cast_dynamic(bone->get_link("angle"));
+	if (!ik)
+		return;
+	const bool apply_c = check_apply_constraints.get_active();
+	const Real min_deg = spin_min_angle.get_value();
+	const Real max_deg = spin_max_angle.get_value();
+	const Real cw = spin_constraint_weight.get_value();
+	if (ik->get_name() == "lullaby_ik2") {
+		ik->set_link("apply_constraints", ValueNode_Const::create(apply_c));
+		ik->set_link("min_angle_lower", ValueNode_Const::create(Angle::deg(min_deg)));
+		ik->set_link("max_angle_lower", ValueNode_Const::create(Angle::deg(max_deg)));
+		ik->set_link("constraint_weight", ValueNode_Const::create(cw));
+		get_work_area()->queue_draw();
+	} else if (ik->get_name() == "lullaby_ik_fabrik") {
+		ik->set_link("apply_constraints", ValueNode_Const::create(apply_c));
+		ik->set_link("constraint_weight", ValueNode_Const::create(cw));
+		get_work_area()->queue_draw();
+	}
+}
+
+void
+StateBone_Context::on_create_ik_chain()
+{
+	ValueNode_Bone::Handle leaf = active_bone_handle();
+	if (!leaf || leaf->is_root())
+		return;
+	const Time t = get_canvas()->get_time();
+	// Collect up to 8 connected ancestor bones along the chain
+	std::vector<ValueNode_Bone::Handle> chain;
+	ValueNode_Bone::Handle cur = leaf;
+	while (cur && !cur->is_root() && chain.size() < 8) {
+		chain.push_back(cur);
+		cur = (*cur->get_link("parent"))(t).get(ValueNode_Bone::Handle());
+	}
+	if (chain.size() < 2)
+		return;
+	Action::Handle action = Action::create("ValueDescCreateIK");
+	if (!action)
+		return;
+	action->set_param("canvas", get_canvas());
+	action->set_param("canvas_interface", get_canvas_interface());
+	action->set_param("time", t);
+	action->set_param("apply_constraints", check_apply_constraints.get_active());
+	action->set_param("constraint_weight", Real(spin_constraint_weight.get_value()));
+	action->set_param("value_desc", ValueDesc(chain[0], chain[0]->get_link_index_from_name("origin")));
+	for (size_t i = 1; i < chain.size(); ++i)
+		action->set_param("selected_value_desc", ValueDesc(chain[i], chain[i]->get_link_index_from_name("origin")));
+	if (action->is_ready()) {
+		get_canvas_interface()->get_instance()->perform_action(action);
+		get_canvas_view()->queue_rebuild_ducks();
+	}
+}
+
+void
+StateBone_Context::on_toggle_ik_nail()
+{
+	ValueNode_Bone::Handle bone = active_bone_handle();
+	if (!bone || bone->is_root() || !ValueNodeRegistry::book().count("lullaby_ik_nail"))
+		return;
+	const Time t = get_canvas()->get_time();
+	ValueNode::Handle cur_origin = bone->get_link("origin");
+	Action::PassiveGrouper group(get_canvas_interface()->get_instance().get(), _("Toggle IK Nail"));
+	if (auto nail = LinkableValueNode::Handle::cast_dynamic(cur_origin)) {
+		if (nail->get_name() == "lullaby_ik_nail") {
+			// Un-nail back to free_position
+			const Vector free_pos = (*nail->get_link("free_position"))(t).get(Vector());
+			Action::Handle conn = Action::create("ValueNodeLinkConnect");
+			conn->set_param("canvas", get_canvas());
+			conn->set_param("canvas_interface", get_canvas_interface());
+			conn->set_param("parent_value_node", ValueNode::Handle(bone));
+			conn->set_param("index", bone->get_link_index_from_name("origin"));
+			conn->set_param("value_node", ValueNode::Handle(ValueNode_Const::create(free_pos)));
+			if (conn->is_ready())
+				get_canvas_interface()->get_instance()->perform_action(conn);
+			get_canvas_view()->queue_rebuild_ducks();
+			return;
+		}
+	}
+	const Bone bval = (*bone)(t).get(Bone());
+	const Point world_origin = bval.get_shape().p0;
+	LinkableValueNode::Handle nail = ValueNodeRegistry::create("lullaby_ik_nail", ValueBase(Vector(world_origin)));
+	if (!nail)
+		return;
+	nail->set_link("free_position", cur_origin);
+	nail->set_link("nail_position", ValueNode_Const::create(Vector(world_origin)));
+	nail->set_link("nailed", ValueNode_Const::create(true));
+	nail->set_link("nail_weight", ValueNode_Const::create(Real(1.0)));
+	if (ValueNode::Handle pb = bone->get_link("parent"))
+		nail->set_link("parent_bone", pb);
+
+	Action::Handle conn = Action::create("ValueNodeLinkConnect");
+	conn->set_param("canvas", get_canvas());
+	conn->set_param("canvas_interface", get_canvas_interface());
+	conn->set_param("parent_value_node", ValueNode::Handle(bone));
+	conn->set_param("index", bone->get_link_index_from_name("origin"));
+	conn->set_param("value_node", ValueNode::Handle(nail));
+	if (conn->is_ready())
+		get_canvas_interface()->get_instance()->perform_action(conn);
+	get_canvas_view()->queue_rebuild_ducks();
+}
+
+void
+StateBone_Context::on_reset_rest_pose()
+{
+	ValueNode_Bone::Handle bone = active_bone_handle();
+	if (!bone || bone->is_root())
+		return;
+	Action::PassiveGrouper group(get_canvas_interface()->get_instance().get(), _("Reset Skeleton to Rest-Pose"));
+	Action::Handle conn = Action::create("ValueNodeLinkConnect");
+	conn->set_param("canvas", get_canvas());
+	conn->set_param("canvas_interface", get_canvas_interface());
+	conn->set_param("parent_value_node", ValueNode::Handle(bone));
+	conn->set_param("index", bone->get_link_index_from_name("angle"));
+	conn->set_param("value_node", ValueNode::Handle(ValueNode_Const::create(Angle::zero())));
+	if (conn->is_ready())
+		get_canvas_interface()->get_instance()->perform_action(conn);
+	get_canvas_view()->queue_rebuild_ducks();
 }

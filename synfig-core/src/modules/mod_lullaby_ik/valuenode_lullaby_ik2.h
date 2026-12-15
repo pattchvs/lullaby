@@ -38,6 +38,25 @@ struct LullabyIK2Solution
 	Angle lower_angle;
 };
 
+struct LullabyIK2Constraints
+{
+	bool enabled;
+	Angle min_upper;
+	Angle max_upper;
+	Angle min_lower;
+	Angle max_lower;
+	Real weight;
+
+	LullabyIK2Constraints()
+		: enabled(false)
+		, min_upper(Angle::deg(-180.0))
+		, max_upper(Angle::deg(180.0))
+		, min_lower(Angle::deg(-180.0))
+		, max_lower(Angle::deg(180.0))
+		, weight(Real(1.0))
+	{}
+};
+
 //! Solve 2-bone planar analytical IK via the Law of Cosines.
 //! \param delta Target vector relative to the root joint in the parent bone's local frame.
 //! \param length1 Length of bone 1 (must be > 0).
@@ -49,6 +68,14 @@ LullabyIK2Solution solve_lullaby_ik2(
 	Real length1,
 	Real length2,
 	bool bend_positive);
+
+//! Solve 2-bone planar analytical IK with Min/Max angle constraints and Constraint Weight.
+LullabyIK2Solution solve_lullaby_ik2_constrained(
+	const Vector& delta,
+	Real length1,
+	Real length2,
+	bool bend_positive,
+	const LullabyIK2Constraints& constraints);
 
 class ValueNode_LullabyIK2 : public LinkableValueNode
 {
@@ -69,6 +96,12 @@ private:
 	ValueNode::RHandle parent_bone_;
 	ValueNode::RHandle weight_;
 	ValueNode::RHandle fk_angle_;
+	ValueNode::RHandle apply_constraints_;
+	ValueNode::RHandle min_angle_upper_;
+	ValueNode::RHandle max_angle_upper_;
+	ValueNode::RHandle min_angle_lower_;
+	ValueNode::RHandle max_angle_lower_;
+	ValueNode::RHandle constraint_weight_;
 
 	ValueNode_LullabyIK2(const ValueBase& value);
 

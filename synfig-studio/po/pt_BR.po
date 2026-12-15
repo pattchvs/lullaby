@@ -12025,3 +12025,158 @@ msgstr "Adicionar deformador"
 
 msgid "Offset Following Deformer Points"
 msgstr "Deslocar pontos seguintes do deformador"
+
+# T8.15 IK & Skeleton
+msgid "IK FABRIK Chain"
+msgstr "Cadeia IK FABRIK"
+
+msgid "IK Nail (Lock Position)"
+msgstr "Prego IK (Travar Posição)"
+
+msgid "Apply IK Constraints"
+msgstr "Aplicar Restrições de IK"
+
+msgid "Min Angle (Upper)"
+msgstr "Ângulo Mínimo (Superior)"
+
+msgid "Max Angle (Upper)"
+msgstr "Ângulo Máximo (Superior)"
+
+msgid "Min Angle (Lower)"
+msgstr "Ângulo Mínimo (Inferior)"
+
+msgid "Max Angle (Lower)"
+msgstr "Ângulo Máximo (Inferior)"
+
+msgid "Constraint Weight"
+msgstr "Peso da Restrição"
+
+msgid "Bone Lengths"
+msgstr "Comprimentos dos Ossos"
+
+msgid "Rest Angles"
+msgstr "Ângulos de Repouso"
+
+msgid "Min Angles"
+msgstr "Ângulos Mínimos"
+
+msgid "Max Angles"
+msgstr "Ângulos Máximos"
+
+msgid "Joint Index"
+msgstr "Índice da Junta"
+
+msgid "FABRIK Iterations"
+msgstr "Iterações FABRIK"
+
+msgid "IK Nails"
+msgstr "Pregos IK"
+
+msgid "Free Position"
+msgstr "Posição Livre"
+
+msgid "Nail Position"
+msgstr "Posição do Prego"
+
+msgid "Nail Active"
+msgstr "Prego Ativo"
+
+msgid "Nail Weight"
+msgstr "Peso do Prego"
+
+msgid "Local Skew"
+msgstr "Inclinação Local"
+
+msgid "Chain to Parent"
+msgstr "Encadear ao Pai"
+
+msgid "Edit Skeleton Rest-Pose"
+msgstr "Editar Pose de Repouso do Esqueleto"
+
+msgid "Rest Origin"
+msgstr "Origem de Repouso"
+
+msgid "Lock Rotation"
+msgstr "Travar Rotação"
+
+msgid "Nail Angle"
+msgstr "Ângulo do Prego"
+
+msgid "Bone Bindings"
+msgstr "Vínculos de Ossos"
+
+msgid "Active Bone"
+msgstr "Osso Ativo"
+
+msgid "Skeleton Controller"
+msgstr "Controlador de Esqueleto"
+
+msgid "Skeleton Bone"
+msgstr "Osso do Esqueleto"
+
+msgid "IK Nail"
+msgstr "Prego IK"
+
+msgid "Add Skeleton Controller"
+msgstr "Adicionar Controlador de Esqueleto"
+
+msgid "Configure Skeleton Controller"
+msgstr "Configurar Controlador de Esqueleto"
+
+msgid "Bind Bones to Rig"
+msgstr "Vincular Ossos ao Rig"
+
+msgid "Delete Bone Bindings"
+msgstr "Remover Vínculos de Ossos"
+
+msgid "Insert IK Nail"
+msgstr "Inserir Prego IK"
+
+msgid "Insert IK Nail (Lock Position)"
+msgstr "Inserir Prego IK (Travar Posição)"
+
+msgid "Bind Selected Nodes to Skeleton"
+msgstr "Vincular Nós Selecionados ao Esqueleto"
+
+msgid "Update Bone Bindings"
+msgstr "Atualizar Vínculos de Ossos"
+
+msgid "Apply Current Pose as Rest-Pose"
+msgstr "Aplicar Pose Atual como Pose de Repouso"
+
+msgid "Reset Bone to Rest-Pose"
+msgstr "Redefinir Osso para Pose de Repouso"
+
+msgid "Tool Mode:"
+msgstr "Modo da Ferramenta:"
+
+msgid "Bone Editing"
+msgstr "Edição de Ossos"
+
+msgid "IK Manipulation"
+msgstr "Manipulação IK"
+
+msgid "Edit Min/Max Angle"
+msgstr "Editar Ângulo Mín/Máx"
+
+msgid "Min Angle:"
+msgstr "Ângulo Mínimo:"
+
+msgid "Max Angle:"
+msgstr "Ângulo Máximo:"
+
+msgid "Constraint Weight:"
+msgstr "Peso da Restrição:"
+
+msgid "Create IK Chain"
+msgstr "Criar Cadeia IK"
+
+msgid "Toggle IK Nail"
+msgstr "Alternar Prego IK"
+
+msgid "Reset to Rest-Pose"
+msgstr "Redefinir para Pose de Repouso"
+
+msgid "Reset Skeleton to Rest-Pose"
+msgstr "Redefinir Esqueleto para Pose de Repouso"
+

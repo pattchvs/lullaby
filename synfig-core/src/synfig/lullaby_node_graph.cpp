@@ -328,7 +328,8 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 		link.from_port = 0;
 		const bool multi_tx = (dst->type == "constraint_1pt" || dst->type == "constraint_2pt"
 		                    || dst->type == "constraint_multi" || dst->type == "transform_switch"
-		                    || dst->type == "deformation_switch" || dst->type == "weighted_deform");
+		                    || dst->type == "deformation_switch" || dst->type == "weighted_deform"
+		                    || dst->type == "skeleton_controller");
 		if (multi_tx) {
 			if (link.to_port < 0) {
 				int max_port = -1;
