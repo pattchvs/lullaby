@@ -11129,3 +11129,89 @@ msgstr "Ajustar tamanho, resolução e fundo das miniaturas dos nós"
 msgid "Show a small picture in each Drawing node (or press T for selected nodes)"
 msgstr "Mostrar miniatura em cada nó de Desenho (ou pressione T para os selecionados)"
 
+
+# T6.5 Blending, Mattes & Visibility
+msgid "Blending"
+msgstr "Mesclagem (Blending)"
+
+msgid "Port Filter"
+msgstr "Filtro de Porta"
+
+msgid "Radial Zoom Blur"
+msgstr "Desfoque Radial de Zoom"
+
+msgid "Matte Blur"
+msgstr "Desfoque de Máscara (Matte Blur)"
+
+msgid "Matte Resize"
+msgstr "Redimensionar Máscara (Matte Resize)"
+
+msgid "Transparency"
+msgstr "Transparência"
+
+msgid "Visibility"
+msgstr "Visibilidade"
+
+msgid "As Seamless Bitmap"
+msgstr "Como Bitmap sem emendas"
+
+msgid "Output Z"
+msgstr "Saída Z"
+
+msgid "Input Z"
+msgstr "Entrada Z"
+
+msgid "Matte (Inverted)"
+msgstr "Máscara (Invertida)"
+
+msgid "Toggle Inverted Matte (Double-Click Matte)"
+msgstr "Inverter máscara (clique duplo na porta Máscara)"
+
+msgid "Set Matte Drawing"
+msgstr "Definir desenho de máscara"
+
+msgid "None (Use Matte Port Wire)"
+msgstr "Nenhum (usar fio da porta Máscara)"
+
+msgid "Matte Drawing"
+msgstr "Desenho de máscara"
+
+msgid "Set Matte Layer"
+msgstr "Definir camada de máscara"
+
+msgid "Blend Mode"
+msgstr "Modo de mesclagem"
+
+msgid "Multiplicative"
+msgstr "Multiplicativo"
+
+msgid "Display in OpenGL View"
+msgstr "Exibir na visualização OpenGL"
+
+msgid "Soft Render"
+msgstr "Render final (Soft Render)"
+
+msgid "Name Filter"
+msgstr "Filtro por nome"
+
+msgid "Invert Matte"
+msgstr "Inverter máscara"
+
+msgid "Focal Point"
+msgstr "Ponto focal"
+
+msgid "Radius (Grow / Shrink)"
+msgstr "Raio (Expandir / Encolher)"
+
+msgid "Hard Light"
+msgstr "Luz forte"
+
+msgid "Soft Light"
+msgstr "Luz suave"
+
+msgid "Luminosity"
+msgstr "Luminosidade"
+
+msgid "Erase"
+msgstr "Apagar"
+

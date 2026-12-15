@@ -266,23 +266,23 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 9. T6.5 · Mesclagem, máscaras e visibilidade (17)
 
-- [ ] **Transparency effect node:** Importado do Harmony com animação (T6.2); criar Transparency no catálogo é a T6.5
-- [ ] **Composite output behaviour (As Bitmap, As Seamless Bitmap, Pass-Through):** Node View tem Pass-Through e Bitmap (T4.2); falta o modo sem emendas
-- [ ] **Composite modes (Pass-Through, As Bitmap, As Seamless Bitmap):** Pass-Through e Bitmap existem (T4.2); falta modo sem emendas
-- [ ] **Composite output Z port:** Composite ordena por profundidade e porta (T4.2); sem porta Z separada
-- [ ] **Visibility:** Hoje o nó é importado do Harmony e não faz nada; funcionar é a T6.5
-- [ ] **Matte port on effects:** Só Cutter, Tone, Highlight e Drop Shadow têm matte; outros efeitos não (T6.5)
-- [ ] **Invert Matte (matte icon double-click):** Só no Cutter ("Toggle Inverted Matte"); nos demais efeitos não confirmado
-- [ ] **Add Matte Drawing to Effect (Timeline Matte param):** Liga-se o matte por fio na Node View; sem soltar camada no parâmetro
-- [ ] **Matte port of a Drawing node:** Mesmo resultado com um nó Cutter após o Drawing; o Drawing não tem porta de matte
-- [ ] **Radial zoom blur around isolated area (matte):** Possível na pilha com máscara; matte em efeito genérico em T6.5
-- [ ] **Blending:** Camadas do Synfig têm método de mesclagem; o nó Blending na Node View é a T6.5
-- [ ] **Blending › Modos Multiply, Screen, Overlay, Hard Light, Soft Light, Difference, Add, Subtract, Divide:** Existem nas camadas do Synfig (método de mesclagem); falta como nó na Node View (T6.5)
-- [ ] **Blending › Modos Colour, Hue, Saturation, Luminosity:** Synfig tem Color, Hue, Saturation e Luminance nas camadas; falta o nó (T6.5)
-- [ ] **Blending › Modos Erase, Invert, Replace:** Synfig tem Alpha Over, Straight e Behind nas camadas; sem nó (T6.5)
-- [ ] **Shadow › Multiplicative / Use Source Colour:** Cor e opacidade da sombra existem; multiplicativo não (mesclagem Multiply é a T6.5)
-- [ ] **Drawing › Depth:** Ordem das portas do Composite e z_depth da camada
-- [ ] **Toggle Inverted by double-click on Matte icon:** Menu "Toggle Inverted Matte" do Cutter; sem duplo clique
+- [x] **Transparency effect node:** Nó `Transparency` no catálogo da Node View (`effect_type = "transparency"`, opacidade padrão 0,5 animável + porta de máscara universal) (T6.5)
+- [x] **Composite output behaviour (As Bitmap, As Seamless Bitmap, Pass-Through):** Modos `Pass-Through`, `Como Bitmap` e `Como Bitmap sem emendas` (`seamless_bitmap`, composição conjoint-over sem costura em bordas anti-aliased) no avaliador Cobra e na Node View (T6.5)
+- [x] **Composite modes (Pass-Through, As Bitmap, As Seamless Bitmap):** Submenu `Modo do Composto` e popover `Definir propriedades de várias camadas` com os três modos (`passthrough`, `bitmap`, `seamless_bitmap`) (T6.5)
+- [x] **Composite output Z port:** Porta dedicada `Saída Z` (`kind = "z"`, porta 1) no Composto e `Entrada Z` em Compostos e Drawings para propagar a profundidade Z frontal pelo grafo (T6.5)
+- [x] **Visibility:** Nó `Visibility` no catálogo e no avaliador Cobra com chaves separadas `Display in OpenGL View` (preview interativo) e `Soft Render` (render final), compatível também com cenas importadas do Harmony (T6.5)
+- [x] **Matte port on effects:** Porta rosa de Máscara (porta 1) universal em todos os efeitos (`Blur`, `Radial Zoom Blur`, `Glow`, `Transparency`, `Blending`, `Matte Blur`, `Matte Resize`, `Colour-Override`, `Tone`, `Highlight`, `Drop Shadow`) com mix linear `TaskNodeMatteMix` livre de halos (T6.5)
+- [x] **Invert Matte (matte icon double-click):** Clique duplo na porta/ícone de Máscara de Cutter, Drawing ou qualquer efeito alterna `Invert Matte` (`toggle_cutter_inverted`) com indicador visual escuro no pino (T6.5)
+- [x] **Add Matte Drawing to Effect (Timeline Matte param):** Parâmetro `matte_layer` em `Layer_LullabyNodeParams` e submenu `Desenho de máscara` na Linha do tempo e na Node View (`set_effect_matte_layer`) permitindo escolher um Drawing como máscara sem fio extra (T6.5)
+- [x] **Matte port of a Drawing node:** Porta de Máscara diretamente no topo do nó `Drawing` (`image_in_count = 1`) com recorte e inversão nativos no avaliador Cobra (T6.5)
+- [x] **Radial zoom blur around isolated area (matte):** Nó `Radial Zoom Blur` (`TaskNodeRadialZoomBlurSW`) com `Focal Point`, `Radius` e isolamento por máscara (porta Matte ou `matte_layer`) (T6.5)
+- [x] **Blending:** Nó `Blending` (`TaskNodeBlendExSW`) no catálogo da Node View com 19 modos Harmony, opacidade animável e suporte a porta de máscara (T6.5)
+- [x] **Blending › Modos Multiply, Screen, Overlay, Hard Light, Soft Light, Difference, Add, Subtract, Divide:** Todos implementados deterministicamente em `TaskNodeBlendExSW` e verificados por teste de render Cobra (T6.5)
+- [x] **Blending › Modos Colour, Hue, Saturation, Luminosity:** Modos HSL completos implementados em `TaskNodeBlendExSW` e verificados por teste de render (T6.5)
+- [x] **Blending › Modos Erase, Invert, Replace:** Modos `Erase`, `Invert` e `Replace` implementados em `TaskNodeBlendExSW` e verificados por teste de render (T6.5)
+- [x] **Shadow › Multiplicative / Use Source Colour:** Parâmetros `multiplicative` (mesclagem Multiply da sombra sobre o personagem) e `use_source_color` no nó `Drop Shadow` (e `multiplicative` no `Tone`) (T6.5)
+- [x] **Drawing › Depth:** Profundidade Z por `z_depth` da camada, ordem de portas do Composto e substituição via porta `Entrada Z` ligada à `Saída Z` de um Composto (T6.5)
+- [x] **Toggle Inverted by double-click on Matte icon:** Clique duplo direto sobre o pino rosa de máscara na Node View alterna a inversão em Cutter, Drawing e todos os efeitos (T6.5)
 
 ## 10. T6.6 · Biblioteca de efeitos (47)
 

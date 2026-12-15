@@ -297,6 +297,9 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 	item.has_transform_out = false;
 	item.image_in_count = 0;
 	item.has_image_out = false;
+	item.has_z_in = false;
+	item.has_z_out = false;
+	item.is_inverted = n.inverted;
 	item.width = 112.0;
 	item.height = 22.0;
 
@@ -319,14 +322,18 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 	} else if (n.type == "drawing") {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
+		item.image_in_count = 1; // Matte port directly on Drawing node
 		item.has_image_out = true;
+		item.has_z_in = true;
 		item.sublabel = (!n.layer.empty() && n.layer != n.name) ? n.layer : "Drawing";
 	} else if (n.type == "composite") {
 		item.image_in_count = std::max(2, connected_img_in + 1);
 		item.has_image_out = true;
-		item.width = std::max(Real(92.0), std::min(Real(220.0), Real(76.0 + item.image_in_count * 10.0)));
+		item.has_z_in = true;
+		item.has_z_out = true;
+		item.width = std::max(Real(96.0), std::min(Real(220.0), Real(80.0 + item.image_in_count * 10.0)));
 		item.height = 16.0;
-		item.sublabel = (n.mode == "bitmap") ? "Bitmap" : "Pass-Through";
+		item.sublabel = (n.mode == "seamless_bitmap") ? "Seamless Bitmap" : ((n.mode == "bitmap") ? "Bitmap" : "Pass-Through");
 	} else if (n.type == "cutter") {
 		item.image_in_count = 2; // port 0 = image, port 1 = matte
 		item.has_image_out = true;
@@ -342,9 +349,10 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 			item.has_image_out = true;
 			item.sublabel = "Colour-Card";
 		} else {
-			const bool has_matte = (n.effect_type == "tone" || n.effect_type == "highlight"
-			                     || n.effect_type == "drop_shadow" || n.effect_type == "shadow");
-			item.image_in_count = has_matte ? 2 : 1;
+			const bool no_matte = (n.effect_type == "visibility" || n.effect_type == "retime"
+			                    || n.effect_type == "loop" || n.effect_type == "selection_lock"
+			                    || n.effect_type == "port_filter");
+			item.image_in_count = no_matte ? 1 : 2; // Universal Matte port (port 1) on effects
 			item.has_image_out = true;
 			item.sublabel = n.effect_type.empty() ? "Effect" : n.effect_type;
 		}
@@ -419,8 +427,19 @@ static bool node_accepts_image_in(const LullabyGraphNode& n)
 	if (n.type == "effect" && n.effect_type == "colour_card")
 		return false;
 	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
-	    || n.type == "apply_peg" || n.type == "art_layer" || n.type == "auto_patch"
-	    || n.type == "display" || n.type == "write" || n.type == "waypoint" || n.type == "group";
+	    || n.type == "drawing" || n.type == "apply_peg" || n.type == "art_layer"
+	    || n.type == "auto_patch" || n.type == "display" || n.type == "write"
+	    || n.type == "waypoint" || n.type == "group";
+}
+
+static bool node_accepts_z_out(const LullabyGraphNode& n)
+{
+	return n.type == "composite";
+}
+
+static bool node_accepts_z_in(const LullabyGraphNode& n)
+{
+	return n.type == "composite" || n.type == "drawing";
 }
 
 } // anonymous namespace
@@ -1299,17 +1318,23 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",    _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard", _("Solid background colour generator card") });
 	// Combine / Compositing
-	cat.push_back({ "composite", "",                _("Composite"),               _("Combine"),     "Composite",  _("Combine multiple image streams in Pass-Through or Bitmap mode") });
+	cat.push_back({ "composite", "",                _("Composite"),               _("Combine"),     "Composite",  _("Combine multiple image streams in Pass-Through, Bitmap, or Seamless Bitmap mode") });
+	cat.push_back({ "effect",    "blending",        _("Blending"),                _("Combine"),     "Blending",   _("Blend incoming artwork using Multiply, Screen, Overlay, Soft Light, HSL, Erase, Invert, or Replace") });
+	cat.push_back({ "effect",    "port_filter",     _("Port Filter"),             _("Combine"),     "PortFilter", _("Keep or exclude upstream drawings by matching layer name") });
 	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),           _("Filter"),      "Cutter",     _("Cut or mask an image using a matte input") });
 	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),      _("Filter"),      "LineArt",    _("Extract Overlay, Line Art, Colour Art or Underlay from a Drawing") });
 	cat.push_back({ "auto_patch","",                _("Auto-Patch"),              _("Filter"),      "AutoPatch",  _("Seamless joint patch hiding seam lines between connected limbs") });
 	// Filter / Shading / Effects
-	cat.push_back({ "effect",    "blur",            _("Blur"),                    _("Filter"),      "Blur",       _("Gaussian blur effect with animatable radius") });
+	cat.push_back({ "effect",    "blur",            _("Blur"),                    _("Filter"),      "Blur",       _("Gaussian blur effect with animatable radius and optional matte") });
+	cat.push_back({ "effect",    "radial_zoom_blur",_("Radial Zoom Blur"),        _("Filter"),      "RadialZoomBlur", _("Radial zoom blur around a focal point with optional matte isolation") });
+	cat.push_back({ "effect",    "matte_blur",      _("Matte Blur"),              _("Filter"),      "MatteBlur",  _("Soften a matte or alpha silhouette with Gaussian blur") });
+	cat.push_back({ "effect",    "matte_resize",    _("Matte Resize"),            _("Filter"),      "MatteResize",_("Expand (positive) or shrink (negative) a matte silhouette") });
 	cat.push_back({ "effect",    "glow",            _("Glow"),                    _("Filter"),      "Glow",       _("Additive luminous glow with source or custom colour") });
-	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),             _("Shading"),     "DropShadow", _("Offset blurred shadow cast behind artwork") });
-	cat.push_back({ "effect",    "tone",            _("Tone"),                    _("Shading"),     "Tone",       _("Multiply shading using a matte shape") });
+	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),             _("Shading"),     "DropShadow", _("Offset blurred shadow with optional Multiplicative mode and Use Source Colour") });
+	cat.push_back({ "effect",    "tone",            _("Tone"),                    _("Shading"),     "Tone",       _("Shading using a matte shape with optional Multiplicative mode") });
 	cat.push_back({ "effect",    "highlight",       _("Highlight"),               _("Shading"),     "Highlight",  _("Additive rim/highlight using a matte shape") });
-	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"),  _("Filter"),      "Transparency", _("Fade or animate opacity of an image stream") });
+	cat.push_back({ "effect",    "transparency",    _("Transparency"),            _("Filter"),      "Transparency", _("Fade or animate opacity of an image stream with optional matte") });
+	cat.push_back({ "effect",    "visibility",      _("Visibility"),              _("Filter"),      "Visibility", _("Toggle OpenGL preview and Soft Render visibility independently") });
 	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),         _("Filter"),      "ColourOverride", _("Override or swap palette colours on the fly") });
 	// Misc / Rigging
 	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),          _("Misc"),        "SelectionLock", _("Prevent stage clicks from selecting drawings behind this node") });
@@ -1338,6 +1363,9 @@ NodeViewModel::can_connect(const String& from_id, const String& to_id, const Str
 
 	if (kind == "transform") {
 		if (!node_accepts_transform_out(*src) || !node_accepts_transform_in(*dst))
+			return false;
+	} else if (kind == "z") {
+		if (!node_accepts_z_out(*src) || !node_accepts_z_in(*dst))
 			return false;
 	} else {
 		if (!node_accepts_image_out(*src) || !node_accepts_image_in(*dst))
@@ -1466,6 +1494,25 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 		layer->set_param("loop_end", ValueBase(desc.get_time_end()));
 		layer->set_param("loop_type", ValueBase(int(0)));
 	}
+	if (effect == "blending") {
+		auto bit = node.params.find("blend_mode");
+		const int bmode = (bit != node.params.end() && !bit->second.empty()) ? std::atoi(bit->second.c_str()) : 1;
+		layer->set_param("blend_mode", ValueBase(bmode));
+	}
+	if (effect == "visibility") {
+		layer->set_param("display_in_ogl", ValueBase(node.params.count("display_in_ogl") ? flag("display_in_ogl") : true));
+		layer->set_param("softrender", ValueBase(node.params.count("softrender") ? flag("softrender") : (node.opacity > Real(1e-6))));
+	}
+	if (effect == "drop_shadow" || effect == "shadow" || effect == "tone") {
+		layer->set_param("multiplicative", ValueBase(flag("multiplicative")));
+	}
+	if (effect == "port_filter") {
+		auto pit = node.params.find("filter_pattern");
+		if (pit != node.params.end())
+			layer->set_param("filter_pattern", ValueBase(pit->second));
+	}
+	if (node.params.count("matte_layer"))
+		layer->set_param("matte_layer", ValueBase(node.params.at("matte_layer")));
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
 
@@ -1638,6 +1685,20 @@ NodeViewModel::add_node(
 	} else if (type == "effect" && effect_type == "colour_card") {
 		node.params["color"] = "#FFFFFF";
 		node.opacity = 1.0;
+	} else if (type == "effect" && effect_type == "transparency") {
+		node.opacity = 0.5;
+	} else if (type == "effect" && effect_type == "blending") {
+		node.params["blend_mode"] = "1"; // Multiply
+		node.opacity = 1.0;
+	} else if (type == "effect" && effect_type == "visibility") {
+		node.params["display_in_ogl"] = "true";
+		node.params["softrender"] = "true";
+	} else if (type == "effect" && effect_type == "matte_blur") {
+		node.params["radius"] = "0.12";
+	} else if (type == "effect" && effect_type == "matte_resize") {
+		node.params["radius"] = "0.05";
+	} else if (type == "effect" && effect_type == "radial_zoom_blur") {
+		node.params["radius"] = "0.25";
 	} else if (type == "note") {
 		node.color = "#E8D578";
 	}
@@ -2365,6 +2426,9 @@ NodeViewModel::connect_ports(
 	if (norm_kind == "transform") {
 		if (!node_accepts_transform_out(*src) || !node_accepts_transform_in(*dst))
 			return false;
+	} else if (norm_kind == "z") {
+		if (!node_accepts_z_out(*src) || !node_accepts_z_in(*dst))
+			return false;
 	} else {
 		if (!node_accepts_image_out(*src) || !node_accepts_image_in(*dst))
 			return false;
@@ -2441,7 +2505,7 @@ NodeViewModel::port_choices(const String& group_path, bool is_output, const Stri
 			if (is_output ? other && is_inside_group(other->group, group_path) : n.type != "composite" && l.to_port == 0)
 				free = false;
 		}
-		if (free && (transform ? node_accepts_transform_in(n) : is_output ? node_accepts_image_out(n) : node_accepts_image_in(n)))
+		if (free && (transform ? node_accepts_transform_in(n) : is_output ? node_accepts_image_out(n) : (node_accepts_image_in(n) && n.type != "drawing")))
 			found.push_back({ &n, n.type == (transform ? "peg" : "composite") ? 0 : 1 });
 	}
 	// The last Composite, or the first Peg, is what the group is about.
@@ -3589,7 +3653,12 @@ NodeViewModel::toggle_composite_mode(const String& node_id)
 	LullabyGraphNode* n = updated.find_node(node_id);
 	if (!n || n->type != "composite")
 		return false;
-	n->mode = (n->mode == "bitmap") ? "passthrough" : "bitmap";
+	if (n->mode == "passthrough" || n->mode.empty())
+		n->mode = "bitmap";
+	else if (n->mode == "bitmap")
+		n->mode = "seamless_bitmap";
+	else
+		n->mode = "passthrough";
 	return commit_graph(updated, _("Toggle Composite Mode"));
 }
 
@@ -3598,7 +3667,7 @@ NodeViewModel::set_composite_mode(const std::vector<String>& item_ids, const Str
 {
 	if (!active_layer_ || item_ids.empty())
 		return false;
-	if (mode != "passthrough" && mode != "bitmap")
+	if (mode != "passthrough" && mode != "bitmap" && mode != "seamless_bitmap")
 		return false;
 
 	LullabyNodeGraph updated = graph_;
@@ -4347,7 +4416,7 @@ NodeViewModel::set_properties_for_many(
 			}
 		}
 		if (!composite_mode.empty() && n->type == "composite"
-		 && (composite_mode == "passthrough" || composite_mode == "bitmap")
+		 && (composite_mode == "passthrough" || composite_mode == "bitmap" || composite_mode == "seamless_bitmap")
 		 && n->mode != composite_mode) {
 			n->mode = composite_mode;
 			graph_changed = true;
@@ -4413,14 +4482,45 @@ NodeViewModel::toggle_cutter_inverted(const String& node_id)
 
 	LullabyNodeGraph updated = graph_;
 	LullabyGraphNode* n = updated.find_node(node_id);
-	if (!n || n->type != "cutter")
+	if (!n || (n->type != "cutter" && n->type != "effect" && n->type != "drawing"))
 		return false;
-	if (Layer::Handle layer = find_layer_for_node(node_id)) {
-		const ValueDesc desc(layer, "inverted");
-		return canvas_interface_->change_value(desc, ValueBase(!desc.get_value(canvas_interface_->get_time()).get(bool())));
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Toggle Inverted Matte"));
+	bool next_inv = !n->inverted;
+	if ((n->type == "cutter" || n->type == "effect")) {
+		if (Layer::Handle layer = find_layer_for_node(node_id)) {
+			const ValueDesc desc(layer, "inverted");
+			next_inv = !desc.get_value(canvas_interface_->get_time()).get(bool());
+			canvas_interface_->change_value(desc, ValueBase(next_inv));
+		}
 	}
-	n->inverted = !n->inverted;
-	return commit_graph(updated, _("Toggle Cutter Inverted"));
+	n->inverted = next_inv;
+	return commit_graph(updated, _("Toggle Inverted Matte"));
+}
+
+bool
+NodeViewModel::set_effect_matte_layer(const String& node_id, const String& layer_desc)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	const LullabyGraphNode* n = graph_.find_node(node_id);
+	if (!n || (n->type != "effect" && n->type != "cutter"))
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Set Matte Layer"));
+	Layer::Handle params = open_properties(node_id);
+	if (params && params->get_name() == "lullaby_node_params")
+		canvas_interface_->change_value(ValueDesc(params, "matte_layer"), ValueBase(layer_desc));
+
+	LullabyNodeGraph updated = graph_;
+	if (LullabyGraphNode* un = updated.find_node(node_id)) {
+		if (layer_desc.empty())
+			un->params.erase("matte_layer");
+		else
+			un->params["matte_layer"] = layer_desc;
+		return commit_graph(updated, _("Set Matte Layer"));
+	}
+	return false;
 }
 
 bool

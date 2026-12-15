@@ -55,8 +55,11 @@ struct NodeViewItem
 	bool is_output;
 	bool has_transform_in;
 	bool has_transform_out;
-	int image_in_count;          //!< Number of visible image input slots (Composite: connected + 1 drop slot; Cutter: 2; others: 0 or 1)
+	int image_in_count;          //!< Number of visible image input slots (Composite: connected + 1 drop slot; Cutter/Effects: 2; Drawing: 1 matte; others: 0 or 1)
 	bool has_image_out;
+	bool has_z_in;               //!< Composite / Drawing Z-depth override input port
+	bool has_z_out;              //!< Composite Output Z port (from_port == 1, kind == "z")
+	bool is_inverted;            //!< Matte inversion indicator on Cutter, Effects, and Drawing
 	int member_count;            //!< For group boxes
 	synfig::String color;        //!< "#RRGGBB", or empty
 	std::vector<NodeViewPort> ports; //!< For group boxes and Multi-Port bars
@@ -65,7 +68,8 @@ struct NodeViewItem
 		x(0.0), y(0.0), width(112.0), height(22.0),
 		enabled(true), is_group_box(false), is_port_bar(false), is_output(false),
 		has_transform_in(false), has_transform_out(false),
-		image_in_count(0), has_image_out(false), member_count(0)
+		image_in_count(0), has_image_out(false),
+		has_z_in(false), has_z_out(false), is_inverted(false), member_count(0)
 	{ }
 };
 
@@ -335,6 +339,8 @@ public:
 	bool toggle_composite_mode(const synfig::String& node_id);
 	bool set_composite_mode(const std::vector<synfig::String>& item_ids, const synfig::String& mode);
 	bool toggle_cutter_inverted(const synfig::String& node_id);
+	//! Bind a Drawing layer name to an Effect or Cutter node's Timeline `matte_layer` parameter.
+	bool set_effect_matte_layer(const synfig::String& node_id, const synfig::String& layer_desc);
 	bool set_output_node(const synfig::String& node_id);
 	bool rename_node(const synfig::String& node_id, const synfig::String& new_name);
 	bool bind_node_layer(const synfig::String& node_id, const synfig::String& layer_desc);

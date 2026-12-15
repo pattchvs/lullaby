@@ -1302,6 +1302,37 @@ class TimelinePanel : public Gtk::Box
 		const bool colored = row.column >= 0 || colors_.count(layer) || NodeViewModel::find_graph_layer_of(layer);
 		add(_("Change Track Color..."), colored, [this, color]() { ask_color(color); });
 		add(_("Default Track Color"), colored, [this]() { set_track_color(String()); });
+		if (layer && layer->get_name() == "lullaby_node_params" && layer->get_param("matte_layer").is_valid()) {
+			Gtk::MenuItem* mi_matte = Gtk::manage(new Gtk::MenuItem(_("Matte Drawing")));
+			Gtk::Menu* msub = Gtk::manage(new Gtk::Menu());
+			Gtk::MenuItem* mi_clear = Gtk::manage(new Gtk::MenuItem(_("None")));
+			mi_clear->signal_activate().connect([this, layer]() {
+				canvas_view_->canvas_interface()->change_value(ValueDesc(layer, "matte_layer"), ValueBase(String()));
+			});
+			msub->append(*mi_clear);
+			Gtk::MenuItem* mi_inv = Gtk::manage(new Gtk::MenuItem(_("Toggle Inverted Matte")));
+			mi_inv->signal_activate().connect([this, layer]() {
+				const ValueDesc desc(layer, "inverted");
+				const bool cur = desc.get_value(canvas_view_->get_time()).get(bool());
+				canvas_view_->canvas_interface()->change_value(desc, ValueBase(!cur));
+			});
+			msub->append(*mi_inv);
+			msub->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+			for (size_t i = 0; i < rows_.size(); ++i) {
+				if (rows_[i].column < 0 || !rows_[i].layer || rows_[i].layer == layer)
+					continue;
+				const String ldesc = rows_[i].layer->get_description();
+				if (ldesc.empty())
+					continue;
+				Gtk::MenuItem* li = Gtk::manage(new Gtk::MenuItem(ldesc));
+				li->signal_activate().connect([this, layer, ldesc]() {
+					canvas_view_->canvas_interface()->change_value(ValueDesc(layer, "matte_layer"), ValueBase(ldesc));
+				});
+				msub->append(*li);
+			}
+			mi_matte->set_submenu(*msub);
+			menu_.append(*mi_matte);
+		}
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add(thumbs ? _("Hide Thumbnails") : _("Show Thumbnails"), row.column >= 0, [this, thumbs]() { set_thumbs(selected_layers(), !thumbs); });
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));

@@ -334,7 +334,7 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 					return l.to == link.to && l.kind == "transform";
 				}),
 			links.end());
-	} else if (dst->type == "composite") {
+	} else if (dst->type == "composite" && link.kind == "image") {
 		// Prevent duplicate link from the same source into the same composite.
 		for (const auto& l : links) {
 			if (l.from == link.from && l.from_port == link.from_port && l.to == link.to && l.kind == "image")
@@ -971,7 +971,7 @@ LullabyNodeGraph::to_xml() const
 			out << " art=\"" << xml_escape(n.art) << "\"";
 		if (n.type == "effect" && !n.effect_type.empty())
 			out << " effect_type=\"" << xml_escape(n.effect_type) << "\"";
-		if (n.type == "cutter")
+		if (n.type == "cutter" || n.inverted)
 			out << " inverted=\"" << (n.inverted ? "true" : "false") << "\"";
 		if (!n.enabled)
 			out << " enabled=\"false\"";
