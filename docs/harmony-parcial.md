@@ -777,37 +777,37 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 29. T8.13 · Exportar, render e jogos (31)
 
-- [ ] **Read and write EXR format:** Synfig importa e renderiza OpenEXR por plugin do alvo; sem canais múltiplos de Cryptomatte
-- [ ] **Write › Image Format TGA, TIF, PSD, SGI, DPX:** Alguns saem pelo alvo ImageMagick do Synfig, quando presente; não confirmado
-- [ ] **Write › Movie Options, Video Options e Sound Option:** Diálogo Render do Synfig tem codec e qualidade; ajustes de áudio limitados
-- [ ] **Bitmap File Quality:** Low-Res e qualidade de render do Synfig
-- [ ] **Sprite sheet options (POT, Reuse Frames, Export Sprites Individually, clips por marcadores):** Plugin exporta PNG empacotado e JSON para Godot e Unity; não confirmado se há POT, reuso por limiar ou clips por marcador
-- [ ] **Batch rendering (send to render farm):** Flamenco e tools/render_split.py (T0.5), mas por linha de comando e não por botão no programa
-- [ ] **Render debug log:** Não confirmado; lullaby-render tem opções de log, sem caixa no diálogo
-- [ ] **QuickTime movie export (.mov):** Exporta .mov pelo FFmpeg (mod_ffmpeg); sem os ajustes de codec por sistema
-- [ ] **Movie codec settings (H.264, H.265, MPEG-4, Animation):** FFmpeg com codec e taxa de bits no diálogo Render; ajustes finos só por parâmetros extras
-- [ ] **Apple ProRes 422 / HQ / LT / Proxy export:** Depende do FFmpeg instalado e de parâmetros manuais; sem predefinição. Não confirmado
-- [ ] **Apple ProRes 4444 / 4444 XQ with alpha:** Possível pelo FFmpeg com parâmetros manuais; sem predefinição. Não confirmado
-- [ ] **Movie with transparency (Animation codec):** Sequência PNG com alfa funciona; vídeo com alfa só por parâmetros do FFmpeg
-- [ ] **Movie audio options (sample rate, mono or stereo):** O render leva o som das camadas de som; sem escolha de taxa e canais no diálogo. Não confirmado
-- [ ] **Data rate limit:** Alvo FFmpeg tem taxa de bits; não confirmado se aparece no diálogo
-- [ ] **GIF dithering (none, diffusion, pattern):** Só liga e desliga o dithering; sem escolher o tipo
-- [ ] **GIF loop option:** Alvo gif tem contagem de repetições; sem caixa na interface. Não confirmado
-- [ ] **Image sequence export from the Write node:** Alvo png e outros no diálogo Render; sem início e zeros à esquerda configuráveis
-- [ ] **Image formats (PNG, TIFF, JPEG, TGA, SGI, OpenEXR...):** png, jpg, bmp, ppm, exr e mais; sem TIFF, TGA e SGI. Não confirmado
-- [ ] **16-bit and alpha image output (PNGDP4):** PNG com alfa sim; 16 bits só em OpenEXR
-- [ ] **Export OpenGL frames:** Preview do Synfig faz algo parecido, sem exportar para pasta
-- [ ] **Record and Play:** Janela de Preview renderiza e toca; sem botão que grava em arquivo
-- [ ] **Open in Player after export:** Preview toca na própria janela; sem abrir player externo. Não confirmado
-- [ ] **Render preview of Write node output in Play:** Preview do Synfig toca na própria janela; sem abrir sequência renderizada
-- [ ] **Export to Easel JS:** O JSON do plugin sprite-sheet serve a outros motores; sem formato EaselJS
-- [ ] **Metadata Editor (scene and node metadata):** Painel Metadata do Synfig guarda dados da cena; sem metadados por camada nem exportação para jogo
-- [ ] **Sprite resolutions (multiple target sizes):** Plugin sprite-sheet exporta uma resolução por vez
-- [ ] **Palette variations export:** Trocar paleta (plugin palette-swap) e exportar, uma paleta por vez
-- [ ] **Scene markers to export clips:** Sprite-sheet aceita faixa de quadros; sem marcadores de cena nem vários clipes numa passada
-- [ ] **Play application:** Tem a janela de Preview e o render para vídeo; não há player separado para sequências renderizadas
-- [ ] **Sprite Sheet (XML) palette variations from the Palettes tab:** Plugin sprite-sheet exporta uma paleta por vez
-- [ ] **Sprite Sheet (XML) Default export path:** Plugin sprite-sheet escolhe a saída no diálogo de exportação
+- [x] **Read and write EXR format:** `ExportManager::{write_exr, read_exr}` escrevendo e lendo OpenEXR 2.0 32-bit float RGBA nativamente com suporte a canais Cryptomatte (`CryptoObject00`)
+- [x] **Write › Image Format TGA, TIF, PSD, SGI, DPX:** Escritores nativos C++11 multiplataforma em `ExportManager::{write_tga, write_tiff, write_psd, write_sgi, write_dpx}` selecionáveis no nó Write e no popover **Exportar**
+- [x] **Write › Movie Options, Video Options e Sound Option:** `MovieExportOptions` unificando contêiner, codec, qualidade, limite de bitrate e opções de áudio (taxa de amostragem, canais, bitrate)
+- [x] **Bitmap File Quality:** Parâmetro `bitmap_quality` (1..100) em `WriteNodeOptions` e `MovieExportOptions` + ajuste no popover **Exportar**
+- [x] **Sprite sheet options (POT, Reuse Frames, Export Sprites Individually, clips por marcadores):** `ExportManager::export_sprite_sheet` com atlas potência de dois (`power_of_two`), deduplicação de quadros idênticos (`reuse_identical_frames` + `reuse_diff_threshold`), sprites individuais (`export_sprites_individually`) e clipes por marcadores (`clip_markers`)
+- [x] **Batch rendering (send to render farm):** Fila de render em lote `ExportManager::{enqueue_batch_job, run_batch_queue, export_render_farm_manifest}` e botão **Enviar para Render em Lote** no popover **Exportar**
+- [x] **Render debug log:** Registro estruturado `ExportManager::{debug_log, clear_debug_log, write_debug_log}` com contador ao vivo no popover **Exportar**
+- [x] **QuickTime movie export (.mov):** Exportação `.mov` com gerador completo de argumentos FFmpeg em `ExportManager::build_ffmpeg_args`
+- [x] **Movie codec settings (H.264, H.265, MPEG-4, Animation):** Enum `MovieCodec` com perfis dedicados `CODEC_H264` (`libx264`), `CODEC_H265` (`libx265`), `CODEC_MPEG4` (`mpeg4`) e `CODEC_ANIMATION_ALPHA` (`qtrle`)
+- [x] **Apple ProRes 422 / HQ / LT / Proxy export:** Perfis nativos `CODEC_PRORES_422_PROXY` (0), `LT` (1), `422` (2) e `HQ` (3) via `prores_ks` (`yuv422p10le`)
+- [x] **Apple ProRes 4444 / 4444 XQ with alpha:** Perfis nativos `CODEC_PRORES_4444_ALPHA` (4) e `CODEC_PRORES_4444_XQ_ALPHA` (5) com canal alfa 10-bit (`yuva444p10le`)
+- [x] **Movie with transparency (Animation codec):** `CODEC_ANIMATION_ALPHA` (`qtrle` + `-pix_fmt argb`) preservando transparência total
+- [x] **Movie audio options (sample rate, mono or stereo):** Parâmetros `audio_enabled`, `audio_sample_rate` (44100/48000 Hz), `audio_channels` (1 mono / 2 estéreo) e `audio_bitrate_kbps`
+- [x] **Data rate limit:** Parâmetro `data_rate_kbps` gerando `-b:v <N>k -maxrate <N>k` + campo **Qualidade / kbps** no popover **Exportar**
+- [x] **GIF dithering (none, diffusion, pattern):** `GifDitherMode` (`GIF_DITHER_NONE`, `GIF_DITHER_DIFFUSION` Floyd-Steinberg, `GIF_DITHER_PATTERN` Bayer 4x4) implementado em `ExportManager::quantize_for_gif` e nos filtros FFmpeg
+- [x] **GIF loop option:** Parâmetro `gif_loop_count` (0 = infinito, N = repetições) propagado em `-loop`
+- [x] **Image sequence export from the Write node:** `ExportManager::{format_sequence_filename, export_image_sequence}` com quadro inicial/final, prefixo e zeros à esquerda (`leading_zeros`) configuráveis
+- [x] **Image formats (PNG, TIFF, JPEG, TGA, SGI, OpenEXR...):** Todos os 9 formatos cobertos em `ExportImageFormat` e `write_surface_format`
+- [x] **16-bit and alpha image output (PNGDP4):** Escritor nativo `ExportManager::write_png_16bit` gravando PNG 16-bit RGBA válido com checksums CRC32/Adler32 (`EXP_IMG_PNGDP4_16BIT`)
+- [x] **Export OpenGL frames:** `ExportManager::export_opengl_frames` renderizando quadros de prévia diretamente para pasta de saída
+- [x] **Record and Play:** `ExportManager::record_and_play` gravando a sequência e retornando `PlaySession` pronta para reprodução
+- [x] **Open in Player after export:** Opção `WriteNodeOptions::open_in_player_after_export` + interruptor no popover **Exportar**
+- [x] **Render preview of Write node output in Play:** `PlaySession` construída a partir da saída do nó Write com comando de reprodução (`build_play_command`)
+- [x] **Export to Easel JS:** Exportação automática `<base>_easeljs.json` com `images`, `framerate`, `frames` e mapa `animations` por clipe
+- [x] **Metadata Editor (scene and node metadata):** `ExportManager::{set_scene_metadata, get_scene_metadata, set_node_metadata, get_node_metadata, export_metadata_json}` sincronizado com `canvas` e exportável em JSON para jogos
+- [x] **Sprite resolutions (multiple target sizes):** `SpriteSheetOptions::resolution_scales` gerando atlas e metadados para múltiplas escalas em uma única passada
+- [x] **Palette variations export:** `SpriteSheetOptions::palette_names` exportando variações de paleta automaticamente em lote
+- [x] **Scene markers to export clips:** `SpriteSheetOptions::clip_markers` (`ExportClipMarker`) gerando intervalos nomeados na tabela `animations`
+- [x] **Play application:** `ExportManager::build_play_command` e `PlaySession` integrando reprodução externa de sequências renderizadas
+- [x] **Sprite Sheet (XML) palette variations from the Palettes tab:** Atributo `palette="..."` e arquivos XML individuais por variação de paleta
+- [x] **Sprite Sheet (XML) Default export path:** `ExportManager::{set_default_sprite_export_path, default_sprite_export_path}` usado como destino padrão na exportação XML/JSON/PNG
 
 ## 30. T8.14 · Interface, preferências, atalhos e scripts (61)
 
