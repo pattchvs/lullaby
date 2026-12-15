@@ -49,6 +49,15 @@ struct PythonExecResult
 	synfig::String error_message;
 };
 
+struct PythonDebugResult
+{
+	bool ok = false;
+	synfig::String stdout_text;
+	synfig::String stderr_text;
+	synfig::String trace_log;
+	std::vector<int> hit_breakpoints;
+};
+
 /*!	\class PythonEngine
 **	\brief Singleton managing the embedded CPython 3 interpreter and the `lullaby` module.
 **
@@ -100,6 +109,13 @@ public:
 	//! Return the embedded Python version string (e.g. "3.12.3").
 	synfig::String python_version() const;
 
+	// T6.9 Scripting API for widgets, Message Log, onFrameChanged, and Script Debugger
+	void log_message(const synfig::String& message);
+	const std::vector<synfig::String>& message_log() const { return message_log_; }
+	void clear_message_log() { message_log_.clear(); }
+	void notify_frame_changed(int frame);
+	PythonDebugResult debug_exec(const synfig::String& code, const std::vector<int>& breakpoints);
+
 private:
 	PythonEngine() = default;
 	~PythonEngine() = default;
@@ -112,6 +128,7 @@ private:
 	RedrawCallback redraw_callback_;
 	UIInitializer ui_initializer_;
 	std::vector<synfig::String> pending_sys_paths_;
+	std::vector<synfig::String> message_log_;
 	PyObject* console_globals_ = nullptr;
 
 	PythonExecResult run_in_namespace(

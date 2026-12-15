@@ -394,26 +394,26 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 14. T6.9 · Controles dentro do rig (20)
 
-- [ ] **Function Wizard (Master Controller: checkbox, slider, point2d):** Plugin Controles (T1.5) cria slider e joystick; checkbox e assistente de alvos faltam; dentro do rig é T6.9
-- [ ] **Interpolator Controllers dialog (Setup Mode, poses, Train Nearest):** Plugin Controles (T1.5) cria as poses; sem modo de montagem na tela nem treinar a pose mais próxima; dentro do rig é T6.9
-- [ ] **Slider Wizard:** Plugin Criar controle, modo slider (T1.5); sem banco de poses nem Invert e Horizontal
-- [ ] **Grid Wizard:** Plugin com grade N×M (T1.5); sem centro e tamanho de célula próprios, sem presets
-- [ ] **Filter Attributes:** O plugin só liga parâmetros animados (não confirmado se filtra os que não mudam)
-- [ ] **Function Wizard: Set Value (slider or 2D point):** Plugin de controles liga alça a vários parâmetros e ossos (T1.5); sem lista de nós alvo e atributo à escolha
-- [ ] **Grid 2D Interpolator:** Plugin Criar controle, modo grade N×M com mistura bilinear (T1.5); T6.9 traz isso para dentro do rig sem apagar animação
-- [ ] **Multi-Point Blend Interpolator:** Plugin com joystick de 5 poses (T1.5); sem posições livres. T6.9
-- [ ] **Slider Interpolator:** Plugin Criar controle, modo slider (T1.5); sem somar ajuste à animação. T6.9
-- [ ] **Slider Timeline Interpolator:** Modo Time Loop do plugin de controles, com duração 0 (T1.5)
-- [ ] **Apply to Controller (Auto-Create Position, Train Nearest):** O plugin amostra poses dos waypoints existentes; sem Train Nearest. T6.9
-- [ ] **Slider widget:** Alça dentro de uma caixa fixa no canto do quadro, do plugin de controles (T1.5)
-- [ ] **2D Point widget:** Alça de joystick ou grade do plugin de controles (T1.5), em canto fixo
-- [ ] **Scripting API for widgets (signals, onFrameChanged, node paths):** Python embutido com API ao vivo (T2.4) mexe na cena, mas não cria widgets no palco
-- [ ] **Script Editor, Message Log and Script Debugger:** Console Python (Janela, T2.4) com histórico e execução de arquivos; sem depurador
-- [ ] **Rig structure paths (controller inside character group):** Os controles ficam em um grupo Controllers dentro da cena; copiar o personagem copia o controle com ele (não confirmado)
-- [ ] **Master Controller:** Plugin Controles (T1.5: joystick, slider, grade de poses) existe; nó dentro do rig e leitura de Master Controller são a T6.9
-- [ ] **Master Controller › Slider, 2D Point, 2D Line Display:** Slider e joystick pelo plugin Controles (T1.5)
-- [ ] **Master Controller › Grid Wizard (Interpolate Grid, Show Grid Lines, limites, rótulo):** Grade de poses do plugin Controles (T1.5); dentro do rig é a T6.9
-- [ ] **Master Controller › Slider Wizard (Invert, Horizontal, interpolação):** Slider do plugin Controles (T1.5); dentro do rig é a T6.9
+- [x] **Function Wizard (Master Controller: checkbox, slider, point2d):** Nó nativo `master_controller` com modos `checkbox`, `slider` e `point2d`, `mc_configure_function_set_value` e popover *Master Controller Wizard* no Node View + modo `checkbox` no plugin Controles
+- [x] **Interpolator Controllers dialog (Setup Mode, poses, Train Nearest):** Popover *Master Controller Wizard* com *Setup Mode* (`mc_set_setup_mode`), banco de poses e *Apply to Controller (Train Nearest)* (`mc_apply_to_controller`)
+- [x] **Slider Wizard:** `mc_configure_slider` e *Master Controller Wizard* com banco de poses, *Invert*, *Horizontal* e limites configuráveis (também no plugin Controles)
+- [x] **Grid Wizard:** `mc_configure_grid` com grade N×M, *Grid Center*, *Grid Cell Size*, *Show Grid Lines*, *Interpolate Grid* e rótulo configurável
+- [x] **Filter Attributes:** `mc_learn_poses_from_timeline(..., filter_attributes=True)` e `mc_filter_unchanged_targets` filtram automaticamente parâmetros estáticos que não variam entre as poses
+- [x] **Function Wizard: Set Value (slider or 2D point):** `MC_INTERP_SET_VALUE` liga checkbox, slider ou 2D point a uma lista de caminhos alvo (`target_paths`) e atributo escolhido (`tx`, `ty`, `pos`, `angle`, `scale`, `opacity`)
+- [x] **Grid 2D Interpolator:** Interpolação bilinear N×M nativa dentro do rig (`master_controller`) somando delta aditivamente sem apagar a animação de base
+- [x] **Multi-Point Blend Interpolator:** Interpolação 2D por posições livres (pesos Shepard/RBF em `MC_INTERP_MULTIPOINT`) dentro do rig sem apagar animação
+- [x] **Slider Interpolator:** Interpolação 1D aditiva (`MC_INTERP_SLIDER`) somando o ajuste por cima dos keyframes existentes
+- [x] **Slider Timeline Interpolator:** Modo `MC_INTERP_TIMELINE` (`timeline_start..timeline_end`) no nó `master_controller` e modo Time Loop 0s no plugin Controles
+- [x] **Apply to Controller (Auto-Create Position, Train Nearest):** `mc_apply_to_controller` e `mc_train_pose` atualizam a pose mais próxima (*Train Nearest*) ou criam nova posição (*Auto-Create Position*)
+- [x] **Slider widget:** Widget *Slider* nativo (`master_controller`, `SliderWidget` na API Python) e alça em caixa fixa no plugin Controles
+- [x] **2D Point widget:** Widget *2D Point* nativo (`master_controller`, `Point2DWidget` na API Python) e joystick/grade no plugin Controles
+- [x] **Scripting API for widgets (signals, onFrameChanged, node paths):** API Python `lullaby.Widget`, `SliderWidget`, `Point2DWidget`, `CheckboxWidget`, `GridWidget`, `Signal`, `lullaby.onFrameChanged` e `lullaby.resolve_node_path`
+- [x] **Script Editor, Message Log and Script Debugger:** `Dock_PythonConsole` com editor, *Message Log* (`lullaby.log_message`), campo de *Breakpoints* e *Script Debugger* (`PythonEngine::debug_exec` com `sys.settrace`)
+- [x] **Rig structure paths (controller inside character group):** Caminhos relativos (`./Head`, `./Mouth`) resolvidos dentro do grupo do personagem; `duplicate_rig_group` duplica o rig inteiro mantendo controles independentes
+- [x] **Master Controller:** Nó `master_controller` na Biblioteca de Nós, avaliação aditiva nativa no grafo Cobra e importação sem avisos de `MasterController` em `harmony_import.py`
+- [x] **Master Controller › Slider, 2D Point, 2D Line Display:** Todos os 4 modos de exibição de widget (`Slider`, `2D Point`, `Checkbox`, `2D Line Display`) no nó `master_controller` e na Biblioteca de Nós
+- [x] **Master Controller › Grid Wizard (Interpolate Grid, Show Grid Lines, limites, rótulo):** Parâmetros `interpolate_grid`, `show_grid_lines`, `min_x/max_x/min_y/max_y`, `grid_center`, `cell_size` e `mc_label` completos
+- [x] **Master Controller › Slider Wizard (Invert, Horizontal, interpolação):** Parâmetros `invert`, `horizontal`, intervalo e interpolação no nó `master_controller` e no popover do Node View
 
 ## 15. T6.10 · Saídas, cache e desempenho (14)
 

@@ -298,3 +298,23 @@ def test_engine_renders_bone_and_timeloop_controller(rig_scene, tmp_path):
     green_count_0 = sum(1 for row in t0 for px in row if is_green(px))
     green_count_1 = sum(1 for row in t1 for px in row if is_green(px))
     assert green_count_1 > green_count_0 * 5
+
+
+def test_checkbox_and_inverted_slider():
+    scene = Scene.new(width=160, height=90, fps=24, frames=6)
+    circle = scene.add_layer("circle", "Blink", {"radius": 0.2})
+    circle.param("radius").set_waypoints([
+        Waypoint(scene.seconds(0), 0.2, "linear", "linear"),
+        Waypoint(scene.seconds(1), 1.0, "linear", "linear"),
+    ])
+    report = controllers.create_controller(scene, name="BlinkChk", mode="checkbox")
+    assert report.linked_params == 1
+
+    scene2 = Scene.new(width=160, height=90, fps=24, frames=6)
+    c2 = scene2.add_layer("circle", "Slide", {"radius": 0.2})
+    c2.param("radius").set_waypoints([
+        Waypoint(scene2.seconds(0), 0.2, "linear", "linear"),
+        Waypoint(scene2.seconds(1), 1.0, "linear", "linear"),
+    ])
+    report2 = controllers.create_controller(scene2, name="InvSlider", mode="slider", cols=2, invert=True, horizontal=False)
+    assert report2.linked_params == 1

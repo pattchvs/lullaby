@@ -250,12 +250,13 @@ def test_harmony21_three_columns_timing_pegs_palette_and_report(tmp_path, monkey
     assert [layer.name for layer in body_sw.canvas.children] == ["1", "2"]
     assert [layer.name for layer in mouth_sw.canvas.children] == ["A", "B"]
 
-    # Companion report lists truly untranslated nodes and skipped gradient swatch (CUTTER & GLOW are now native!).
+    # Companion report lists truly untranslated nodes and skipped gradient swatch (CUTTER, GLOW & MasterController are now native!).
     text = report_path.read_text(encoding="utf-8")
     assert "Curve_Arm (CurveModule)" in text
     assert "RimGlow (GLOW)" not in text
     assert "EyeCutter (CUTTER)" not in text
-    assert "HeadGrid_MC (MasterController)" in text
+    assert "HeadGrid_MC (MasterController)" not in text
+    assert 'type="master_controller"' in graph_xml
     assert "Linear swatch 'Highlight'" in text
     assert len(report.placeholder_drawings) == 5
 
@@ -1014,3 +1015,23 @@ def test_weighted_deform_and_bone_import_zero_warnings(tmp_path):
     assert 'type="kinematic_output"' in gxml
     assert 'type="deformation_switch"' in gxml
     assert 'type="glue"' in gxml
+
+
+def test_master_controller_import_zero_warnings(tmp_path):
+    (tmp_path / "mc.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0"><elements/><options/><scenes><scene name="Top" nbframes="1"><columns/>
+<rootgroup name="Top"><nodeslist>
+  <module type="MASTERCONTROLLER" name="Head_MC"/>
+  <module type="READ" name="Head"/>
+  <module type="COMPOSITE" name="Comp"/>
+  <module type="DISPLAY" name="Display"/>
+</nodeslist><linkedlist>
+  <link out="Head" in="Comp" inport="0"/>
+  <link out="Comp" in="Display" inport="0"/>
+</linkedlist></rootgroup></scene></scenes></project>
+""", encoding="utf-8")
+    scene, report = harmony_import.import_harmony_scene(tmp_path / "mc.xstage", decoder="")
+    assert report.untranslated_nodes == []
+    gxml = scene.find("Node Graph").param("graph_xml").get()
+    assert 'type="master_controller"' in gxml
+    assert 'Head_MC' in gxml

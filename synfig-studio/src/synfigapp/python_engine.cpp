@@ -63,6 +63,7 @@
 #include "action_system.h"
 #include "canvasinterface.h"
 #include "instance.h"
+#include "nodeviewmodel.h"
 #include "selectionmanager.h"
 #include "value_desc.h"
 
@@ -1396,9 +1397,115 @@ PyObject* py_lullaby_version(PyObject*, PyObject*)
 #endif
 }
 
+PyObject* py_lullaby_log_message(PyObject*, PyObject* args)
+{
+	const char* msg = nullptr;
+	if (!PyArg_ParseTuple(args, "s", &msg))
+		return nullptr;
+	PythonEngine::instance().log_message(msg ? String(msg) : String());
+	Py_RETURN_NONE;
+}
+
+PyObject* py_lullaby_get_message_log(PyObject*, PyObject*)
+{
+	const auto& log = PythonEngine::instance().message_log();
+	PyObject* list = PyList_New(static_cast<Py_ssize_t>(log.size()));
+	for (size_t i = 0; i < log.size(); ++i)
+		PyList_SetItem(list, static_cast<Py_ssize_t>(i), PyUnicode_FromStringAndSize(log[i].data(), static_cast<Py_ssize_t>(log[i].size())));
+	return list;
+}
+
+PyObject* py_lullaby_clear_message_log(PyObject*, PyObject*)
+{
+	PythonEngine::instance().clear_message_log();
+	Py_RETURN_NONE;
+}
+
+PyObject* py_lullaby_create_mc_node(PyObject*, PyObject* args)
+{
+	int widget_type = 0, interp_mode = 0;
+	const char* name = "Controller";
+	double x = 0.0, y = 0.0;
+	const char* group = "";
+	if (!PyArg_ParseTuple(args, "ii|sdds", &widget_type, &interp_mode, &name, &x, &y, &group))
+		return nullptr;
+	auto ci = PythonEngine::instance().get_active_canvas_interface();
+	if (!ci) {
+		PyErr_SetString(PyExc_RuntimeError, "No active scene");
+		return nullptr;
+	}
+	NodeViewModel model;
+	model.set_canvas_interface(ci);
+	if (model.find_node_graph_layers().empty())
+		model.create_node_graph_layer("NodeGraph");
+	const String id = model.add_master_controller(widget_type, interp_mode, name ? String(name) : String("Controller"), x, y, group ? String(group) : String());
+	return PyUnicode_FromStringAndSize(id.data(), static_cast<Py_ssize_t>(id.size()));
+}
+
+PyObject* py_lullaby_set_mc_value(PyObject*, PyObject* args)
+{
+	const char* node_id = nullptr;
+	double vx = 0.0, vy = 0.0;
+	int checked = 0;
+	if (!PyArg_ParseTuple(args, "sdd|p", &node_id, &vx, &vy, &checked))
+		return nullptr;
+	auto ci = PythonEngine::instance().get_active_canvas_interface();
+	if (!ci || !node_id)
+		Py_RETURN_FALSE;
+	NodeViewModel model;
+	model.set_canvas_interface(ci);
+	if (Layer::Handle pl = model.find_layer_for_node(node_id)) {
+		pl->set_param("value_x", ValueBase(Real(vx)));
+		pl->set_param("value_y", ValueBase(Real(vy)));
+		pl->set_param("checked", ValueBase(checked != 0));
+		PythonEngine::instance().notify_redraw(ci);
+		Py_RETURN_TRUE;
+	}
+	Py_RETURN_FALSE;
+}
+
+PyObject* py_lullaby_resolve_node_path(PyObject*, PyObject* args)
+{
+	const char* path = nullptr;
+	const char* group = "";
+	if (!PyArg_ParseTuple(args, "s|s", &path, &group))
+		return nullptr;
+	auto ci = PythonEngine::instance().get_active_canvas_interface();
+	if (!ci || !path)
+		Py_RETURN_NONE;
+	NodeViewModel model;
+	model.set_canvas_interface(ci);
+	const String p(path);
+	const String g(group ? group : "");
+	const auto& nodes = model.graph().nodes;
+	for (size_t i = 0; i < nodes.size(); ++i) {
+		const LullabyGraphNode& n = nodes[i];
+		const String full = n.group.empty() ? n.name : (n.group + "/" + n.name);
+		if (n.id == p || full == p)
+			return PyUnicode_FromStringAndSize(n.id.data(), static_cast<Py_ssize_t>(n.id.size()));
+		if (p.compare(0, 2, "./") == 0) {
+			const String rel = p.substr(2);
+			const String target = g.empty() ? rel : (g + "/" + rel);
+			if (full == target || (n.group == g && n.name == rel))
+				return PyUnicode_FromStringAndSize(n.id.data(), static_cast<Py_ssize_t>(n.id.size()));
+		} else if (!g.empty() && n.group == g && n.name == p) {
+			return PyUnicode_FromStringAndSize(n.id.data(), static_cast<Py_ssize_t>(n.id.size()));
+		} else if (g.empty() && n.name == p) {
+			return PyUnicode_FromStringAndSize(n.id.data(), static_cast<Py_ssize_t>(n.id.size()));
+		}
+	}
+	Py_RETURN_NONE;
+}
+
 PyMethodDef lullaby_module_methods[] = {
-	{"active_scene", py_lullaby_active_scene, METH_NOARGS, "Return the active open Scene, or None"},
-	{"version",      py_lullaby_version,      METH_NOARGS, "Return the Lullaby version string"},
+	{"active_scene",       py_lullaby_active_scene,      METH_NOARGS,  "Return the active open Scene, or None"},
+	{"version",            py_lullaby_version,           METH_NOARGS,  "Return the Lullaby version string"},
+	{"log_message",        py_lullaby_log_message,       METH_VARARGS, "Append a message to the Lullaby Message Log"},
+	{"get_message_log",    py_lullaby_get_message_log,   METH_NOARGS,  "Return all entries in the Lullaby Message Log"},
+	{"clear_message_log",  py_lullaby_clear_message_log, METH_NOARGS,  "Clear the Lullaby Message Log"},
+	{"_create_mc_node",    py_lullaby_create_mc_node,    METH_VARARGS, "Create a native Master Controller node in the active scene"},
+	{"_set_mc_value",      py_lullaby_set_mc_value,      METH_VARARGS, "Set value_x, value_y and checked on a Master Controller node"},
+	{"resolve_node_path",  py_lullaby_resolve_node_path, METH_VARARGS, "Resolve a relative or group-qualified node path to a node ID"},
 	{nullptr, nullptr, 0, nullptr}
 };
 
@@ -1544,9 +1651,78 @@ PythonEngine::initialize(const std::vector<String>& extra_sys_paths)
 	initialized_ = true;
 	apply_sys_paths();
 
-	// Import `lullaby` eagerly and attach optional GTK UI submodule if registered.
+	// Import `lullaby` eagerly and attach Widget/Signal scripting API + optional GTK UI submodule.
 	PyObject* lullaby_mod = PyImport_ImportModule("lullaby");
 	if (lullaby_mod) {
+		static const char* kWidgetBootstrap = R"PY(
+class Signal:
+    def __init__(self):
+        self._slots = []
+    def connect(self, fn):
+        if fn not in self._slots:
+            self._slots.append(fn)
+    def disconnect(self, fn):
+        if fn in self._slots:
+            self._slots.remove(fn)
+    def emit(self, *args, **kwargs):
+        for fn in list(self._slots):
+            fn(*args, **kwargs)
+
+class Widget:
+    def __init__(self, kind="slider", name="Widget", x=0.0, y=0.0, group="", interp_mode=0):
+        self.kind = kind
+        self.name = name
+        self.group = group
+        self.valueChanged = Signal()
+        wmap = {"slider": 0, "point2d": 1, "checkbox": 2, "line2d": 3, "grid": 1}
+        imap = {"slider": 0, "grid": 1, "point2d": 2, "checkbox": 4, "line2d": 0}
+        wt = wmap.get(kind, 0)
+        im = imap.get(kind, interp_mode) if interp_mode == 0 else interp_mode
+        self.node_id = _create_mc_node(wt, im, name, float(x), float(y), group)
+        self._x = 0.0
+        self._y = 0.0
+        self._checked = False
+    def set_value(self, x=0.0, y=0.0, checked=False):
+        self._x = float(x)
+        self._y = float(y)
+        self._checked = bool(checked)
+        _set_mc_value(self.node_id, self._x, self._y, self._checked)
+        self.valueChanged.emit(self._x, self._y, self._checked)
+    def value(self):
+        if self.kind == "checkbox":
+            return self._checked
+        if self.kind in ("point2d", "grid", "line2d"):
+            return (self._x, self._y)
+        return self._x
+
+class SliderWidget(Widget):
+    def __init__(self, name="Slider", x=0.0, y=0.0, group=""):
+        super().__init__("slider", name, x, y, group, 0)
+
+class Point2DWidget(Widget):
+    def __init__(self, name="Point2D", x=0.0, y=0.0, group=""):
+        super().__init__("point2d", name, x, y, group, 2)
+
+class CheckboxWidget(Widget):
+    def __init__(self, name="Checkbox", x=0.0, y=0.0, group=""):
+        super().__init__("checkbox", name, x, y, group, 4)
+
+class GridWidget(Widget):
+    def __init__(self, name="Grid", x=0.0, y=0.0, group=""):
+        super().__init__("grid", name, x, y, group, 1)
+
+onFrameChanged = Signal()
+def emit_frame_changed(frame):
+    onFrameChanged.emit(int(frame))
+)PY";
+		PyObject* mod_dict = PyModule_GetDict(lullaby_mod);
+		PyDict_SetItemString(mod_dict, "__builtins__", PyEval_GetBuiltins());
+		PyObject* boot = PyRun_String(kWidgetBootstrap, Py_file_input, mod_dict, mod_dict);
+		if (!boot) {
+			synfig::warning("PythonEngine: widget bootstrap failed: %s", format_current_python_exception().c_str());
+		} else {
+			Py_DECREF(boot);
+		}
 		if (ui_initializer_)
 			ui_initializer_(lullaby_mod);
 		Py_DECREF(lullaby_mod);
@@ -1825,4 +2001,110 @@ PythonEngine::exec_file(const String& script_path)
 	}
 	Py_XDECREF(py_parent);
 	return res;
+}
+
+void
+PythonEngine::log_message(const String& message)
+{
+	message_log_.push_back(message);
+	if (message_log_.size() > 500)
+		message_log_.erase(message_log_.begin());
+}
+
+void
+PythonEngine::notify_frame_changed(int frame)
+{
+	if (!initialized_)
+		return;
+	PyObject* mod = PyImport_ImportModule("lullaby");
+	if (!mod) {
+		PyErr_Clear();
+		return;
+	}
+	PyObject* ret = PyObject_CallMethod(mod, "emit_frame_changed", "i", frame);
+	if (!ret)
+		PyErr_Clear();
+	else
+		Py_DECREF(ret);
+	Py_DECREF(mod);
+}
+
+PythonDebugResult
+PythonEngine::debug_exec(const String& code, const std::vector<int>& breakpoints)
+{
+	PythonDebugResult out;
+	if (!initialized_ && !initialize()) {
+		out.stderr_text = "Embedded Python failed to initialize.";
+		return out;
+	}
+
+	std::ostringstream bp_ss;
+	bp_ss << "{";
+	for (size_t i = 0; i < breakpoints.size(); ++i) {
+		if (i > 0) bp_ss << ",";
+		bp_ss << breakpoints[i];
+	}
+	bp_ss << "}";
+
+	PyObject* globals = PyDict_New();
+	PyDict_SetItemString(globals, "__builtins__", PyEval_GetBuiltins());
+	if (PyObject* mod = PyImport_ImportModule("lullaby")) {
+		PyDict_SetItemString(globals, "lullaby", mod);
+		Py_DECREF(mod);
+	} else {
+		PyErr_Clear();
+	}
+	PyObject* py_code_str = PyUnicode_FromStringAndSize(code.data(), static_cast<Py_ssize_t>(code.size()));
+	PyDict_SetItemString(globals, "_lullaby_dbg_code", py_code_str);
+	Py_DECREF(py_code_str);
+
+	const String driver =
+		"import sys\n"
+		"_dbg_bps = " + bp_ss.str() + "\n"
+		"_dbg_hits = []\n"
+		"_dbg_trace = []\n"
+		"def _lullaby_tracer(frame, event, arg):\n"
+		"    if event == 'line' and frame.f_code.co_filename == '<debug>':\n"
+		"        ln = frame.f_lineno\n"
+		"        if ln in _dbg_bps:\n"
+		"            _dbg_hits.append(ln)\n"
+		"            snap = {k: repr(v) for k, v in frame.f_locals.items() if not k.startswith('_')}\n"
+		"            _dbg_trace.append(f'BREAK line {ln}: {snap}')\n"
+		"        else:\n"
+		"            _dbg_trace.append(f'step line {ln}')\n"
+		"    return _lullaby_tracer\n"
+		"_dbg_ns = {'__builtins__': __builtins__, 'lullaby': lullaby}\n"
+		"_compiled = compile(_lullaby_dbg_code, '<debug>', 'exec')\n"
+		"sys.settrace(_lullaby_tracer)\n"
+		"try:\n"
+		"    exec(_compiled, _dbg_ns, _dbg_ns)\n"
+		"finally:\n"
+		"    sys.settrace(None)\n";
+
+	const PythonExecResult res = run_in_namespace(driver, "<debugger>", globals, false);
+	out.ok = res.ok;
+	out.stdout_text = res.stdout_text;
+	out.stderr_text = res.stderr_text;
+
+	if (PyObject* hits = PyDict_GetItemString(globals, "_dbg_hits")) {
+		if (PyList_Check(hits)) {
+			const Py_ssize_t n = PyList_Size(hits);
+			for (Py_ssize_t i = 0; i < n; ++i)
+				out.hit_breakpoints.push_back(static_cast<int>(PyLong_AsLong(PyList_GetItem(hits, i))));
+		}
+	}
+	if (PyObject* trace = PyDict_GetItemString(globals, "_dbg_trace")) {
+		if (PyList_Check(trace)) {
+			const Py_ssize_t n = PyList_Size(trace);
+			for (Py_ssize_t i = 0; i < n; ++i) {
+				const char* line = PyUnicode_AsUTF8(PyList_GetItem(trace, i));
+				if (line) {
+					out.trace_log += line;
+					out.trace_log.push_back('\n');
+				}
+			}
+		}
+	}
+	Py_DECREF(globals);
+	return out;
 }
