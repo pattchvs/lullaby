@@ -41,6 +41,7 @@
 #include <gui/localization.h>
 #include <gui/workarea.h>
 #include <synfig/general.h>
+#include <synfigapp/viewcontrols.h>
 
 #endif
 
@@ -184,6 +185,30 @@ Renderer_ShiftTrace::render_vfunc(
 		cr->restore();
 	}
 
+	const synfigapp::ShiftTraceProperties& st_props = synfigapp::ViewControls::instance().shift_trace();
+
+	// T8.8: Optional Acme 3-hole Animation Peg Bar overlay (Top or Bottom)
+	if (st_props.show_pegs) {
+		cr->save();
+		const double peg_y = (st_props.peg_position == synfigapp::PEG_TOP) ? 26.0 : (double(drawable->get_height()) - 26.0);
+		const double mid_x = view_w * 0.5;
+		cr->set_source_rgba(0.18, 0.22, 0.28, 0.80);
+		draw_rounded_rect(cr, mid_x - 120.0, peg_y - 10.0, 240.0, 20.0, 4.0);
+		cr->fill();
+		cr->set_source_rgba(0.92, 0.94, 0.98, 0.92);
+		// Center round peg hole
+		cr->arc(mid_x, peg_y, 5.5, 0.0, 2.0 * 3.14159265358979323846);
+		cr->fill();
+		// Left & right slotted peg holes
+		draw_rounded_rect(cr, mid_x - 86.0, peg_y - 4.0, 26.0, 8.0, 4.0);
+		cr->fill();
+		draw_rounded_rect(cr, mid_x + 60.0, peg_y - 4.0, 26.0, 8.0, 4.0);
+		cr->fill();
+		cr->restore();
+	}
+
+	// 2-5. Manipulators & Crosshair (respecting ShiftTraceProperties)
+	if (st_props.show_manipulators) {
 	// 2. Rotation ring
 	cr->save();
 	std::vector<double> ring_dash;
@@ -215,14 +240,16 @@ Renderer_ShiftTrace::render_vfunc(
 	cr->set_line_width(2.0);
 	cr->stroke();
 
-	// Crosshair inside center handle
-	cr->set_source_rgba(1.0, 1.0, 1.0, 0.95);
-	cr->set_line_width(1.4);
-	cr->move_to(center_scr[0] - 5.0, center_scr[1]);
-	cr->line_to(center_scr[0] + 5.0, center_scr[1]);
-	cr->move_to(center_scr[0], center_scr[1] - 5.0);
-	cr->line_to(center_scr[0], center_scr[1] + 5.0);
-	cr->stroke();
+	if (st_props.show_crosshair) {
+		// Crosshair inside center handle
+		cr->set_source_rgba(1.0, 1.0, 1.0, 0.95);
+		cr->set_line_width(1.4);
+		cr->move_to(center_scr[0] - 5.0, center_scr[1]);
+		cr->line_to(center_scr[0] + 5.0, center_scr[1]);
+		cr->move_to(center_scr[0], center_scr[1] - 5.0);
+		cr->line_to(center_scr[0], center_scr[1] + 5.0);
+		cr->stroke();
+	}
 	cr->restore();
 
 	// 5. Rotation knob
@@ -239,6 +266,7 @@ Renderer_ShiftTrace::render_vfunc(
 	cr->set_source_rgba(1.0, 1.0, 1.0, 0.95);
 	cr->fill();
 	cr->restore();
+	}
 
 	// 6. Top HUD pill
 	const double deg = static_cast<double>(Angle::deg(xf.angle).get());
@@ -293,19 +321,23 @@ Renderer_ShiftTrace::event_vfunc(GdkEvent* event)
 	case GDK_KEY_PRESS: {
 		const guint key = event->key.keyval;
 		const bool ctrl = (event->key.state & GDK_CONTROL_MASK) != 0;
-		if (key == GDK_KEY_Escape) {
+		const synfigapp::ShiftTraceProperties& st_props = synfigapp::ViewControls::instance().shift_trace();
+		const char* kn = gdk_keyval_name(key);
+		const String matched = kn ? st_props.match_shortcut(String(kn)) : String();
+		if (key == GDK_KEY_Escape || matched == "exit") {
 			drag_kind_ = DRAG_NONE;
 			wa->set_shift_trace_edit_mode(false);
 			return true;
 		}
-		if (!ctrl && (key == GDK_KEY_r || key == GDK_KEY_R)) {
+		if (!ctrl && (key == GDK_KEY_r || key == GDK_KEY_R || matched == "reset")) {
 			WorkArea::OnionReferenceFrame target;
 			if (wa->get_shift_trace_target_frame(target)) {
 				wa->reset_shift_trace_frame(target.frame_key);
+				synfigapp::ViewControls::instance().shift_trace().reset_scale(target.frame_key);
 			}
 			return true;
 		}
-		if (!ctrl && (key == GDK_KEY_bracketleft || key == GDK_KEY_bracketright)) {
+		if (!ctrl && (key == GDK_KEY_bracketleft || key == GDK_KEY_bracketright || matched == "prev_ref" || matched == "next_ref")) {
 			const std::vector<WorkArea::OnionReferenceFrame> refs = wa->get_onion_reference_frames();
 			if (!refs.empty()) {
 				WorkArea::OnionReferenceFrame target;
@@ -318,7 +350,7 @@ Renderer_ShiftTrace::event_vfunc(GdkEvent* event)
 						}
 					}
 				}
-				if (key == GDK_KEY_bracketleft)
+				if (key == GDK_KEY_bracketleft || matched == "prev_ref")
 					idx = (idx == 0) ? (refs.size() - 1) : (idx - 1);
 				else
 					idx = (idx + 1) % refs.size();
@@ -331,6 +363,27 @@ Renderer_ShiftTrace::event_vfunc(GdkEvent* event)
 	case GDK_BUTTON_PRESS: {
 		if (event->button.button != 1)
 			return false;
+
+		// T8.8: Ctrl+Click picks the nearest onion-skin reference drawing directly on canvas
+		if ((event->button.state & GDK_CONTROL_MASK) != 0) {
+			const std::vector<WorkArea::OnionReferenceFrame> refs = wa->get_onion_reference_frames();
+			if (!refs.empty()) {
+				const Point click_scr(event->button.x, event->button.y);
+				std::vector<std::pair<int, Point> > centers;
+				const synfigapp::ShiftTraceTable& st = wa->get_shift_trace_table();
+				for (size_t i = 0; i < refs.size(); ++i) {
+					const synfigapp::ShiftTraceTransform xf = st.get_effective(refs[i].frame_key);
+					const Point pivot = xf.has_pivot ? xf.pivot : Point(0.0, 0.0);
+					centers.push_back(std::make_pair(refs[i].frame_key, comp_to_screen_coords(pivot + xf.offset)));
+				}
+				const int picked = synfigapp::ShiftTraceProperties::pick_reference_frame_at(click_scr, centers, 10000.0);
+				if (picked >= 0) {
+					wa->set_shift_trace_target_frame(picked);
+					wa->queue_draw();
+				}
+			}
+			return true;
+		}
 
 		WorkArea::OnionReferenceFrame target;
 		if (!wa->get_shift_trace_target_frame(target))

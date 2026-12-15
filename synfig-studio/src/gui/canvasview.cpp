@@ -99,6 +99,7 @@
 
 #include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/viewcontrols.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
 #include <synfigapp/selectionmanager.h>
@@ -652,6 +653,13 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 		sigc::track_obj([this]() {
 			if (work_area)
 				work_area->queue_render(true);
+		}, *this));
+	synfigapp::ViewControls::instance().signal_changed().connect(
+		sigc::track_obj([this]() {
+			if (work_area) {
+				work_area->queue_draw();
+				work_area->queue_render(false);
+			}
 		}, *this));
 	signal_layer_selection_changed_.connect(
 		sigc::track_obj([this]() {
@@ -1517,6 +1525,232 @@ CanvasView::create_top_toolbar()
 		top_toolbar->append(*toolitem);
 
 		refresh_onion_skin_ui();
+	}
+
+	{ // T8.8: Harmony View, Grid/Field Chart, Render Modes, Onion Quick Count, Shift&Trace & Playback popover (GTK 4-safe)
+		Gtk::MenuButton *view_btn = Gtk::manage(new Gtk::MenuButton());
+		view_btn->set_label(_("View"));
+		view_btn->set_relief(Gtk::RELIEF_NONE);
+		view_btn->set_tooltip_text(_("View Rotation, Field Charts, Safe Area, Render Modes, Quick Onion Skin, Flipping & References"));
+
+		Gtk::Popover *view_pop = Gtk::manage(new Gtk::Popover(*view_btn));
+		view_pop->set_border_width(10);
+		Gtk::Grid *vg = Gtk::manage(new Gtk::Grid());
+		vg->set_row_spacing(5);
+		vg->set_column_spacing(6);
+		int vr = 0;
+
+		// 1. View Rotation, Quick Close-up & Fullscreen
+		Gtk::Label *rot_hdr = Gtk::manage(new Gtk::Label());
+		rot_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("View & Navigation")).c_str()));
+		rot_hdr->set_halign(Gtk::ALIGN_START);
+		vg->attach(*rot_hdr, 0, vr++, 4, 1);
+
+		Gtk::Button *rot_ccw = Gtk::manage(new Gtk::Button(_("Rot -15°")));
+		Gtk::Button *rot_rst = Gtk::manage(new Gtk::Button(_("Reset Rot")));
+		Gtk::Button *rot_cw  = Gtk::manage(new Gtk::Button(_("Rot +15°")));
+		Gtk::Button *closeup = Gtk::manage(new Gtk::Button(_("Close-up")));
+		rot_ccw->signal_clicked().connect([]() {
+			synfigapp::ViewControls::instance().transform().rotate_ccw(15.0);
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		rot_rst->signal_clicked().connect([]() {
+			synfigapp::ViewControls::instance().transform().reset_rotation();
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		rot_cw->signal_clicked().connect([]() {
+			synfigapp::ViewControls::instance().transform().rotate_cw(15.0);
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		closeup->signal_clicked().connect([this]() {
+			if (work_area) {
+				const double nz = synfigapp::ViewControls::instance().transform().toggle_quick_closeup(work_area->get_zoom());
+				work_area->set_zoom(static_cast<float>(nz));
+			}
+		});
+		vg->attach(*rot_ccw, 0, vr, 1, 1);
+		vg->attach(*rot_rst, 1, vr, 1, 1);
+		vg->attach(*rot_cw,  2, vr, 1, 1);
+		vg->attach(*closeup, 3, vr++, 1, 1);
+
+		// Render Mode & Auto Render / Render Current Frame
+		Gtk::Label *rm_lbl = Gtk::manage(new Gtk::Label(_("Render Mode:")));
+		rm_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *rm_combo = Gtk::manage(new Gtk::ComboBoxText());
+		rm_combo->append("0", _("Normal"));
+		rm_combo->append("1", _("OpenGL Fast View"));
+		rm_combo->append("2", _("Matte View"));
+		rm_combo->append("3", _("Show Strokes"));
+		rm_combo->append("4", _("Strokes + Colour Wash"));
+		rm_combo->set_active(static_cast<int>(synfigapp::ViewControls::instance().render_mode()));
+		rm_combo->signal_changed().connect([this, rm_combo]() {
+			const int idx = std::max(0, rm_combo->get_active_row_number());
+			synfigapp::ViewControls::instance().set_render_mode(static_cast<synfigapp::ViewportRenderMode>(idx));
+			if (work_area)
+				work_area->queue_draw();
+		});
+		Gtk::CheckButton *auto_ren = Gtk::manage(new Gtk::CheckButton(_("Auto Render")));
+		auto_ren->set_active(synfigapp::ViewControls::instance().auto_render());
+		auto_ren->signal_toggled().connect([auto_ren]() {
+			synfigapp::ViewControls::instance().set_auto_render(auto_ren->get_active());
+		});
+		Gtk::Button *ren_cur = Gtk::manage(new Gtk::Button(_("Render Frame")));
+		ren_cur->signal_clicked().connect([this]() {
+			synfigapp::ViewControls::instance().request_render_current_frame();
+			if (work_area)
+				work_area->queue_render(true);
+		});
+		vg->attach(*rm_lbl,   0, vr, 1, 1);
+		vg->attach(*rm_combo, 1, vr++, 3, 1);
+		vg->attach(*auto_ren, 0, vr, 2, 1);
+		vg->attach(*ren_cur,  2, vr++, 2, 1);
+
+		// 2. Grid, Field Chart (12 / 16), Safe Area & Proportion Grid
+		vg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, vr++, 4, 1);
+		Gtk::Label *grid_lbl = Gtk::manage(new Gtk::Label(_("Grid / Field Chart:")));
+		grid_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *grid_combo = Gtk::manage(new Gtk::ComboBoxText());
+		grid_combo->append("0", _("Square Grid"));
+		grid_combo->append("1", _("12 Field Chart"));
+		grid_combo->append("2", _("16 Field Chart"));
+		grid_combo->append("3", _("Proportion Grid"));
+		grid_combo->set_active(static_cast<int>(synfigapp::ViewControls::instance().grid().kind));
+		grid_combo->signal_changed().connect([grid_combo]() {
+			synfigapp::ViewControls::instance().grid().kind = static_cast<synfigapp::GridKind>(std::max(0, grid_combo->get_active_row_number()));
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		Gtk::CheckButton *safe_chk = Gtk::manage(new Gtk::CheckButton(_("Safe Area")));
+		safe_chk->set_active(synfigapp::ViewControls::instance().grid().show_safe_area);
+		safe_chk->signal_toggled().connect([safe_chk]() {
+			synfigapp::ViewControls::instance().grid().show_safe_area = safe_chk->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		Gtk::CheckButton *outline_chk = Gtk::manage(new Gtk::CheckButton(_("Grid Outline Only")));
+		outline_chk->set_active(synfigapp::ViewControls::instance().grid().outline_only);
+		outline_chk->signal_toggled().connect([outline_chk]() {
+			synfigapp::ViewControls::instance().grid().outline_only = outline_chk->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		Gtk::SpinButton *prop_spin = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(3.0, 2.0, 16.0, 1.0, 1.0)));
+		prop_spin->set_tooltip_text(_("Proportion Grid divisions"));
+		prop_spin->signal_value_changed().connect([prop_spin]() {
+			synfigapp::ViewControls::instance().grid().proportion_divisions = static_cast<int>(prop_spin->get_value());
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		vg->attach(*grid_lbl,    0, vr, 1, 1);
+		vg->attach(*grid_combo,  1, vr++, 3, 1);
+		vg->attach(*safe_chk,    0, vr, 1, 1);
+		vg->attach(*outline_chk, 1, vr, 2, 1);
+		vg->attach(*prop_spin,   3, vr++, 1, 1);
+
+		// 3. Onion Skin Quick Counts (0/1/2/3) & Shift & Trace Pegs / Crosshair
+		vg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, vr++, 4, 1);
+		Gtk::Box *os_quick = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+		os_quick->pack_start(*Gtk::manage(new Gtk::Label(_("Onion Count:"))), Gtk::PACK_SHRINK);
+		for (int qc = 0; qc <= 3; ++qc) {
+			Gtk::Button *qb = Gtk::manage(new Gtk::Button(strprintf("%d", qc)));
+			qb->signal_clicked().connect([this, qc]() {
+				synfigapp::ViewControls::instance().advanced_onion().set_quick_count(qc);
+				if (work_area) {
+					int counts[2] = { qc, qc };
+					work_area->set_onion_skins(counts);
+					work_area->set_onion_skin(qc > 0);
+				}
+			});
+			os_quick->pack_start(*qb, Gtk::PACK_EXPAND_WIDGET);
+		}
+		vg->attach(*os_quick, 0, vr++, 4, 1);
+
+		Gtk::CheckButton *pegs_chk = Gtk::manage(new Gtk::CheckButton(_("Shift & Trace Pegs")));
+		pegs_chk->set_active(synfigapp::ViewControls::instance().shift_trace().show_pegs);
+		pegs_chk->signal_toggled().connect([pegs_chk]() {
+			synfigapp::ViewControls::instance().shift_trace().show_pegs = pegs_chk->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		Gtk::CheckButton *xhair_chk = Gtk::manage(new Gtk::CheckButton(_("Crosshair")));
+		xhair_chk->set_active(synfigapp::ViewControls::instance().shift_trace().show_crosshair);
+		xhair_chk->signal_toggled().connect([xhair_chk]() {
+			synfigapp::ViewControls::instance().shift_trace().show_crosshair = xhair_chk->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+		});
+		vg->attach(*pegs_chk,  0, vr, 2, 1);
+		vg->attach(*xhair_chk, 2, vr++, 2, 1);
+
+		// 4. Flipping, Mini Playback, Render & Play, and Reference Snapshot
+		vg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, vr++, 4, 1);
+		Gtk::Button *flip_prev = Gtk::manage(new Gtk::Button(_("Prev Drawing")));
+		Gtk::Button *flip_next = Gtk::manage(new Gtk::Button(_("Next Drawing")));
+		Gtk::Button *mini_play = Gtk::manage(new Gtk::Button(_("Mini Playback")));
+		Gtk::Button *ren_play  = Gtk::manage(new Gtk::Button(_("Render & Play")));
+		flip_prev->signal_clicked().connect([this]() {
+			if (!get_canvas()) return;
+			const float fps = std::max(1.0f, get_canvas()->rend_desc().get_frame_rate());
+			const int cur = static_cast<int>(std::round(double(get_time()) * fps));
+			const int next = synfigapp::PlaybackController::jog_step(cur, -1, 0, 100000);
+			set_time(Time(double(next) / fps));
+		});
+		flip_next->signal_clicked().connect([this]() {
+			if (!get_canvas()) return;
+			const float fps = std::max(1.0f, get_canvas()->rend_desc().get_frame_rate());
+			const int cur = static_cast<int>(std::round(double(get_time()) * fps));
+			const int next = synfigapp::PlaybackController::jog_step(cur, +1, 0, 100000);
+			set_time(Time(double(next) / fps));
+		});
+		mini_play->signal_clicked().connect([this, view_pop]() {
+			view_pop->popdown();
+			if (!get_canvas() || !time_model()) return;
+			const RendDesc& rd = get_canvas()->rend_desc();
+			const float fps = std::max(1.0f, rd.get_frame_rate());
+			const int cur = static_cast<int>(std::round(double(get_time()) * fps));
+			const int min_f = static_cast<int>(std::round(double(rd.get_time_start()) * fps));
+			const int max_f = static_cast<int>(std::round(double(rd.get_time_end()) * fps));
+			const std::pair<int, int> range = synfigapp::ViewControls::instance().playback().compute_mini_playback_range(cur, min_f, max_f);
+			time_model()->set_play_bounds_enabled(true);
+			time_model()->set_play_bounds(Time(double(range.first) / fps), Time(double(range.second) / fps));
+			play_async();
+		});
+		ren_play->signal_clicked().connect([this, view_pop]() {
+			view_pop->popdown();
+			on_preview_option();
+		});
+		vg->attach(*flip_prev, 0, vr, 2, 1);
+		vg->attach(*flip_next, 2, vr++, 2, 1);
+		vg->attach(*mini_play, 0, vr, 2, 1);
+		vg->attach(*ren_play,  2, vr++, 2, 1);
+
+		Gtk::Button *ref_cur = Gtk::manage(new Gtk::Button(_("Use Current as Reference")));
+		Gtk::Button *prev_lyr = Gtk::manage(new Gtk::Button(_("Prev Layer")));
+		Gtk::Button *next_lyr = Gtk::manage(new Gtk::Button(_("Next Layer")));
+		ref_cur->signal_clicked().connect([this, view_pop]() {
+			view_pop->popdown();
+			if (get_selection_manager() && get_selection_manager()->get_selected_layer()) {
+				synfigapp::ViewControls::instance().references().use_current_drawing_as_reference(
+					*canvas_interface(), get_selection_manager()->get_selected_layer());
+			}
+		});
+		prev_lyr->signal_clicked().connect([this]() {
+			if (!get_canvas() || !get_selection_manager()) return;
+			Layer::Handle nxt = synfigapp::PlaybackController::step_layer(get_canvas(), get_selection_manager()->get_selected_layer(), -1);
+			if (nxt) get_selection_manager()->set_selected_layer(nxt);
+		});
+		next_lyr->signal_clicked().connect([this]() {
+			if (!get_canvas() || !get_selection_manager()) return;
+			Layer::Handle nxt = synfigapp::PlaybackController::step_layer(get_canvas(), get_selection_manager()->get_selected_layer(), +1);
+			if (nxt) get_selection_manager()->set_selected_layer(nxt);
+		});
+		vg->attach(*ref_cur,  0, vr++, 4, 1);
+		vg->attach(*prev_lyr, 0, vr, 2, 1);
+		vg->attach(*next_lyr, 2, vr++, 2, 1);
+
+		vg->show_all();
+		view_pop->add(*vg);
+		view_btn->set_popover(*view_pop);
+		view_btn->show();
+
+		Gtk::ToolItem *v_item = Gtk::manage(new Gtk::ToolItem());
+		v_item->add(*view_btn);
+		v_item->show();
+		top_toolbar->append(*v_item);
 	}
 
 	if(App::enable_mainwin_toolbar)

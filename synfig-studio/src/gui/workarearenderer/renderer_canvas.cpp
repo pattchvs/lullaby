@@ -44,6 +44,7 @@
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
 #include <synfigapp/artlayers.h>
+#include <synfigapp/viewcontrols.h>
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
@@ -515,6 +516,11 @@ Renderer_Canvas::enqueue_render_frame(
 	rects_merge(rects);
 
 	if (rects.empty()) return false;
+
+	// T8.8: Respect Auto Render toggle (manual Render Current Frame still passes through)
+	synfigapp::ViewControls& vc = synfigapp::ViewControls::instance();
+	if (!vc.auto_render() && !vc.consume_render_current_frame_request())
+		return false;
 
 	// build rendering task
 	canvas->set_time(id.time);
@@ -1019,6 +1025,26 @@ Renderer_Canvas::render_vfunc(
 		canvas_surface->flush();
 	}
 
+	// T8.8: Matte View & Show Strokes / Colour Wash display-only post-filter
+	const synfigapp::ViewportRenderMode vrm = synfigapp::ViewControls::instance().render_mode();
+	if (vrm == synfigapp::RENDER_MATTE || vrm == synfigapp::RENDER_STROKES || vrm == synfigapp::RENDER_STROKES_COLOUR_WASH) {
+		canvas_surface->flush();
+		const int cw = canvas_surface->get_width();
+		const int ch = canvas_surface->get_height();
+		const int cstride = canvas_surface->get_stride() / 4;
+		Cairo::RefPtr<Cairo::ImageSurface> filtered = Cairo::ImageSurface::create(Cairo::FORMAT_ARGB32, cw, ch);
+		const uint32_t* s_px = reinterpret_cast<const uint32_t*>(canvas_surface->get_data());
+		uint32_t* d_px = reinterpret_cast<uint32_t*>(filtered->get_data());
+		const int dstride = filtered->get_stride() / 4;
+		if (vrm == synfigapp::RENDER_MATTE)
+			synfigapp::apply_matte_view_argb32(d_px, s_px, cw, ch, dstride, cstride);
+		else
+			synfigapp::apply_strokes_view_argb32(d_px, s_px, cw, ch, dstride, cstride, vrm == synfigapp::RENDER_STROKES_COLOUR_WASH);
+		filtered->mark_dirty();
+		filtered->flush();
+		canvas_surface = filtered;
+	}
+
 	// remember surface with merged tiles for the future
 	previous_tl = tl;
 	previous_br = br;
@@ -1027,6 +1053,16 @@ Renderer_Canvas::render_vfunc(
 	Cairo::RefPtr<Cairo::Context> context = drawable->create_cairo_context();
 	context->save();
 	context->translate((double)window_offset[0], (double)window_offset[1]);
+
+	// T8.8: View Rotation (Rotate View CW / CCW / Reset / Touch Rotate)
+	const double view_rot_deg = synfigapp::ViewControls::instance().transform().rotation_deg;
+	if (std::fabs(view_rot_deg) > 1e-3) {
+		const double cx = 0.5 * (double)current_frame.width;
+		const double cy = 0.5 * (double)current_frame.height;
+		context->translate(cx, cy);
+		context->rotate(view_rot_deg * 3.14159265358979323846 / 180.0);
+		context->translate(-cx, -cy);
+	}
 
 	// put merged tiles to context
 	context->save();

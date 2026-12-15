@@ -38,6 +38,7 @@
 #include <gui/workarea.h>
 
 #include <synfig/misc.h>
+#include <synfigapp/viewcontrols.h>
 
 #endif
 
@@ -61,7 +62,8 @@ Renderer_Grid::~Renderer_Grid()
 bool
 Renderer_Grid::get_enabled_vfunc()const
 {
-	return get_work_area()->grid_status();
+	const synfigapp::GridOverlayConfig& gc = synfigapp::ViewControls::instance().grid();
+	return get_work_area()->grid_status() || gc.show_safe_area || gc.kind != synfigapp::GRID_SQUARE;
 }
 
 synfig::Vector
@@ -96,9 +98,57 @@ Renderer_Grid::render_vfunc(
 	const float pw(get_pw()),ph(get_ph());
 	
 	synfig::Color grid_color(get_work_area()->get_grid_color());
+	const synfigapp::GridOverlayConfig& gc = synfigapp::ViewControls::instance().grid();
 
-	// Draw out the grid
-	if(grid_size[0]>pw*3.5 && grid_size[1]>ph*3.5)
+	// T8.8: Field Chart (12-Field / 16-Field) or Proportion Grid
+	if (gc.kind != synfigapp::GRID_SQUARE && get_work_area()->get_canvas()) {
+		const synfig::RendDesc& desc = get_work_area()->get_canvas()->rend_desc();
+		std::vector<synfigapp::LineSegment2D> lines;
+		if (gc.kind == synfigapp::GRID_FIELD_12)
+			lines = synfigapp::GridOverlayConfig::build_field_chart_lines(desc, 12, gc.outline_only);
+		else if (gc.kind == synfigapp::GRID_FIELD_16)
+			lines = synfigapp::GridOverlayConfig::build_field_chart_lines(desc, 16, gc.outline_only);
+		else if (gc.kind == synfigapp::GRID_PROPORTION)
+			lines = synfigapp::GridOverlayConfig::build_proportion_grid_lines(desc, gc.proportion_divisions, gc.outline_only);
+
+		cr->save();
+		for (size_t i = 0; i < lines.size(); ++i) {
+			const synfigapp::LineSegment2D& seg = lines[i];
+			cr->set_line_width(seg.major ? 1.5 : 0.85);
+			cr->set_source_rgba(grid_color.get_r(), grid_color.get_g(), grid_color.get_b(), seg.major ? 0.85 : 0.45);
+			cr->move_to((seg.a[0] - window_startx) / pw, (seg.a[1] - window_starty) / ph);
+			cr->line_to((seg.b[0] - window_startx) / pw, (seg.b[1] - window_starty) / ph);
+			cr->stroke();
+		}
+		cr->restore();
+	}
+
+	// T8.8: Safe Area (90% Action Safe + 80% Title Safe)
+	if (gc.show_safe_area && get_work_area()->get_canvas()) {
+		const synfig::RendDesc& desc = get_work_area()->get_canvas()->rend_desc();
+		synfig::Rect action_safe, title_safe;
+		synfigapp::GridOverlayConfig::build_safe_area_rects(desc, action_safe, title_safe);
+		auto draw_rect = [&](const synfig::Rect& r, double rr, double gg, double bb) {
+			const double x0 = (r.minx - window_startx) / pw;
+			const double x1 = (r.maxx - window_startx) / pw;
+			const double y0 = (r.miny - window_starty) / ph;
+			const double y1 = (r.maxy - window_starty) / ph;
+			cr->set_source_rgba(rr, gg, bb, 0.85);
+			cr->rectangle(std::min(x0, x1), std::min(y0, y1), std::fabs(x1 - x0), std::fabs(y1 - y0));
+			cr->stroke();
+		};
+		cr->save();
+		cr->set_line_width(1.2);
+		std::valarray<double> sdash(2);
+		sdash[0] = 6.0; sdash[1] = 4.0;
+		cr->set_dash(sdash, 0);
+		draw_rect(action_safe, 0.25, 0.78, 0.95);
+		draw_rect(title_safe,  0.98, 0.75, 0.22);
+		cr->restore();
+	}
+
+	// Draw out the square grid when enabled and in square mode
+	if(get_work_area()->grid_status() && gc.kind == synfigapp::GRID_SQUARE && !gc.outline_only && grid_size[0]>pw*3.5 && grid_size[1]>ph*3.5)
 	{
 		synfig::Vector::value_type x,y;
 
