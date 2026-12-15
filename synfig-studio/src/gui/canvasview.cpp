@@ -99,6 +99,7 @@
 
 #include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/drawingguides.h>
 #include <synfigapp/viewcontrols.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
@@ -661,6 +662,19 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 				work_area->queue_render(false);
 			}
 		}, *this));
+	synfigapp::DrawingGuides::instance().signal_changed().connect(
+		sigc::track_obj([this]() {
+			if (work_area)
+				work_area->queue_draw();
+		}, *this));
+	if (get_canvas()) {
+		synfigapp::DrawingGuides::instance().load_from_canvas(get_canvas());
+		get_canvas()->signal_meta_data_changed(synfigapp::DrawingGuides::metadata_key()).connect(
+			sigc::track_obj([this]() {
+				if (get_canvas())
+					synfigapp::DrawingGuides::instance().load_from_canvas(get_canvas());
+			}, *this));
+	}
 	signal_layer_selection_changed_.connect(
 		sigc::track_obj([this]() {
 			if (!work_area)
@@ -1753,6 +1767,208 @@ CanvasView::create_top_toolbar()
 		top_toolbar->append(*v_item);
 	}
 
+	{ // T7.5: Drawing Guides Manager popover (Ruler, Square Grid, Symmetry V/H/Dual, Alignment, Undoable Save — GTK 4-safe)
+		Gtk::MenuButton *guides_btn = Gtk::manage(new Gtk::MenuButton());
+		guides_btn->set_label(_("Guides"));
+		guides_btn->set_relief(Gtk::RELIEF_NONE);
+		guides_btn->set_tooltip_text(_("Drawing Guides (Ruler, Square Grid, Symmetry V/H/Dual, Alignment Guides, Shift+G)"));
+
+		Gtk::Popover *guides_pop = Gtk::manage(new Gtk::Popover(*guides_btn));
+		guides_pop->set_border_width(10);
+		Gtk::Grid *gg = Gtk::manage(new Gtk::Grid());
+		gg->set_row_spacing(5);
+		gg->set_column_spacing(6);
+		int gr = 0;
+
+		Gtk::Label *g_hdr = Gtk::manage(new Gtk::Label());
+		g_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Drawing Guides")).c_str()));
+		g_hdr->set_halign(Gtk::ALIGN_START);
+		gg->attach(*g_hdr, 0, gr++, 3, 1);
+
+		Gtk::CheckButton *g_en   = Gtk::manage(new Gtk::CheckButton(_("Enable Guides (Shift+G)")));
+		Gtk::CheckButton *g_aln  = Gtk::manage(new Gtk::CheckButton(_("Align with Guide")));
+		Gtk::CheckButton *g_lck  = Gtk::manage(new Gtk::CheckButton(_("Lock Guides")));
+		Gtk::CheckButton *g_ref  = Gtk::manage(new Gtk::CheckButton(_("Show Reference Lines")));
+		Gtk::CheckButton *g_fcur = Gtk::manage(new Gtk::CheckButton(_("Full Cursor Display")));
+		g_en->set_active(synfigapp::DrawingGuides::instance().enabled());
+		g_aln->set_active(synfigapp::DrawingGuides::instance().align_with_guide());
+		g_lck->set_active(synfigapp::DrawingGuides::instance().lock_guides());
+		g_ref->set_active(synfigapp::DrawingGuides::instance().show_reference_lines());
+		g_fcur->set_active(synfigapp::DrawingGuides::instance().full_cursor_display());
+
+		Gtk::ComboBoxText *g_list = Gtk::manage(new Gtk::ComboBoxText());
+		Gtk::SpinButton *g_angle = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, -180.0, 180.0, 5.0, 15.0), 1.0, 1));
+		Gtk::Entry *g_name = Gtk::manage(new Gtk::Entry());
+		g_name->set_placeholder_text(_("Guide name"));
+
+		auto persist_guides = [this]() {
+			if (canvas_interface())
+				synfigapp::DrawingGuides::instance().save_to_canvas(*canvas_interface());
+		};
+		auto sync_guides_ui = [g_en, g_aln, g_lck, g_ref, g_fcur, g_list, g_angle, g_name]() {
+			const synfigapp::DrawingGuides& dg = synfigapp::DrawingGuides::instance();
+			g_en->set_active(dg.enabled());
+			g_aln->set_active(dg.align_with_guide());
+			g_lck->set_active(dg.lock_guides());
+			g_ref->set_active(dg.show_reference_lines());
+			g_fcur->set_active(dg.full_cursor_display());
+			g_list->remove_all();
+			const std::vector<synfigapp::DrawingGuide>& all = dg.guides();
+			const synfigapp::DrawingGuide* act = dg.active_guide();
+			int active_row = 0;
+			for (size_t i = 0; i < all.size(); ++i) {
+				g_list->append(all[i].id, all[i].name);
+				if (act && act->id == all[i].id)
+					active_row = static_cast<int>(i);
+			}
+			if (!all.empty()) {
+				g_list->set_active(active_row);
+				if (act) {
+					g_angle->set_value(act->angle_deg);
+					g_name->set_text(act->name);
+				}
+			}
+		};
+
+		g_en->signal_toggled().connect([g_en, persist_guides]() {
+			synfigapp::DrawingGuides::instance().set_enabled(g_en->get_active());
+			persist_guides();
+		});
+		g_aln->signal_toggled().connect([g_aln, persist_guides]() {
+			synfigapp::DrawingGuides::instance().set_align_with_guide(g_aln->get_active());
+			persist_guides();
+		});
+		g_lck->signal_toggled().connect([g_lck, persist_guides]() {
+			synfigapp::DrawingGuides::instance().set_lock_guides(g_lck->get_active());
+			persist_guides();
+		});
+		g_ref->signal_toggled().connect([g_ref, persist_guides]() {
+			synfigapp::DrawingGuides::instance().set_show_reference_lines(g_ref->get_active());
+			persist_guides();
+		});
+		g_fcur->signal_toggled().connect([g_fcur, persist_guides]() {
+			synfigapp::DrawingGuides::instance().set_full_cursor_display(g_fcur->get_active());
+			persist_guides();
+		});
+
+		Gtk::Button *b_ruler = Gtk::manage(new Gtk::Button(_("+ Ruler")));
+		Gtk::Button *b_sgrid = Gtk::manage(new Gtk::Button(_("+ Square Grid")));
+		Gtk::Button *b_symv  = Gtk::manage(new Gtk::Button(_("+ Sym Vertical")));
+		Gtk::Button *b_symh  = Gtk::manage(new Gtk::Button(_("+ Sym Horizontal")));
+		Gtk::Button *b_symd  = Gtk::manage(new Gtk::Button(_("+ Sym Dual")));
+		Gtk::Button *b_alnh  = Gtk::manage(new Gtk::Button(_("+ H-Align")));
+		Gtk::Button *b_alnv  = Gtk::manage(new Gtk::Button(_("+ V-Align")));
+		Gtk::Button *b_clra  = Gtk::manage(new Gtk::Button(_("Clear Align")));
+		Gtk::Button *b_up    = Gtk::manage(new Gtk::Button(_("Up")));
+		Gtk::Button *b_down  = Gtk::manage(new Gtk::Button(_("Down")));
+		Gtk::Button *b_del   = Gtk::manage(new Gtk::Button(_("Delete")));
+		Gtk::Button *b_ren   = Gtk::manage(new Gtk::Button(_("Rename")));
+
+		b_ruler->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_guide(synfigapp::GUIDE_RULER);
+			persist_guides(); sync_guides_ui();
+		});
+		b_sgrid->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_guide(synfigapp::GUIDE_SQUARE_GRID);
+			persist_guides(); sync_guides_ui();
+		});
+		b_symv->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_symmetry_guide(synfigapp::GUIDE_SYMMETRY_VERTICAL);
+			persist_guides(); sync_guides_ui();
+		});
+		b_symh->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_symmetry_guide(synfigapp::GUIDE_SYMMETRY_HORIZONTAL);
+			persist_guides(); sync_guides_ui();
+		});
+		b_symd->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_symmetry_guide(synfigapp::GUIDE_SYMMETRY_DUAL);
+			persist_guides(); sync_guides_ui();
+		});
+		b_alnh->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_alignment_guide(true, 0.0);
+			persist_guides(); sync_guides_ui();
+		});
+		b_alnv->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().add_alignment_guide(false, 0.0);
+			persist_guides(); sync_guides_ui();
+		});
+		b_clra->signal_clicked().connect([sync_guides_ui, persist_guides]() {
+			synfigapp::DrawingGuides::instance().clear_alignment_guides();
+			persist_guides(); sync_guides_ui();
+		});
+		g_list->signal_changed().connect([g_list, g_angle, g_name]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty()) {
+				synfigapp::DrawingGuides::instance().set_active_guide(id);
+				if (const synfigapp::DrawingGuide* g = synfigapp::DrawingGuides::instance().find_guide(id)) {
+					g_angle->set_value(g->angle_deg);
+					g_name->set_text(g->name);
+				}
+			}
+		});
+		g_angle->signal_value_changed().connect([g_list, g_angle, persist_guides]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty()) {
+				synfigapp::DrawingGuides::instance().rotate_guide(id, g_angle->get_value());
+				persist_guides();
+			}
+		});
+		b_ren->signal_clicked().connect([g_list, g_name, sync_guides_ui, persist_guides]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty() && !g_name->get_text().empty()) {
+				synfigapp::DrawingGuides::instance().rename_guide(id, g_name->get_text());
+				persist_guides(); sync_guides_ui();
+			}
+		});
+		b_up->signal_clicked().connect([g_list, sync_guides_ui, persist_guides]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty()) { synfigapp::DrawingGuides::instance().move_guide_up(id); persist_guides(); sync_guides_ui(); }
+		});
+		b_down->signal_clicked().connect([g_list, sync_guides_ui, persist_guides]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty()) { synfigapp::DrawingGuides::instance().move_guide_down(id); persist_guides(); sync_guides_ui(); }
+		});
+		b_del->signal_clicked().connect([g_list, sync_guides_ui, persist_guides]() {
+			const String id = g_list->get_active_id();
+			if (!id.empty()) { synfigapp::DrawingGuides::instance().delete_guide(id); persist_guides(); sync_guides_ui(); }
+		});
+
+		guides_pop->signal_show().connect(sync_guides_ui);
+
+		gg->attach(*g_en,   0, gr++, 3, 1);
+		gg->attach(*g_aln,  0, gr,   2, 1);
+		gg->attach(*g_lck,  2, gr++, 1, 1);
+		gg->attach(*g_ref,  0, gr,   2, 1);
+		gg->attach(*g_fcur, 2, gr++, 1, 1);
+		gg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, gr++, 3, 1);
+		gg->attach(*b_ruler, 0, gr, 1, 1);
+		gg->attach(*b_sgrid, 1, gr, 1, 1);
+		gg->attach(*b_symv,  2, gr++, 1, 1);
+		gg->attach(*b_symh,  0, gr, 1, 1);
+		gg->attach(*b_symd,  1, gr, 1, 1);
+		gg->attach(*b_clra,  2, gr++, 1, 1);
+		gg->attach(*b_alnh,  0, gr, 1, 1);
+		gg->attach(*b_alnv,  1, gr++, 2, 1);
+		gg->attach(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, gr++, 3, 1);
+		gg->attach(*g_list,  0, gr, 2, 1);
+		gg->attach(*g_angle, 2, gr++, 1, 1);
+		gg->attach(*g_name,  0, gr, 2, 1);
+		gg->attach(*b_ren,   2, gr++, 1, 1);
+		gg->attach(*b_up,    0, gr, 1, 1);
+		gg->attach(*b_down,  1, gr, 1, 1);
+		gg->attach(*b_del,   2, gr++, 1, 1);
+
+		gg->show_all();
+		guides_pop->add(*gg);
+		guides_btn->set_popover(*guides_pop);
+		guides_btn->show();
+
+		Gtk::ToolItem *g_item = Gtk::manage(new Gtk::ToolItem());
+		g_item->add(*guides_btn);
+		g_item->show();
+		top_toolbar->append(*g_item);
+	}
+
 	if(App::enable_mainwin_toolbar)
 		top_toolbar->show();
 	else
@@ -2616,6 +2832,15 @@ CanvasView::on_key_press_event(GdkEventKey* event)
 			}
 
 	if (event->type == GDK_KEY_PRESS) {
+		// T7.5: Shift+G toggles Drawing Guides on/off
+		if ((event->state & GDK_SHIFT_MASK) && !(event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK))
+		 && (event->keyval == GDK_KEY_G || event->keyval == GDK_KEY_g))
+		{
+			synfigapp::DrawingGuides::instance().toggle_enabled();
+			if (work_area)
+				work_area->queue_draw();
+			return true;
+		}
 		switch (event->keyval) {
 		case GDK_KEY_Home:
 		case GDK_KEY_KP_Home:

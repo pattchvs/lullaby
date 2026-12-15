@@ -34,7 +34,9 @@
 #endif
 
 #include "renderer_guides.h"
+#include <cmath>
 #include <gui/workarea.h>
+#include <synfigapp/drawingguides.h>
 
 #endif
 
@@ -59,7 +61,8 @@ Renderer_Guides::~Renderer_Guides()
 bool
 Renderer_Guides::get_enabled_vfunc()const
 {
-	return get_work_area()->get_show_guides();
+	const synfigapp::DrawingGuides& dg = synfigapp::DrawingGuides::instance();
+	return get_work_area()->get_show_guides() || (dg.enabled() && (!dg.guides().empty() || dg.full_cursor_display()));
 }
 
 bool
@@ -217,6 +220,89 @@ Renderer_Guides::render_vfunc(
 			}
 		}
 
+		cr->restore();
+	}
+
+	// T7.5: Render Harmony Drawing Guides (Ruler, Rotatable Square Grid, Symmetry, Alignment, Full Cursor)
+	const synfigapp::DrawingGuides& dg = synfigapp::DrawingGuides::instance();
+	if (dg.enabled()) {
+		const double extent = std::hypot(double(drawable_w), double(drawable_h)) * 1.5;
+		const double pi = 3.14159265358979323846;
+		const synfigapp::DrawingGuide* active_g = dg.active_guide();
+
+		auto world_to_scr = [&](const synfig::Point& wp) -> synfig::Point {
+			return synfig::Point((wp[0] - window_startx) / pw, (wp[1] - window_starty) / ph);
+		};
+		auto draw_inf_line = [&](const synfig::Point& origin_w, double angle_deg) {
+			const double rad = angle_deg * pi / 180.0;
+			const synfig::Vector dir(std::cos(rad), std::sin(rad));
+			const synfig::Point p0 = world_to_scr(origin_w);
+			const synfig::Point p1 = world_to_scr(origin_w + dir);
+			synfig::Vector sd = p1 - p0;
+			const double mag = sd.mag();
+			if (mag < 1e-6) return;
+			sd /= mag;
+			cr->move_to(p0[0] - sd[0] * extent, p0[1] - sd[1] * extent);
+			cr->line_to(p0[0] + sd[0] * extent, p0[1] + sd[1] * extent);
+			cr->stroke();
+		};
+
+		cr->save();
+		const std::vector<synfigapp::DrawingGuide>& glist = dg.guides();
+		for (size_t i = 0; i < glist.size(); ++i) {
+			const synfigapp::DrawingGuide& g = glist[i];
+			if (!g.visible) continue;
+			const bool is_active = (active_g && active_g->id == g.id);
+			if (g.is_symmetry()) {
+				cr->set_source_rgba(0.95, 0.25, 0.75, is_active ? 0.90 : 0.45);
+				cr->set_line_width(is_active ? 1.8 : 1.0);
+				std::valarray<double> sdash(2);
+				sdash[0] = 8.0; sdash[1] = 4.0;
+				cr->set_dash(sdash, 0.0);
+				if (g.type == synfigapp::GUIDE_SYMMETRY_VERTICAL || g.type == synfigapp::GUIDE_SYMMETRY_DUAL)
+					draw_inf_line(g.origin, 90.0 + g.angle_deg);
+				if (g.type == synfigapp::GUIDE_SYMMETRY_HORIZONTAL || g.type == synfigapp::GUIDE_SYMMETRY_DUAL)
+					draw_inf_line(g.origin, g.angle_deg);
+			} else if (g.type == synfigapp::GUIDE_SQUARE_GRID) {
+				cr->set_source_rgba(0.20, 0.72, 0.95, is_active ? 0.55 : 0.28);
+				cr->set_line_width(1.0);
+				cr->unset_dash();
+				const double sp = std::max(0.1, g.spacing);
+				const double rad = g.angle_deg * pi / 180.0;
+				const synfig::Vector u(std::cos(rad), std::sin(rad));
+				const synfig::Vector v(-u[1], u[0]);
+				for (int k = -12; k <= 12; ++k) {
+					draw_inf_line(g.origin + v * (k * sp), g.angle_deg);
+					draw_inf_line(g.origin + u * (k * sp), g.angle_deg + 90.0);
+				}
+			} else {
+				// Ruler or Alignment Guide
+				cr->set_source_rgba(0.15, 0.85, 0.65, is_active ? 0.90 : 0.50);
+				cr->set_line_width(is_active ? 1.6 : 1.0);
+				cr->unset_dash();
+				draw_inf_line(g.origin, g.angle_deg);
+				if (dg.show_reference_lines() && g.type == synfigapp::GUIDE_RULER) {
+					cr->set_source_rgba(0.15, 0.85, 0.65, 0.30);
+					std::valarray<double> rdash(2);
+					rdash[0] = 3.0; rdash[1] = 5.0;
+					cr->set_dash(rdash, 0.0);
+					draw_inf_line(g.origin, g.angle_deg + 90.0);
+				}
+			}
+		}
+
+		// Full Cursor Display crosshairs across entire viewport
+		if (dg.full_cursor_display() && dg.has_cursor()) {
+			const synfig::Point cp = world_to_scr(dg.cursor_world());
+			cr->set_source_rgba(0.95, 0.85, 0.20, 0.60);
+			cr->set_line_width(1.0);
+			std::valarray<double> cdash(2);
+			cdash[0] = 4.0; cdash[1] = 4.0;
+			cr->set_dash(cdash, 0.0);
+			cr->move_to(0.0, cp[1]); cr->line_to(double(drawable_w), cp[1]);
+			cr->move_to(cp[0], 0.0); cr->line_to(cp[0], double(drawable_h));
+			cr->stroke();
+		}
 		cr->restore();
 	}
 }
