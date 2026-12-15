@@ -34,6 +34,7 @@
 
 #include "curve_deformation.h"
 #include "lullaby_effect_tasks.h"
+#include "master_controller.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1212,6 +1213,8 @@ struct GraphEvalContext
 	std::unordered_map<String, Layer::Handle> layers_by_desc;
 	std::unordered_map<String, TransformResult> transform_cache;
 	std::set<String> transform_visiting;
+	std::unordered_map<String, std::map<String, MasterControllerDelta>> mc_eval_cache;
+	bool mc_eval_ready;
 	// Keyed by node_id + "#" + art_filter
 	std::unordered_map<String, std::vector<CompositeItem>> image_cache;
 	std::set<String> image_visiting;
@@ -1224,6 +1227,7 @@ struct GraphEvalContext
 		context_params(cp),
 		layers_canvas(sub_canvas),
 		root_canvas(root_c),
+		mc_eval_ready(false),
 		next_order(0),
 		bypass_sprite_cache(false)
 	{
@@ -1496,7 +1500,8 @@ struct GraphEvalContext
 		    || t == "transform_gate" || t == "dynamic_spring"
 		    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
 		    || t == "weighted_deform" || t == "glue"
-		    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller";
+		    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller"
+		    || t == "master_controller";
 	}
 
 	NodeValues values_of(const LullabyGraphNode& node) const
@@ -1804,6 +1809,76 @@ struct GraphEvalContext
 			out = out * shear;
 		}
 		return out;
+	}
+
+	void ensure_mc_evaluated()
+	{
+		if (mc_eval_ready)
+			return;
+		mc_eval_ready = true;
+		for (size_t i = 0; i < graph.nodes.size(); ++i) {
+			const LullabyGraphNode& n = graph.nodes[i];
+			if (n.type != "master_controller" || !n.enabled)
+				continue;
+			const NodeValues mv = values_of(n);
+			if (!mv.enabled())
+				continue;
+			MasterControllerConfig cfg;
+			cfg.widget_type = mv.integer("widget_type", 0);
+			cfg.interp_mode = mv.integer("interp_mode", 0);
+			cfg.value_x = mv.real("value_x", 0.0);
+			cfg.value_y = mv.real("value_y", 0.0);
+			cfg.checked = mv.flag("checked", false);
+			cfg.additive = mv.flag("additive", true);
+			cfg.setup_mode = mv.flag("setup_mode", false);
+			cfg.invert = mv.flag("invert", false);
+			cfg.horizontal = mv.flag("horizontal", true);
+			cfg.grid_cols = mv.integer("grid_cols", 3);
+			cfg.grid_rows = mv.integer("grid_rows", 3);
+			cfg.grid_center = mv.vec("grid_center", Vector(0.0, 0.0));
+			cfg.cell_size = mv.vec("cell_size", Vector(1.0, 1.0));
+			cfg.show_grid_lines = mv.flag("show_grid_lines", true);
+			cfg.interpolate_grid = mv.flag("interpolate_grid", true);
+			cfg.min_x = mv.real("min_x", -1.0);
+			cfg.max_x = mv.real("max_x", 1.0);
+			cfg.min_y = mv.real("min_y", -1.0);
+			cfg.max_y = mv.real("max_y", 1.0);
+			cfg.timeline_start = mv.real("timeline_start", 0.0);
+			cfg.timeline_end = mv.real("timeline_end", 24.0);
+			cfg.weight = mv.real("weight", 1.0);
+			cfg.target_paths = mv.str("target_paths", "");
+			cfg.target_attribute = mv.str("target_attribute", "pos");
+			cfg.pose_bank = mv.str("pose_bank", "");
+			mc_eval_cache[n.id] = mc_evaluate(cfg);
+		}
+	}
+
+	MasterControllerDelta eval_mc_delta_for_node(const LullabyGraphNode& target_node, bool& any_hit, bool& any_replace)
+	{
+		ensure_mc_evaluated();
+		MasterControllerDelta sum;
+		any_hit = false;
+		any_replace = false;
+		if (mc_eval_cache.empty())
+			return sum;
+		for (size_t i = 0; i < graph.nodes.size(); ++i) {
+			const LullabyGraphNode& mc = graph.nodes[i];
+			if (mc.type != "master_controller" || !mc.enabled)
+				continue;
+			auto cit = mc_eval_cache.find(mc.id);
+			if (cit == mc_eval_cache.end() || cit->second.empty())
+				continue;
+			const NodeValues mv = values_of(mc);
+			const bool is_add = mv.flag("additive", true);
+			for (auto dit = cit->second.begin(); dit != cit->second.end(); ++dit) {
+				if (mc_target_matches_node(dit->first, mc.group, target_node.id, target_node.name, target_node.group)) {
+					sum.add_weighted(dit->second, Real(1.0));
+					any_hit = true;
+					if (!is_add) any_replace = true;
+				}
+			}
+		}
+		return sum;
 	}
 
 	TransformResult eval_transform(const String& node_id)
@@ -2139,6 +2214,20 @@ struct GraphEvalContext
 					local_m.set_translate(tr_v);
 				}
 				local_z = layer->get_z_depth();
+			}
+			// T6.9 Additive Master Controller delta (preserves underlying animation!)
+			bool mc_hit = false, mc_replace = false;
+			const MasterControllerDelta mcd = eval_mc_delta_for_node(*node, mc_hit, mc_replace);
+			if (mc_hit && !mcd.is_zero()) {
+				const Real sx = std::max(Real(1e-4), Real(1.0) + mcd.dsx);
+				const Real sy = std::max(Real(1e-4), Real(1.0) + mcd.dsy);
+				const Matrix delta_m = Matrix().set_translate(mcd.dx, mcd.dy)
+				                     * Matrix().set_rotate(Angle::deg(mcd.angle_deg))
+				                     * Matrix().set_scale(sx, sy);
+				if (mc_replace)
+					local_m = delta_m;
+				else
+					local_m = delta_m * local_m;
 			}
 		} else if (values.enabled() && (node->type == "offset" || node->type == "static_transform")) {
 			const Vector pos = values.vec("displacement", Vector(values.real("offset_x", 0.0), values.real("offset_y", 0.0)));

@@ -66,9 +66,22 @@ Dock_PythonConsole::Dock_PythonConsole():
 	btn_run_.set_tooltip_text(_("Run code (Ctrl+Enter)"));
 	btn_run_.signal_clicked().connect(sigc::mem_fun(*this, &Dock_PythonConsole::run_input));
 
+	btn_debug_.set_label(_("Debug"));
+	btn_debug_.set_tooltip_text(_("Run script under Script Debugger with line breakpoints"));
+	btn_debug_.signal_clicked().connect(sigc::mem_fun(*this, &Dock_PythonConsole::debug_input));
+
+	lbl_bp_.set_label(_("Breakpoints:"));
+	entry_breakpoints_.set_placeholder_text("1,3");
+	entry_breakpoints_.set_width_chars(7);
+	entry_breakpoints_.set_tooltip_text(_("Comma-separated line numbers for breakpoints"));
+
 	btn_run_file_.set_label(_("Run File..."));
 	btn_run_file_.set_tooltip_text(_("Run a Python script file against the open scene"));
 	btn_run_file_.signal_clicked().connect(sigc::mem_fun(*this, &Dock_PythonConsole::run_script_file));
+
+	btn_msg_log_.set_label(_("Message Log"));
+	btn_msg_log_.set_tooltip_text(_("Show Lullaby Message Log entries"));
+	btn_msg_log_.signal_clicked().connect(sigc::mem_fun(*this, &Dock_PythonConsole::show_message_log));
 
 	btn_clear_.set_label(_("Clear"));
 	btn_clear_.set_tooltip_text(_("Clear console output"));
@@ -79,7 +92,11 @@ Dock_PythonConsole::Dock_PythonConsole():
 	btn_reset_.signal_clicked().connect(sigc::mem_fun(*this, &Dock_PythonConsole::reset_interpreter_namespace));
 
 	toolbar_.pack_start(btn_run_, Gtk::PACK_SHRINK);
+	toolbar_.pack_start(btn_debug_, Gtk::PACK_SHRINK);
+	toolbar_.pack_start(lbl_bp_, Gtk::PACK_SHRINK);
+	toolbar_.pack_start(entry_breakpoints_, Gtk::PACK_SHRINK);
 	toolbar_.pack_start(btn_run_file_, Gtk::PACK_SHRINK);
+	toolbar_.pack_start(btn_msg_log_, Gtk::PACK_SHRINK);
 	toolbar_.pack_start(btn_clear_, Gtk::PACK_SHRINK);
 	toolbar_.pack_start(btn_reset_, Gtk::PACK_SHRINK);
 	root_box_.pack_start(toolbar_, Gtk::PACK_SHRINK);
@@ -160,6 +177,48 @@ Dock_PythonConsole::run_input()
 		append_output(res.stdout_text);
 	if (!res.stderr_text.empty())
 		append_output(res.stderr_text + (res.stderr_text.back() == '\n' ? "" : "\n"), tag_error_);
+}
+
+void
+Dock_PythonConsole::debug_input()
+{
+	auto in_buf = in_view_.get_buffer();
+	const std::string code = in_buf->get_text().raw();
+	if (code.find_first_not_of(" \t\r\n") == std::string::npos)
+		return;
+
+	std::vector<int> bps;
+	const std::string bp_text = entry_breakpoints_.get_text().raw();
+	size_t pos = 0;
+	while (pos < bp_text.size()) {
+		size_t comma = bp_text.find(',', pos);
+		if (comma == std::string::npos) comma = bp_text.size();
+		const int ln = std::atoi(bp_text.substr(pos, comma - pos).c_str());
+		if (ln > 0) bps.push_back(ln);
+		pos = comma + 1;
+	}
+
+	append_output(">>> [debug]\n", tag_code_);
+	const PythonDebugResult res = PythonEngine::instance().debug_exec(code, bps);
+	if (!res.trace_log.empty())
+		append_output(res.trace_log, tag_code_);
+	if (!res.stdout_text.empty())
+		append_output(res.stdout_text);
+	if (!res.stderr_text.empty())
+		append_output(res.stderr_text + (res.stderr_text.back() == '\n' ? "" : "\n"), tag_error_);
+}
+
+void
+Dock_PythonConsole::show_message_log()
+{
+	const auto& log = PythonEngine::instance().message_log();
+	append_output("--- Message Log ---\n", tag_code_);
+	if (log.empty()) {
+		append_output("(empty)\n");
+		return;
+	}
+	for (size_t i = 0; i < log.size(); ++i)
+		append_output(log[i] + "\n");
 }
 
 void

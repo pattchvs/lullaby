@@ -553,6 +553,47 @@ public:
 	bool apply_current_as_rest_pose(const synfig::String& bone_node_id);
 	//! Reset live bone pose back to Rest-Pose on a skeleton_bone node.
 	bool reset_to_rest_pose(const synfig::String& bone_node_id);
+
+	// T6.9 Master Controllers inside the rig
+	//! Create a Master Controller node (widget_type: 0=Slider, 1=Point2D, 2=Checkbox, 3=Line2D;
+	//! interp_mode: 0=Slider, 1=Grid2D, 2=MultiPoint, 3=Timeline, 4=SetValue).
+	synfig::String add_master_controller(
+		int widget_type, int interp_mode,
+		const synfig::String& name = synfig::String(),
+		synfig::Real x = 0.0, synfig::Real y = 0.0,
+		const synfig::String& group = synfig::String());
+	//! Configure Slider Wizard options (Horizontal/Vertical, Invert, range, label).
+	bool mc_configure_slider(
+		const synfig::String& mc_id, bool horizontal, bool invert,
+		synfig::Real min_val = 0.0, synfig::Real max_val = 1.0,
+		const synfig::String& label = synfig::String());
+	//! Configure Grid Wizard options (cols×rows, center, cell size, Show Grid Lines, Interpolate Grid, label).
+	bool mc_configure_grid(
+		const synfig::String& mc_id, int cols, int rows,
+		const synfig::Vector& center, const synfig::Vector& cell_size,
+		bool show_grid_lines, bool interpolate_grid,
+		const synfig::String& label = synfig::String());
+	//! Configure Function Wizard: Set Value (checkbox / slider / point2d -> target paths & attribute).
+	bool mc_configure_function_set_value(
+		const synfig::String& mc_id, int widget_type,
+		const std::vector<synfig::String>& target_node_ids,
+		const synfig::String& attribute);
+	//! Learn poses from timeline frames into \a mc_id, filtering out unchanged targets when \a filter_attributes is true.
+	bool mc_learn_poses_from_timeline(
+		const synfig::String& mc_id,
+		const std::vector<synfig::String>& target_node_ids,
+		const std::vector<std::pair<synfig::Real, synfig::Point>>& frame_to_pos,
+		bool filter_attributes = true);
+	//! Apply current stage pose to \a mc_id (Auto-Create Position and/or Train Nearest).
+	bool mc_apply_to_controller(
+		const synfig::String& mc_id,
+		const std::vector<synfig::String>& target_node_ids,
+		bool auto_create_position = true,
+		bool train_nearest = true);
+	//! Toggle Setup Mode on a Master Controller node.
+	bool mc_set_setup_mode(const synfig::String& mc_id, bool enabled);
+	//! Duplicate a character rig Group (including any internal Master Controllers) preserving relative rig paths.
+	synfig::String duplicate_rig_group(const synfig::String& group_path, const synfig::String& new_group_name, synfig::Real offset_x = 180.0);
 };
 
 } // namespace synfigapp

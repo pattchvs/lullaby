@@ -217,6 +217,32 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["skeleton_layer"] = ValueBase(String(""));
 	values["bindings"] = ValueBase(String(""));
 	values["active_bone"] = ValueBase(String(""));
+	// T6.9 Master Controller parameters
+	values["widget_type"] = ValueBase(int(0));        // 0=Slider, 1=2D Point, 2=Checkbox, 3=2D Line
+	values["interp_mode"] = ValueBase(int(0));        // 0=Slider, 1=Grid2D, 2=MultiPoint, 3=Timeline, 4=SetValue
+	values["value_x"] = ValueBase(Real(0.0));
+	values["value_y"] = ValueBase(Real(0.0));
+	values["checked"] = ValueBase(false);
+	values["additive"] = ValueBase(true);
+	values["setup_mode"] = ValueBase(false);
+	values["invert"] = ValueBase(false);
+	values["horizontal"] = ValueBase(true);
+	values["grid_cols"] = ValueBase(int(3));
+	values["grid_rows"] = ValueBase(int(3));
+	values["grid_center"] = ValueBase(Vector(0.0, 0.0));
+	values["cell_size"] = ValueBase(Vector(1.0, 1.0));
+	values["show_grid_lines"] = ValueBase(true);
+	values["interpolate_grid"] = ValueBase(true);
+	values["min_x"] = ValueBase(Real(-1.0));
+	values["max_x"] = ValueBase(Real(1.0));
+	values["min_y"] = ValueBase(Real(-1.0));
+	values["max_y"] = ValueBase(Real(1.0));
+	values["timeline_start"] = ValueBase(Real(0.0));
+	values["timeline_end"] = ValueBase(Real(24.0));
+	values["mc_label"] = ValueBase(String(""));
+	values["target_paths"] = ValueBase(String(""));
+	values["target_attribute"] = ValueBase(String("pos"));
+	values["pose_bank"] = ValueBase(String(""));
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -306,10 +332,11 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool skel_bone = effect == "skeleton_bone";
 	const bool skel_nail = effect == "ik_nail";
 	const bool skel_ctrl = effect == "skeleton_controller";
+	const bool mc_node = effect == "master_controller";
 	const bool is_tx_node = tx_offset || tx_quake || tx_shake || tx_quad || tx_c1 || tx_c2 || tx_cm
 	                     || tx_limit || tx_switch || tx_gate || tx_spring
 	                     || def_kin || def_bone || def_sw || def_wd || def_glue
-	                     || skel_bone || skel_nail || skel_ctrl;
+	                     || skel_bone || skel_nail || skel_ctrl || mc_node;
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -777,6 +804,49 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		ret.push_back(ParamDesc("constraint_weight").set_local_name(_("Constraint Weight")));
 		ret.push_back(ParamDesc("local_skew").set_local_name(_("Local Skew")));
 		ret.push_back(ParamDesc("chain_to_parent").set_local_name(_("Chain to Parent")));
+	}
+	if (mc_node) {
+		ret.push_back(ParamDesc("widget_type")
+			.set_local_name(_("Widget Type"))
+			.set_hint("enum")
+			.add_enum_value(0, "slider",   _("Slider"))
+			.add_enum_value(1, "point2d",  _("2D Point"))
+			.add_enum_value(2, "checkbox", _("Checkbox"))
+			.add_enum_value(3, "line2d",   _("2D Line Display"))
+		);
+		ret.push_back(ParamDesc("interp_mode")
+			.set_local_name(_("Interpolator Mode"))
+			.set_hint("enum")
+			.add_enum_value(0, "slider",      _("Slider Interpolator"))
+			.add_enum_value(1, "grid2d",      _("Grid 2D Interpolator"))
+			.add_enum_value(2, "multipoint",  _("Multi-Point Blend Interpolator"))
+			.add_enum_value(3, "timeline",    _("Slider Timeline Interpolator"))
+			.add_enum_value(4, "set_value",   _("Function: Set Value"))
+		);
+		ret.push_back(ParamDesc("value_x").set_local_name(_("Controller Value X")));
+		ret.push_back(ParamDesc("value_y").set_local_name(_("Controller Value Y")));
+		ret.push_back(ParamDesc("checked").set_local_name(_("Checked")));
+		ret.push_back(ParamDesc("additive").set_local_name(_("Additive (Preserve Animation)")));
+		ret.push_back(ParamDesc("setup_mode").set_local_name(_("Setup Mode")));
+		ret.push_back(ParamDesc("invert").set_local_name(_("Invert")));
+		ret.push_back(ParamDesc("horizontal").set_local_name(_("Horizontal")));
+		ret.push_back(ParamDesc("grid_cols").set_local_name(_("Grid Columns")));
+		ret.push_back(ParamDesc("grid_rows").set_local_name(_("Grid Rows")));
+		ret.push_back(ParamDesc("grid_center").set_local_name(_("Grid Center")).set_is_distance());
+		ret.push_back(ParamDesc("cell_size").set_local_name(_("Grid Cell Size")).set_is_distance());
+		ret.push_back(ParamDesc("show_grid_lines").set_local_name(_("Show Grid Lines")));
+		ret.push_back(ParamDesc("interpolate_grid").set_local_name(_("Interpolate Grid")));
+		ret.push_back(ParamDesc("min_x").set_local_name(_("Min X")));
+		ret.push_back(ParamDesc("max_x").set_local_name(_("Max X")));
+		ret.push_back(ParamDesc("min_y").set_local_name(_("Min Y")));
+		ret.push_back(ParamDesc("max_y").set_local_name(_("Max Y")));
+		ret.push_back(ParamDesc("timeline_start").set_local_name(_("Timeline Start Frame")));
+		ret.push_back(ParamDesc("timeline_end").set_local_name(_("Timeline End Frame")));
+		ret.push_back(ParamDesc("mc_label").set_local_name(_("Widget Label")));
+		ret.push_back(ParamDesc("target_paths").set_local_name(_("Target Node Paths")));
+		ret.push_back(ParamDesc("target_attribute").set_local_name(_("Target Attribute")));
+		ret.push_back(ParamDesc("pose_bank").set_local_name(_("Pose Bank")));
+		ret.push_back(ParamDesc("weight").set_local_name(_("Controller Weight")));
 	}
 	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
 	 && effect != "loop" && effect != "loop_transform" && !visibility && !is_tx_node) {

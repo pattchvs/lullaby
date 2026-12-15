@@ -14,7 +14,7 @@ from lullaby_sif.dialogs import Check, Choice, Number, Text, ask  # noqa: E402
 from lullaby_sif.times import parse_time  # noqa: E402
 
 CONTROLLERS_GROUP = "Controllers"
-MODES = ("grid", "slider", "joystick", "timeloop")
+MODES = ("grid", "slider", "joystick", "timeloop", "checkbox")
 _BLENDABLE_TYPES = ("real", "angle", "vector", "color")
 _BONE_NUMERIC_TAGS = ("origin", "angle", "scalelx", "scalex", "length", "width", "tipwidth", "bone_depth")
 _BOX_COLOR = (0.450980, 0.654902, 0.701961, 1.0)     # Lullaby blue (#73A7B3)
@@ -34,6 +34,8 @@ class ControllerReport:
 
 
 def _pose_count(mode, cols, rows):
+    if mode == "checkbox":
+        return 2
     if mode in ("slider", "timeloop"):
         if cols < 2:
             raise ValueError("Slider / Time Loop needs at least 2 poses (cols >= 2)")
@@ -314,19 +316,24 @@ def _collect_target_elements(scene, layers):
 
 
 def create_controller(scene, name="Head", mode="grid", cols=3, rows=3, pose_step=1,
-                      layers=None, include_bones=True, use_timeloop=False):
+                      layers=None, include_bones=True, use_timeloop=False,
+                      invert=False, horizontal=True, filter_attributes=True,
+                      show_grid_lines=True):
     """Build a controller widget and link animated params, bones and Switch Groups to it.
 
     mode: "grid" (cols x rows bilinear), "slider" (1D cols poses), "joystick" (5 poses),
-          or "timeloop" (1D slider driving Time Loop with duration=0, Smart Bones style).
+          "timeloop" (1D slider driving Time Loop with duration=0, Smart Bones style),
+          or "checkbox" (2-state on/off toggle).
     """
     clean_name = (name or "Controller").strip()
     n_poses = _pose_count(mode, cols, rows)
+    if mode == "checkbox":
+        cols = 2
     if pose_step < 1:
         raise ValueError("pose_step must be at least 1 frame")
 
     sample_times = [scene.seconds(i * pose_step) for i in range(n_poses)]
-    is_1d = mode in ("slider", "timeloop")
+    is_1d = mode in ("slider", "timeloop", "checkbox")
 
     # Compute corner widget geometry without overlapping previous controllers.
     panel = next((layer for layer in scene.children if layer.type == "group" and layer.name == CONTROLLERS_GROUP), None)
@@ -353,9 +360,14 @@ def create_controller(scene, name="Head", mode="grid", cols=3, rows=3, pose_step
 
     if is_1d:
         # u in [0, cols - 1]
-        norm_x = subtract("real", raw_x, x0, scalar=(cols - 1) / width)
-        u_ref = scene.export(scene.free_name(f"{base_id}_u"), range_clamp("real", norm_x, 0.0, float(cols - 1)), "real")
-        if mode == "slider":
+        axis_ref = raw_x if horizontal else raw_y
+        origin_ref = x0 if horizontal else y0
+        extent = width if horizontal else height
+        norm_axis = subtract("real", axis_ref, origin_ref, scalar=(cols - 1) / max(extent, 1e-6))
+        if invert:
+            norm_axis = subtract("real", float(cols - 1), norm_axis)
+        u_ref = scene.export(scene.free_name(f"{base_id}_u"), range_clamp("real", norm_axis, 0.0, float(cols - 1)), "real")
+        if mode in ("slider", "checkbox"):
             weight_refs = _export_tent_weights(scene, f"{base_id}_x", u_ref, cols)
         if mode == "timeloop" or use_timeloop:
             secs_per_step = scene.seconds(pose_step)

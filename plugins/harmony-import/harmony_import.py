@@ -25,6 +25,7 @@ _STRUCTURAL_TYPES = frozenset({
     "KINEMATICOUTPUTMODULE", "DEFORMATIONROOT", "DEFORMATIONSWITCH",
     "TRANSFORMATIONSWITCH", "DEFORMATIONCOMPOSITE", "FREEFORMDEFORMATION",
     "ENVELOPEMODULE", "GLUE",
+    "MASTERCONTROLLER", "MASTER_CONTROLLER", "MASTERCONTROLLERNODE",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -989,6 +990,22 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             attrs["type"] = "deformation_switch"
         elif mtype_u == "GLUE":
             attrs["type"] = "glue"
+        elif mtype_u in ("MASTERCONTROLLER", "MASTER_CONTROLLER", "MASTERCONTROLLERNODE"):
+            attrs["type"] = "master_controller"
+            extra_params.append(("mc_label", mod["name"]))
+            wtype = str(el.get("widgetType", el.get("type", ""))).lower()
+            if "grid" in wtype:
+                extra_params.append(("widget_type", "1"))
+                extra_params.append(("interp_mode", "1"))
+            elif "point" in wtype or "joystick" in wtype:
+                extra_params.append(("widget_type", "1"))
+                extra_params.append(("interp_mode", "2"))
+            elif "check" in wtype:
+                extra_params.append(("widget_type", "2"))
+                extra_params.append(("interp_mode", "4"))
+            else:
+                extra_params.append(("widget_type", "0"))
+                extra_params.append(("interp_mode", "0"))
         elif mtype_u == "READ":
             attrs["type"] = "drawing"
             attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])

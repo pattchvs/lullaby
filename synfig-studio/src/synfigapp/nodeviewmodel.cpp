@@ -25,6 +25,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <iomanip>
+#include <locale>
 #include <set>
 #include <sstream>
 
@@ -106,7 +108,8 @@ static bool is_t67_transform_node(const String& t)
 	    || t == "transform_gate" || t == "dynamic_spring"
 	    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
 	    || t == "weighted_deform" || t == "glue"
-	    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller";
+	    || t == "skeleton_bone" || t == "ik_nail" || t == "skeleton_controller"
+	    || t == "master_controller";
 }
 
 //! Nodes that pass a movement on
@@ -386,6 +389,7 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		else if (n.type == "skeleton_bone")    item.sublabel = "Skeleton Bone";
 		else if (n.type == "ik_nail")          item.sublabel = "IK Nail";
 		else if (n.type == "skeleton_controller") item.sublabel = "Skeleton Controller";
+		else if (n.type == "master_controller")   item.sublabel = "Master Controller";
 		else                                   item.sublabel = n.type;
 	} else if (n.type == "effect") {
 		const bool is_gen = (n.effect_type == "colour_card" || n.effect_type == "gradient"
@@ -1407,6 +1411,12 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "skeleton_controller","",            _("Skeleton Controller"),     _("Deformation"), "SkeletonController", _("Bind skeleton bones to multiple rig nodes in batch with Rest-Pose and IK constraints") });
 	cat.push_back({ "skeleton_bone",      "",            _("Skeleton Bone"),           _("Deformation"), "SkeletonBone",     _("Rig bone with Angle, Length, Local Skew, Scale, Rest-Pose, Chain to Parent, Min/Max Angle and IK Nail") });
 	cat.push_back({ "ik_nail",            "",            _("IK Nail"),                 _("Deformation"), "IKNail",           _("Lock any bone, peg or rig piece at a world-space pin position") });
+	// Master Controllers (T6.9)
+	cat.push_back({ "master_controller",  "slider",      _("Master Controller (Slider)"),   _("Deformation"), "MC_Slider",     _("1D Slider Master Controller with additive pose interpolation, Invert and Horizontal options") });
+	cat.push_back({ "master_controller",  "point2d",     _("Master Controller (2D Point)"), _("Deformation"), "MC_Point2D",    _("2D Point / Multi-Point Blend joystick controller inside the rig") });
+	cat.push_back({ "master_controller",  "grid",        _("Master Controller (Grid 2D)"),  _("Deformation"), "MC_Grid2D",     _("N×M bilinear Grid 2D Interpolator controller with presets, center and cell size") });
+	cat.push_back({ "master_controller",  "checkbox",    _("Master Controller (Checkbox)"), _("Deformation"), "MC_Checkbox",   _("Checkbox Function Wizard controller toggling rig attributes") });
+	cat.push_back({ "master_controller",  "line2d",      _("Master Controller (2D Line)"),  _("Deformation"), "MC_Line2D",     _("2D Line Display controller inside the rig") });
 	// Drawings / Generator
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
@@ -6410,4 +6420,444 @@ NodeViewModel::reset_to_rest_pose(const String& bone_node_id)
 	pl->set_param("angle_deg", pl->get_param("rest_angle"));
 	pl->set_param("bone_length", pl->get_param("rest_length"));
 	return true;
+}
+
+namespace {
+
+struct MCDDelta
+{
+	Real dx = 0.0, dy = 0.0, ang = 0.0, dsx = 0.0, dsy = 0.0, dopa = 0.0;
+};
+
+struct MCDPose
+{
+	Point pos;
+	std::map<String, MCDDelta> targets;
+};
+
+std::vector<MCDPose> parse_mc_poses(const String& spec)
+{
+	std::vector<MCDPose> out;
+	size_t pos = 0;
+	while (pos < spec.size()) {
+		size_t bar = spec.find('|', pos);
+		if (bar == String::npos) bar = spec.size();
+		const String ent = spec.substr(pos, bar - pos);
+		const size_t at = ent.find('@');
+		if (at != String::npos) {
+			const String pstr = ent.substr(0, at);
+			const size_t comma = pstr.find(',');
+			if (comma != String::npos) {
+				MCDPose pose;
+				pose.pos = Point(std::atof(pstr.substr(0, comma).c_str()),
+				                 std::atof(pstr.substr(comma + 1).c_str()));
+				const String tstr = ent.substr(at + 1);
+				size_t tp = 0;
+				while (tp < tstr.size()) {
+					size_t semi = tstr.find(';', tp);
+					if (semi == String::npos) semi = tstr.size();
+					const String item = tstr.substr(tp, semi - tp);
+					const size_t col = item.find(':');
+					if (col != String::npos && col > 0) {
+						const String key = item.substr(0, col);
+						const String vals = item.substr(col + 1);
+						double nums[6] = { 0, 0, 0, 0, 0, 0 };
+						int ni = 0;
+						size_t vp = 0;
+						while (vp < vals.size() && ni < 6) {
+							size_t vc = vals.find(',', vp);
+							if (vc == String::npos) vc = vals.size();
+							nums[ni++] = std::atof(vals.substr(vp, vc - vp).c_str());
+							vp = vc + 1;
+						}
+						MCDDelta d;
+						d.dx = nums[0]; d.dy = nums[1]; d.ang = nums[2];
+						d.dsx = nums[3]; d.dsy = nums[4]; d.dopa = nums[5];
+						pose.targets[key] = d;
+					}
+					tp = semi + 1;
+				}
+				out.push_back(pose);
+			}
+		}
+		pos = bar + 1;
+	}
+	return out;
+}
+
+String serialize_mc_poses(const std::vector<MCDPose>& poses)
+{
+	std::ostringstream oss;
+	oss.imbue(std::locale::classic());
+	oss << std::setprecision(6);
+	for (size_t i = 0; i < poses.size(); ++i) {
+		if (i > 0) oss << '|';
+		oss << poses[i].pos[0] << ',' << poses[i].pos[1] << '@';
+		bool first = true;
+		for (auto it = poses[i].targets.begin(); it != poses[i].targets.end(); ++it) {
+			if (!first) oss << ';';
+			first = false;
+			const MCDDelta& d = it->second;
+			oss << it->first << ':'
+			    << d.dx << ',' << d.dy << ',' << d.ang << ','
+			    << d.dsx << ',' << d.dsy << ',' << d.dopa;
+		}
+	}
+	return oss.str();
+}
+
+String mc_relative_target_key(const LullabyGraphNode& mc_node, const LullabyGraphNode& target_node)
+{
+	if (!mc_node.group.empty() && target_node.group == mc_node.group)
+		return String("./") + target_node.name;
+	if (!target_node.group.empty())
+		return target_node.group + "/" + target_node.name;
+	return target_node.name.empty() ? target_node.id : target_node.name;
+}
+
+MCDDelta sample_layer_transform_delta(const Layer::Handle& layer)
+{
+	MCDDelta d;
+	if (!layer)
+		return d;
+	if (auto pc = Layer_PasteCanvas::Handle::cast_dynamic(layer)) {
+		const Transformation tr = pc->get_summary_transformation();
+		d.dx = tr.offset[0];
+		d.dy = tr.offset[1];
+		d.ang = Angle::deg(tr.angle).get();
+		d.dsx = tr.scale[0] - Real(1.0);
+		d.dsy = tr.scale[1] - Real(1.0);
+	} else if (layer->get_name() == "translate") {
+		const Vector v = layer->get_param("origin").get(Vector());
+		d.dx = v[0];
+		d.dy = v[1];
+	}
+	return d;
+}
+
+} // anonymous namespace
+
+String
+NodeViewModel::add_master_controller(
+	int widget_type, int interp_mode,
+	const String& name, Real x, Real y, const String& group)
+{
+	if (!canvas_interface_)
+		return String();
+	const String label = name.empty() ? String(_("MasterController")) : name;
+	const String preset = (widget_type == 1 && interp_mode == 1) ? "grid"
+	                    : (widget_type == 1) ? "point2d"
+	                    : (widget_type == 2) ? "checkbox"
+	                    : (widget_type == 3) ? "line2d" : "slider";
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Add Master Controller"));
+	const String mcid = add_node("master_controller", label, x, y, preset);
+	if (mcid.empty())
+		return String();
+	if (Layer::Handle pl = find_layer_for_node(mcid)) {
+		pl->set_param("widget_type", ValueBase(widget_type));
+		pl->set_param("interp_mode", ValueBase(interp_mode));
+		pl->set_param("additive", ValueBase(true));
+		pl->set_param("mc_label", ValueBase(label));
+	}
+	if (LullabyGraphNode* n = graph_.find_node(mcid)) {
+		if (!group.empty())
+			n->group = group;
+		n->params["widget_type"] = strprintf("%d", widget_type);
+		n->params["interp_mode"] = strprintf("%d", interp_mode);
+		n->params["mc_label"] = label;
+		commit_graph(graph_, _("Configure Master Controller"));
+	}
+	return mcid;
+}
+
+bool
+NodeViewModel::mc_configure_slider(
+	const String& mc_id, bool horizontal, bool invert,
+	Real min_val, Real max_val, const String& label)
+{
+	if (!canvas_interface_)
+		return false;
+	const String id = mc_id;
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Configure Slider Master Controller"));
+	pl->set_param("widget_type", ValueBase(0));
+	pl->set_param("horizontal", ValueBase(horizontal));
+	pl->set_param("invert", ValueBase(invert));
+	pl->set_param("min_x", ValueBase(min_val));
+	pl->set_param("max_x", ValueBase(max_val));
+	if (!label.empty())
+		pl->set_param("mc_label", ValueBase(label));
+	return true;
+}
+
+bool
+NodeViewModel::mc_configure_grid(
+	const String& mc_id, int cols, int rows,
+	const Vector& center, const Vector& cell_size,
+	bool show_grid_lines, bool interpolate_grid, const String& label)
+{
+	if (!canvas_interface_)
+		return false;
+	const String id = mc_id;
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Configure Grid Master Controller"));
+	pl->set_param("widget_type", ValueBase(1));
+	pl->set_param("interp_mode", ValueBase(1));
+	pl->set_param("grid_cols", ValueBase(std::max(2, cols)));
+	pl->set_param("grid_rows", ValueBase(std::max(2, rows)));
+	pl->set_param("grid_center", ValueBase(center));
+	pl->set_param("cell_size", ValueBase(cell_size));
+	pl->set_param("show_grid_lines", ValueBase(show_grid_lines));
+	pl->set_param("interpolate_grid", ValueBase(interpolate_grid));
+	if (!label.empty())
+		pl->set_param("mc_label", ValueBase(label));
+	return true;
+}
+
+bool
+NodeViewModel::mc_configure_function_set_value(
+	const String& mc_id, int widget_type,
+	const std::vector<String>& target_node_ids,
+	const String& attribute)
+{
+	if (!canvas_interface_ || target_node_ids.empty())
+		return false;
+	const String id = mc_id;
+	const LullabyGraphNode* mc = graph_.find_node(id);
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!mc || !pl)
+		return false;
+	String paths;
+	for (size_t i = 0; i < target_node_ids.size(); ++i) {
+		const LullabyGraphNode* tn = graph_.find_node(target_node_ids[i]);
+		if (!tn) continue;
+		if (!paths.empty()) paths.push_back(';');
+		paths += mc_relative_target_key(*mc, *tn);
+	}
+	if (paths.empty())
+		return false;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Configure Function Master Controller"));
+	pl->set_param("widget_type", ValueBase(widget_type));
+	pl->set_param("interp_mode", ValueBase(4)); // MC_INTERP_SET_VALUE
+	pl->set_param("target_paths", ValueBase(paths));
+	pl->set_param("target_attribute", ValueBase(attribute.empty() ? String("pos") : attribute));
+	return true;
+}
+
+bool
+NodeViewModel::mc_learn_poses_from_timeline(
+	const String& mc_id,
+	const std::vector<String>& target_node_ids,
+	const std::vector<std::pair<Real, Point>>& frame_to_pos,
+	bool filter_attributes)
+{
+	if (!canvas_interface_ || !canvas_interface_->get_canvas() || target_node_ids.empty() || frame_to_pos.empty())
+		return false;
+	const String id = mc_id;
+	const LullabyGraphNode* mc = graph_.find_node(id);
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!mc || !pl)
+		return false;
+
+	Canvas::Handle canvas = canvas_interface_->get_canvas();
+	const Real fps = std::max(Real(1.0), Real(canvas->rend_desc().get_frame_rate()));
+	const Time saved_time = canvas->get_time();
+
+	// Collect target keys & layer handles
+	std::vector<std::pair<String, Layer::Handle>> targets;
+	for (size_t i = 0; i < target_node_ids.size(); ++i) {
+		const LullabyGraphNode* tn = graph_.find_node(target_node_ids[i]);
+		if (!tn) continue;
+		Layer::Handle tl = find_layer_for_node(tn->id);
+		if (!tl) continue;
+		targets.push_back(std::make_pair(mc_relative_target_key(*mc, *tn), tl));
+	}
+	if (targets.empty())
+		return false;
+
+	std::vector<MCDPose> poses;
+	for (size_t fi = 0; fi < frame_to_pos.size(); ++fi) {
+		const Time t(frame_to_pos[fi].first / fps);
+		canvas->set_time(t);
+		MCDPose pose;
+		pose.pos = frame_to_pos[fi].second;
+		for (size_t ti = 0; ti < targets.size(); ++ti)
+			pose.targets[targets[ti].first] = sample_layer_transform_delta(targets[ti].second);
+		poses.push_back(pose);
+	}
+	canvas->set_time(saved_time);
+
+	// Filter Attributes: drop targets that never change across sampled frames
+	if (filter_attributes && poses.size() >= 2) {
+		std::set<String> static_keys;
+		for (size_t ti = 0; ti < targets.size(); ++ti) {
+			const String& key = targets[ti].first;
+			const MCDDelta& ref = poses[0].targets[key];
+			bool varies = false;
+			for (size_t pi = 1; pi < poses.size(); ++pi) {
+				const MCDDelta& cur = poses[pi].targets[key];
+				if (std::fabs(cur.dx - ref.dx) > 1e-5 || std::fabs(cur.dy - ref.dy) > 1e-5
+				 || std::fabs(cur.ang - ref.ang) > 1e-5 || std::fabs(cur.dsx - ref.dsx) > 1e-5
+				 || std::fabs(cur.dsy - ref.dsy) > 1e-5 || std::fabs(cur.dopa - ref.dopa) > 1e-5) {
+					varies = true;
+					break;
+				}
+			}
+			if (!varies)
+				static_keys.insert(key);
+		}
+		for (size_t pi = 0; pi < poses.size(); ++pi)
+			for (auto sit = static_keys.begin(); sit != static_keys.end(); ++sit)
+				poses[pi].targets.erase(*sit);
+	}
+
+	const String bank = serialize_mc_poses(poses);
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Learn Poses into Master Controller"));
+	pl->set_param("pose_bank", ValueBase(bank));
+	if (LullabyGraphNode* mn = graph_.find_node(id)) {
+		mn->params["pose_bank"] = bank;
+		commit_graph(graph_, _("Learn Poses into Master Controller"));
+	}
+	return true;
+}
+
+bool
+NodeViewModel::mc_apply_to_controller(
+	const String& mc_id,
+	const std::vector<String>& target_node_ids,
+	bool auto_create_position,
+	bool train_nearest)
+{
+	if (!canvas_interface_ || target_node_ids.empty())
+		return false;
+	const String id = mc_id;
+	const LullabyGraphNode* mc = graph_.find_node(id);
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!mc || !pl)
+		return false;
+
+	const Point cur_pos(pl->get_param("value_x").get(Real()), pl->get_param("value_y").get(Real()));
+	std::map<String, MCDDelta> snap;
+	for (size_t i = 0; i < target_node_ids.size(); ++i) {
+		const LullabyGraphNode* tn = graph_.find_node(target_node_ids[i]);
+		if (!tn) continue;
+		if (Layer::Handle tl = find_layer_for_node(tn->id))
+			snap[mc_relative_target_key(*mc, *tn)] = sample_layer_transform_delta(tl);
+	}
+	if (snap.empty())
+		return false;
+
+	std::vector<MCDPose> poses = parse_mc_poses(pl->get_param("pose_bank").get(String()));
+	if (train_nearest && !poses.empty()) {
+		size_t best = 0;
+		Real best_d2 = (poses[0].pos - cur_pos).mag_squared();
+		for (size_t i = 1; i < poses.size(); ++i) {
+			const Real d2 = (poses[i].pos - cur_pos).mag_squared();
+			if (d2 < best_d2) { best_d2 = d2; best = i; }
+		}
+		if (!auto_create_position || best_d2 <= Real(0.25)) {
+			poses[best].targets = snap;
+		} else {
+			MCDPose np;
+			np.pos = cur_pos;
+			np.targets = snap;
+			poses.push_back(np);
+		}
+	} else if (auto_create_position || poses.empty()) {
+		MCDPose np;
+		np.pos = cur_pos;
+		np.targets = snap;
+		poses.push_back(np);
+	}
+
+	const String bank = serialize_mc_poses(poses);
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Apply Pose to Master Controller"));
+	pl->set_param("pose_bank", ValueBase(bank));
+	if (LullabyGraphNode* mn = graph_.find_node(id)) {
+		mn->params["pose_bank"] = bank;
+		commit_graph(graph_, _("Apply Pose to Master Controller"));
+	}
+	return true;
+}
+
+bool
+NodeViewModel::mc_set_setup_mode(const String& mc_id, bool enabled)
+{
+	if (!canvas_interface_)
+		return false;
+	const String id = mc_id;
+	Layer::Handle pl = find_layer_for_node(id);
+	if (!pl)
+		return false;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Toggle Master Controller Setup Mode"));
+	pl->set_param("setup_mode", ValueBase(enabled));
+	if (LullabyGraphNode* mn = graph_.find_node(id)) {
+		mn->params["setup_mode"] = enabled ? "1" : "0";
+		commit_graph(graph_, _("Toggle Master Controller Setup Mode"));
+	}
+	return true;
+}
+
+String
+NodeViewModel::duplicate_rig_group(const String& group_path, const String& new_group_name, Real offset_x)
+{
+	if (!canvas_interface_ || group_path.empty() || new_group_name.empty())
+		return String();
+	// Collect all nodes inside group_path
+	std::vector<LullabyGraphNode> src_nodes;
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if (n.group == group_path
+		 || (n.group.size() > group_path.size() + 1
+		  && n.group.compare(0, group_path.size(), group_path) == 0
+		  && n.group[group_path.size()] == '/')) {
+			src_nodes.push_back(n);
+		}
+	}
+	if (src_nodes.empty())
+		return String();
+
+	const String dst_prefix = new_group_name;
+	Action::PassiveGrouper g(canvas_interface_->get_instance().get(), _("Duplicate Rig Group"));
+	std::map<String, String> id_map;
+	for (size_t i = 0; i < src_nodes.size(); ++i) {
+		const LullabyGraphNode& sn = src_nodes[i];
+		const String new_id = add_node(sn.type, sn.name, sn.x + offset_x, sn.y, sn.effect_type);
+		if (new_id.empty())
+			continue;
+		id_map[sn.id] = new_id;
+		const String suffix = (sn.group.size() > group_path.size()) ? sn.group.substr(group_path.size()) : String();
+		const String new_grp = dst_prefix + suffix;
+		if (LullabyGraphNode* dn = graph_.find_node(new_id)) {
+			dn->name = sn.name; // preserve exact relative name inside the new group!
+			dn->group = new_grp;
+			dn->params = sn.params;
+		}
+		// Copy layer params (e.g. pose_bank, widget_type, interp_mode, value_x, value_y)
+		Layer::Handle sl = find_layer_for_node(sn.id);
+		Layer::Handle dl = find_layer_for_node(new_id);
+		if (sl && dl && sl->get_name() == "lullaby_node_params" && dl->get_name() == "lullaby_node_params") {
+			const Layer::ParamList plist = sl->get_param_list();
+			for (auto pit = plist.begin(); pit != plist.end(); ++pit)
+				dl->set_param(pit->first, pit->second);
+		}
+	}
+	// Duplicate internal links within the group
+	const std::vector<LullabyGraphLink> orig_links = graph_.links;
+	for (size_t i = 0; i < orig_links.size(); ++i) {
+		auto fit = id_map.find(orig_links[i].from);
+		auto tit = id_map.find(orig_links[i].to);
+		if (fit != id_map.end() && tit != id_map.end()) {
+			LullabyGraphLink nl = orig_links[i];
+			nl.from = fit->second;
+			nl.to = tit->second;
+			graph_.add_link(nl);
+		}
+	}
+	commit_graph(graph_, _("Duplicate Rig Group"));
+	return dst_prefix;
 }

@@ -12180,3 +12180,172 @@ msgstr "Redefinir para Pose de Repouso"
 msgid "Reset Skeleton to Rest-Pose"
 msgstr "Redefinir Esqueleto para Pose de Repouso"
 
+# T6.9 Master Controllers & Script Debugger
+msgid "Widget Type"
+msgstr "Tipo de Widget"
+
+msgid "Slider"
+msgstr "Controle Deslizante"
+
+msgid "2D Point"
+msgstr "Ponto 2D"
+
+msgid "Checkbox"
+msgstr "Caixa de Seleção"
+
+msgid "2D Line Display"
+msgstr "Linha 2D"
+
+msgid "Interpolator Mode"
+msgstr "Modo do Interpolador"
+
+msgid "Slider Interpolator"
+msgstr "Interpolador de Controle Deslizante"
+
+msgid "Grid 2D Interpolator"
+msgstr "Interpolador de Grade 2D"
+
+msgid "Multi-Point Blend Interpolator"
+msgstr "Interpolador de Mistura Multiponto"
+
+msgid "Slider Timeline Interpolator"
+msgstr "Interpolador de Linha do Tempo"
+
+msgid "Function: Set Value"
+msgstr "Função: Definir Valor"
+
+msgid "Controller Value X"
+msgstr "Valor X do Controle"
+
+msgid "Controller Value Y"
+msgstr "Valor Y do Controle"
+
+msgid "Checked"
+msgstr "Marcado"
+
+msgid "Additive (Preserve Animation)"
+msgstr "Aditivo (Preservar Animação)"
+
+msgid "Setup Mode"
+msgstr "Modo de Montagem"
+
+msgid "Grid Columns"
+msgstr "Colunas da Grade"
+
+msgid "Grid Rows"
+msgstr "Linhas da Grade"
+
+msgid "Grid Center"
+msgstr "Centro da Grade"
+
+msgid "Grid Cell Size"
+msgstr "Tamanho da Célula da Grade"
+
+msgid "Show Grid Lines"
+msgstr "Mostrar Linhas da Grade"
+
+msgid "Interpolate Grid"
+msgstr "Interpolar Grade"
+
+msgid "Timeline Start Frame"
+msgstr "Quadro Inicial da Linha do Tempo"
+
+msgid "Timeline End Frame"
+msgstr "Quadro Final da Linha do Tempo"
+
+msgid "Widget Label"
+msgstr "Rótulo do Widget"
+
+msgid "Target Node Paths"
+msgstr "Caminhos dos Nós Alvo"
+
+msgid "Target Attribute"
+msgstr "Atributo Alvo"
+
+msgid "Pose Bank"
+msgstr "Banco de Poses"
+
+msgid "Controller Weight"
+msgstr "Peso do Controle"
+
+msgid "Master Controller (Slider)"
+msgstr "Master Controller (Controle Deslizante)"
+
+msgid "Master Controller (2D Point)"
+msgstr "Master Controller (Ponto 2D)"
+
+msgid "Master Controller (Grid 2D)"
+msgstr "Master Controller (Grade 2D)"
+
+msgid "Master Controller (Checkbox)"
+msgstr "Master Controller (Caixa de Seleção)"
+
+msgid "Master Controller (2D Line)"
+msgstr "Master Controller (Linha 2D)"
+
+msgid "Add Master Controller"
+msgstr "Adicionar Master Controller"
+
+msgid "Configure Master Controller"
+msgstr "Configurar Master Controller"
+
+msgid "Configure Slider Master Controller"
+msgstr "Configurar Master Controller Deslizante"
+
+msgid "Configure Grid Master Controller"
+msgstr "Configurar Master Controller de Grade"
+
+msgid "Configure Function Master Controller"
+msgstr "Configurar Master Controller de Função"
+
+msgid "Learn Poses into Master Controller"
+msgstr "Aprender Poses no Master Controller"
+
+msgid "Apply Pose to Master Controller"
+msgstr "Aplicar Pose ao Master Controller"
+
+msgid "Toggle Master Controller Setup Mode"
+msgstr "Alternar Modo de Montagem do Master Controller"
+
+msgid "Duplicate Rig Group"
+msgstr "Duplicar Grupo do Rig"
+
+msgid "Master Controller Wizard..."
+msgstr "Assistente do Master Controller..."
+
+msgid "Widget:"
+msgstr "Widget:"
+
+msgid "Interpolator:"
+msgstr "Interpolador:"
+
+msgid "Filter Attributes"
+msgstr "Filtrar Atributos"
+
+msgid "Apply Settings"
+msgstr "Aplicar Configurações"
+
+msgid "Apply to Controller (Train Nearest)"
+msgstr "Aplicar ao Controle (Treinar Mais Próxima)"
+
+msgid "Toggle Setup Mode"
+msgstr "Alternar Modo de Montagem"
+
+msgid "Debug"
+msgstr "Depurar"
+
+msgid "Run script under Script Debugger with line breakpoints"
+msgstr "Executar script no Depurador com pontos de parada por linha"
+
+msgid "Breakpoints:"
+msgstr "Pontos de Parada:"
+
+msgid "Comma-separated line numbers for breakpoints"
+msgstr "Números de linha separados por vírgula para pontos de parada"
+
+msgid "Message Log"
+msgstr "Registro de Mensagens"
+
+msgid "Show Lullaby Message Log entries"
+msgstr "Mostrar entradas do Registro de Mensagens do Lullaby"
+

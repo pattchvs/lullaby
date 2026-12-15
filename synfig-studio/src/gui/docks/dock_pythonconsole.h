@@ -31,6 +31,8 @@
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/label.h>
 #include <gtkmm/paned.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/textview.h>
@@ -49,9 +51,13 @@ private:
 	Gtk::Box root_box_;
 	Gtk::Box toolbar_;
 	Gtk::Button btn_run_;
+	Gtk::Button btn_debug_;
 	Gtk::Button btn_run_file_;
+	Gtk::Button btn_msg_log_;
 	Gtk::Button btn_clear_;
 	Gtk::Button btn_reset_;
+	Gtk::Label lbl_bp_;
+	Gtk::Entry entry_breakpoints_;
 
 	Gtk::Paned paned_;
 	Gtk::ScrolledWindow out_scroll_;
@@ -67,6 +73,8 @@ private:
 
 	void append_output(const std::string& text, const Glib::RefPtr<Gtk::TextTag>& tag = Glib::RefPtr<Gtk::TextTag>());
 	void run_input();
+	void debug_input();
+	void show_message_log();
 	void run_script_file();
 	void clear_output();
 	void reset_interpreter_namespace();

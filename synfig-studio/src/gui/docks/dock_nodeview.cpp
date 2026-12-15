@@ -3027,6 +3027,97 @@ private:
 						refresh_scene();
 				});
 			}
+			if (ntype == "master_controller") {
+				add_menu_item(_("Master Controller Wizard..."), [this, nid]() {
+					Layer::Handle pl = model_.find_layer_for_node(nid);
+					if (!pl) return;
+					auto* pop = Gtk::manage(new Gtk::Popover());
+					pop->set_relative_to(area_);
+					auto* grid = Gtk::manage(new Gtk::Grid());
+					grid->set_row_spacing(6);
+					grid->set_column_spacing(8);
+					grid->set_border_width(10);
+
+					auto* lbl_w = Gtk::manage(new Gtk::Label(_("Widget:")));
+					auto* cb_w = Gtk::manage(new Gtk::ComboBoxText());
+					cb_w->append(_("Slider"));
+					cb_w->append(_("2D Point"));
+					cb_w->append(_("Checkbox"));
+					cb_w->append(_("2D Line Display"));
+					cb_w->set_active(pl->get_param("widget_type").get(int()));
+
+					auto* lbl_m = Gtk::manage(new Gtk::Label(_("Interpolator:")));
+					auto* cb_m = Gtk::manage(new Gtk::ComboBoxText());
+					cb_m->append(_("Slider Interpolator"));
+					cb_m->append(_("Grid 2D Interpolator"));
+					cb_m->append(_("Multi-Point Blend Interpolator"));
+					cb_m->append(_("Slider Timeline Interpolator"));
+					cb_m->append(_("Function: Set Value"));
+					cb_m->set_active(pl->get_param("interp_mode").get(int()));
+
+					auto* chk_setup = Gtk::manage(new Gtk::CheckButton(_("Setup Mode")));
+					chk_setup->set_active(pl->get_param("setup_mode").get(bool()));
+					auto* chk_inv = Gtk::manage(new Gtk::CheckButton(_("Invert")));
+					chk_inv->set_active(pl->get_param("invert").get(bool()));
+					auto* chk_horiz = Gtk::manage(new Gtk::CheckButton(_("Horizontal")));
+					chk_horiz->set_active(pl->get_param("horizontal").get(bool()));
+					auto* chk_glines = Gtk::manage(new Gtk::CheckButton(_("Show Grid Lines")));
+					chk_glines->set_active(pl->get_param("show_grid_lines").get(bool()));
+					auto* chk_ginterp = Gtk::manage(new Gtk::CheckButton(_("Interpolate Grid")));
+					chk_ginterp->set_active(pl->get_param("interpolate_grid").get(bool()));
+					auto* chk_filter = Gtk::manage(new Gtk::CheckButton(_("Filter Attributes")));
+					chk_filter->set_active(true);
+
+					auto* btn_apply = Gtk::manage(new Gtk::Button(_("Apply Settings")));
+					btn_apply->signal_clicked().connect([this, nid, cb_w, cb_m, chk_setup, chk_inv, chk_horiz, chk_glines, chk_ginterp, pop]() {
+						if (Layer::Handle p = model_.find_layer_for_node(nid)) {
+							p->set_param("widget_type", ValueBase(cb_w->get_active_row_number()));
+							p->set_param("interp_mode", ValueBase(cb_m->get_active_row_number()));
+							p->set_param("invert", ValueBase(chk_inv->get_active()));
+							p->set_param("horizontal", ValueBase(chk_horiz->get_active()));
+							p->set_param("show_grid_lines", ValueBase(chk_glines->get_active()));
+							p->set_param("interpolate_grid", ValueBase(chk_ginterp->get_active()));
+						}
+						model_.mc_set_setup_mode(nid, chk_setup->get_active());
+						refresh_scene();
+						pop->popdown();
+					});
+
+					auto* btn_train = Gtk::manage(new Gtk::Button(_("Apply to Controller (Train Nearest)")));
+					btn_train->signal_clicked().connect([this, nid, pop]() {
+						std::vector<String> targets;
+						for (const auto& s : selected_ids())
+							if (s != nid) targets.push_back(s);
+						if (!targets.empty() && model_.mc_apply_to_controller(nid, targets, true, true))
+							refresh_scene();
+						pop->popdown();
+					});
+
+					grid->attach(*lbl_w, 0, 0, 1, 1);      grid->attach(*cb_w, 1, 0, 1, 1);
+					grid->attach(*lbl_m, 0, 1, 1, 1);      grid->attach(*cb_m, 1, 1, 1, 1);
+					grid->attach(*chk_setup, 0, 2, 1, 1);  grid->attach(*chk_inv, 1, 2, 1, 1);
+					grid->attach(*chk_horiz, 0, 3, 1, 1);  grid->attach(*chk_glines, 1, 3, 1, 1);
+					grid->attach(*chk_ginterp, 0, 4, 1, 1);grid->attach(*chk_filter, 1, 4, 1, 1);
+					grid->attach(*btn_train, 0, 5, 2, 1);
+					grid->attach(*btn_apply, 0, 6, 2, 1);
+					pop->add(*grid);
+					pop->show_all();
+					pop->popup();
+				});
+				add_menu_item(_("Toggle Setup Mode"), [this, nid]() {
+					Layer::Handle pl = model_.find_layer_for_node(nid);
+					const bool cur = pl && pl->get_param("setup_mode").get(bool());
+					if (model_.mc_set_setup_mode(nid, !cur))
+						refresh_scene();
+				});
+				add_menu_item(_("Apply to Controller (Train Nearest)"), [this, nid]() {
+					std::vector<String> targets;
+					for (const auto& s : selected_ids())
+						if (s != nid) targets.push_back(s);
+					if (!targets.empty() && model_.mc_apply_to_controller(nid, targets, true, true))
+						refresh_scene();
+				});
+			}
 			if (ntype == "camera") {
 				add_menu_item(_("Add Camera Quake"), [this]() { select_new_node(model_.add_camera_shake(false)); });
 				add_menu_item(_("Add Camera Shake"), [this]() { select_new_node(model_.add_camera_shake(true)); });
