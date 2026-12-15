@@ -668,34 +668,34 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 25. T8.11 · Partículas em nós (28)
 
-- [ ] **Particle system structure (Region, Action, Baker, Visualizer):** Camada lullaby_particles única (T3.4); sem nós de região, ação, baker e visualizer
-- [ ] **Region / Region Composite nodes:** Parâmetros emitter_origin e emitter_size da camada; sem nós
-- [ ] **Action nodes (Sprite Emitter, Velocity, Move-Particles):** Taxa, velocidade, gravidade, vento e vida como parâmetros da camada
-- [ ] **Particle-Baker:** max_particles e prewarm; render determinístico sem baker
-- [ ] **Particle-Visualizer:** A camada já renderiza; deslocamento por Peg via grupo
-- [ ] **Size:** Parâmetros scale e scale_variation da camada lullaby_particles; sem curva por idade
-- [ ] **Baker:** A camada lullaby_particles (T3.4) é calculada de forma determinística por fórmula, sem simulação por passos
-- [ ] **Baker › Age Particles / Move Position / Move Angle:** A camada move e gira partículas pela fórmula; sem interruptores separados
-- [ ] **Gravity:** Parâmetro gravity da camada lullaby_particles
-- [ ] **Kill:** Parâmetros lifetime e lifetime_variation da camada lullaby_particles; Kill Younger e Older não
-- [ ] **Move Particles:** A camada move as partículas; seguir umas às outras não
-- [ ] **Planar Region:** A camada lullaby_particles tem emitter_origin e emitter_size (retângulo); outras formas não
-- [ ] **Random:** Variações de velocity_spread, scale_variation e rotation_variation na camada lullaby_particles
-- [ ] **Rotation Velocity:** Parâmetros rotation_speed e rotation_variation da camada lullaby_particles (só em 2D)
-- [ ] **Sprite Emitter:** A camada lullaby_particles (T3.4) usa qualquer desenho dentro dela como sprite; é camada, não nó
-- [ ] **Sprite Emitter › Number of Particles e Probability of Generating Any Particles:** Parâmetro rate da camada lullaby_particles
-- [ ] **Sprite Emitter › Age at Birth, Maximum Lifespan e Sigma:** lifetime e lifetime_variation da camada lullaby_particles
-- [ ] **Sprite Emitter › Minimum e Maximum Initial Rotation:** rotation_variation da camada
-- [ ] **Sprite Emitter › Particles Mass / Align Initial Velocity:** orient_to_velocity alinha o desenho ao movimento; massa não
-- [ ] **Sprite Emitter › Directional Scale, Align with Direction, Flip X/Y, Keep Volume:** orient_to_velocity gira o desenho para a direção; escala direcional e volume não
-- [ ] **Sprite Emitter › Colouring Strategy (cor do desenho, por idade, por quadro):** fade_in, fade_out e default_color na camada; mapa de cor por idade não
-- [ ] **Sprite Emitter › Blend Mode e Blend Intensity:** A camada lullaby_particles tem método de mesclagem e amount como toda camada do Synfig
-- [ ] **System Composite:** Na camada lullaby_particles as ações são parâmetros da própria camada
-- [ ] **Velocity:** Parâmetros velocity e velocity_spread da camada lullaby_particles; cone, fatia e bilateral não
-- [ ] **Visualizer:** A camada lullaby_particles já desenha as partículas; ordem por idade ou tipo não
-- [ ] **Visualizer › Fix Output Alpha / Scale Using Parent Peg / Global Scaling Factor:** A camada respeita a transformação do grupo; correção de alfa não
-- [ ] **Wind-Friction:** Parâmetro wind da camada lullaby_particles; atrito e faixa de velocidade não
-- [ ] **Particle command set:** Camada lullaby_particles (T3.4); sem modo de pontos. Não confirmado
+- [x] **Particle system structure (Region, Action, Baker, Visualizer):** Grafo modular `ParticleSystemGraph` em `synfigapp/particlesystem.{h,cpp}` estruturado em `RegionCompositeNode` → `System Composite` (Action Nodes) → `ParticleBakerNode` → `ParticleVisualizerNode` sincronizado com camada `lullaby_particles`
+- [x] **Region / Region Composite nodes:** `PlanarRegionNode` e `RegionCompositeNode` com operações booleanas `REGION_UNION`, `REGION_INTERSECT` e `REGION_SUBTRACT`
+- [x] **Action nodes (Sprite Emitter, Velocity, Move-Particles):** Nós de ação dedicados `SpriteEmitterNode`, `VelocityNode`, `GravityNode`, `WindFrictionNode`, `KillNode`, `MoveParticlesNode`, `SizeNode`, `RotationVelocityNode` e `RandomNode`
+- [x] **Particle-Baker:** `ParticleBakerNode` com simulação passo a passo determinística por quadro, `max_particles`, `prewarm_frames`, `seed` e cache por quadro (`bake_to_frame` / `clear_cache`)
+- [x] **Particle-Visualizer:** `ParticleVisualizerNode` com ordenação de partículas, renderização de sprites/discos/pontos (`render_frame`) e suporte a escala de Peg pai
+- [x] **Size:** `SizeNode` com curva de tamanho por idade normalizada (`size_start`, `size_mid`, `size_end`) avaliada continuamente em `SizeNode::evaluate`
+- [x] **Baker:** Simulação iterativa por passos (`ParticleSystemGraph::step_one_frame`) com estado persistente e cache determinístico quadro a quadro
+- [x] **Baker › Age Particles / Move Position / Move Angle:** Interruptores independentes `age_particles`, `move_position` e `move_angle` no `ParticleBakerNode` e no popover **Partículas**
+- [x] **Gravity:** `GravityNode` com aceleração 3D (`accel_xy`, `accel_z`) atuando por passo de simulação
+- [x] **Kill:** `KillNode` com filtros independentes `kill_younger_than`, `kill_older_than` e eliminação por região (`use_kill_region` + `PlanarRegionNode`)
+- [x] **Move Particles:** `MoveParticlesNode` com `follow_previous` (partículas seguindo a partícula anterior em enxame/trilha) e `orbit_enabled` em torno de `orbit_center`
+- [x] **Planar Region:** `PlanarRegionNode` suportando cinco formas geométricas: `REGION_RECTANGLE`, `REGION_CIRCLE`, `REGION_LINE`, `REGION_POINT` e `REGION_POLYGON` (point-in-polygon + amostragem)
+- [x] **Random:** `RandomNode` aplicando jitter controlado em posição (`pos_jitter`), velocidade (`vel_jitter`), tamanho (`size_jitter`) e rotação (`rot_jitter_deg`)
+- [x] **Rotation Velocity:** `RotationVelocityNode` com velocidade angular 3D nos eixos X, Y e Z (`rot_x_deg`, `rot_y_deg`, `rot_z_deg`) e aleatoriedade de eixo (`axis_randomness`)
+- [x] **Sprite Emitter:** `SpriteEmitterNode` emitindo partículas com suporte a superfície de sprite (`sprite_surface`) e modulação de cor/alfa no `ParticleVisualizerNode`
+- [x] **Sprite Emitter › Number of Particles e Probability of Generating Any Particles:** Controle de `number_of_particles` por quadro e probabilidade `probability_of_generating` (0..1)
+- [x] **Sprite Emitter › Age at Birth, Maximum Lifespan e Sigma:** `age_at_birth`, `max_lifespan` e desvio padrão gaussiano `lifespan_sigma` (Box-Muller determinístico)
+- [x] **Sprite Emitter › Minimum e Maximum Initial Rotation:** Faixa `min_initial_rotation_deg` .. `max_initial_rotation_deg` sorteada na emissão
+- [x] **Sprite Emitter › Particles Mass / Align Initial Velocity:** `particle_mass` escalando forças externas e `align_initial_velocity` orientando o ângulo inicial ao vetor velocidade
+- [x] **Sprite Emitter › Directional Scale, Align with Direction, Flip X/Y, Keep Volume:** Alongamento `directional_scale` ao longo da velocidade, `align_with_direction`, inversões `flip_x`/`flip_y` e preservação de área `keep_volume` (`scale_x * scale_y == 1`)
+- [x] **Sprite Emitter › Colouring Strategy (cor do desenho, por idade, por quadro):** `ColouringStrategy` (`COLOUR_DRAWING`, `COLOUR_BY_AGE` com gradiente `age_color_start`→`age_color_end`, `COLOUR_BY_FRAME`)
+- [x] **Sprite Emitter › Blend Mode e Blend Intensity:** `ParticleBlendMode` (`PBLEND_NORMAL`, `PBLEND_ADD`, `PBLEND_MULTIPLY`, `PBLEND_SCREEN`) e fator `blend_intensity` no compositor de partículas
+- [x] **System Composite:** Composição ordenada de todos os nós de ação dentro de `ParticleSystemGraph` ligada ao Baker e sincronizada com `lullaby_particles`
+- [x] **Velocity:** `VelocityNode` com modos `VEL_CONSTANT`, `VEL_CONICAL`, `VEL_SLICE`, `VEL_BILATERAL` e `VEL_INTERPOLATED` + `spread_deg`, `speed_min` e `speed_max`
+- [x] **Visualizer:** `ParticleVisualizerNode` com ordenação selecionável `ParticleSortOrder` (`PSORT_NONE`, `PSORT_AGE_ASC`, `PSORT_AGE_DESC`, `PSORT_TYPE`, `PSORT_DEPTH`)
+- [x] **Visualizer › Fix Output Alpha / Scale Using Parent Peg / Global Scaling Factor:** Opções `fix_output_alpha` (clamping de alfa ≤ 1.0), `scale_using_parent_peg` e `global_scaling_factor`
+- [x] **Wind-Friction:** `WindFrictionNode` com vetor `wind_xy`, arrasto `friction_drag` e restrição de velocidade `min_speed`/`max_speed`
+- [x] **Particle command set:** `ParticleSystemManager` com predefinições (`Basic`, `Rain`, `Snow`, `Swarm`, `Confetti`), **Dots Mode** (`dots_mode` / `toggle_dots_mode_all`), limpeza de cache e popover **Partículas** na barra superior
 
 ## 26. T8.10 · Som e lip-sync (13)
 
