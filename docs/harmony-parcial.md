@@ -744,36 +744,36 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 28. T8.12 · Importar e vetorizar (30)
 
-- [ ] **Vectorize Line Art in Selected Drawing:** Vetorizador do Synfig (vectorizersettings) faz a conversão; sem presets Preto e Branco / Cinza nem envio direto para a camada de baixo
-- [ ] **Bitmap Resolution (pixel density) in Scene Settings:** Create image layer pede largura e altura em pixels; sem densidade em porcentagem nem canvas padrão da cena
-- [ ] **Transform bitmap artwork (resampled on next stroke):** Camada de imagem se transforma inteira (alças tl e br); sem reamostragem adiada nem seleção de parte do bitmap
-- [ ] **Layer type: Bitmap layer:** Camada Import Image do Synfig; Lullaby tem a lullaby_raster_anim (T3.1); sem vetorizar na importação
-- [ ] **Vectorization presets (Black and White, Grey, New/Edit Preset):** Vetorizador do Synfig tem ajustes de centerline e contorno; sem presets nomeados nem modo cinza
-- [ ] **Distribute to Layers:** Desagrupar e Group Layer do Synfig; sem comando que distribui para camadas
-- [ ] **Import as Toon Boom Bitmap Drawing:** Camada de animação raster (T3.1) pinta quadros; imagem importada comum não é editável com pincel
-- [ ] **Bitmap formats (JPEG, BMP, PNG 16-bit, TGA, PSD, TIFF, SGI, TVG, OMF, PAL, SCAN):** png, jpg, bmp, gif, svg e outros pelo Import; TIFF e PSD pelo ImageMagick se instalado; sem SGI e TGA nativos. Não confirmado
-- [ ] **Import as Toon Boom Vector Drawing (vectorize):** Vetorizador de linha central do Synfig (Vectorizer Settings) sobre camada de imagem; sem vetorização na importação
-- [ ] **Custom Vectorization Parameters:** Vectorizer Settings do Synfig; sem salvar ajustes nem lote
-- [ ] **Import settings remembered:** Não confirmado
-- [ ] **Import multi-layer PSD (single layer):** ImageMagick abre o .psd achatado, se instalado. Não confirmado
-- [ ] **Import QuickTime and video files:** Import de vídeo pelo FFmpeg do Synfig; não confirmado
-- [ ] **Vectorization style: Black and White:** Vetorizador de linha central do Synfig cria traços vetoriais; sem predefinição de estilo
-- [ ] **Vectorization Parameters dialog (preview, save .vof, load, defaults):** Diálogo Vectorizer Settings tem ajustes e prévia; sem salvar e carregar estilos
-- [ ] **Vectorize imported items:** Vetorizador do Synfig roda depois, por comando na camada de imagem; não na importação
-- [ ] **Import images: alignment (Vertical Fit, Horizontal Fit, Actual Size, Fit, Pan, Project Resolution):** Import Image do Synfig encaixa a imagem; sem as seis opções. Não confirmado
-- [ ] **Create Symbol for imported items:** Importar em Group Layer; sem opção no diálogo. Não confirmado
-- [ ] **Import QuickTime movie (File > Import > Movie):** Import de vídeo do Synfig; não confirmado
-- [ ] **Import vector files dialog (AI, PDF, SVG):** SVG importa como camada; AI e PDF não
-- [ ] **Timing columns linked to external files:** Xsheet (T2.3) lê Switch Groups; coluna de arquivos externos não confirmada
-- [ ] **Movie (vídeo para sequência de imagens e áudio):** Synfig importa vídeo como camada; separar em sequência e áudio não confirmado
-- [ ] **Create layer options (single, per filename, existing):** Importação cria camada por arquivo; sequências por nome não confirmado
-- [ ] **Alignment (Fit, Pan, Project Resolution, Vertical/Horizontal Fit, Actual Size):** Opção de redimensionar ao importar; modos exatos não confirmados
-- [ ] **Pix2vec (vetorização em linha de comando):** Vectorizer do Synfig (diálogo e CLI do synfig); sem utilitário dedicado nem opções de TVG
-- [ ] **Pix2vec: threshold, gaps, remoção de sujeira, buracos e pelos:** Vectorizer do Synfig tem limiar, suavização e remoção de ruído parcial; não confirmado em detalhe
-- [ ] **utransform: converter bitmap e vetor (TGA, PSD, PNG, PDF etc.):** synfig renderiza para PNG, TGA e outros; sem PSD, SCAN, PDF e sem TVG
-- [ ] **utransform: antialiasing, mostrar traços, alinhamento e crop:** Qualidade e antialiasing no render do Synfig; sem alinhamento por regra
-- [ ] **Import preferences from file:** Na primeira execução importa preferências e plugins do Synfig (T0.2); sem importar arquivo avulso
-- [ ] **Alignment Rule for new element nodes:** Import do Synfig encaixa a imagem; sem regra configurável
+- [x] **Vectorize Line Art in Selected Drawing:** `ImportVectorizer::vectorize_surface_to_canvas` vetorizando desenhos com predefinições Preto e Branco / Cinza / Cor e opção `expand_to_under_art` enviando os traços para a camada de baixo
+- [x] **Bitmap Resolution (pixel density) in Scene Settings:** `BitmapResolutionSettings` (`pixel_density_percent`, `effective_width()`, `effective_height()`) configurável no popover **Vetorizar**
+- [x] **Transform bitmap artwork (resampled on next stroke):** `DeferredBitmapTransform` acumulando transformações não destrutivas e executando uma única reamostragem bilinear em `commit_resample_on_next_stroke`
+- [x] **Layer type: Bitmap layer:** Suporte integrado a `import` e `lullaby_raster_anim` com escolha de destino (`IMPORT_AS_BITMAP_IMAGE`, `IMPORT_AS_TOONBOOM_BITMAP`, `IMPORT_AS_TOONBOOM_VECTOR`)
+- [x] **Vectorization presets (Black and White, Grey, New/Edit Preset):** Predefinições nomeadas `Black and White`, `Grey`, `Color` + `add_or_update_preset` e `reset_default_presets`
+- [x] **Distribute to Layers:** `ImportVectorizer::distribute_to_layers` desempacotando filhos de um grupo em camadas independentes com ação desfazível (Undo/Redo) e botão no popover
+- [x] **Import as Toon Boom Bitmap Drawing:** `IMPORT_AS_TOONBOOM_BITMAP` criando camadas editáveis `lullaby_raster_anim` prontas para pintura com pincel
+- [x] **Bitmap formats (JPEG, BMP, PNG 16-bit, TGA, PSD, TIFF, SGI, TVG, OMF, PAL, SCAN):** `ImportVectorizer::inspect_media_file` com leitores nativos C++11 para TGA, BMP, SGI, PSD, PNG 16-bit, JPEG, TIFF e detecção de TVG, OMF, PAL e SCAN (`supported_bitmap_formats()`)
+- [x] **Import as Toon Boom Vector Drawing (vectorize):** `IMPORT_AS_TOONBOOM_VECTOR` vetorizando bitmaps automaticamente durante `import_images` em camadas `outline`
+- [x] **Custom Vectorization Parameters:** Parâmetros completos em `VectorizePreset` (`threshold`, `close_gaps_px`, `remove_dirt_area`, `remove_holes_area`, `remove_hair_length`, `stroke_width_world`, `expand_to_under_art`)
+- [x] **Import settings remembered:** `remembered_import_settings()` persistindo automaticamente os últimos ajustes usados em `import_images`
+- [x] **Import multi-layer PSD (single layer):** Leitor nativo PSD (`8BPS`) inspecionando contagem/nomes das camadas (`is_multilayer`, `layer_names`) e decodificando o composto achatado com `flatten_psd_single_layer`
+- [x] **Import QuickTime and video files:** `ImportVectorizer::import_movie` suportando `.mov`, `.mp4`, `.avi` e `.mkv`
+- [x] **Vectorization style: Black and White:** Estilo padrão `"Black and White"` (`VEC_MODE_BLACK_AND_WHITE`) pronto de fábrica
+- [x] **Vectorization Parameters dialog (preview, save .vof, load, defaults):** Prévia `VectorizeResult::preview`, `save_vof`, `load_vof`, `reset_default_presets` e controles no popover **Vetorizar**
+- [x] **Vectorize imported items:** Vetorização integrada no pipeline de importação (`IMPORT_AS_TOONBOOM_VECTOR`) e sob demanda em qualquer superfície
+- [x] **Import images: alignment (Vertical Fit, Horizontal Fit, Actual Size, Fit, Pan, Project Resolution):** `ImportVectorizer::compute_aligned_bounds` implementando matematicamente todas as 6 regras de alinhamento
+- [x] **Create Symbol for imported items:** Opção `ImportSettings::create_symbol` encapsulando os itens importados em um Símbolo via `LibraryManager::create_symbol_from_layers`
+- [x] **Import QuickTime movie (File > Import > Movie):** `import_movie` com faixa de quadros, taxa de fps e opções de sequência e áudio
+- [x] **Import vector files dialog (AI, PDF, SVG):** `ImportVectorizer::import_vector_file` inspecionando e importando arquivos `.svg`, `.pdf` (`%PDF-`) e `.ai` com regra de alinhamento
+- [x] **Timing columns linked to external files:** `ExternalTimingColumn` + `link_timing_column` e `resolve_external_file_at_frame` (com semântica de hold) vinculados a uma camada `switch`
+- [x] **Movie (vídeo para sequência de imagens e áudio):** `MovieImportOptions::{extract_image_sequence, extract_audio_track}` gerando a sequência de quadros + camada `sound` sincronizada
+- [x] **Create layer options (single, per filename, existing):** Enum `ImportLayerOption` (`IMPORT_SINGLE_LAYER`, `IMPORT_PER_FILENAME`, `IMPORT_INTO_EXISTING`) em `import_images`
+- [x] **Alignment (Fit, Pan, Project Resolution, Vertical/Horizontal Fit, Actual Size):** Todos os 6 modos disponíveis em `ImportAlignmentRule` e no popover **Vetorizar**
+- [x] **Pix2vec (vetorização em linha de comando):** `ImportVectorizer::{run_pix2vec, build_pix2vec_cli_command}` executando o pipeline e gerando comandos compatíveis `pix2vec`
+- [x] **Pix2vec: threshold, gaps, remoção de sujeira, buracos e pelos:** Implementação completa de limiar, fechamento morfológico de lacunas (`close_gaps_px`), remoção de sujeira (`remove_dirt_area`), preenchimento de buracos internos (`remove_holes_area`) e poda de pelos 1px (`remove_hair_length`)
+- [x] **utransform: converter bitmap e vetor (TGA, PSD, PNG, PDF etc.):** `ImportVectorizer::{run_utransform, write_surface_tga, write_surface_bmp}` com suporte a formatos TGA, BMP, PNG, PSD, PDF e PPM
+- [x] **utransform: antialiasing, mostrar traços, alinhamento e crop:** `UTransformOptions` com `antialiasing` (bilinear vs nearest), `show_strokes`, `alignment` e `crop_enabled` + `crop_rect`
+- [x] **Import preferences from file:** `ImportVectorizer::{export_preferences_to_file, import_preferences_from_file}` salvando e recarregando preferências de arquivo externo
+- [x] **Alignment Rule for new element nodes:** `default_element_alignment()` configurável e aplicada como padrão para novos elementos importados
 
 ## 29. T8.13 · Exportar, render e jogos (31)
 

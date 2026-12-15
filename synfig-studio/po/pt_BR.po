@@ -13835,3 +13835,64 @@ msgstr "Aplicar Skin Global"
 
 msgid "Apply Group Skin"
 msgstr "Aplicar Skin de Grupo"
+
+# T8.12 · Importar e vetorizar
+msgid "Vectorize"
+msgstr "Vetorizar"
+
+msgid "Import & Vectorize (Presets B&W/Grey, Threshold, Gaps, Alignment Rules, Bitmap Resolution, Distribute to Layers)"
+msgstr "Importar e Vetorizar (Predefinições P&B/Cinza, Limiar, Lacunas, Regras de Alinhamento, Densidade Bitmap, Distribuir em Camadas)"
+
+msgid "Import & Vectorize"
+msgstr "Importar e Vetorizar"
+
+msgid "Black and White"
+msgstr "Preto e Branco"
+
+msgid "Grey"
+msgstr "Cinza"
+
+msgid "Pan"
+msgstr "Panorâmica (Preencher)"
+
+msgid "Project Resolution"
+msgstr "Resolução do Projeto"
+
+msgid "Vertical Fit"
+msgstr "Ajuste Vertical"
+
+msgid "Horizontal Fit"
+msgstr "Ajuste Horizontal"
+
+msgid "Actual Size"
+msgstr "Tamanho Real"
+
+msgid "Send Vectorized Art Below"
+msgstr "Enviar Arte Vetorizada Abaixo"
+
+msgid "Create Symbol on Import"
+msgstr "Criar Símbolo ao Importar"
+
+msgid "Distribute to Layers"
+msgstr "Distribuir em Camadas"
+
+msgid "Threshold / Gaps:"
+msgstr "Limiar / Lacunas:"
+
+msgid "Bitmap Density %:"
+msgstr "Densidade Bitmap %:"
+
+msgid "Vectorize Line Art"
+msgstr "Vetorizar Traço"
+
+msgid "Import Images"
+msgstr "Importar Imagens"
+
+msgid "Import Vector File"
+msgstr "Importar Arquivo Vetorial"
+
+msgid "Import Movie"
+msgstr "Importar Vídeo"
+
+msgid "Link External Timing Column"
+msgstr "Vincular Coluna Externa de Tempo"
