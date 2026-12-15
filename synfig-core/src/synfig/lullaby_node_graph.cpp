@@ -326,14 +326,34 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 
 	if (link.kind == "transform") {
 		link.from_port = 0;
-		link.to_port = 0;
-		// Each node has a single transform parent; replace any previous parent link.
-		links.erase(
-			std::remove_if(links.begin(), links.end(),
-				[&](const LullabyGraphLink& l) {
-					return l.to == link.to && l.kind == "transform";
-				}),
-			links.end());
+		const bool multi_tx = (dst->type == "constraint_1pt" || dst->type == "constraint_2pt"
+		                    || dst->type == "constraint_multi" || dst->type == "transform_switch");
+		if (multi_tx) {
+			if (link.to_port < 0) {
+				int max_port = -1;
+				for (const auto& l : links) {
+					if (l.to == link.to && l.kind == "transform" && l.to_port > max_port)
+						max_port = l.to_port;
+				}
+				link.to_port = max_port + 1;
+			} else {
+				links.erase(
+					std::remove_if(links.begin(), links.end(),
+						[&](const LullabyGraphLink& l) {
+							return l.to == link.to && l.to_port == link.to_port && l.kind == "transform";
+						}),
+					links.end());
+			}
+		} else {
+			link.to_port = 0;
+			// Single transform parent; replace any previous parent link.
+			links.erase(
+				std::remove_if(links.begin(), links.end(),
+					[&](const LullabyGraphLink& l) {
+						return l.to == link.to && l.kind == "transform";
+					}),
+				links.end());
+		}
 	} else if (dst->type == "composite" && link.kind == "image") {
 		// Prevent duplicate link from the same source into the same composite.
 		for (const auto& l : links) {

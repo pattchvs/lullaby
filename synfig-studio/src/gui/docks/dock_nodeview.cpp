@@ -2953,6 +2953,22 @@ private:
 				mi_attach->signal_activate().connect([this, nid]() { select_new_node(model_.attach_drawing(nid)); });
 				active_menu_->append(*mi_attach);
 			}
+			if (ntype == "camera") {
+				add_menu_item(_("Add Camera Quake"), [this]() { select_new_node(model_.add_camera_shake(false)); });
+				add_menu_item(_("Add Camera Shake"), [this]() { select_new_node(model_.add_camera_shake(true)); });
+			}
+			if (ntype == "quadmap") {
+				add_menu_item(_("Reset Quadmap Corners"), [this, nid]() {
+					if (model_.reset_quadmap_corners(nid))
+						refresh_scene();
+				});
+			}
+			if (ntype == "transform_switch") {
+				add_menu_item(_("Switch Active Input Port (Next)"), [this, nid]() {
+					if (model_.cycle_transform_switch_port(nid))
+						refresh_scene();
+				});
+			}
 
 			if (selected_drawings().size() > 1) {
 				Gtk::MenuItem* mi_joint = Gtk::manage(new Gtk::MenuItem(_("Quick Joint with Auto-Patch (J)")));
