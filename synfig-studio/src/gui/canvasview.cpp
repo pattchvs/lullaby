@@ -108,6 +108,7 @@
 #include <synfigapp/particlesystem.h>
 #include <synfigapp/soundmanager.h>
 #include <synfigapp/viewcontrols.h>
+#include <synfigapp/workspaceprefs.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
 #include <synfigapp/selectionmanager.h>
@@ -2877,6 +2878,134 @@ CanvasView::create_top_toolbar()
 		e_item->add(*exp_btn);
 		e_item->show();
 		top_toolbar->append(*e_item);
+	}
+
+	{ // T8.14: Workspace Preferences, Shortcuts & Scripts Manager popover (GTK 4-safe)
+		Gtk::MenuButton *wsp_btn = Gtk::manage(new Gtk::MenuButton());
+		wsp_btn->set_label(_("Workspace"));
+		wsp_btn->set_relief(Gtk::RELIEF_NONE);
+		wsp_btn->set_tooltip_text(_("Workspace Preferences, Shortcuts, Preview Quality, Scene Tools & Scripts Manager"));
+
+		Gtk::Popover *wsp_pop = Gtk::manage(new Gtk::Popover(*wsp_btn));
+		Gtk::Grid *wg = Gtk::manage(new Gtk::Grid());
+		wg->set_border_width(8);
+		wg->set_row_spacing(5);
+		wg->set_column_spacing(6);
+		int wr = 0;
+
+		Gtk::Label *w_hdr = Gtk::manage(new Gtk::Label());
+		w_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Workspace & Scripts")).c_str()));
+		w_hdr->set_halign(Gtk::ALIGN_START);
+		wg->attach(*w_hdr, 0, wr++, 3, 1);
+
+		Gtk::ComboBoxText *w_pset = Gtk::manage(new Gtk::ComboBoxText());
+		w_pset->append(_("Basic"));
+		w_pset->append(_("Compositing"));
+		w_pset->append(_("Cutout"));
+		w_pset->append(_("Paperless"));
+		w_pset->append(_("Rigging"));
+		w_pset->set_active(0);
+
+		Gtk::ComboBoxText *w_ogl = Gtk::manage(new Gtk::ComboBoxText());
+		w_ogl->append(_("Default"));
+		w_ogl->append(_("Quality"));
+		w_ogl->append(_("Performance"));
+		w_ogl->set_active(0);
+
+		Gtk::SpinButton *w_undo = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(200, 10, 5000, 10, 50), 1, 0));
+		Gtk::SpinButton *w_asav = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(10, 1, 120, 1, 5), 1, 0));
+		Gtk::CheckButton *w_flat = Gtk::manage(new Gtk::CheckButton(_("Flat Tool Toolbar")));
+		Gtk::CheckButton *w_inv  = Gtk::manage(new Gtk::CheckButton(_("Invert Touch Scroll")));
+		Gtk::CheckButton *w_pack = Gtk::manage(new Gtk::CheckButton(_("Auto-Pack Compact Scene (.sfg)")));
+		Gtk::Entry *w_sc_q       = Gtk::manage(new Gtk::Entry());
+		w_sc_q->set_placeholder_text(_("Search shortcuts..."));
+		Gtk::Label *w_status     = Gtk::manage(new Gtk::Label(_("Ready")));
+		w_status->set_halign(Gtk::ALIGN_START);
+
+		Gtk::Button *b_check = Gtk::manage(new Gtk::Button(_("Check Files")));
+		Gtk::Button *b_rchg  = Gtk::manage(new Gtk::Button(_("Read Changed")));
+		Gtk::Button *b_stop  = Gtk::manage(new Gtk::Button(_("Stop Script (Esc)")));
+
+		auto sync_wsp_ui = [w_pset, w_ogl, w_undo, w_asav, w_flat, w_inv, w_pack]() {
+			synfigapp::WorkspacePrefsManager& wm = synfigapp::WorkspacePrefsManager::instance();
+			w_pset->set_active(static_cast<int>(wm.active_preference_set()));
+			w_ogl->set_active(std::min(2, static_cast<int>(wm.preview_prefs().ogl_preset)));
+			w_undo->set_value(wm.levels_of_undo());
+			w_asav->set_value(wm.autosave().interval_minutes);
+			w_flat->set_active(wm.flat_tool_toolbar());
+			w_inv->set_active(wm.touch_gestures().invert_scroll);
+			w_pack->set_active(wm.scene_settings().auto_pack_compact);
+		};
+		wsp_pop->signal_show().connect(sync_wsp_ui);
+
+		w_pset->signal_changed().connect([w_pset, sync_wsp_ui]() {
+			const int idx = w_pset->get_active_row_number();
+			if (idx >= 0 && idx <= 4) {
+				synfigapp::WorkspacePrefsManager::instance().apply_preference_set(static_cast<synfigapp::PreferenceSet>(idx));
+				sync_wsp_ui();
+			}
+		});
+		w_ogl->signal_changed().connect([w_ogl]() {
+			const int idx = w_ogl->get_active_row_number();
+			if (idx >= 0 && idx <= 2)
+				synfigapp::WorkspacePrefsManager::instance().apply_opengl_preview_preset(static_cast<synfigapp::OpenGLPreviewPreset>(idx));
+		});
+		w_undo->signal_value_changed().connect([w_undo]() {
+			synfigapp::WorkspacePrefsManager::instance().set_levels_of_undo(w_undo->get_value_as_int());
+		});
+		w_asav->signal_value_changed().connect([w_asav]() {
+			synfigapp::WorkspacePrefsManager::instance().autosave().interval_minutes = w_asav->get_value_as_int();
+		});
+		w_flat->signal_toggled().connect([w_flat]() {
+			synfigapp::WorkspacePrefsManager::instance().set_flat_tool_toolbar(w_flat->get_active());
+		});
+		w_inv->signal_toggled().connect([w_inv]() {
+			synfigapp::WorkspacePrefsManager::instance().touch_gestures().invert_scroll = w_inv->get_active();
+		});
+		w_pack->signal_toggled().connect([w_pack]() {
+			synfigapp::WorkspacePrefsManager::instance().scene_settings().auto_pack_compact = w_pack->get_active();
+		});
+		w_sc_q->signal_changed().connect([w_sc_q, w_status]() {
+			const std::vector<synfigapp::ShortcutEntry> found = synfigapp::WorkspacePrefsManager::instance().search_shortcuts(w_sc_q->get_text());
+			w_status->set_text(strprintf(_("%d shortcuts matched"), int(found.size())));
+		});
+		b_check->signal_clicked().connect([this, w_status]() {
+			if (!get_canvas()) return;
+			const synfigapp::CheckFilesReport r = synfigapp::WorkspacePrefsManager::check_files(get_canvas());
+			w_status->set_text(strprintf(_("Files: %d/%d valid (%d missing)"), r.valid_references, r.total_references, int(r.missing_files.size())));
+		});
+		b_rchg->signal_clicked().connect([this, w_status]() {
+			if (!get_canvas()) return;
+			const int n = synfigapp::WorkspacePrefsManager::instance().read_changed_drawings(get_canvas());
+			w_status->set_text(strprintf(_("Reloaded %d changed drawings"), n));
+		});
+		b_stop->signal_clicked().connect([w_status]() {
+			synfigapp::WorkspacePrefsManager::instance().request_stop_script();
+			w_status->set_text(_("Script stop requested"));
+		});
+
+		wg->attach(*Gtk::manage(new Gtk::Label(_("Preference Set:"))), 0, wr, 1, 1);
+		wg->attach(*w_pset,  1, wr++, 2, 1);
+		wg->attach(*Gtk::manage(new Gtk::Label(_("Preview Preset:"))), 0, wr, 1, 1);
+		wg->attach(*w_ogl,   1, wr++, 2, 1);
+		wg->attach(*Gtk::manage(new Gtk::Label(_("Undo / Auto-Save:"))), 0, wr, 1, 1);
+		wg->attach(*w_undo,  1, wr, 1, 1); wg->attach(*w_asav, 2, wr++, 1, 1);
+		wg->attach(*w_flat,  0, wr++, 3, 1);
+		wg->attach(*w_inv,   0, wr++, 3, 1);
+		wg->attach(*w_pack,  0, wr++, 3, 1);
+		wg->attach(*w_sc_q,  0, wr++, 3, 1);
+		wg->attach(*b_check, 0, wr, 1, 1); wg->attach(*b_rchg, 1, wr, 1, 1); wg->attach(*b_stop, 2, wr++, 1, 1);
+		wg->attach(*w_status, 0, wr++, 3, 1);
+
+		wg->show_all();
+		wsp_pop->add(*wg);
+		wsp_btn->set_popover(*wsp_pop);
+		wsp_btn->show();
+
+		Gtk::ToolItem *w_item = Gtk::manage(new Gtk::ToolItem());
+		w_item->add(*wsp_btn);
+		w_item->show();
+		top_toolbar->append(*w_item);
 	}
 
 	if(App::enable_mainwin_toolbar)

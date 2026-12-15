@@ -13939,3 +13939,73 @@ msgstr "Pontilhado GIF:"
 
 msgid "Quality / kbps:"
 msgstr "Qualidade / kbps:"
+
+# T8.14 · Interface, preferências, atalhos e scripts
+msgid "Workspace"
+msgstr "Espaço de Trabalho"
+
+msgid "Workspace Preferences, Shortcuts, Preview Quality, Scene Tools & Scripts Manager"
+msgstr "Preferências do Espaço de Trabalho, Atalhos, Qualidade de Prévia, Ferramentas de Cena e Gerenciador de Scripts"
+
+msgid "Workspace & Scripts"
+msgstr "Espaço de Trabalho e Scripts"
+
+msgid "Basic"
+msgstr "Básico"
+
+msgid "Cutout"
+msgstr "Recorte (Cutout)"
+
+msgid "Paperless"
+msgstr "Sem Papel (Paperless)"
+
+msgid "Quality"
+msgstr "Qualidade"
+
+msgid "Performance"
+msgstr "Desempenho"
+
+msgid "Flat Tool Toolbar"
+msgstr "Barra de Ferramentas Plana"
+
+msgid "Invert Touch Scroll"
+msgstr "Inverter Rolagem por Toque"
+
+msgid "Auto-Pack Compact Scene (.sfg)"
+msgstr "Empacotar Cena Compacta Automaticamente (.sfg)"
+
+msgid "Search shortcuts..."
+msgstr "Buscar atalhos..."
+
+msgid "Ready"
+msgstr "Pronto"
+
+msgid "Check Files"
+msgstr "Verificar Arquivos"
+
+msgid "Read Changed"
+msgstr "Recarregar Alterados"
+
+msgid "Stop Script (Esc)"
+msgstr "Parar Script (Esc)"
+
+msgid "%d shortcuts matched"
+msgstr "%d atalhos encontrados"
+
+msgid "Files: %d/%d valid (%d missing)"
+msgstr "Arquivos: %d/%d válidos (%d ausentes)"
+
+msgid "Reloaded %d changed drawings"
+msgstr "%d desenhos alterados recarregados"
+
+msgid "Script stop requested"
+msgstr "Parada de script solicitada"
+
+msgid "Preference Set:"
+msgstr "Conjunto de Preferências:"
+
+msgid "Preview Preset:"
+msgstr "Predefinição de Prévia:"
+
+msgid "Undo / Auto-Save:"
+msgstr "Desfazer / Autosalvamento:"

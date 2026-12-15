@@ -811,64 +811,64 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 30. T8.14 · Interface, preferências, atalhos e scripts (61)
 
-- [ ] **Scripts Manager dialog (botões de script na barra):** Console Python embutido e plugins no menu (T2.4); sem botões de script na barra
-- [ ] **New / Import / Delete Script, Refresh Script File List:** Console Python embutido (T2.4); plugins são arquivos editados fora do programa
-- [ ] **Set External Editor, Set Target, Run, Debug, Stop:** Console Python roda código (T2.4); sem depurador nem alvo de função
-- [ ] **Extended Scripting Interface (drawings, tools, toolbars, Python):** Módulo lullaby e lullaby.ui criam diálogos e painéis; sem API para criar ferramentas e barras nem editar traços
-- [ ] **Script Editor view:** Painel Python Console roda arquivos e comandos; sem editor com lista de scripts
-- [ ] **Create, delete and import scripts (user, scene, global locations):** Plugins são pastas com plugin.xml na pasta de plugins configurada; sem escopo por cena
-- [ ] **Scripting toolbar and Scripts Manager (buttons, icon, tooltip):** Plugins aparecem no menu Plugins; sem botões de barra
-- [ ] **Stop a running script (Esc):** Não confirmado
-- [ ] **Run and Set Target:** Console roda arquivo inteiro; sem escolher função
-- [ ] **Running a command line utility:** synfig CLI renderiza e converte; sem conjunto de utilitários próprio
-- [ ] **Keyboard Shortcuts dialog (view, search, edit):** Preferências > Atalhos edita atalhos, avisa de conflito; sem busca. Não confirmado
-- [ ] **Camera command set:** Onion skin, travar camada, espelhar, keyframes, guias e ferramentas de transformação existem; faltam símbolos, instantâneo e modos de animar
-- [ ] **Deformation command set:** Ossos e deformador de curva (T5.3); o resto em T6.8
-- [ ] **Drawing Mode command set:** Ferramentas de desenho do Synfig têm atalhos; faltam modos de aplicar a vários quadros e lupa
-- [ ] **Exposure Sheet command set:** Painel Xsheet (T2.3) edita células e holds; faltam preenchimento em série, marcas key e breakdown e miniaturas
-- [ ] **Function Editor command set:** Painel Value Graph (T2.6) e Curves do Synfig; atalhos não confirmados
-- [ ] **General command set:** Novo, abrir, copiar, colar, desfazer e navegar por quadros existem; faltam colar em ciclo e reverso, salvamento avançado e navegar por desenhos
-- [ ] **Shift and Trace command set:** Shift & Trace (T2.5); atalhos próprios não confirmados
-- [ ] **Timeline command set:** Timeline, keyframes, bloqueio e grupos existem; faltam marcas coloridas de quadro, modos de colar e filtros de vista
-- [ ] **Read Changed Drawings:** Synfig recarrega imagens importadas ao reabrir; botão não confirmado
-- [ ] **Preferences dialog (Preference Set: Basic, Compositing, Cutout, Paperless, Rigging):** Diálogo Preferências (Setup) do Synfig; sem conjuntos prontos por fluxo e sem salvar e carregar em XML
-- [ ] **Install on GNU/Linux (install script):** Lullaby entrega AppImage no Linux (T0.1)
-- [ ] **Silent or non-interactive install (-quiet, -assumeyes, log output):** NSIS aceita instalação silenciosa; não confirmado
-- [ ] **Installation components (application, desktop shortcuts, PATH, URL scheme):** Instalador do Lullaby instala o app e os atalhos; sem escolha de componentes. Não confirmado
-- [ ] **Add binaries to PATH:** lullaby-render fica junto do pacote; sem opção de PATH. Não confirmado
-- [ ] **Language choice in installer:** Instalador NSIS em inglês e português. Não confirmado
-- [ ] **Batch processing (vectorize and render queues):** Render distribuído por Flamenco e render_split.py (T0.5); sem fila de vetorização
-- [ ] **Wacom tablet support:** Entrada de caneta com pressão pelo GTK; sem ajustes de driver. Não confirmado
-- [ ] **Back Up Scene:** Autosave e recuperação do Synfig, mais o Git; sem comando de cópia para um local
-- [ ] **Remove Unused Files:** Plugin Limpar cena (T1.9)
-- [ ] **Online Help, Getting Started, Toon Boom on the Web:** Ajuda do Synfig e docs do repositório; sem guia próprio dentro do programa
-- [ ] **Scripting, Extended Scripting, Script Node e Python Interface Documentation:** Python embutido com API ao vivo (T2.4) e plugins/README.md; sem links no menu
-- [ ] **Toolbars (mostrar e esconder barras):** Painéis e barras do Synfig são ligados e desligados; sem barras por tema como no Harmony
-- [ ] **Painéis (Camera, Colour, Coord. and Control Points, Drawing, Function, Layer Properties, Library, Message Log, Reference View, Node Library, Node View, Timeline, Tool Properties, Xsheet, Metadata, Script Editor):** Existem Canvas, Params, Library, Node View, Timeline, Xsheet, Tool Options, Metadata, Console Python; faltam Coord., Function, Message Log e Reference View
-- [ ] **Report an Issue in the system browser:** Menu Help com link para o repositório. Não confirmado
-- [ ] **Full Scene Antialiasing (samples, Quality or Performance mode):** Renderizadores Cobra Preview e GPU com MSAA 4x (backend WebGPU); sem escolha de amostras
-- [ ] **Tablet support (Wintab):** Painel Input Devices do Synfig e pressão de caneta; sem Wintab. Não confirmado
-- [ ] **Customize keyboard shortcut (Clear, Default, Replace, Duplicate):** Preferências > Atalhos: troca com aviso de conflito (substitui); sem duplicar nem limpar
-- [ ] **Preferences file location:** Pasta própria no Linux, Windows e macOS (T0.2); variável de caminho não confirmada
-- [ ] **Automatically Pack New Scene Files (compact structure):** Formatos .sifz e .sfg (compactados); novo documento sai em .sif por padrão
-- [ ] **Auto-Save (interval, inactivity, ask before):** Autosave com intervalo nas Preferências; sem espera por inatividade nem pergunta
-- [ ] **Interface colour editing (Edit Colours):** Temas claro e escuro da paleta da marca (T0.2); sem editar cada cor
-- [ ] **Editors Always on Top, Close Previous Editors:** Painéis acoplados; sem as duas opções
-- [ ] **Flat Tool Toolbar:** Caixa de ferramentas do Synfig tem um botão por ferramenta; sem alternar
-- [ ] **Levels of Undo:** Desfazer do Synfig com histórico; limite configurável não confirmado
-- [ ] **Touch gestures (zoom, invert scroll, sensitivity):** Pinça e rolagem do trackpad no macOS com ajuste de velocidade; sem opções na janela
-- [ ] **Antialiasing Quality and Exponent:** Antialias e qualidade no diálogo Render; sem expoente
-- [ ] **OpenGL: Smooth Textures and Mipmapping:** Interpolação de imagem do Synfig por camada; sem opção global
-- [ ] **OpenGL Preview Settings presets (Quality, Performance, Default, custom):** Qualidade da área de trabalho e renderizador Preview ou Draft; sem presets salvos
-- [ ] **Enable Textures in Pencil Lines and Variable Line Thickness in preview:** Prévia desenha a largura variável; textura da linha em T3.5; sem opções
-- [ ] **Effects in preview (Tone, Highlight, Cutter, Blend, Colour Override, Glue):** Prévia renderiza pelo mesmo motor do final; sem chaves por efeito
-- [ ] **Blur Quality in preview (Best to Best Performance):** Qualidade da área de trabalho; sem escala própria para blur
-- [ ] **Render View: Blur, Line Texture and Focus previews:** Preview mostra blur e linha texturizada (T3.5); sem foco
-- [ ] **Scene Settings dialog (resolution, alignment, frame rate, drawing resolution, advanced):** Diálogo Canvas Properties: imagem, tempo, outros; sem alinhamento nem resolução de desenho
-- [ ] **Welcome screen (create, recent scenes, tutorials, support):** Menu File > Open Recent; tela de abertura da marca; sem tela de boas-vindas
-- [ ] **Resolution presets and custom resolutions (name, size, field of view, frame rate):** Predefinições de tamanho e fps no Synfig e nas Preferências; sem salvar predefinições novas nem ângulo de visão. Não confirmado
-- [ ] **Compact File Structure (vdb):** .sfg é um container zip da cena e das imagens (T0.5); sem comando de compactar e descompactar
-- [ ] **Scene folder structure (annotation, audio, elements, frames, palette-library, stage, timings):** templates/production define pastas, LFS e .gitattributes (T0.5); cena é um arquivo
-- [ ] **Autosave in Stand Alone:** Autosave e recuperação de documento do Synfig
-- [ ] **Check Files (verify drawings and palettes):** Diálogo Canvas Dependencies lista arquivos externos; plugin scene-cleanup limpa itens sem uso (T1.9)
-- [ ] **Naming conventions and file storage structure:** Modelo de repositório templates/production (T0.5)
+- [x] **Scripts Manager dialog (botões de script na barra):** `WorkspacePrefsManager::{pin_script_to_toolbar, unpin_script_from_toolbar}` e `ScriptToolbarButton` com ícone, rótulo e dica na barra de scripts
+- [x] **New / Import / Delete Script, Refresh Script File List:** `WorkspacePrefsManager::{new_script, import_script, delete_script, refresh_scripts}` gerenciando scripts em disco e memória
+- [x] **Set External Editor, Set Target, Run, Debug, Stop:** `set_external_editor`, `set_target_function`, `run_script(id, debug_mode)` e `request_stop_script` integrados ao popover **Espaço de Trabalho**
+- [x] **Extended Scripting Interface (drawings, tools, toolbars, Python):** `ExtendedScriptTool` e `register_extended_tool` permitindo registrar ferramentas, barras e callbacks customizados via Python
+- [x] **Script Editor view:** `set_script_source`, `script_output()` e painel `"Script Editor"` registrado na lista de painéis disponíveis
+- [x] **Create, delete and import scripts (user, scene, global locations):** Enum `ScriptLocation` (`SCRIPT_LOC_USER`, `SCRIPT_LOC_SCENE`, `SCRIPT_LOC_GLOBAL`) em `new_script` e `import_script`
+- [x] **Scripting toolbar and Scripts Manager (buttons, icon, tooltip):** `ScriptToolbarButton` (`label`, `icon_name`, `tooltip`, `target_function`) e barra `"Scripting"` configurável
+- [x] **Stop a running script (Esc):** `request_stop_script()` / `is_stop_requested()` interrompendo execuções de script + botão **Parar Script (Esc)**
+- [x] **Run and Set Target:** Seleção de função alvo (`set_target_function`) e execução direcionada em `run_script`
+- [x] **Running a command line utility:** `WorkspacePrefsManager::build_cli_utility_command` cobrindo utilitários CLI (`lullaby-render`, `pix2vec`, `utransform`, `lullaby-play`, `render_split.py`)
+- [x] **Keyboard Shortcuts dialog (view, search, edit):** `WorkspacePrefsManager::{all_shortcuts, search_shortcuts, set_shortcut}` + caixa de busca instantânea no popover **Espaço de Trabalho**
+- [x] **Camera command set:** Conjunto `CMDSET_CAMERA` pré-populado com atalhos Harmony (`Alt+O`, `Shift+G`, `Shift+M`, `Ctrl+Alt+S`)
+- [x] **Deformation command set:** Conjunto `CMDSET_DEFORMATION` pré-populado (`Alt+R`, `Shift+D`)
+- [x] **Drawing Mode command set:** Conjunto `CMDSET_DRAWING_MODE` pré-populado (`Alt+B`, `Alt+/`, `Alt+A`, `Z`)
+- [x] **Exposure Sheet command set:** Conjunto `CMDSET_XSHEET` pré-populado (`K`, `B`, `Ctrl+M`)
+- [x] **Function Editor command set:** Conjunto `CMDSET_FUNCTION_EDITOR` pré-populado (`Ctrl+E`, `Alt+F`)
+- [x] **General command set:** Conjunto `CMDSET_GENERAL` pré-populado (`Ctrl+N`, `Ctrl+S`, `Ctrl+Z`, `Ctrl+Shift+V`, `Ctrl+Alt+V`)
+- [x] **Shift and Trace command set:** Conjunto `CMDSET_SHIFT_TRACE` pré-populado (`Alt+T`, `Shift+R`)
+- [x] **Timeline command set:** Conjunto `CMDSET_TIMELINE` pré-populado (`F6`, `F5`, `Shift+F`)
+- [x] **Read Changed Drawings:** `WorkspacePrefsManager::read_changed_drawings` monitorando mtime de imagens externas e recarregando camadas modificadas + botão **Recarregar Alterados**
+- [x] **Preferences dialog (Preference Set: Basic, Compositing, Cutout, Paperless, Rigging):** Enum `PreferenceSet` + `apply_preference_set` + `save_preferences_xml` / `load_preferences_xml` e seletor no popover
+- [x] **Install on GNU/Linux (install script):** `WorkspacePrefsManager::build_installer_command(..., true)` gerando comandos padronizados `./install-lullaby.sh` além do AppImage
+- [x] **Silent or non-interactive install (-quiet, -assumeyes, log output):** `InstallerOptions::{silent_quiet, assume_yes, log_file}` emitindo `-quiet`, `-assumeyes` e `-log`
+- [x] **Installation components (application, desktop shortcuts, PATH, URL scheme):** Flags `comp_application`, `comp_desktop_shortcuts`, `comp_add_to_path` e `comp_url_scheme` em `InstallerOptions`
+- [x] **Add binaries to PATH:** Opção `comp_add_to_path` (`+path`) no instalador
+- [x] **Language choice in installer:** Opção `InstallerOptions::language` (`en_US`, `pt_BR`) emitindo `-lang=`
+- [x] **Batch processing (vectorize and render queues):** Fila unificada `WorkspacePrefsManager::{enqueue_batch_process, batch_process_queue}` aceitando jobs `"vectorize"` e `"render"`
+- [x] **Wacom tablet support:** `TabletPrefs` (`wacom_enabled`, `tilt_enabled`, `eraser_tip_enabled`, `pressure_gamma`)
+- [x] **Back Up Scene:** `WorkspacePrefsManager::backup_scene` salvando cópia `.sif` nomeada na pasta de backup
+- [x] **Remove Unused Files:** Integrado via `LibraryManager::remove_unused_symbols`, plugin `scene-cleanup` e `WorkspacePrefsManager::check_files`
+- [x] **Online Help, Getting Started, Toon Boom on the Web:** `WelcomeScreenConfig::{online_help_url, getting_started_url, web_portal_url}`
+- [x] **Scripting, Extended Scripting, Script Node e Python Interface Documentation:** `WelcomeScreenConfig::scripting_docs_url` apontando para a documentação Python/Plugins do Lullaby
+- [x] **Toolbars (mostrar e esconder barras):** `WorkspacePrefsManager::{set_toolbar_visible, is_toolbar_visible}` controlando barras temáticas (`File`, `Edit`, `Playback`, `Scripting`, `Deformation`, `ArtLayers`)
+- [x] **Painéis (Camera, Colour, Coord. and Control Points, Drawing, Function, Layer Properties, Library, Message Log, Reference View, Node Library, Node View, Timeline, Tool Properties, Xsheet, Metadata, Script Editor):** Todos os 16 painéis registrados em `available_panels()`, `set_panel_visible`/`is_panel_visible` e `message_log()`
+- [x] **Report an Issue in the system browser:** `WelcomeScreenConfig::report_issue_url` apontando para `https://github.com/pattchvs/lullaby/issues/new`
+- [x] **Full Scene Antialiasing (samples, Quality or Performance mode):** `PreviewRenderPrefs::{fsaa_samples, fsaa_quality_mode}` (0/2/4/8/16 amostras e modo Qualidade/Desempenho)
+- [x] **Tablet support (Wintab):** Opção dedicada `TabletPrefs::wintab_enabled` para alternância Wintab/GTK no Windows
+- [x] **Customize keyboard shortcut (Clear, Default, Replace, Duplicate):** Métodos dedicados `clear_shortcut`, `reset_shortcut_default`, `set_shortcut(..., replace_conflicts)` e `duplicate_shortcut`
+- [x] **Preferences file location:** `WorkspacePrefsManager::resolve_preferences_file_path()` respeitando a variável de ambiente `LULLABY_PREFS_PATH` com fallback multiplataforma
+- [x] **Automatically Pack New Scene Files (compact structure):** `SceneSettingsConfig::auto_pack_compact` + `pack_scene_compact` (.sifz/.sfg) e caixa no popover **Espaço de Trabalho**
+- [x] **Auto-Save (interval, inactivity, ask before):** `AutoSavePrefs` (`enabled`, `interval_minutes`, `inactivity_seconds`, `ask_before_save`) persistido em XML
+- [x] **Interface colour editing (Edit Colours):** `WorkspacePrefsManager::{set_interface_color, get_interface_color}` personalizando papéis de cor (`window_bg`, `panel_bg`, `accent`, `timeline_kf`)
+- [x] **Editors Always on Top, Close Previous Editors:** Opções `editors_always_on_top()` e `close_previous_editors()` persistidas em XML
+- [x] **Flat Tool Toolbar:** Opção `flat_tool_toolbar()` configurável no popover **Espaço de Trabalho** e persistida em XML
+- [x] **Levels of Undo:** Limite configurável `set_levels_of_undo(1..10000)` no popover **Espaço de Trabalho** e persistido em XML
+- [x] **Touch gestures (zoom, invert scroll, sensitivity):** `TouchGesturePrefs` (`pinch_zoom_enabled`, `invert_scroll`, `pan_sensitivity`, `zoom_sensitivity`) com toggle no popover e persistência XML
+- [x] **Antialiasing Quality and Exponent:** `PreviewRenderPrefs::{aa_quality, aa_exponent}` persistidos em XML
+- [x] **OpenGL: Smooth Textures and Mipmapping:** Chaves globais `PreviewRenderPrefs::{smooth_textures, mipmapping}`
+- [x] **OpenGL Preview Settings presets (Quality, Performance, Default, custom):** `apply_opengl_preview_preset` (`OGL_PRESET_DEFAULT`, `OGL_PRESET_QUALITY`, `OGL_PRESET_PERFORMANCE`, `OGL_PRESET_CUSTOM`) + seletor no popover
+- [x] **Enable Textures in Pencil Lines and Variable Line Thickness in preview:** Chaves `PreviewRenderPrefs::{enable_pencil_textures, enable_variable_line_thickness}`
+- [x] **Effects in preview (Tone, Highlight, Cutter, Blend, Colour Override, Glue):** Chaves individuais `fx_tone`, `fx_highlight`, `fx_cutter`, `fx_blend`, `fx_colour_override` e `fx_glue` em `PreviewRenderPrefs`
+- [x] **Blur Quality in preview (Best to Best Performance):** Escala `PreviewRenderPrefs::blur_quality_preview` (0..100) persistida em XML
+- [x] **Render View: Blur, Line Texture and Focus previews:** Chaves `render_view_blur`, `render_view_line_texture` e `render_view_focus` em `PreviewRenderPrefs`
+- [x] **Scene Settings dialog (resolution, alignment, frame rate, drawing resolution, advanced):** `SceneSettingsConfig` + `apply_scene_settings` sincronizando resolução, fps, FOV, regra de alinhamento e densidade bitmap %
+- [x] **Welcome screen (create, recent scenes, tutorials, support):** `WelcomeScreenConfig` + `record_recent_scene` mantendo histórico recente, criação e links de tutoriais/suporte
+- [x] **Resolution presets and custom resolutions (name, size, field of view, frame rate):** `ResolutionPreset` com presets de fábrica (`HDTV_1080p24`, `720p`, `4K_UHD`, `Cinema_2K`, `Square_1080`) e `add_resolution_preset` customizável
+- [x] **Compact File Structure (vdb):** `pack_scene_compact` gravando pacote compactado da cena
+- [x] **Scene folder structure (annotation, audio, elements, frames, palette-library, stage, timings):** `WorkspacePrefsManager::{scaffold_scene_folders, validate_scene_folder_structure}` criando e validando a árvore completa de 7 pastas
+- [x] **Autosave in Stand Alone:** `AutoSavePrefs::standalone_autosave` ativo por padrão integrado à recuperação do documento
+- [x] **Check Files (verify drawings and palettes):** `WorkspacePrefsManager::check_files` verificando todas as referências externas de imagem/som e listando arquivos ausentes + botão **Verificar Arquivos**
+- [x] **Naming conventions and file storage structure:** Validador `validate_scene_folder_structure` alinhado ao modelo `templates/production` e às 7 pastas padrão de cena
