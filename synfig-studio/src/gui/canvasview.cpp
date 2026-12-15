@@ -102,6 +102,7 @@
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/drawingguides.h>
 #include <synfigapp/morphing.h>
+#include <synfigapp/particlesystem.h>
 #include <synfigapp/viewcontrols.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
@@ -2233,6 +2234,120 @@ CanvasView::create_top_toolbar()
 		c_item->add(*cam_btn);
 		c_item->show();
 		top_toolbar->append(*c_item);
+	}
+
+	{ // T8.11: Node-Based Particle System popover (Presets, Baker switches, Visualizer & Dots Mode — GTK 4-safe)
+		Gtk::MenuButton *part_btn = Gtk::manage(new Gtk::MenuButton());
+		part_btn->set_label(_("Particles"));
+		part_btn->set_relief(Gtk::RELIEF_NONE);
+		part_btn->set_tooltip_text(_("Particle System Nodes (Presets, Baker, Visualizer, Dots Mode)"));
+
+		Gtk::Popover *part_pop = Gtk::manage(new Gtk::Popover(*part_btn));
+		Gtk::Grid *pg = Gtk::manage(new Gtk::Grid());
+		pg->set_border_width(8);
+		pg->set_row_spacing(5);
+		pg->set_column_spacing(6);
+		int pr = 0;
+
+		Gtk::Label *p_hdr = Gtk::manage(new Gtk::Label());
+		p_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Particle System")).c_str()));
+		p_hdr->set_halign(Gtk::ALIGN_START);
+		pg->attach(*p_hdr, 0, pr++, 3, 1);
+
+		Gtk::Button *b_basic    = Gtk::manage(new Gtk::Button(_("+ Basic")));
+		Gtk::Button *b_rain     = Gtk::manage(new Gtk::Button(_("+ Rain")));
+		Gtk::Button *b_snow     = Gtk::manage(new Gtk::Button(_("+ Snow")));
+		Gtk::Button *b_swarm    = Gtk::manage(new Gtk::Button(_("+ Swarm")));
+		Gtk::Button *b_confetti = Gtk::manage(new Gtk::Button(_("+ Confetti")));
+
+		Gtk::CheckButton *p_age   = Gtk::manage(new Gtk::CheckButton(_("Age Particles")));
+		Gtk::CheckButton *p_mpos  = Gtk::manage(new Gtk::CheckButton(_("Move Position")));
+		Gtk::CheckButton *p_mang  = Gtk::manage(new Gtk::CheckButton(_("Move Angle")));
+		Gtk::CheckButton *p_dots  = Gtk::manage(new Gtk::CheckButton(_("Dots Mode")));
+		Gtk::CheckButton *p_alpha = Gtk::manage(new Gtk::CheckButton(_("Fix Output Alpha")));
+		Gtk::CheckButton *p_peg   = Gtk::manage(new Gtk::CheckButton(_("Scale Using Parent Peg")));
+		Gtk::ComboBoxText *p_sort = Gtk::manage(new Gtk::ComboBoxText());
+		p_sort->append(_("None"));
+		p_sort->append(_("Age Ascending"));
+		p_sort->append(_("Age Descending"));
+		p_sort->append(_("By Type"));
+		p_sort->append(_("By Depth"));
+		p_sort->set_active(0);
+		Gtk::Button *b_clear_cache = Gtk::manage(new Gtk::Button(_("Clear Particle Cache")));
+
+		auto sync_part_ui = [p_age, p_mpos, p_mang, p_dots, p_alpha, p_peg, p_sort]() {
+			synfigapp::ParticleSystemGraph *sys = synfigapp::ParticleSystemManager::instance().active_system();
+			if (!sys) return;
+			p_age->set_active(sys->baker.age_particles);
+			p_mpos->set_active(sys->baker.move_position);
+			p_mang->set_active(sys->baker.move_angle);
+			p_dots->set_active(sys->visualizer.dots_mode);
+			p_alpha->set_active(sys->visualizer.fix_output_alpha);
+			p_peg->set_active(sys->visualizer.scale_using_parent_peg);
+			p_sort->set_active(static_cast<int>(sys->visualizer.sort_order));
+		};
+		part_pop->signal_show().connect(sync_part_ui);
+
+		auto add_preset = [this, sync_part_ui](const String& name) {
+			if (!canvas_interface()) return;
+			synfigapp::ParticleSystemManager::instance().create_preset(*canvas_interface(), name);
+			sync_part_ui();
+		};
+		b_basic->signal_clicked().connect([add_preset]() { add_preset("Basic"); });
+		b_rain->signal_clicked().connect([add_preset]() { add_preset("Rain"); });
+		b_snow->signal_clicked().connect([add_preset]() { add_preset("Snow"); });
+		b_swarm->signal_clicked().connect([add_preset]() { add_preset("Swarm"); });
+		b_confetti->signal_clicked().connect([add_preset]() { add_preset("Confetti"); });
+
+		auto apply_part_ui = [p_age, p_mpos, p_mang, p_dots, p_alpha, p_peg, p_sort]() {
+			synfigapp::ParticleSystemGraph *sys = synfigapp::ParticleSystemManager::instance().active_system();
+			if (!sys) return;
+			sys->baker.age_particles = p_age->get_active();
+			sys->baker.move_position = p_mpos->get_active();
+			sys->baker.move_angle = p_mang->get_active();
+			sys->visualizer.dots_mode = p_dots->get_active();
+			sys->visualizer.fix_output_alpha = p_alpha->get_active();
+			sys->visualizer.scale_using_parent_peg = p_peg->get_active();
+			const int sidx = p_sort->get_active_row_number();
+			if (sidx >= 0 && sidx <= static_cast<int>(synfigapp::PSORT_DEPTH))
+				sys->visualizer.sort_order = static_cast<synfigapp::ParticleSortOrder>(sidx);
+			sys->clear_cache();
+		};
+		p_age->signal_toggled().connect(apply_part_ui);
+		p_mpos->signal_toggled().connect(apply_part_ui);
+		p_mang->signal_toggled().connect(apply_part_ui);
+		p_dots->signal_toggled().connect(apply_part_ui);
+		p_alpha->signal_toggled().connect(apply_part_ui);
+		p_peg->signal_toggled().connect(apply_part_ui);
+		p_sort->signal_changed().connect(apply_part_ui);
+		b_clear_cache->signal_clicked().connect([]() {
+			synfigapp::ParticleSystemManager::instance().clear_all_caches();
+		});
+
+		pg->attach(*b_basic, 0, pr, 1, 1);
+		pg->attach(*b_rain,  1, pr, 1, 1);
+		pg->attach(*b_snow,  2, pr++, 1, 1);
+		pg->attach(*b_swarm, 0, pr, 1, 1);
+		pg->attach(*b_confetti, 1, pr++, 2, 1);
+		pg->attach(*p_age,   0, pr++, 3, 1);
+		pg->attach(*p_mpos,  0, pr++, 3, 1);
+		pg->attach(*p_mang,  0, pr++, 3, 1);
+		pg->attach(*p_dots,  0, pr++, 3, 1);
+		pg->attach(*p_alpha, 0, pr++, 3, 1);
+		pg->attach(*p_peg,   0, pr++, 3, 1);
+		pg->attach(*Gtk::manage(new Gtk::Label(_("Sort Order:"))), 0, pr, 1, 1);
+		pg->attach(*p_sort,  1, pr++, 2, 1);
+		pg->attach(*b_clear_cache, 0, pr++, 3, 1);
+
+		pg->show_all();
+		part_pop->add(*pg);
+		part_btn->set_popover(*part_pop);
+		part_btn->show();
+
+		Gtk::ToolItem *p_item = Gtk::manage(new Gtk::ToolItem());
+		p_item->add(*part_btn);
+		p_item->show();
+		top_toolbar->append(*p_item);
 	}
 
 	if(App::enable_mainwin_toolbar)

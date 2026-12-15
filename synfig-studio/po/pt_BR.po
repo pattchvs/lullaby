@@ -13628,3 +13628,70 @@ msgstr "Z / Ângulo:"
 
 msgid "Zoom / FOV:"
 msgstr "Zoom / FOV:"
+
+# T8.11 · Partículas em nós
+msgid "Particles"
+msgstr "Partículas"
+
+msgid "Particle System Nodes (Presets, Baker, Visualizer, Dots Mode)"
+msgstr "Nós do Sistema de Partículas (Predefinições, Baker, Visualizer, Modo Pontos)"
+
+msgid "Particle System"
+msgstr "Sistema de Partículas"
+
+msgid "Add Particle System"
+msgstr "Adicionar Sistema de Partículas"
+
+msgid "+ Basic"
+msgstr "+ Básico"
+
+msgid "+ Rain"
+msgstr "+ Chuva"
+
+msgid "+ Snow"
+msgstr "+ Neve"
+
+msgid "+ Swarm"
+msgstr "+ Enxame"
+
+msgid "+ Confetti"
+msgstr "+ Confete"
+
+msgid "Age Particles"
+msgstr "Envelhecer Partículas"
+
+msgid "Move Position"
+msgstr "Mover Posição"
+
+msgid "Move Angle"
+msgstr "Mover Ângulo"
+
+msgid "Dots Mode"
+msgstr "Modo Pontos"
+
+msgid "Fix Output Alpha"
+msgstr "Corrigir Alfa de Saída"
+
+msgid "Scale Using Parent Peg"
+msgstr "Escalar Usando Peg Pai"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "Age Ascending"
+msgstr "Idade Crescente"
+
+msgid "Age Descending"
+msgstr "Idade Decrescente"
+
+msgid "By Type"
+msgstr "Por Tipo"
+
+msgid "By Depth"
+msgstr "Por Profundidade"
+
+msgid "Sort Order:"
+msgstr "Ordenação:"
+
+msgid "Clear Particle Cache"
+msgstr "Limpar Cache de Partículas"
