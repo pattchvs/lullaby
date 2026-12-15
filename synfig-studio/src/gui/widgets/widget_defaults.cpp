@@ -36,9 +36,17 @@
 
 #include <gui/widgets/widget_defaults.h>
 
+#include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/grid.h>
 #include <gtkmm/icontheme.h>
+#include <gtkmm/label.h>
+#include <gtkmm/menubutton.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/separator.h>
 #include <gtkmm/stylecontext.h>
+#include <gtkmm/togglebutton.h>
 #include <gtkmm/toolitem.h>
 #include <gtkmm/toolitemgroup.h>
 #include <gtkmm/toolpalette.h>
@@ -56,6 +64,7 @@
 #include <synfigapp/artlayers.h>
 #include <synfigapp/lineshapes.h>
 #include <synfigapp/main.h>
+#include <synfigapp/nodeviewmodel.h>
 
 #endif
 
@@ -393,7 +402,8 @@ Widget_Defaults::Widget_Defaults():
 		//scrolled_window->add(*palette);
 		//scrolled_window->show();
 
-		// Art layer for new artwork. Entries follow the order of synfigapp::ArtLayers::Art.
+		// Art layer for new artwork + T7.4 Art Layer Manager & Light Table popover (GTK 4-safe)
+		Gtk::Box *art_box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 2));
 		Gtk::ComboBoxText *widget_art_layer = manage(new Gtk::ComboBoxText());
 		widget_art_layer->append(_("Art: Auto"));
 		widget_art_layer->append(_("Art: Underlay"));
@@ -405,8 +415,144 @@ Widget_Defaults::Widget_Defaults():
 		widget_art_layer->signal_changed().connect([widget_art_layer]() {
 			synfigapp::ArtLayers::set_current(synfigapp::ArtLayers::Art(widget_art_layer->get_active_row_number()));
 		});
-		widget_art_layer->show();
-		pack_start(*widget_art_layer, Gtk::PACK_SHRINK, 4);
+
+		Gtk::MenuButton *art_mgr_btn = manage(new Gtk::MenuButton());
+		art_mgr_btn->set_label(_("Art Layers..."));
+		art_mgr_btn->set_tooltip_text(_("Art Layer Manager, Preview Mode, and Light Table"));
+		Gtk::Popover *art_mgr_pop = manage(new Gtk::Popover(*art_mgr_btn));
+		Gtk::Grid *art_mgr_grid = manage(new Gtk::Grid());
+		art_mgr_grid->set_border_width(8);
+		art_mgr_grid->set_row_spacing(6);
+		art_mgr_grid->set_column_spacing(6);
+
+		Gtk::Label *prev_lbl = manage(new Gtk::Label(_("Preview:")));
+		prev_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *prev_combo = manage(new Gtk::ComboBoxText());
+		prev_combo->append("0", _("Preview All Art Layers"));
+		prev_combo->append("1", _("Isolate Active Art Layer"));
+		prev_combo->append("2", _("Line Art + Colour Art"));
+		prev_combo->append("3", _("Active + Light Table"));
+		prev_combo->set_active(static_cast<int>(synfigapp::ArtLayers::get_preview_mode()));
+
+		Gtk::ToggleButton *lt_toggle = manage(new Gtk::ToggleButton(_("Light Table")));
+		lt_toggle->set_active(synfigapp::ArtLayers::get_light_table_config().enabled);
+		lt_toggle->set_tooltip_text(_("Dim non-selected layers to trace character breakdowns"));
+
+		Gtk::Label *src_lbl = manage(new Gtk::Label(_("From Art:")));
+		src_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *src_combo = manage(new Gtk::ComboBoxText());
+		src_combo->append("1", _("Underlay"));
+		src_combo->append("2", _("Color Art"));
+		src_combo->append("3", _("Line Art"));
+		src_combo->append("4", _("Overlay"));
+		src_combo->set_active(2); // Line Art
+
+		Gtk::Label *dst_lbl = manage(new Gtk::Label(_("To Art:")));
+		dst_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *dst_combo = manage(new Gtk::ComboBoxText());
+		dst_combo->append("1", _("Underlay"));
+		dst_combo->append("2", _("Color Art"));
+		dst_combo->append("3", _("Line Art"));
+		dst_combo->append("4", _("Overlay"));
+		dst_combo->set_active(1); // Color Art
+
+		Gtk::CheckButton *all_exp_check = manage(new Gtk::CheckButton(_("Apply to All Exposures")));
+		Gtk::Button *clone_art_btn = manage(new Gtk::Button(_("Clone Art Layer")));
+		Gtk::Button *merge_art_btn = manage(new Gtk::Button(_("Merge Art Layers")));
+		Gtk::Button *clear_art_btn = manage(new Gtk::Button(_("Clear Source Art")));
+		Gtk::Button *to_color_btn = manage(new Gtk::Button(_("Switch to Colour Art")));
+		Gtk::Button *preview_all_btn = manage(new Gtk::Button(_("Preview All Art Layers")));
+
+		auto resolve_target_drawing = []() -> std::pair<etl::handle<synfigapp::CanvasInterface>, synfig::Layer::Handle> {
+			CanvasView::Handle cv = App::get_selected_canvas_view();
+			if (!cv || !cv->get_selection_manager())
+				return std::make_pair(etl::handle<synfigapp::CanvasInterface>(), synfig::Layer::Handle());
+			synfig::Layer::Handle sel = cv->get_selection_manager()->get_selected_layer();
+			synfig::Layer::Handle drawing = synfigapp::NodeViewModel::find_drawing_of(sel);
+			return std::make_pair(cv->canvas_interface(), drawing ? drawing : sel);
+		};
+		auto combo_to_art = [](Gtk::ComboBoxText *cb) -> synfigapp::ArtLayers::Art {
+			switch (cb->get_active_row_number()) {
+			case 0: return synfigapp::ArtLayers::UNDERLAY;
+			case 1: return synfigapp::ArtLayers::COLOR_ART;
+			case 2: return synfigapp::ArtLayers::LINE_ART;
+			case 3: return synfigapp::ArtLayers::OVERLAY;
+			default: return synfigapp::ArtLayers::LINE_ART;
+			}
+		};
+
+		prev_combo->signal_changed().connect([prev_combo]() {
+			const int pm = std::max(0, prev_combo->get_active_row_number());
+			synfigapp::ArtLayers::set_preview_mode(static_cast<synfigapp::ArtLayers::PreviewMode>(pm));
+		});
+		lt_toggle->signal_toggled().connect([lt_toggle]() {
+			synfigapp::ArtLayers::LightTableConfig lt = synfigapp::ArtLayers::get_light_table_config();
+			lt.enabled = lt_toggle->get_active();
+			synfigapp::ArtLayers::set_light_table_config(lt);
+		});
+		clone_art_btn->signal_clicked().connect([resolve_target_drawing, combo_to_art, src_combo, dst_combo, all_exp_check, art_mgr_pop]() {
+			auto pair = resolve_target_drawing();
+			if (pair.first && pair.second)
+				synfigapp::ArtLayers::clone_art_layer(*pair.first, pair.second, combo_to_art(src_combo), combo_to_art(dst_combo), all_exp_check->get_active());
+			art_mgr_pop->popdown();
+		});
+		merge_art_btn->signal_clicked().connect([resolve_target_drawing, combo_to_art, src_combo, dst_combo, all_exp_check, art_mgr_pop]() {
+			auto pair = resolve_target_drawing();
+			if (pair.first && pair.second)
+				synfigapp::ArtLayers::merge_art_layers(*pair.first, pair.second, combo_to_art(src_combo), combo_to_art(dst_combo), false, all_exp_check->get_active());
+			art_mgr_pop->popdown();
+		});
+		clear_art_btn->signal_clicked().connect([resolve_target_drawing, combo_to_art, src_combo, all_exp_check, art_mgr_pop]() {
+			auto pair = resolve_target_drawing();
+			if (pair.first && pair.second)
+				synfigapp::ArtLayers::clear_art_layer(*pair.first, pair.second, combo_to_art(src_combo), all_exp_check->get_active());
+			art_mgr_pop->popdown();
+		});
+		to_color_btn->signal_clicked().connect([art_mgr_pop]() {
+			synfigapp::ArtLayers::switch_to(synfigapp::ArtLayers::COLOR_ART);
+			art_mgr_pop->popdown();
+		});
+		preview_all_btn->signal_clicked().connect([art_mgr_pop]() {
+			synfigapp::ArtLayers::set_preview_mode(synfigapp::ArtLayers::PREVIEW_ALL);
+			art_mgr_pop->popdown();
+		});
+
+		synfigapp::ArtLayers::signal_display_changed().connect(
+			sigc::track_obj([widget_art_layer, prev_combo, lt_toggle]() {
+				const int cur = static_cast<int>(synfigapp::ArtLayers::get_current());
+				if (widget_art_layer->get_active_row_number() != cur)
+					widget_art_layer->set_active(cur);
+				const int pm = static_cast<int>(synfigapp::ArtLayers::get_preview_mode());
+				if (prev_combo->get_active_row_number() != pm)
+					prev_combo->set_active(pm);
+				const bool lt_on = synfigapp::ArtLayers::get_light_table_config().enabled;
+				if (lt_toggle->get_active() != lt_on)
+					lt_toggle->set_active(lt_on);
+			}, *this));
+
+		int arow = 0;
+		art_mgr_grid->attach(*prev_lbl, 0, arow, 1, 1);
+		art_mgr_grid->attach(*prev_combo, 1, arow++, 1, 1);
+		art_mgr_grid->attach(*lt_toggle, 0, arow++, 2, 1);
+		art_mgr_grid->attach(*manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), 0, arow++, 2, 1);
+		art_mgr_grid->attach(*src_lbl, 0, arow, 1, 1);
+		art_mgr_grid->attach(*src_combo, 1, arow++, 1, 1);
+		art_mgr_grid->attach(*dst_lbl, 0, arow, 1, 1);
+		art_mgr_grid->attach(*dst_combo, 1, arow++, 1, 1);
+		art_mgr_grid->attach(*all_exp_check, 0, arow++, 2, 1);
+		art_mgr_grid->attach(*clone_art_btn, 0, arow, 1, 1);
+		art_mgr_grid->attach(*merge_art_btn, 1, arow++, 1, 1);
+		art_mgr_grid->attach(*clear_art_btn, 0, arow++, 2, 1);
+		art_mgr_grid->attach(*to_color_btn, 0, arow, 1, 1);
+		art_mgr_grid->attach(*preview_all_btn, 1, arow++, 1, 1);
+		art_mgr_grid->show_all();
+		art_mgr_pop->add(*art_mgr_grid);
+		art_mgr_btn->set_popover(*art_mgr_pop);
+
+		art_box->pack_start(*widget_art_layer, true, true, 0);
+		art_box->pack_start(*art_mgr_btn, false, false, 0);
+		art_box->show_all();
+		pack_start(*art_box, Gtk::PACK_SHRINK, 4);
 
 		// T8.7 Per-tool colour swatches (Brush / Paint / Pencil) + Link/Unlink
 		Gtk::Box* swatch_box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 2));

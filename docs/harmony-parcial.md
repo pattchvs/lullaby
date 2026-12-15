@@ -570,12 +570,12 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 20. T7.4 · Mesa de luz e camadas de arte (6)
 
-- [ ] **Art Layer Manager:** As quatro camadas existem no Drawing (T5.1/T5.2), mas sem gerenciador para fundir, clonar ou esvaziar
-- [ ] **Onion Skin and Light Table Transparency dialog:** Onion skin avançado com cores, opacidade e curva de queda (T2.5); sem mesa de luz
-- [ ] **Switch to Colour Art and Preview All Art Layers:** Seletor de camada de arte (T5.2) escolhe onde desenhar; sem vista que isola a cor
-- [ ] **Break down character by tracing (Light Table):** Possível com onion e referência; sem Light Table
-- [ ] **Switch to Colour Art / Preview Line Art and Colour Art:** Seletor da camada de arte (T5.2) escolhe onde desenhar; sem alternar a visualização só da cor ou da linha
-- [ ] **Light table:** Onion skin e opacidade das camadas; sem mesa de luz por camada. Não confirmado
+- [x] **Art Layer Manager:** Popover *Art Layers...* (GTK 4-safe) em `Widget_Defaults` + `ArtLayers::{clone_art_layer, merge_art_layers, clear_art_layer, set_art_layer_enabled, get_stats}` com opção *Apply to All Exposures* e undo completo
+- [x] **Onion Skin and Light Table Transparency dialog:** Seção integrada de transparência da *Light Table* (`other_layers_opacity`, `art_layer_opacity`) ao lado dos controles de Onion Skin no popover do `CanvasView`
+- [x] **Switch to Colour Art and Preview All Art Layers:** `ArtLayers::switch_to(COLOR_ART)` + seletor *Preview All Art Layers* / *Isolate Active Art Layer* com atualização imediata do `WorkArea` via `ScopedPreviewGuard`
+- [x] **Break down character by tracing (Light Table):** Modo *Character Breakdown Trace Mode* + *Light Table* esmaecendo desenhos de referência não selecionados no `WorkArea` sem alterar o `.sif` nem o render final
+- [x] **Switch to Colour Art / Preview Line Art and Colour Art:** Modos `PREVIEW_ACTIVE_ONLY` (só Colour Art ou Line Art), `PREVIEW_LINE_AND_COLOR` (Line + Colour Art ocultando Overlay/Underlay) e `PREVIEW_ACTIVE_WITH_LIGHT_TABLE`
+- [x] **Light table:** `ArtLayers::LightTableConfig` + `ArtLayers::ScopedPreviewGuard` no `Renderer_Canvas` esmaecendo automaticamente camadas irmãs fora da camada/desenho selecionado no preview do canvas
 
 ## 21. T8.8 · Vista, onion skin e Shift & Trace (38)
 
