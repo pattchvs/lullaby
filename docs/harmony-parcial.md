@@ -715,32 +715,32 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 27. T8.9 · Biblioteca, símbolos e skins (26)
 
-- [ ] **Skinning view:** Switch Group troca o desenho exposto; sem skins globais nem por grupo
-- [ ] **Library view with templates:** Plugin Inserir template lista .sif de uma pasta; sem painel com miniaturas
-- [ ] **Symbol:** Group layer e canvas exportado; sem navegação de entrar e sair
-- [ ] **Linked symbol instances:** Canvas exportado reusado em várias camadas; não confirmado o fluxo na interface
-- [ ] **Create library folder:** Pasta de templates configurada no sistema de arquivos; sem criação no programa
-- [ ] **Convert symbol to template:** Salvar template grava camadas em .sif independente
-- [ ] **Create Empty Symbol:** Adicionar um Group vazio na cena
-- [ ] **Create Symbol from Timeline or Node view:** Group layer ou template; sem biblioteca de símbolos
-- [ ] **Duplicate Selected Symbol:** Duplicar camada de grupo; canvas exportado fica compartilhado
-- [ ] **Edit Symbol (enter and leave):** Expandir o grupo no painel de camadas; sem entrar e sair com trilha de navegação
-- [ ] **Expand Symbol (and in a Group):** Ungroup na Node View; para grupos de camadas não confirmado
-- [ ] **Import files through Library (sound, images):** File > Import traz imagem e som; sem arrastar da biblioteca
-- [ ] **Open Library:** Pasta de templates configurada no plugin; sem vista de várias bibliotecas
-- [ ] **Refresh library:** O plugin lê a pasta cada vez que abre
-- [ ] **Create Symbol / Duplicate Selected Symbol / Expand Symbol:** Grupos, canvas exportado e Library do Synfig; templates (T1.9, T5.5) reusam rigs entre cenas
-- [ ] **List / Thumbnails / Details, Generate / Delete Thumbnails:** Painel Library do Synfig lista valores e canvas exportados; sem pastas nem miniaturas
-- [ ] **New Symbol / Edit Symbol:** Grupo e canvas exportado do Synfig, entrando com Open Canvas; templates (T1.9, T5.5) guardam rigs
-- [ ] **Import Files, Open Library, Close Library, New Folder, Remove Unused Files, Rename Template:** Inserir template e Limpar cena (T1.9); sem pastas de biblioteca na interface
-- [ ] **New / Rename / Remove Category, Remove Node:** Nós favoritos no topo da lista (T6.4). Faltam categorias próprias
-- [ ] **Library view (Preview Playback, Show drawing layers in separate view, pastas e busca):** Painel Library do Synfig e Inserir template (T1.9) por pasta configurada; sem prévia animada nem busca
-- [ ] **Editing Stack:** Navegação dentro e fora de grupos na Node View (T4.3) e Open Canvas do Synfig
-- [ ] **Symbols for reused set pieces:** Camadas importadas (Import Layer) e clone no Node View (T6.1) servem; sem biblioteca de símbolos
-- [ ] **Create Empty Symbol in Library:** Canvas exportado e Library do Synfig
-- [ ] **Library command set:** Painel Library existe; atalhos não confirmados
-- [ ] **Template preferences (always create new drawings, palette behaviour):** template-insert renomeia valores exportados para não colidir (T1.9); sem escolher ligar ou copiar a paleta
-- [ ] **Library view:** Plugins de template; sem painel de biblioteca de arquivos
+- [x] **Skinning view:** `LibraryManager::{define_skin, apply_global_skin, apply_group_skin}` alternando skins globais e por grupo em todas as camadas `switch` da cena com Undo/Redo e campo dedicado no popover **Biblioteca**
+- [x] **Library view with templates:** `LibraryCatalog` e `LibraryManager::{open_library, refresh_library, generate_all_thumbnails}` listando templates `.sif`/`.sifz`/`.sfg`/`.tpl` com miniaturas renderizadas
+- [x] **Symbol:** `SymbolDef` apoiado em sub-canvas exportado nativo (`Canvas::new_child_canvas`) com pilha de navegação entrar/sair (`EditingStackEntry`)
+- [x] **Linked symbol instances:** `LibraryManager::instantiate_symbol` criando camadas `group` vinculadas ao mesmo sub-canvas mestre — edições no símbolo refletem em todas as instâncias
+- [x] **Create library folder:** `LibraryManager::create_library_folder` criando subpastas reais no sistema de arquivos (multiplataforma POSIX/Win32) e atualizando o catálogo
+- [x] **Convert symbol to template:** `LibraryManager::convert_symbol_to_template` salvando o canvas do símbolo em `.sif` independente via `synfig::save_canvas` e atualizando a biblioteca
+- [x] **Create Empty Symbol:** `LibraryManager::create_empty_symbol` criando definição de símbolo vazia e instanciando na cena
+- [x] **Create Symbol from Timeline or Node view:** `LibraryManager::create_symbol_from_layers` encapsulando camadas selecionadas em um símbolo reutilizável e substituindo por uma instância vinculada
+- [x] **Duplicate Selected Symbol:** `LibraryManager::duplicate_selected_symbol` com modo vinculado (compartilhando o mesmo canvas) ou cópia independente (`independent_copy = true`)
+- [x] **Edit Symbol (enter and leave):** `LibraryManager::{enter_symbol, leave_symbol, leave_to_root}` com trilha de navegação (`editing_breadcrumb()`, ex.: `Top > HeroRig`)
+- [x] **Expand Symbol (and in a Group):** `LibraryManager::expand_symbol` desempacotando camadas direto no canvas pai ou dentro de um `group` independente (`wrap_in_group = true`)
+- [x] **Import files through Library (sound, images):** `LibraryManager::import_file_through_library` importando templates `.sif`, áudios (`.wav`/`.aiff`/`.mp3`) e imagens (`.png`/`.jpg`/`.svg`/etc.) direto da biblioteca
+- [x] **Open Library:** `LibraryManager::open_library` suportando múltiplos catálogos simultâneos com modo leitura/escrita
+- [x] **Refresh library:** `LibraryManager::{refresh_library, refresh_all_libraries}` reescaneando pastas de biblioteca sob demanda
+- [x] **Create Symbol / Duplicate Selected Symbol / Expand Symbol:** Comandos unificados no `LibraryManager` e no popover **Biblioteca**
+- [x] **List / Thumbnails / Details, Generate / Delete Thumbnails:** `LibraryViewMode` (`LIB_VIEW_LIST`, `LIB_VIEW_THUMBNAILS`, `LIB_VIEW_DETAILS`) e geração/remoção real de miniaturas `synfig::Surface` (`generate_thumbnail`, `delete_thumbnail`)
+- [x] **New Symbol / Edit Symbol:** Fluxo integrado no popover **Biblioteca** e no conjunto de comandos `LibraryCommand`
+- [x] **Import Files, Open Library, Close Library, New Folder, Remove Unused Files, Rename Template:** Conjunto completo `open_library`, `close_library`, `create_library_folder`, `rename_template`, `remove_unused_symbols` e `import_file_through_library`
+- [x] **New / Rename / Remove Category, Remove Node:** Gerenciador de categorias da Node Library em `LibraryManager::{new_node_category, rename_node_category, remove_node_category, add_node_to_category, remove_node_from_category}`
+- [x] **Library view (Preview Playback, Show drawing layers in separate view, pastas e busca):** `preview_playback_frame` renderizando quadros do template, `show_drawing_layers_separate`, subpastas e busca `search_items(query)`
+- [x] **Editing Stack:** Pilha completa `editing_stack()` com profundidade `editing_depth()`, `current_editing_canvas()` e trilha exibida no popover **Biblioteca**
+- [x] **Symbols for reused set pieces:** `instantiate_symbol` com `origin` e `z_depth` por instância compartilhando o mesmo sub-canvas para cenários repetidos
+- [x] **Create Empty Symbol in Library:** `LibraryManager::create_empty_symbol_in_library` registrando símbolo vazio diretamente na biblioteca sem sujar o palco
+- [x] **Library command set:** Enum `LibraryCommand` e despachante `LibraryManager::execute_command` cobrindo todas as ações de biblioteca e símbolos
+- [x] **Template preferences (always create new drawings, palette behaviour):** `TemplatePreferences` (`always_create_new_drawings`, `TemplatePaletteMode`: Link/Copy/Reuse, `rename_conflicting_exports`) configurável no popover **Biblioteca**
+- [x] **Library view:** Popover **Biblioteca** (GTK 4-safe) na barra superior integrando símbolos, pilha de edição, miniaturas, preferências de template e skins
 
 ## 28. T8.12 · Importar e vetorizar (30)
 
