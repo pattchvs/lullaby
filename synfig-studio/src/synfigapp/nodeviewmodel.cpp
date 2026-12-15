@@ -5974,7 +5974,8 @@ NodeViewModel::insert_kinematic_output(const String& deformer_id, bool point_mod
 {
 	if (!active_layer_ || !canvas_interface_)
 		return String();
-	const LullabyGraphNode* def = graph_.find_node(deformer_id);
+	const String def_id = deformer_id; // copy by value before add_node() reallocates graph_.nodes
+	const LullabyGraphNode* def = graph_.find_node(def_id);
 	if (!def || (def->type != "deformer" && def->type != "bone_deformer"
 	          && def->type != "weighted_deform" && def->type != "deformation_switch"))
 		return String();
@@ -5988,7 +5989,7 @@ NodeViewModel::insert_kinematic_output(const String& deformer_id, bool point_mod
 		group.cancel();
 		return String();
 	}
-	if (!connect_ports(deformer_id, 0, kid, 0, "transform")) {
+	if (!connect_ports(def_id, 0, kid, 0, "transform")) {
 		group.cancel();
 		return String();
 	}
@@ -6011,8 +6012,10 @@ NodeViewModel::insert_kinematic_output_for_layer(const Layer::Handle& deformer_l
 	const LayerIndex idx = index_layers_of(active_layer_);
 	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
 		const LullabyGraphNode& n = graph_.nodes[i];
-		if ((n.type == "deformer" || n.type == "bone_deformer") && find_node_layer(idx, n) == deformer_layer)
-			return insert_kinematic_output(n.id, point_mode, 1.0);
+		if ((n.type == "deformer" || n.type == "bone_deformer") && find_node_layer(idx, n) == deformer_layer) {
+			const String found_id = n.id;
+			return insert_kinematic_output(found_id, point_mode, 1.0);
+		}
 	}
 	return String();
 }
@@ -6274,7 +6277,8 @@ NodeViewModel::insert_ik_nail(const String& target_node_id, const Point& nail_wo
 {
 	if (!canvas_interface_)
 		return String();
-	const LullabyGraphNode* target = graph_.find_node(target_node_id);
+	const String target_id = target_node_id; // copy by value before add_node() reallocates graph_.nodes
+	const LullabyGraphNode* target = graph_.find_node(target_id);
 	if (!target)
 		return String();
 
@@ -6285,7 +6289,7 @@ NodeViewModel::insert_ik_nail(const String& target_node_id, const Point& nail_wo
 	const Real ny = target->y - 96.0;
 	std::vector<String> old_parents;
 	for (size_t i = 0; i < graph_.links.size(); ++i) {
-		if (graph_.links[i].to == target_node_id && graph_.links[i].kind == "transform")
+		if (graph_.links[i].to == target_id && graph_.links[i].kind == "transform")
 			old_parents.push_back(graph_.links[i].from);
 	}
 
@@ -6316,7 +6320,7 @@ NodeViewModel::insert_ik_nail(const String& target_node_id, const Point& nail_wo
 	}
 	LullabyGraphLink down;
 	down.from = nail_id;
-	down.to = target_node_id;
+	down.to = target_id;
 	down.kind = "transform";
 	graph_.add_link(down);
 
