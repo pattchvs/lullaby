@@ -65,12 +65,24 @@ class studio::StateDeformer_Context : public sigc::trackable
 	Duckmatic::Push duckmatic_push;
 
 	std::vector<Point> points;
+	std::vector<Vector> tangents;
 	Layer::Handle deformer; //!< its rest curve is being adjusted
 	bool creating;
+	bool dragging_handle;
+	Point drag_anchor;
 
 	Gtk::Grid options_grid;
 	Gtk::Label title_label;
 	Gtk::Label help_label;
+	Gtk::ComboBoxText mode_combo;
+	Gtk::SpinButton radius_spin;
+	Gtk::CheckButton create_group_chk;
+	Gtk::CheckButton show_all_chk;
+	Gtk::CheckButton show_roi_chk;
+	Gtk::CheckButton lasso_chk;
+	Gtk::CheckButton offset_following_chk;
+	Gtk::Button show_selected_btn;
+	Gtk::Button add_articulation_btn;
 
 	WorkArea* get_work_area() const { return canvas_view_->get_work_area(); }
 
@@ -92,6 +104,8 @@ public:
 	Smach::event_result event_refresh_handler(const Smach::event& x);
 	Smach::event_result event_layer_selection_changed_handler(const Smach::event& x);
 	Smach::event_result event_mouse_click_handler(const Smach::event& x);
+	Smach::event_result event_mouse_motion_handler(const Smach::event& x);
+	Smach::event_result event_mouse_release_handler(const Smach::event& x);
 	Smach::event_result event_mouse_doubleclick_handler(const Smach::event& x);
 	Smach::event_result event_key_press_handler(const Smach::event& x);
 	Smach::event_result event_refresh_tool_options(const Smach::event& x);
@@ -105,6 +119,8 @@ StateDeformer::StateDeformer():
 	insert(event_def(EVENT_REFRESH, &StateDeformer_Context::event_refresh_handler));
 	insert(event_def(EVENT_REFRESH_DUCKS, &StateDeformer_Context::event_refresh_handler));
 	insert(event_def(EVENT_WORKAREA_MOUSE_BUTTON_DOWN, &StateDeformer_Context::event_mouse_click_handler));
+	insert(event_def(EVENT_WORKAREA_MOUSE_MOTION, &StateDeformer_Context::event_mouse_motion_handler));
+	insert(event_def(EVENT_WORKAREA_MOUSE_BUTTON_UP, &StateDeformer_Context::event_mouse_release_handler));
 	insert(event_def(EVENT_WORKAREA_MOUSE_2BUTTON_DOWN, &StateDeformer_Context::event_mouse_doubleclick_handler));
 	insert(event_def(EVENT_WORKAREA_KEY_DOWN, &StateDeformer_Context::event_key_press_handler));
 	insert(event_def(EVENT_REFRESH_TOOL_OPTIONS, &StateDeformer_Context::event_refresh_tool_options));
@@ -122,9 +138,17 @@ StateDeformer_Context::StateDeformer_Context(CanvasView* canvas_view):
 	prev_workarea_layer_status_(get_work_area()->get_allow_layer_clicks()),
 	lock_ducks(*canvas_view),
 	duckmatic_push(get_work_area()),
-	creating(false)
+	creating(false),
+	dragging_handle(false),
+	create_group_chk(_("Create Group for New Rig")),
+	show_all_chk(_("Show All Manipulators")),
+	show_roi_chk(_("Show All Regions of Influence")),
+	lasso_chk(_("Lasso Multi-Point Selection")),
+	offset_following_chk(_("Offset Following Points (Alt)")),
+	show_selected_btn(_("Show Selected Chain Only")),
+	add_articulation_btn(_("Add Articulation (Alt+Click)"))
 {
-	title_label.set_label(_("Deformer Tool"));
+	title_label.set_label(_("Deformer Rigging Tool"));
 	Pango::AttrList list;
 	Pango::AttrInt attr = Pango::Attribute::create_attr_weight(Pango::WEIGHT_BOLD);
 	list.insert(attr);
@@ -134,11 +158,64 @@ StateDeformer_Context::StateDeformer_Context(CanvasView* canvas_view):
 	help_label.set_xalign(0.0);
 	help_label.set_line_wrap();
 
-	options_grid.attach(title_label, 0, 0, 1, 1);
-	options_grid.attach(help_label, 0, 1, 1, 1);
+	mode_combo.append("auto",        _("Automatic"));
+	mode_combo.append("curve",       _("Curve"));
+	mode_combo.append("bone",        _("Bone"));
+	mode_combo.append("envelope",    _("Envelope"));
+	mode_combo.append("game_bone",   _("Game Bone"));
+	mode_combo.append("free_form",   _("Free Form"));
+	mode_combo.append("shape_aware", _("Shape Aware"));
+	mode_combo.set_active_id("auto");
+
+	radius_spin.set_range(0.05, 10.0);
+	radius_spin.set_increments(0.05, 0.25);
+	radius_spin.set_digits(2);
+	radius_spin.set_value(0.50);
+
+	show_all_chk.signal_toggled().connect([this]() {
+		if (show_all_chk.get_active()) {
+			synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
+			if (deformer)
+				model.set_active_layer(synfigapp::NodeViewModel::find_graph_layer_of(deformer));
+			model.set_deformer_chain_visibility(String(), true);
+			refresh_ducks();
+		}
+	});
+	show_selected_btn.signal_clicked().connect([this]() {
+		if (!deformer) return;
+		synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
+		model.set_active_layer(synfigapp::NodeViewModel::find_graph_layer_of(deformer));
+		const std::vector<String> ids = model.nodes_using_layers({ deformer });
+		if (!ids.empty()) {
+			model.set_deformer_chain_visibility(ids.front(), false);
+			show_all_chk.set_active(false);
+			refresh_ducks();
+		}
+	});
+	add_articulation_btn.signal_clicked().connect([this]() {
+		if (!deformer) return;
+		synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
+		if (model.add_bone_articulation(deformer, 0, 0.5))
+			refresh_ducks();
+	});
+
+	options_grid.attach(title_label, 0, 0, 2, 1);
+	options_grid.attach(help_label, 0, 1, 2, 1);
+	options_grid.attach(*Gtk::manage(new Gtk::Label(_("Mode:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+	options_grid.attach(mode_combo, 1, 2, 1, 1);
+	options_grid.attach(*Gtk::manage(new Gtk::Label(_("Joint Radius:"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+	options_grid.attach(radius_spin, 1, 3, 1, 1);
+	options_grid.attach(create_group_chk, 0, 4, 2, 1);
+	options_grid.attach(show_all_chk, 0, 5, 2, 1);
+	options_grid.attach(show_roi_chk, 0, 6, 2, 1);
+	options_grid.attach(lasso_chk, 0, 7, 2, 1);
+	options_grid.attach(offset_following_chk, 0, 8, 2, 1);
+	options_grid.attach(show_selected_btn, 0, 9, 2, 1);
+	options_grid.attach(add_articulation_btn, 0, 10, 2, 1);
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(6);
 	options_grid.set_row_spacing(6);
+	options_grid.set_column_spacing(6);
 	options_grid.show_all();
 
 	refresh_tool_options();
@@ -225,7 +302,7 @@ StateDeformer_Context::on_duck_change(const Duck& duck, int index)
 	if (!deformer)
 		return true;
 	synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
-	return model.move_rest_point(deformer, index, points[index]);
+	return model.move_rest_point_ex(deformer, index, points[index], offset_following_chk.get_active());
 }
 
 void
@@ -233,15 +310,36 @@ StateDeformer_Context::create()
 {
 	// The second press of a double click repeats the last point.
 	std::vector<Point> clean;
-	for (const Point& p : points)
-		if (clean.empty() || (p - clean.back()).mag() > 4.0*get_work_area()->get_pw())
-			clean.push_back(p);
+	std::vector<Vector> clean_tan;
+	for (size_t i = 0; i < points.size(); ++i) {
+		if (clean.empty() || (points[i] - clean.back()).mag() > 4.0*get_work_area()->get_pw()) {
+			clean.push_back(points[i]);
+			clean_tan.push_back(i < tangents.size() ? tangents[i] : Vector(0.0, 0.0));
+		}
+	}
 	if (deformer || clean.size() < 2)
 		return;
 
+	const String mode_id = mode_combo.get_active_id();
+	int mode = 0; // Curve
+	if (mode_id == "bone") mode = 1;
+	else if (mode_id == "envelope") mode = 2;
+	else if (mode_id == "game_bone") mode = 3;
+	else if (mode_id == "free_form") mode = 4;
+	else if (mode_id == "shape_aware") mode = 5;
+	else if (mode_id == "auto") {
+		// Automatic mode: closed loop (>=4 pts near start) -> Envelope; dragged handles -> Curve; straight -> Bone
+		bool has_handles = false;
+		for (size_t i = 0; i < clean_tan.size(); ++i)
+			if (clean_tan[i].mag_squared() > 1e-4) has_handles = true;
+		const bool closed_loop = clean.size() >= 4 && (clean.back() - clean.front()).mag() < 24.0 * get_work_area()->get_pw();
+		mode = closed_loop ? 2 : (has_handles ? 0 : 1);
+	}
+
 	creating = true;
 	synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
-	const String id = model.add_deformer(get_selected_layer(), clean);
+	const String id = model.add_deformer(
+		get_selected_layer(), clean, mode, create_group_chk.get_active(), radius_spin.get_value(), &clean_tan);
 	Layer::Handle layer = id.empty() ? Layer::Handle() : model.find_layer_for_node(id);
 	if (layer) {
 		canvas_view_->get_selection_manager()->clear_selected_layers();
@@ -283,11 +381,50 @@ StateDeformer_Context::event_mouse_click_handler(const Smach::event& x)
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
 	if (event.button != BUTTON_LEFT)
 		return Smach::RESULT_OK;
+	// Alt+click on an existing deformer inserts a Bone/Curve articulation midpoint!
+	if (deformer && (event.modifier & Gdk::MOD1_MASK) && points.size() >= 2) {
+		int best_seg = 0;
+		Real best_t = 0.5;
+		Real best_d2 = 1e18;
+		for (size_t i = 0; i + 1 < points.size(); ++i) {
+			const Vector e = points[i + 1] - points[i];
+			const Real el2 = e.mag_squared();
+			Real t = el2 > 1e-12 ? ((event.pos - points[i]) * e) / el2 : 0.5;
+			t = t < 0.05 ? 0.05 : (t > 0.95 ? 0.95 : t);
+			const Point proj = points[i] + e * t;
+			const Real d2 = (event.pos - proj).mag_squared();
+			if (d2 < best_d2) { best_d2 = d2; best_seg = static_cast<int>(i); best_t = t; }
+		}
+		synfigapp::NodeViewModel model(canvas_view_->canvas_interface());
+		if (model.add_bone_articulation(deformer, best_seg, best_t))
+			refresh_ducks();
+		return Smach::RESULT_ACCEPT;
+	}
 	if (!deformer && synfigapp::NodeViewModel::find_drawing_of(get_selected_layer())) {
-		points.push_back(get_work_area()->snap_point_to_grid(event.pos));
+		drag_anchor = get_work_area()->snap_point_to_grid(event.pos);
+		points.push_back(drag_anchor);
+		tangents.push_back(Vector(0.0, 0.0));
+		dragging_handle = true;
 		refresh_ducks();
 	}
 	return Smach::RESULT_ACCEPT;
+}
+
+Smach::event_result
+StateDeformer_Context::event_mouse_motion_handler(const Smach::event& x)
+{
+	if (!dragging_handle || tangents.empty())
+		return Smach::RESULT_OK;
+	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
+	tangents.back() = (event.pos - drag_anchor) * 3.0;
+	return Smach::RESULT_ACCEPT;
+}
+
+Smach::event_result
+StateDeformer_Context::event_mouse_release_handler(const Smach::event& /*x*/)
+{
+	dragging_handle = false;
+	return Smach::RESULT_OK;
 }
 
 Smach::event_result

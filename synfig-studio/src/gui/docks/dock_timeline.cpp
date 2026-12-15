@@ -1302,6 +1302,16 @@ class TimelinePanel : public Gtk::Box
 		const bool colored = row.column >= 0 || colors_.count(layer) || NodeViewModel::find_graph_layer_of(layer);
 		add(_("Change Track Color..."), colored, [this, color]() { ask_color(color); });
 		add(_("Default Track Color"), colored, [this]() { set_track_color(String()); });
+		if (layer && layer->get_name() == "lullaby_curve_deform") {
+			add(_("Insert Kinematic Output"), true, [this, layer]() {
+				NodeViewModel model(canvas_view_->canvas_interface());
+				model.insert_kinematic_output_for_layer(layer, false);
+			});
+			add(_("Insert Point Kinematic Output"), true, [this, layer]() {
+				NodeViewModel model(canvas_view_->canvas_interface());
+				model.insert_kinematic_output_for_layer(layer, true);
+			});
+		}
 		if (layer && layer->get_name() == "lullaby_node_params" && layer->get_param("matte_layer").is_valid()) {
 			Gtk::MenuItem* mi_matte = Gtk::manage(new Gtk::MenuItem(_("Matte Drawing")));
 			Gtk::Menu* msub = Gtk::manage(new Gtk::Menu());

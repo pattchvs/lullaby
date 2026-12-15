@@ -31,6 +31,15 @@ private:
 	ValueBase param_subdivisions;
 	ValueBase param_cross_subdivisions;
 	ValueBase param_stretch;
+	// T6.8 complete deformer properties
+	ValueBase param_deform_mode;
+	ValueBase param_influence_mode;
+	ValueBase param_influence_longitudinal;
+	ValueBase param_influence_fade;
+	ValueBase param_quality;
+	ValueBase param_glue_mode;
+	ValueBase param_glue_tension;
+	ValueBase param_bias;
 
 	struct ArcSample {
 		Real s;

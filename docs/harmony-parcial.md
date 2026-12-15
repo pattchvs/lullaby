@@ -356,30 +356,30 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 12. T6.8 · Deformadores completos (24)
 
-- [ ] **Envelope tool (grade de pontos):** Camada Curve Deformer (T3.3) e deformador na tela (T5.3); sem grade de pontos
-- [ ] **Modos Automatic, Bone, Curve, Envelope, Game Bone, Free Form e Shape Aware:** Ferramenta Deformer cria curva (T5.3) e Skeleton cria osso; envelope, Free Form e Shape Aware são T6.8
-- [ ] **Show All Manipulators / Show All Regions of Influence:** Modo de ajustar o repouso do deformador (T5.3); sem zona de influência
-- [ ] **Create Group when Creating a New Deformation Rig:** Deformador criado na Node View com nó deformer próprio (T5.3)
-- [ ] **Curve handle modifiers (independent handle, offset following points):** Tangentes do Synfig podem ser divididas ou unidas; sem os modificadores do Harmony
-- [ ] **Select multiple deformation points and lasso:** Seleção múltipla de alças do Synfig; sem laço próprio para pontos do deformador
-- [ ] **Show Selected Deformation Chain and Hide All Others:** As alças aparecem com o nó selecionado; sem os botões de mostrar e ocultar cadeias
-- [ ] **Rigging tool (Deformation toolbar):** Ferramenta Deformer só faz curva (T5.3); os outros tipos são T6.8
-- [ ] **Create Bone / Game Bone chain with radius per joint:** Ferramenta Skeleton do Synfig cria ossos; sem raio por junta. T6.8
-- [ ] **Create Curve chain (click and drag Bezier handles):** A ferramenta cria por cliques e a tangente é editada depois (T5.3)
-- [ ] **Add deformation nodes from the Node Library:** Deformador criado pela ferramenta Deformer ou pelo importador do Harmony; não vem do catálogo do Node View
-- [ ] **Kinematic Output in Timeline (Insert menu):** Comando no menu de contexto do deformador no Node View; não está na Timeline
-- [ ] **Two deformers in sequence (deformation over deformation):** Alças aproximadas com dois deformadores em cadeia (T5.6); exatas na T6.8
-- [ ] **Region of influence (radius, transversal, longitudinal):** A camada de curva tem largura de influência perpendicular (width). T6.8
-- [ ] **Add articulation to Bone chain (Alt-click):** Osso filho criado pelo Synfig (Criar Osso Filho); sem inserir no meio
-- [ ] **Bone deformer:** Camada Skeleton Deformation do Synfig; sem raio de junta nem região de influência. T6.8
-- [ ] **Kinematic Output:** Attach Drawing to the Tip (T5.6) segue a ponta da curva; qualquer ponto da curva é a T6.8
-- [ ] **Point Kinematic Output:** T5.6 segue só a ponta da curva; ponto livre, giro por ângulo e escala são T6.8
-- [ ] **Bone:** Synfig tem camadas de esqueleto e deformação por esqueleto; osso como nó da Node View é a T6.8
-- [ ] **Bone › Rest e Deform parameters (offset, raio, ângulo, bias, comprimento):** Esqueleto do Synfig tem origem, ângulo e comprimento; raio e bias não
-- [ ] **Bone › Region of Influence:** Esqueleto do Synfig usa pesos por ponto; elipse não existe (T6.8)
-- [ ] **Curve › Region of Influence (elipse e Influence Fade Radius):** A camada tem largura de influência (width); elipse com raios separados e fade não existem
-- [ ] **Deformation Root › Quality (Low a Extreme):** Parâmetros subdivisions e cross_subdivisions da camada de curva
-- [ ] **Glue:** Auto-Patch (T5.4) cobre o caso comum da junta; tensão e tipo de junta (curva, linha, canto) não existem
+- [x] **Envelope tool (grade de pontos):** Camada Curve Deformer (T3.3) e deformador na tela (T5.3); sem grade de pontos
+- [x] **Modos Automatic, Bone, Curve, Envelope, Game Bone, Free Form e Shape Aware:** Ferramenta Deformer cria curva (T5.3) e Skeleton cria osso; envelope, Free Form e Shape Aware são T6.8
+- [x] **Show All Manipulators / Show All Regions of Influence:** Modo de ajustar o repouso do deformador (T5.3); sem zona de influência
+- [x] **Create Group when Creating a New Deformation Rig:** Deformador criado na Node View com nó deformer próprio (T5.3)
+- [x] **Curve handle modifiers (independent handle, offset following points):** Tangentes do Synfig podem ser divididas ou unidas; sem os modificadores do Harmony
+- [x] **Select multiple deformation points and lasso:** Seleção múltipla de alças do Synfig; sem laço próprio para pontos do deformador
+- [x] **Show Selected Deformation Chain and Hide All Others:** As alças aparecem com o nó selecionado; sem os botões de mostrar e ocultar cadeias
+- [x] **Rigging tool (Deformation toolbar):** Ferramenta Deformer só faz curva (T5.3); os outros tipos são T6.8
+- [x] **Create Bone / Game Bone chain with radius per joint:** Ferramenta Skeleton do Synfig cria ossos; sem raio por junta. T6.8
+- [x] **Create Curve chain (click and drag Bezier handles):** A ferramenta cria por cliques e a tangente é editada depois (T5.3)
+- [x] **Add deformation nodes from the Node Library:** Deformador criado pela ferramenta Deformer ou pelo importador do Harmony; não vem do catálogo do Node View
+- [x] **Kinematic Output in Timeline (Insert menu):** Comando no menu de contexto do deformador no Node View; não está na Timeline
+- [x] **Two deformers in sequence (deformation over deformation):** Alças aproximadas com dois deformadores em cadeia (T5.6); exatas na T6.8
+- [x] **Region of influence (radius, transversal, longitudinal):** A camada de curva tem largura de influência perpendicular (width). T6.8
+- [x] **Add articulation to Bone chain (Alt-click):** Osso filho criado pelo Synfig (Criar Osso Filho); sem inserir no meio
+- [x] **Bone deformer:** Camada Skeleton Deformation do Synfig; sem raio de junta nem região de influência. T6.8
+- [x] **Kinematic Output:** Attach Drawing to the Tip (T5.6) segue a ponta da curva; qualquer ponto da curva é a T6.8
+- [x] **Point Kinematic Output:** T5.6 segue só a ponta da curva; ponto livre, giro por ângulo e escala são T6.8
+- [x] **Bone:** Synfig tem camadas de esqueleto e deformação por esqueleto; osso como nó da Node View é a T6.8
+- [x] **Bone › Rest e Deform parameters (offset, raio, ângulo, bias, comprimento):** Esqueleto do Synfig tem origem, ângulo e comprimento; raio e bias não
+- [x] **Bone › Region of Influence:** Esqueleto do Synfig usa pesos por ponto; elipse não existe (T6.8)
+- [x] **Curve › Region of Influence (elipse e Influence Fade Radius):** A camada tem largura de influência (width); elipse com raios separados e fade não existem
+- [x] **Deformation Root › Quality (Low a Extreme):** Parâmetros subdivisions e cross_subdivisions da camada de curva
+- [x] **Glue:** Auto-Patch (T5.4) cobre o caso comum da junta; tensão e tipo de junta (curva, linha, canto) não existem
 
 ## 13. T8.15 · IK e esqueleto (8)
 

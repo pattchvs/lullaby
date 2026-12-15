@@ -77,7 +77,15 @@ Layer_LullabyCurveDeform::Layer_LullabyCurveDeform():
 	param_width(ValueBase(Real(1.5))),
 	param_subdivisions(ValueBase(int(48))),
 	param_cross_subdivisions(ValueBase(int(4))),
-	param_stretch(ValueBase(true))
+	param_stretch(ValueBase(true)),
+	param_deform_mode(ValueBase(int(0))),
+	param_influence_mode(ValueBase(int(0))),
+	param_influence_longitudinal(ValueBase(Real(0.0))),
+	param_influence_fade(ValueBase(Real(0.5))),
+	param_quality(ValueBase(int(2))),
+	param_glue_mode(ValueBase(int(0))),
+	param_glue_tension(ValueBase(Real(0.5))),
+	param_bias(ValueBase(Real(0.5)))
 {
 	const std::vector<BLinePoint> def = make_default_straight_bline();
 	param_rest_bline.set_list_of(def);
@@ -286,6 +294,14 @@ Layer_LullabyCurveDeform::set_param(const String& param, const ValueBase& value)
 	IMPORT_VALUE_PLUS(param_subdivisions, rebuild_mesh());
 	IMPORT_VALUE_PLUS(param_cross_subdivisions, rebuild_mesh());
 	IMPORT_VALUE_PLUS(param_stretch, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_deform_mode, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_influence_mode, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_influence_longitudinal, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_influence_fade, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_quality, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_glue_mode, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_glue_tension, rebuild_mesh());
+	IMPORT_VALUE_PLUS(param_bias, rebuild_mesh());
 
 	return Layer_MeshTransform::set_param(param, value);
 }
@@ -300,6 +316,14 @@ Layer_LullabyCurveDeform::get_param(const String& param) const
 	EXPORT_VALUE(param_subdivisions);
 	EXPORT_VALUE(param_cross_subdivisions);
 	EXPORT_VALUE(param_stretch);
+	EXPORT_VALUE(param_deform_mode);
+	EXPORT_VALUE(param_influence_mode);
+	EXPORT_VALUE(param_influence_longitudinal);
+	EXPORT_VALUE(param_influence_fade);
+	EXPORT_VALUE(param_quality);
+	EXPORT_VALUE(param_glue_mode);
+	EXPORT_VALUE(param_glue_tension);
+	EXPORT_VALUE(param_bias);
 
 	EXPORT_NAME();
 	EXPORT_VERSION();
@@ -345,6 +369,53 @@ Layer_LullabyCurveDeform::get_param_vocab() const
 	ret.push_back(ParamDesc("stretch")
 		.set_local_name(_("Stretch Along Curve"))
 		.set_description(_("Stretch artwork across the full deformed curve length when enabled, or preserve rest arc length when disabled"))
+	);
+	ret.push_back(ParamDesc("deform_mode")
+		.set_local_name(_("Deformer Mode"))
+		.set_hint("enum")
+		.add_enum_value(0, "curve",       _("Curve"))
+		.add_enum_value(1, "bone",        _("Bone"))
+		.add_enum_value(2, "envelope",    _("Envelope"))
+		.add_enum_value(3, "game_bone",   _("Game Bone"))
+		.add_enum_value(4, "free_form",   _("Free Form"))
+		.add_enum_value(5, "shape_aware", _("Shape Aware"))
+	);
+	ret.push_back(ParamDesc("influence_mode")
+		.set_local_name(_("Region of Influence"))
+		.set_hint("enum")
+		.add_enum_value(0, "infinite", _("Infinite"))
+		.add_enum_value(1, "elliptic", _("Elliptic"))
+		.add_enum_value(2, "shaped",   _("Shaped / Fade"))
+	);
+	ret.push_back(ParamDesc("influence_longitudinal")
+		.set_local_name(_("Longitudinal Influence"))
+		.set_is_distance()
+	);
+	ret.push_back(ParamDesc("influence_fade")
+		.set_local_name(_("Influence Fade Radius"))
+		.set_is_distance()
+	);
+	ret.push_back(ParamDesc("quality")
+		.set_local_name(_("Deformation Quality"))
+		.set_hint("enum")
+		.add_enum_value(0, "low",       _("Low"))
+		.add_enum_value(1, "medium",    _("Medium"))
+		.add_enum_value(2, "high",      _("High"))
+		.add_enum_value(3, "very_high", _("Very High"))
+		.add_enum_value(4, "extreme",   _("Extreme"))
+	);
+	ret.push_back(ParamDesc("glue_mode")
+		.set_local_name(_("Glue Joint Type"))
+		.set_hint("enum")
+		.add_enum_value(0, "curve",  _("Curve"))
+		.add_enum_value(1, "line",   _("Line"))
+		.add_enum_value(2, "corner", _("Corner"))
+	);
+	ret.push_back(ParamDesc("glue_tension")
+		.set_local_name(_("Glue Tension"))
+	);
+	ret.push_back(ParamDesc("bias")
+		.set_local_name(_("Articulation Bias"))
 	);
 
 	return ret;

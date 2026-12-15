@@ -103,7 +103,9 @@ static bool is_t67_transform_node(const String& t)
 	return t == "offset" || t == "static_transform" || t == "quake" || t == "shake"
 	    || t == "quadmap" || t == "constraint_1pt" || t == "constraint_2pt"
 	    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
-	    || t == "transform_gate" || t == "dynamic_spring";
+	    || t == "transform_gate" || t == "dynamic_spring"
+	    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
+	    || t == "weighted_deform" || t == "glue";
 }
 
 //! Nodes that pass a movement on
@@ -375,6 +377,11 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		else if (n.type == "transform_switch") item.sublabel = "Transform Switch";
 		else if (n.type == "transform_gate")   item.sublabel = "Transform Gate";
 		else if (n.type == "dynamic_spring")   item.sublabel = "Dynamic Spring";
+		else if (n.type == "kinematic_output") item.sublabel = "Kinematic Output";
+		else if (n.type == "bone_deformer")    item.sublabel = "Bone";
+		else if (n.type == "deformation_switch") item.sublabel = "Deformation Switch";
+		else if (n.type == "weighted_deform")  item.sublabel = "Weighted Deform";
+		else if (n.type == "glue")             item.sublabel = "Glue";
 		else                                   item.sublabel = n.type;
 	} else if (n.type == "effect") {
 		const bool is_gen = (n.effect_type == "colour_card" || n.effect_type == "gradient"
@@ -1380,6 +1387,18 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "transform_gate",             "", _("Transformation Gate"),        _("Move"), "TransformGate",        _("Fade or selectively gate translate, rotate, scale and skew from upstream parent") });
 	cat.push_back({ "dynamic_spring",             "", _("Dynamic Spring"),             _("Move"), "DynamicSpring",        _("Order-independent deterministic damped spring physics for hair, ears and tails") });
 	cat.push_back({ "camera",                     "", _("Camera"),                     _("Move"), "Camera",               _("Scene camera node driven by a Peg, Quake or Shake") });
+	// Deformation (T6.8 Complete Deformers)
+	cat.push_back({ "deformer",           "curve",       _("Curve Deformer"),          _("Deformation"), "CurveDeformer",    _("Bézier curve deformer with Region of Influence and Quality controls") });
+	cat.push_back({ "deformer",           "envelope",    _("Envelope Deformer"),       _("Deformation"), "EnvelopeDeformer", _("Closed Bézier cage deformer (Mean Value Coordinates) with sharp vector lines") });
+	cat.push_back({ "deformer",           "free_form",   _("Free Form Deformer"),      _("Deformation"), "FreeFormDeformer", _("Free-form point/pin deformer (Moving Least Squares)") });
+	cat.push_back({ "deformer",           "shape_aware", _("Shape Aware Deformer"),    _("Deformation"), "ShapeAwareDeformer", _("Unified Shape-Aware deformer combining bones, pins and region of influence") });
+	cat.push_back({ "bone_deformer",      "",            _("Bone Deformer"),           _("Deformation"), "Bone",             _("Articulated bone deformer with Rest/Deform offset, radius, angle, bias, length and ROI") });
+	cat.push_back({ "bone_deformer",      "game_bone",   _("Game Bone Deformer"),      _("Deformation"), "GameBone",         _("Rigid game-ready bone deformer with per-joint radius") });
+	cat.push_back({ "weighted_deform",    "",            _("Weighted Deform"),         _("Deformation"), "WeightedDeform",   _("Blend multiple deformer chains smoothly by proximity and Region of Influence") });
+	cat.push_back({ "deformation_switch", "",            _("Deformation Switch"),      _("Deformation"), "DeformationSwitch",_("Switch between multiple deformation chains per pose") });
+	cat.push_back({ "kinematic_output",   "",            _("Kinematic Output"),        _("Deformation"), "KinematicOutput",  _("Follow position, rotation and scale at any normalized point t along a deformer") });
+	cat.push_back({ "kinematic_output",   "point",       _("Point Kinematic Output"),  _("Deformation"), "PointKinematic",   _("Follow any free rest-space point through single or chained deformers") });
+	cat.push_back({ "glue",               "",            _("Glue"),                    _("Deformation"), "Glue",             _("Control articulation joint style (Curve, Line, Corner) and tension between deformers") });
 	// Drawings / Generator
 	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
@@ -1715,6 +1734,21 @@ NodeViewModel::create_params_layer(const LullabyGraphNode& node)
 		set_real_if("damping", 0.35);
 		set_real_if("weight", 1.0);
 		set_int_if("lookback_frames", 48);
+	} else if (effect == "kinematic_output") {
+		set_int_if("kinematic_mode", node.effect_type == "point" ? 1 : 0);
+		set_real_if("curve_t", 1.0);
+		layer->set_param("follow_angle", ValueBase(true));
+		layer->set_param("follow_scale", ValueBase(node.effect_type == "point"));
+	} else if (effect == "bone_deformer") {
+		layer->set_param("game_bone", ValueBase(node.effect_type == "game_bone" || flag("game_bone")));
+		set_real_if("rest_length", 1.0);
+		set_real_if("bone_length", 1.0);
+		set_real_if("rest_radius", 0.5);
+		set_real_if("bone_radius", 0.5);
+		set_real_if("bias", 0.5);
+	} else if (effect == "glue") {
+		set_int_if("glue_mode", 0);
+		set_real_if("glue_tension", 0.5);
 	}
 	return canvas_interface_->layer_add_action(layer) ? layer : Layer::Handle();
 }
@@ -1837,7 +1871,7 @@ NodeViewModel::add_node(
 	LullabyNodeGraph updated = graph_;
 	LullabyGraphNode node;
 	node.type = type;
-	const bool creates_layer = layer_desc.empty() && (type == "peg" || type == "drawing");
+	const bool creates_layer = layer_desc.empty() && (type == "peg" || type == "drawing" || type == "deformer");
 	const LullabyGraphNode* selected = creates_layer ? graph_.find_node(selected_id) : nullptr;
 
 	String base_name = name.empty() ? type : name;
@@ -1967,6 +2001,49 @@ NodeViewModel::add_node(
 		find_free_place(updated, node.id);
 		Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Node"));
 		if ((creates_params && !create_params_layer(node)) || !commit_graph(updated, _("Add Node"))) {
+			group.cancel();
+			return String();
+		}
+		return node.id;
+	}
+
+	if (type == "deformer") {
+		// Create a `lullaby_curve_deform` layer directly when added from Node Library!
+		Canvas::Handle canvas = get_layers_canvas();
+		Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Deformer"));
+		Layer::Handle dl = canvas ? canvas_interface_->layer_create("lullaby_curve_deform", canvas) : Layer::Handle();
+		if (!dl) {
+			group.cancel();
+			return String();
+		}
+		dl->set_description(node.layer);
+		int mode = 0;
+		if (effect_type == "bone") mode = 1;
+		else if (effect_type == "envelope") mode = 2;
+		else if (effect_type == "game_bone") mode = 3;
+		else if (effect_type == "free_form") mode = 4;
+		else if (effect_type == "shape_aware") mode = 5;
+		dl->set_param("deform_mode", ValueBase(mode));
+		if (mode == 2) {
+			// Default 4-point closed envelope cage [-1.5..1.5]
+			std::vector<BLinePoint> cage(4);
+			const Point pts[4] = { Point(-1.5, -1.5), Point(1.5, -1.5), Point(1.5, 1.5), Point(-1.5, 1.5) };
+			for (int i = 0; i < 4; ++i) {
+				cage[i].set_vertex(pts[i]);
+				const Vector next_d = pts[(i + 1) % 4] - pts[i];
+				const Vector prev_d = pts[i] - pts[(i + 3) % 4];
+				cage[i].set_split_tangent_both(true);
+				cage[i].set_tangent1(prev_d * 0.5);
+				cage[i].set_tangent2(next_d * 0.5);
+				cage[i].set_width(1.0f);
+			}
+			ValueBase vb;
+			vb.set_list_of(cage);
+			dl->set_param("rest_bline", vb);
+			dl->set_param("deform_bline", vb);
+		}
+		find_free_place(updated, node.id);
+		if (!canvas_interface_->layer_add_action(dl) || !commit_graph(updated, _("Add Deformer"))) {
 			group.cancel();
 			return String();
 		}
@@ -2205,7 +2282,13 @@ NodeViewModel::find_drawing_of(const Layer::Handle& layer)
 }
 
 String
-NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>& points)
+NodeViewModel::add_deformer(
+	const Layer::Handle& layer,
+	const std::vector<Point>& points,
+	int deform_mode,
+	bool create_group,
+	Real joint_radius,
+	const std::vector<Vector>* custom_tangents )
 {
 	Layer::Handle drawing = find_drawing_of(layer);
 	if (!canvas_interface_ || !drawing || points.size() < 2)
@@ -2228,7 +2311,9 @@ NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>
 
 	LullabyGraphNode node;
 	node.type = "deformer";
-	node.group = target->group;
+	node.group = create_group
+		? (target->group.empty() ? ("Deformation-" + target->name) : (target->group + "/Deformation-" + target->name))
+		: target->group;
 	const String base_name = target->name + "-Deformer";
 	node.id = updated.make_unique_id(base_name);
 	for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
@@ -2273,19 +2358,27 @@ NodeViewModel::add_deformer(const Layer::Handle& layer, const std::vector<Point>
 		return String();
 
 	Canvas::Handle canvas = drawing->get_canvas();
-	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Curve Deformer"));
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Deformer"));
 	Layer::Handle deformer = canvas_interface_->layer_create("lullaby_curve_deform", canvas);
 	if (!deformer)
 		return String();
 	deformer->set_description(node.id);
-	const std::vector<BLinePoint> curve = make_deformer_curve(local);
+	std::vector<BLinePoint> curve = make_deformer_curve(local);
+	for (size_t i = 0; i < curve.size(); ++i) {
+		curve[i].set_width(static_cast<float>(std::max(Real(0.05), joint_radius)));
+		if (custom_tangents && i < custom_tangents->size() && (*custom_tangents)[i].mag_squared() > 1e-8) {
+			const Vector t_local = inverse.get_transformed((*custom_tangents)[i], false);
+			curve[i].set_tangent(t_local);
+		}
+	}
 	deformer->connect_dynamic_param("rest_bline", ValueNode::LooseHandle(make_curve_node(curve, canvas)));
 	deformer->connect_dynamic_param("deform_bline", ValueNode::LooseHandle(make_curve_node(curve, canvas)));
-	deformer->set_param("width", ValueBase(Real(length*0.5)));
+	deformer->set_param("width", ValueBase(Real(length * 0.5)));
+	deformer->set_param("deform_mode", ValueBase(std::max(0, std::min(5, deform_mode))));
 	const int depth = drawing->get_depth();
 	if (!canvas_interface_->layer_add_action(deformer)
 	 || (depth > 0 && !canvas_interface_->layer_move_action(deformer, depth))
-	 || !commit_graph(updated, _("Add Curve Deformer"))) {
+	 || !commit_graph(updated, _("Add Deformer"))) {
 		group.cancel();
 		return String();
 	}
@@ -5821,4 +5914,167 @@ NodeViewModel::reset_quadmap_corners(const String& node_id)
 	canvas_interface_->change_value(ValueDesc(pl, "pt_bl"), ValueBase(Vector(-2.0, -2.0)));
 	canvas_interface_->change_value(ValueDesc(pl, "pt_br"), ValueBase(Vector( 2.0, -2.0)));
 	return true;
+}
+
+// =========================================================================
+// T6.8 Complete Deformers Model Helpers
+// =========================================================================
+
+bool
+NodeViewModel::add_bone_articulation(const Layer::Handle& deformer, int segment_index, Real t)
+{
+	if (!canvas_interface_ || !deformer || deformer->get_name() != "lullaby_curve_deform")
+		return false;
+	const ValueBase rvb = deformer->get_param("rest_bline");
+	const ValueBase dvb = deformer->get_param("deform_bline");
+	if (rvb.get_type() != type_list || dvb.get_type() != type_list)
+		return false;
+	std::vector<BLinePoint> rest = rvb.get_list_of(BLinePoint());
+	std::vector<BLinePoint> def = dvb.get_list_of(BLinePoint());
+	if (rest.size() < 2 || rest.size() != def.size())
+		return false;
+	const int seg = std::max(0, std::min(static_cast<int>(rest.size()) - 2, segment_index));
+	const Real u = std::max(Real(0.05), std::min(Real(0.95), t));
+
+	auto split_into = [&](std::vector<BLinePoint>& pts) {
+		const BLinePoint& a = pts[seg];
+		const BLinePoint& b = pts[seg + 1];
+		BLinePoint mid;
+		mid.set_vertex(a.get_vertex() * (1.0 - u) + b.get_vertex() * u);
+		const Vector dir = b.get_vertex() - a.get_vertex();
+		mid.set_tangent(dir * 0.5);
+		mid.set_width(a.get_width() * static_cast<float>(1.0 - u) + b.get_width() * static_cast<float>(u));
+		pts.insert(pts.begin() + seg + 1, mid);
+	};
+	split_into(rest);
+	split_into(def);
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Bone Articulation"));
+	Canvas::Handle canvas = deformer->get_canvas();
+	deformer->disconnect_dynamic_param("rest_bline");
+	deformer->disconnect_dynamic_param("deform_bline");
+	ValueBase nr, nd;
+	nr.set_list_of(rest);
+	nd.set_list_of(def);
+	deformer->connect_dynamic_param("rest_bline", ValueNode::LooseHandle(ValueNode_BLine::create(nr, canvas)));
+	deformer->connect_dynamic_param("deform_bline", ValueNode::LooseHandle(ValueNode_BLine::create(nd, canvas)));
+	return true;
+}
+
+String
+NodeViewModel::insert_kinematic_output(const String& deformer_id, bool point_mode, Real curve_t)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return String();
+	const LullabyGraphNode* def = graph_.find_node(deformer_id);
+	if (!def || (def->type != "deformer" && def->type != "bone_deformer"
+	          && def->type != "weighted_deform" && def->type != "deformation_switch"))
+		return String();
+	const Real x = def->x + 130.0;
+	const Real y = def->y + 40.0;
+	const String base = def->name + (point_mode ? "-PointKinematic" : "-Kinematic");
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Insert Kinematic Output"));
+	const String kid = add_node("kinematic_output", base, x, y, point_mode ? "point" : "");
+	if (kid.empty()) {
+		group.cancel();
+		return String();
+	}
+	if (!connect_ports(deformer_id, 0, kid, 0, "transform")) {
+		group.cancel();
+		return String();
+	}
+	if (Layer::Handle pl = find_layer_for_node(kid)) {
+		canvas_interface_->change_value(ValueDesc(pl, "kinematic_mode"), ValueBase(point_mode ? 1 : 0));
+		canvas_interface_->change_value(ValueDesc(pl, "curve_t"), ValueBase(curve_t));
+	}
+	return kid;
+}
+
+String
+NodeViewModel::insert_kinematic_output_for_layer(const Layer::Handle& deformer_layer, bool point_mode)
+{
+	if (!deformer_layer || !canvas_interface_)
+		return String();
+	Layer::Handle gl = find_graph_layer_of(deformer_layer);
+	if (!gl)
+		return String();
+	set_active_layer(gl);
+	const LayerIndex idx = index_layers_of(active_layer_);
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if ((n.type == "deformer" || n.type == "bone_deformer") && find_node_layer(idx, n) == deformer_layer)
+			return insert_kinematic_output(n.id, point_mode, 1.0);
+	}
+	return String();
+}
+
+bool
+NodeViewModel::set_deformer_chain_visibility(const String& selected_deformer_id, bool show_all)
+{
+	if (!active_layer_ || !canvas_interface_)
+		return false;
+	const LayerIndex idx = index_layers_of(active_layer_);
+	std::set<String> keep;
+	if (!show_all && !selected_deformer_id.empty()) {
+		keep.insert(selected_deformer_id);
+		// Keep all deformers connected up or down in the same chain
+		String up = transform_parent(graph_, selected_deformer_id);
+		while (!up.empty() && keep.insert(up).second) {
+			const LullabyGraphNode* n = graph_.find_node(up);
+			if (!n || (n->type != "deformer" && n->type != "bone_deformer" && n->type != "glue"))
+				break;
+			up = transform_parent(graph_, up);
+		}
+		std::vector<String> q(1, selected_deformer_id);
+		for (size_t qi = 0; qi < q.size(); ++qi) {
+			const auto outs = graph_.outgoing_links(q[qi], "transform");
+			for (size_t k = 0; k < outs.size(); ++k) {
+				const LullabyGraphNode* n = graph_.find_node(outs[k].to);
+				if (n && (n->type == "deformer" || n->type == "bone_deformer" || n->type == "glue")
+				 && keep.insert(n->id).second)
+					q.push_back(n->id);
+			}
+		}
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(),
+		show_all ? _("Show All Deformation Chains") : _("Show Selected Deformation Chain"));
+	bool changed = false;
+	for (size_t i = 0; i < graph_.nodes.size(); ++i) {
+		const LullabyGraphNode& n = graph_.nodes[i];
+		if (n.type != "deformer")
+			continue;
+		Layer::Handle dl = find_node_layer(idx, n);
+		if (!dl) continue;
+		const bool want_active = show_all || keep.count(n.id) > 0;
+		if (dl->active() != want_active) {
+			Action::Handle action(Action::create("LayerActivate"));
+			if (action) {
+				action->set_param("canvas", dl->get_canvas());
+				action->set_param("canvas_interface", canvas_interface_);
+				action->set_param("layer", dl);
+				action->set_param("new_status", want_active);
+				if (canvas_interface_->get_instance()->perform_action(action))
+					changed = true;
+			}
+		}
+	}
+	return changed || show_all;
+}
+
+bool
+NodeViewModel::move_rest_point_ex(const Layer::Handle& deformer, int index, const Point& point, bool offset_following)
+{
+	if (!offset_following)
+		return move_rest_point(deformer, index, point);
+	const std::vector<Point> pts = get_rest_points(deformer);
+	if (index < 0 || index >= static_cast<int>(pts.size()))
+		return false;
+	const Vector delta = point - pts[index];
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Offset Following Deformer Points"));
+	bool ok = true;
+	for (int i = index; i < static_cast<int>(pts.size()); ++i)
+		ok = move_rest_point(deformer, i, pts[i] + delta) && ok;
+	return ok;
 }
