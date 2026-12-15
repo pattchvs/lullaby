@@ -40,11 +40,16 @@
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
 
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/spinbutton.h>
 #include <gtkmm/toolpalette.h>
 
 #include <synfig/layers/layer_switch.h>
 #include <synfig/rendering/software/surfacesw.h>
 
+#include <synfigapp/brushmanager.h>
 #include <synfigapp/main.h>
 #include <synfigapp/actions/layerpaint.h>
 #include <synfigapp/xsheetmodel.h>
@@ -169,9 +174,10 @@ public:
 	void clear_overlay_preview();
 
 	void create_brushes_tab(Gtk::Notebook* notebook);
+	void create_erasers_tab(Gtk::Notebook* notebook);
 	void create_settings_tab(Gtk::Notebook* notebook);
 
-	void draw_to(const Vector& pos, Real pressure);
+	void draw_to(const Vector& pos, Real pressure, float tilt_x = 0.0f, float tilt_y = 0.0f, float rotation = 0.0f);
 	Layer_Bitmap::Handle find_or_create_layer();
 
 	const CanvasView::Handle& get_canvas_view() const { return canvas_view; }
@@ -615,9 +621,133 @@ StateBrush_Context::refresh_tool_options()
 	notebook->set_vexpand(true);
 
 	create_brushes_tab(notebook);
+	create_erasers_tab(notebook);
 	create_settings_tab(notebook);
 	notebook->show_all();
 	App::dialog_tool_options->add(*notebook);
+}
+
+void
+StateBrush_Context::create_erasers_tab(Gtk::Notebook* notebook)
+{
+	Gtk::Box* vbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+	vbox->set_border_width(8);
+
+	synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+	bm.load_from_settings();
+
+	Gtk::ComboBoxText* eraser_combo = Gtk::manage(new Gtk::ComboBoxText());
+	auto refill_erasers = [eraser_combo]() {
+		eraser_combo->remove_all();
+		std::vector<synfigapp::BrushPreset> list = synfigapp::BrushManager::instance().list_presets(synfigapp::PRESET_ERASER);
+		for (size_t i = 0; i < list.size(); ++i)
+			eraser_combo->append(list[i].id, list[i].name);
+		eraser_combo->set_active_id(synfigapp::BrushManager::instance().get_active_preset_id(synfigapp::PRESET_ERASER));
+	};
+	refill_erasers();
+
+	Gtk::Entry* name_entry = Gtk::manage(new Gtk::Entry());
+	name_entry->set_placeholder_text(_("Eraser preset name"));
+
+	Gtk::SpinButton* round_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(1.0, 0.1, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* angle_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.0, 0.0, 180.0, 5.0, 15.0), 1.0, 1));
+	Gtk::SpinButton* canvas_pct_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(bm.get_default_bitmap_canvas_percent(), 25.0, 400.0, 10.0, 25.0), 10.0, 0));
+
+	Gtk::Box* btn_row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+	Gtk::Button* create_btn = Gtk::manage(new Gtk::Button(_("Create")));
+	Gtk::Button* update_btn = Gtk::manage(new Gtk::Button(_("Update")));
+	Gtk::Button* rename_btn = Gtk::manage(new Gtk::Button(_("Rename")));
+	Gtk::Button* delete_btn = Gtk::manage(new Gtk::Button(_("Delete")));
+	btn_row->pack_start(*create_btn, true, true, 0);
+	btn_row->pack_start(*update_btn, true, true, 0);
+	btn_row->pack_start(*rename_btn, true, true, 0);
+	btn_row->pack_start(*delete_btn, true, true, 0);
+
+	eraser_combo->signal_changed().connect([this, eraser_combo, name_entry, round_sp, angle_sp]() {
+		String id = eraser_combo->get_active_id();
+		const synfigapp::BrushPreset* p = synfigapp::BrushManager::instance().find_preset(id);
+		if (!p)
+			return;
+		synfigapp::BrushManager::instance().set_active_preset_id(synfigapp::PRESET_ERASER, id);
+		name_entry->set_text(p->name);
+		round_sp->set_value(p->roundness);
+		angle_sp->set_value(p->angle_deg);
+		eraser_checkbox.set_active(true);
+		selected_brush_config.settings[BRUSH_ERASER].base = 1.0f;
+		selected_brush_config.settings[BRUSH_ELLIPTICAL_DAB_RATIO].base = static_cast<float>(1.0 / std::max(0.1, p->roundness));
+		selected_brush_config.settings[BRUSH_ELLIPTICAL_DAB_ANGLE].base = static_cast<float>(p->angle_deg);
+		for (std::map<int, float>::const_iterator it = p->myb_settings.begin(); it != p->myb_settings.end(); ++it) {
+			if (it->first >= 0 && it->first < BRUSH_SETTINGS_COUNT)
+				selected_brush_config.settings[it->first].base = it->second;
+		}
+	});
+
+	create_btn->signal_clicked().connect([this, name_entry, round_sp, angle_sp, refill_erasers]() {
+		synfigapp::BrushPreset p;
+		p.category = synfigapp::PRESET_ERASER;
+		p.name = name_entry->get_text().empty() ? String(_("Custom Eraser")) : String(name_entry->get_text());
+		p.roundness = round_sp->get_value();
+		p.angle_deg = angle_sp->get_value();
+		for (int i = 0; i < BRUSH_OLD_SETTINGS_COUNT; ++i)
+			p.myb_settings[i] = selected_brush_config.settings[i].base;
+		p.myb_settings[BRUSH_ERASER] = 1.0f;
+		synfigapp::BrushManager::instance().create_preset(p);
+		refill_erasers();
+	});
+
+	update_btn->signal_clicked().connect([this, eraser_combo, round_sp, angle_sp]() {
+		String id = eraser_combo->get_active_id();
+		const synfigapp::BrushPreset* cur = synfigapp::BrushManager::instance().find_preset(id);
+		if (!cur) return;
+		synfigapp::BrushPreset upd = *cur;
+		upd.roundness = round_sp->get_value();
+		upd.angle_deg = angle_sp->get_value();
+		for (int i = 0; i < BRUSH_OLD_SETTINGS_COUNT; ++i)
+			upd.myb_settings[i] = selected_brush_config.settings[i].base;
+		upd.myb_settings[BRUSH_ERASER] = 1.0f;
+		synfigapp::BrushManager::instance().update_preset(id, upd);
+	});
+
+	rename_btn->signal_clicked().connect([eraser_combo, name_entry, refill_erasers]() {
+		String id = eraser_combo->get_active_id();
+		if (!id.empty() && !name_entry->get_text().empty()) {
+			synfigapp::BrushManager::instance().rename_preset(id, name_entry->get_text());
+			refill_erasers();
+		}
+	});
+
+	delete_btn->signal_clicked().connect([eraser_combo, refill_erasers]() {
+		String id = eraser_combo->get_active_id();
+		if (!id.empty()) {
+			synfigapp::BrushManager::instance().delete_preset(id);
+			refill_erasers();
+		}
+	});
+
+	canvas_pct_sp->signal_value_changed().connect([canvas_pct_sp]() {
+		synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+		m.set_default_bitmap_canvas_percent(canvas_pct_sp->get_value());
+		m.save_to_settings();
+	});
+
+	Gtk::Grid* g = Gtk::manage(new Gtk::Grid());
+	g->set_row_spacing(6);
+	g->set_column_spacing(6);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Eraser Preset:"))), 0, 0, 1, 1);
+	g->attach(*eraser_combo, 1, 0, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Name:"))), 0, 1, 1, 1);
+	g->attach(*name_entry, 1, 1, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Roundness:"))), 0, 2, 1, 1);
+	g->attach(*round_sp, 1, 2, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Angle:"))), 0, 3, 1, 1);
+	g->attach(*angle_sp, 1, 3, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Default Bitmap Canvas (%):"))), 0, 4, 1, 1);
+	g->attach(*canvas_pct_sp, 1, 4, 1, 1);
+
+	vbox->pack_start(*g, false, false, 0);
+	vbox->pack_start(*btn_row, false, false, 0);
+	vbox->show_all();
+	notebook->append_page(*vbox, *Gtk::manage(new Gtk::Label(_("Erasers"))));
 }
 
 void
@@ -629,6 +759,53 @@ StateBrush_Context::create_brushes_tab(Gtk::Notebook* notebook)
 
 	// add options
 	brush_option_grid->add(eraser_checkbox);
+
+	// T8.6 Brush Preset display mode & Create/Update .myb preset controls
+	{
+		Gtk::Box* preset_bar = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+		Gtk::ComboBoxText* disp_cb = Gtk::manage(new Gtk::ComboBoxText());
+		disp_cb->append("0", _("Small Thumbnail"));
+		disp_cb->append("1", _("Large Thumbnail"));
+		disp_cb->append("2", _("Stroke View"));
+		disp_cb->set_active(static_cast<int>(synfigapp::BrushManager::instance().get_display_mode()));
+		disp_cb->signal_changed().connect([this, disp_cb]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			m.set_display_mode(static_cast<synfigapp::BrushDisplayMode>(std::max(0, disp_cb->get_active_row_number())));
+			m.save_to_settings();
+		});
+		Gtk::Button* save_preset_btn = Gtk::manage(new Gtk::Button(_("Save Preset")));
+		Gtk::Button* update_preset_btn = Gtk::manage(new Gtk::Button(_("Update Preset")));
+
+		save_preset_btn->signal_clicked().connect([this]() {
+			synfigapp::BrushPreset p;
+			p.category = eraser_checkbox.get_active() ? synfigapp::PRESET_ERASER : synfigapp::PRESET_BITMAP_BRUSH;
+			p.name = selected_brush_config.filename.empty()
+				? String(_("Custom Brush"))
+				: (selected_brush_config.filename.stem().u8string() + " Copy");
+			for (int i = 0; i < BRUSH_OLD_SETTINGS_COUNT; ++i)
+				p.myb_settings[i] = selected_brush_config.settings[i].base;
+			if (!App::brushes_path.empty()) {
+				String out_path = App::brushes_path.begin()->u8string() + "/" + p.name + ".myb";
+				if (synfigapp::BrushManager::write_myb_v3_file(out_path, p.myb_settings, eraser_checkbox.get_active()))
+					p.myb_path = out_path;
+			}
+			synfigapp::BrushManager::instance().create_preset(p);
+		});
+		update_preset_btn->signal_clicked().connect([this]() {
+			if (!selected_brush_config.filename.empty()) {
+				std::map<int, float> s;
+				for (int i = 0; i < BRUSH_OLD_SETTINGS_COUNT; ++i)
+					s[i] = selected_brush_config.settings[i].base;
+				synfigapp::BrushManager::write_myb_v3_file(selected_brush_config.filename.u8string(), s, eraser_checkbox.get_active());
+				original_brush_config = selected_brush_config;
+			}
+		});
+
+		preset_bar->pack_start(*disp_cb, true, true, 0);
+		preset_bar->pack_start(*save_preset_btn, false, false, 0);
+		preset_bar->pack_start(*update_preset_btn, false, false, 0);
+		brush_option_grid->add(*preset_bar);
+	}
 
 	// connect eraser checkbox signal to update brush
 	eraser_checkbox.signal_toggled().connect([this]() {
@@ -1185,16 +1362,29 @@ StateBrush_Context::clear_overlay_preview()
 }
 
 void
-StateBrush_Context::draw_to(const Vector& event_pos, Real pressure)
+StateBrush_Context::draw_to(const Vector& event_pos, Real pressure, float tilt_x, float tilt_y, float rotation)
 {
 	if (!layer)
 		return;
+	synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+	const float mapped_pressure = bm.pressure_curve().evaluate(static_cast<float>(pressure));
+	const synfigapp::StrokeSample filtered = bm.stabilizer().filter(
+		synfigapp::StrokeSample(event_pos, mapped_pressure, tilt_x, tilt_y, rotation));
+
 	// transform coords
-	Point pos = transform_stack.unperform(event_pos);
+	Point pos = transform_stack.unperform(filtered.pos);
 	float surface_x = ((pos[0] - tl[0]) / (br[0] - tl[0])) * overlay_surface.get_w();
 	float surface_y = ((pos[1] - tl[1]) / (br[1] - tl[1])) * overlay_surface.get_h();
 	int old_w = overlay_surface.get_w();
 	int old_h = overlay_surface.get_h();
+
+	// Apply barrel pen rotation dynamically to elliptical dab angle (brush & eraser)
+	if (std::fabs(filtered.rotation) > 1e-3f) {
+		float base_ang = selected_brush_config.settings[BRUSH_ELLIPTICAL_DAB_ANGLE].base;
+		float rot_ang = std::fmod(base_ang + filtered.rotation, 180.0f);
+		if (rot_ang < 0.0f) rot_ang += 180.0f;
+		action->stroke.brush().set_base_value(BRUSH_ELLIPTICAL_DAB_ANGLE, rot_ang);
+	}
 
 	// calculate dtime
 	Glib::TimeVal current_time;
@@ -1202,8 +1392,8 @@ StateBrush_Context::draw_to(const Vector& event_pos, Real pressure)
 	double dtime = (current_time - time).as_double();
 	time = current_time;
 	brushlib::SurfaceWrapper wrapper(&overlay_surface);
-	action->stroke.brush().stroke_to(&wrapper, surface_x, surface_y, pressure, 0.0f, 0.0f, dtime);
-	action->stroke.add_point({surface_x, surface_y, pressure, dtime});
+	action->stroke.brush().stroke_to(&wrapper, surface_x, surface_y, filtered.pressure, filtered.tilt_x, filtered.tilt_y, dtime);
+	action->stroke.add_point({surface_x, surface_y, filtered.pressure, dtime});
 
 	bool expanded = wrapper.offset_x != 0 || wrapper.offset_y != 0 ||
 					wrapper.extra_right > 0 || wrapper.extra_bottom > 0;
@@ -1278,11 +1468,17 @@ StateBrush_Context::find_or_create_layer()
 
 	Point canvas_tl = canvas->rend_desc().get_tl();
 	Point canvas_br = canvas->rend_desc().get_br();
+	const double canvas_scale = synfigapp::BrushManager::instance().get_default_bitmap_canvas_percent() / 100.0;
+	if (std::fabs(canvas_scale - 1.0) > 1e-4) {
+		const Point mid = (canvas_tl + canvas_br) * 0.5;
+		canvas_tl = mid + (canvas_tl - mid) * canvas_scale;
+		canvas_br = mid + (canvas_br - mid) * canvas_scale;
+	}
 	layer->set_param("tl", canvas_tl);
 	layer->set_param("br", canvas_br);
 	layer->set_param("c", int(1));
-	int width = canvas->rend_desc().get_w();
-	int height = canvas->rend_desc().get_h();
+	int width = std::max(1, static_cast<int>(std::round(canvas->rend_desc().get_w() * canvas_scale)));
+	int height = std::max(1, static_cast<int>(std::round(canvas->rend_desc().get_h() * canvas_scale)));
 	if (width > 0 && height > 0) {
 		Surface *initial_surface = new Surface(width, height);
 		initial_surface->clear();
@@ -1463,8 +1659,9 @@ StateBrush_Context::event_mouse_down_handler(const Smach::event& x)
 	action->stroke.brush().set_base_value(BRUSH_COLOR_V, val);
 	action->stroke.brush().set_base_value(BRUSH_RADIUS_LOGARITHMIC, new_radius);
 	action->stroke.prepare();
+	synfigapp::BrushManager::instance().stabilizer().reset();
 	update_cursor();
-	draw_to(event.pos, event.pressure);
+	draw_to(event.pos, event.pressure, event.tilt_x, event.tilt_y, event.rotation);
 
 	return Smach::RESULT_ACCEPT;
 }
@@ -1475,7 +1672,7 @@ StateBrush_Context::event_mouse_draw_handler(const Smach::event& x)
 	const EventMouse& event(*reinterpret_cast<const EventMouse*>(&x));
 	if (event.button != BUTTON_LEFT || !action)
 		return Smach::RESULT_OK;
-	draw_to(event.pos, event.pressure);
+	draw_to(event.pos, event.pressure, event.tilt_x, event.tilt_y, event.rotation);
 	return Smach::RESULT_ACCEPT;
 }
 

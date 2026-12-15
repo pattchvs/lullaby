@@ -12494,3 +12494,362 @@ msgstr "Seletor Global Display (alterna Display ativo ou Mostrar Todos)"
 msgid "Preview Resolution (1:1 to 1:32)"
 msgstr "Resolução da Prévia (1:1 até 1:32)"
 
+
+# T8.6 Brush & Pencil parity
+msgid "Roundness"
+msgstr "Arredondamento"
+
+msgid "Roundness:"
+msgstr "Arredondamento:"
+
+msgid "Angle Function"
+msgstr "Função de ângulo"
+
+msgid "Angle Function:"
+msgstr "Função de ângulo:"
+
+msgid "Heading"
+msgstr "Direção do traço"
+
+msgid "Azimuth"
+msgstr "Azimute"
+
+msgid "Twist"
+msgstr "Torção"
+
+msgid "Pen Tilt Sensitivity"
+msgstr "Sensibilidade à inclinação da caneta"
+
+msgid "Pen Tilt Sensitivity:"
+msgstr "Sensibilidade à inclinação da caneta:"
+
+msgid "Pen Tilt X"
+msgstr "Inclinação X da caneta"
+
+msgid "Pen Tilt Y"
+msgstr "Inclinação Y da caneta"
+
+msgid "Pen Rotation"
+msgstr "Rotação da caneta"
+
+msgid "Paper Texture"
+msgstr "Textura de papel"
+
+msgid "Paper Texture:"
+msgstr "Textura de papel:"
+
+msgid "Paper Texture Scale"
+msgstr "Escala da textura de papel"
+
+msgid "Paper Scale:"
+msgstr "Escala do papel:"
+
+msgid "Paper Texture Additive"
+msgstr "Textura de papel aditiva"
+
+msgid "Paper Additive"
+msgstr "Papel aditivo"
+
+msgid "Paper Texture Aligned"
+msgstr "Textura de papel alinhada"
+
+msgid "Paper Aligned"
+msgstr "Papel alinhado"
+
+msgid "Antialiasing"
+msgstr "Suavização de bordas (Antialiasing)"
+
+msgid "Flow"
+msgstr "Fluxo"
+
+msgid "Flow:"
+msgstr "Fluxo:"
+
+msgid "Min Opacity"
+msgstr "Opacidade mínima"
+
+msgid "Min Opacity:"
+msgstr "Opacidade mínima:"
+
+msgid "Max Opacity"
+msgstr "Opacidade máxima"
+
+msgid "Max Opacity:"
+msgstr "Opacidade máxima:"
+
+msgid "Min Size"
+msgstr "Tamanho mínimo"
+
+msgid "Max Size"
+msgstr "Tamanho máximo"
+
+msgid "Spacing Jitter"
+msgstr "Variação de espaçamento"
+
+msgid "Spacing Jitter:"
+msgstr "Variação de espaçamento:"
+
+msgid "Stamp Count"
+msgstr "Quantidade de carimbos"
+
+msgid "Stamp Count:"
+msgstr "Quantidade de carimbos:"
+
+msgid "Count Jitter"
+msgstr "Variação de quantidade"
+
+msgid "Dual Tip"
+msgstr "Ponta dupla"
+
+msgid "Dual Tip Image"
+msgstr "Imagem da ponta dupla"
+
+msgid "Dual Tip Scale"
+msgstr "Escala da ponta dupla"
+
+msgid "Animate Pencil Line Texture"
+msgstr "Animar textura da linha de lápis"
+
+msgid "Texture Offset Type"
+msgstr "Tipo de deslocamento da textura"
+
+msgid "Texture Offset Type:"
+msgstr "Tipo de deslocamento da textura:"
+
+msgid "Per Drawing"
+msgstr "Por desenho"
+
+msgid "Scroll Along Curve"
+msgstr "Rolar ao longo da curva"
+
+msgid "Texture Pixel Density"
+msgstr "Densidade de pixels da textura"
+
+msgid "Default Texture Pixel Density:"
+msgstr "Densidade padrão de pixels da textura:"
+
+msgid "Stabilizer:"
+msgstr "Estabilizador:"
+
+msgid "Average"
+msgstr "Média"
+
+msgid "Weighted"
+msgstr "Ponderado"
+
+msgid "Stabilizer Distance:"
+msgstr "Distância do estabilizador:"
+
+msgid "Centerline Smoothing:"
+msgstr "Suavização da linha central:"
+
+msgid "Contour Smoothing:"
+msgstr "Suavização do contorno:"
+
+msgid "Drawing Option:"
+msgstr "Opção de desenho:"
+
+msgid "Draw Behind"
+msgstr "Desenhar atrás"
+
+msgid "Auto Fill"
+msgstr "Preenchimento automático"
+
+msgid "Stencil Brush"
+msgstr "Pincel estêncil"
+
+msgid "Repaint Brush"
+msgstr "Pincel repintar"
+
+msgid "Pencil Texture:"
+msgstr "Textura do lápis:"
+
+msgid "Pencil Stencil:"
+msgstr "Estêncil de lápis:"
+
+msgid "Uniform"
+msgstr "Uniforme"
+
+msgid "Taper Both Ends"
+msgstr "Afinar ambas as pontas"
+
+msgid "Taper Start"
+msgstr "Afinar início"
+
+msgid "Taper End"
+msgstr "Afinar fim"
+
+msgid "Calligraphy"
+msgstr "Caligrafia"
+
+msgid "Swell Middle"
+msgstr "Engrossar no centro"
+
+msgid "Pressure Feel..."
+msgstr "Sensibilidade de pressão..."
+
+msgid "Properties & Tips..."
+msgstr "Propriedades e pontas..."
+
+msgid "Edit Pencil Lines..."
+msgstr "Editar linhas de lápis..."
+
+msgid "Pen Pressure Feel"
+msgstr "Sensibilidade de pressão da caneta"
+
+msgid "Curve Preset:"
+msgstr "Predefinição de curva:"
+
+msgid "Soft"
+msgstr "Suave"
+
+msgid "Hard"
+msgstr "Firme"
+
+msgid "Low Pressure Boost:"
+msgstr "Ganho em pressão baixa:"
+
+msgid "High Pressure Boost:"
+msgstr "Ganho em pressão alta:"
+
+msgid "Min Output:"
+msgstr "Saída mínima:"
+
+msgid "Max Output:"
+msgstr "Saída máxima:"
+
+msgid "Brush & Pencil Properties"
+msgstr "Propriedades de pincel e lápis"
+
+msgid "Hardness:"
+msgstr "Dureza:"
+
+msgid "Spacing:"
+msgstr "Espaçamento:"
+
+msgid "Opacity by Pressure"
+msgstr "Opacidade por pressão"
+
+msgid "Size Jitter:"
+msgstr "Variação de tamanho:"
+
+msgid "Angle Jitter:"
+msgstr "Variação de ângulo:"
+
+msgid "Rough Paper"
+msgstr "Papel áspero"
+
+msgid "Canvas Weave"
+msgstr "Trama de tela"
+
+msgid "Watercolor Paper"
+msgstr "Papel aquarela"
+
+msgid "Auto Save Pencil Styles"
+msgstr "Salvar estilos de lápis automaticamente"
+
+msgid "Default Pencil Opacity:"
+msgstr "Opacidade padrão do lápis:"
+
+msgid "Texture path (PNG, TGA, TIF, PSD, SGI)"
+msgstr "Caminho da textura (PNG, TGA, TIF, PSD, SGI)"
+
+msgid "Add Pencil Line Texture"
+msgstr "Adicionar textura de linha de lápis"
+
+msgid "Save New Preset"
+msgstr "Salvar nova predefinição"
+
+msgid "Edit Selected Pencil Lines"
+msgstr "Editar linhas de lápis selecionadas"
+
+msgid "Set Width:"
+msgstr "Definir espessura:"
+
+msgid "Set Opacity:"
+msgstr "Definir opacidade:"
+
+msgid "Apply Active Pencil Texture"
+msgstr "Aplicar textura de lápis ativa"
+
+msgid "Apply Active Pencil Stencil"
+msgstr "Aplicar estêncil de lápis ativo"
+
+msgid "Apply to Selected Lines"
+msgstr "Aplicar às linhas selecionadas"
+
+msgid "Pump Pencil Pressure (+20%)"
+msgstr "Inflar pressão do lápis (+20%)"
+
+msgid "Deflate Pencil Pressure (-20%)"
+msgstr "Esvaziar pressão do lápis (-20%)"
+
+msgid "Edit Pencil Lines"
+msgstr "Editar linhas de lápis"
+
+msgid "Pencil Retouch"
+msgstr "Retoque de lápis"
+
+msgid "Pump Pencil Pressure"
+msgstr "Inflar pressão do lápis"
+
+msgid "Deflate Pencil Pressure"
+msgstr "Esvaziar pressão do lápis"
+
+msgid "Distort Textured Stroke"
+msgstr "Distorcer traço texturizado"
+
+msgid "Eraser preset name"
+msgstr "Nome da predefinição de borracha"
+
+msgid "Custom Eraser"
+msgstr "Borracha personalizada"
+
+msgid "Eraser Preset:"
+msgstr "Predefinição de borracha:"
+
+msgid "Default Bitmap Canvas (%):"
+msgstr "Tela bitmap padrão (%):"
+
+msgid "Erasers"
+msgstr "Borrachas"
+
+msgid "Small Thumbnail"
+msgstr "Miniatura pequena"
+
+msgid "Large Thumbnail"
+msgstr "Miniatura grande"
+
+msgid "Stroke View"
+msgstr "Visualização de traço"
+
+msgid "Save Preset"
+msgstr "Salvar predefinição"
+
+msgid "Update Preset"
+msgstr "Atualizar predefinição"
+
+msgid "Custom Brush"
+msgstr "Pincel personalizado"
+
+msgid "Retouch Mode:"
+msgstr "Modo de retoque:"
+
+msgid "Increase"
+msgstr "Aumentar"
+
+msgid "Decrease"
+msgstr "Diminuir"
+
+msgid "Target Width:"
+msgstr "Espessura alvo:"
+
+msgid "Control Points Smoothing:"
+msgstr "Suavização de pontos de controle:"
+
+msgid "Pump Pressure (+20%)"
+msgstr "Inflar pressão (+20%)"
+
+msgid "Deflate Pressure (-20%)"
+msgstr "Esvaziar pressão (-20%)"
+

@@ -434,52 +434,52 @@ Marque uma linha só depois de testar a função no programa. Muitas notas viera
 
 ## 16. T8.6 · Pincel e lápis (46)
 
-- [ ] **Pen Stabilizer Mode (Off, Average...) e Pen Stabilizer Distance:** Smoothness da Draw tool e rastreio lento do pincel MyPaint; sem estabilizador com distância e modos
-- [ ] **Edit Pencil Lines dialog:** Textura de ponta virá na linha texturizada (T3.5, feita); espessura pela ferramenta Width; sem diálogo em lote
-- [ ] **Pen Pressure Feel dialog:** Pincel e Draw do Synfig usam a pressão; curva de pressão ajustável não confirmada
-- [ ] **Eraser size, roundness, angle, tilt and pen rotation:** Os ajustes do MyPaint valem para a borracha bitmap; sem rotação da caneta
-- [ ] **Distortion of textured strokes by Contour Editor, Envelope or Perspective:** Na camada texturizada a ponta é recalculada ao editar a spline; o bitmap do MyPaint não deforma
-- [ ] **Stabilizer distance (0 to 100):** slow_tracking nos ajustes do pincel bitmap atrasa o traço; o Draw Tool só suaviza depois de soltar a caneta
-- [ ] **Pencil Centerline and Contour Smoothing:** Smoothness e Width Max Error do Draw Tool; sem os dois controles separados
-- [ ] **Pencil Retouch tool:** Width Tool altera a largura num raio com crescimento relativo; sem pressão nem suavização por passada
-- [ ] **Pencil Retouch modes (Increase, Decrease, Replace, Smooth):** Width Tool aumenta e diminui; sem Replace nem Smooth
-- [ ] **Pencil Retouch: Retouch Radius and Control Points Smoothing:** Radius do Width Tool; sem suavização de pontos
-- [ ] **Pencil line textures:** lullaby_textured_outline (T3.5) carimba a ponta ao longo da curva com rotação pela tangente; a textura não fica numa paleta ligada à linha
-- [ ] **Add Pencil Line Texture (import PNG, TGA, TIF, PSD, SGI):** A camada texturizada aceita imagem própria como ponta (Custom Tip Image); sem paleta nem importar para uma lista
-- [ ] **Draw with Pencil Textures (select texture, then draw):** Textured Outline no Draw Tool usa ponta e cor atual; sem seletor de textura por paleta
-- [ ] **Textured vector brush:** Draw Tool cria lullaby_textured_outline (T3.5) com cinco pontas e ponta própria em imagem; sem textura de papel nem ponta dupla
-- [ ] **Roundness:** Só no pincel bitmap (elliptical_dab_ratio do MyPaint); não existe no traço vetorial
-- [ ] **Angle:** Só no pincel bitmap (elliptical_dab_angle); a camada texturizada gira a ponta pela tangente
-- [ ] **Pen Tilt Sensitivity:** Entradas de inclinação do MyPaint na Brush Tool; não chega ao traço vetorial
-- [ ] **Angle Function (Constant, Heading, Azimuth, Twist):** Entrada direction do MyPaint no bitmap e follow_tangent na camada texturizada; sem azimute nem rotação da caneta
-- [ ] **Centerline Smoothing:** Smoothness (limiar local ou global) do Draw Tool; sem controle separado para a linha central
-- [ ] **Contour Smoothing:** Width Max Error e Smoothness do Draw Tool reduzem pontos; sem controle de contorno separado
-- [ ] **Paper Texture (scale, Additive, Aligned):** Só o parâmetro grain procedural da camada texturizada; sem imagem de papel, escala nem alinhamento
-- [ ] **Antialiasing toggle:** anti_aliasing do MyPaint na Brush Tool; sem equivalente na camada texturizada
-- [ ] **Brush presets:** Aba Brushes da Brush Tool lista os pincéis .myb; cada pincel guarda os ajustes que você muda
-- [ ] **Create Brush Preset:** Colocar um .myb na pasta de pincéis; sem botão de salvar dentro do programa
-- [ ] **Update Brush Preset:** Ajustes alterados de cada pincel ficam salvos por pincel, mas o .myb original não é regravado
-- [ ] **Brush preset display (small thumbnail, large thumbnail, stroke view):** Aba Brushes mostra miniaturas; sem os modos grande e de traço
-- [ ] **Eraser presets (select, create, update, rename, delete, display):** A borracha é o pincel MyPaint com Eraser marcado e usa a mesma lista de pincéis; sem lista própria
-- [ ] **Brush tips library (add, rename, delete, display, export, import):** Cinco pontas prontas na camada texturizada e ponta própria por imagem; sem biblioteca com renomear, apagar, exportar e importar
-- [ ] **Brush and Pencil presets / properties:** Opções da ferramenta no Tool Options; sem presets de textura
-- [ ] **Textured Bitmap Brush:** Camada de animação raster (T3.1), pincel Brush
-- [ ] **Brush Properties (Maximum Size, Flow, Opacity):** Brush e Draw: tamanho, pressão, opacidade e largura mínima; fluxo só no pincel raster
-- [ ] **Drawing Options (Draw Behind, Auto Fill, Stencil Brush, Overlay e Repaint Brush mode):** Draw tem Fill Last Stroke e modo de mistura; sem desenhar atrás nem stencil
-- [ ] **Brush Properties dialog › Tip (tipo sólido ou texturizado, biblioteca de pontas, tamanho mínimo e máximo, forma, dureza, espaçamento):** Pincel MyPaint raster e linha texturizada (T3.5) com espaçamento e pontas; sem afilamento por distância nem biblioteca de pontas própria
-- [ ] **Brush Properties dialog › Randomness (tamanho, ângulo, espaçamento, quantidade, deslocamento):** Linha texturizada tem variação aleatória com semente fixa (T3.5); pincel MyPaint tem aleatoriedade própria
-- [ ] **Brush Properties dialog › Transparency (antialiasing, fluxo, opacidade mínima e máxima):** Opacidade e blend na Draw; fluxo e dinâmica por pressão só no pincel raster
-- [ ] **Pencil Properties dialog › Size and Smoothness, Opacidade e Pressure:** Draw tool: Brush Size, Pressure Sensitive, Min Width, Smoothness; opacidade por pressão não confirmada
-- [ ] **Pencil Properties dialog › Texture (paleta de textura de lápis):** Linha texturizada com pontas de lápis, giz e pincel seco (T3.5); sem paleta de texturas editável
-- [ ] **Pencil Editor properties (Maximum, Minimum, presets, texturas de lápis):** Ferramenta Width ajusta a espessura por ponto; sem presets e texturas de lápis
-- [ ] **Pump / Deflate Pencil Pressure:** Ferramenta Width muda a largura de pontos; sem comando de inflar e esvaziar uma região
-- [ ] **Pencil Selection (espessura máxima e mínima, Pencil Line Shape, Pencil Stencils, textura):** Parâmetros de largura da Advanced Outline e pontas de textura (T3.5); sem stencils prontos
-- [ ] **Animate Pencil Line Texture:** A camada lullaby_textured_outline (T3.5) tem textura sem tremor; dá para animar a semente, mas não há nó automático
-- [ ] **Animate Pencil Line Texture › Random Seed e Offset Types:** A camada de textura tem seed; não há variação por desenho
-- [ ] **Default Texture Pixel Density for Vector Drawings:** Pontas da linha texturizada (T3.5) são imagens; sem densidade por cena
-- [ ] **Auto Save Pencil Styles:** Presets de pincel; não confirmado
-- [ ] **Pencil Lines Opacity default:** Opacidade e cor do contorno por camada
-- [ ] **Default Canvas for Bitmap Layers:** Camada raster (T3.1) tem o canvas dela; sem padrão em porcentagem. Não confirmado
+- [x] **Pen Stabilizer Mode (Off, Average...) e Pen Stabilizer Distance:** `PenStabilizer` (`Off`, `Average`, `Weighted`, distância `0..100`) em `BrushManager` integrado ao `StateStroke`, `StateDraw` e `StateBrush`
+- [x] **Edit Pencil Lines dialog:** Popover GTK 4-compatível *Edit Selected Pencil Lines* + `PencilEditEngine::batch_edit_pencil_lines` editando espessura, opacidade, textura e estêncil em lote com Undo
+- [x] **Pen Pressure Feel dialog:** `PressureCurve` ajustável (`Linear`, `Soft`, `Hard`, `Custom`, ganho baixo/alto, saída mín/máx) no popover *Pen Pressure Feel*
+- [x] **Eraser size, roundness, angle, tilt and pen rotation:** Aba *Erasers* na Brush Tool + `EventMouse` capturando `GDK_AXIS_XTILT`/`YTILT`/rotação aplicados dinamicamente a pincel e borracha no `libmypaint`
+- [x] **Distortion of textured strokes by Contour Editor, Envelope or Perspective:** `PencilEditEngine::distort_stroke_quad` (homografia projetiva / envelope bilinear) + edição direta na spline recalculando os carimbos de `lullaby_textured_outline`
+- [x] **Stabilizer distance (0 to 100):** Controle contínuo `0..100` de distância do estabilizador em tempo real no vetor (`StateStroke`/`StateDraw`) e no bitmap (`StateBrush`)
+- [x] **Pencil Centerline and Contour Smoothing:** Controles separados *Centerline Smoothing* e *Contour Smoothing* (`StrokeSmoother::smooth_centerline` e `smooth_contour`) no Draw Tool
+- [x] **Pencil Retouch tool:** Width Tool evoluída com `PencilEditEngine::retouch_bline_layer`, pressão da caneta e suavização por passada
+- [x] **Pencil Retouch modes (Increase, Decrease, Replace, Smooth):** Os 4 modos (`Increase`, `Decrease`, `Replace`, `Smooth`) selecionáveis na barra de opções do Width/Retouch Tool
+- [x] **Pencil Retouch: Retouch Radius and Control Points Smoothing:** Raio de retoque + controle *Control Points Smoothing* suavizando vértices da spline dentro do raio
+- [x] **Pencil line textures:** Paleta de texturas de lápis em `BrushManager` ligada ao seletor *Pencil Texture* do Draw Tool e à camada `lullaby_textured_outline`
+- [x] **Add Pencil Line Texture (import PNG, TGA, TIF, PSD, SGI):** `BrushManager::import_texture_file` e `is_supported_texture_extension` validando e importando PNG, TGA, TIF/TIFF, PSD e SGI para a biblioteca de texturas
+- [x] **Draw with Pencil Textures (select texture, then draw):** Seletor *Pencil Texture* no Draw Tool aplica imediatamente a textura escolhida a cada novo traço
+- [x] **Textured vector brush:** `Layer_LullabyTexturedOutline` com ponta dupla (`dual_tip_enabled`, `dual_tip_filename`, `dual_tip_scale`) e textura de papel (`paper_texture_filename`)
+- [x] **Roundness:** Parâmetro `roundness` (`0.05..1.0`) no traço vetorial texturizado (`Layer_LullabyTexturedOutline`) e na borracha/pincel bitmap
+- [x] **Angle:** Parâmetro `angle` (`Angle`) no traço vetorial texturizado e no pincel/borracha bitmap
+- [x] **Pen Tilt Sensitivity:** `EventMouse`/`EventStroke` levando `tilt_x`/`tilt_y` até `Layer_LullabyTexturedOutline` (`pen_tilt_sensitivity`) e `libmypaint`
+- [x] **Angle Function (Constant, Heading, Azimuth, Twist):** Enum `angle_function` (`Constant`, `Heading`, `Azimuth`, `Twist`) avaliado por carimbo em `Layer_LullabyTexturedOutline`
+- [x] **Centerline Smoothing:** `StrokeSmoother::smooth_centerline` com controle dedicado `0..100` no Draw Tool
+- [x] **Contour Smoothing:** `StrokeSmoother::smooth_contour` com controle dedicado `0..100` no Draw Tool
+- [x] **Paper Texture (scale, Additive, Aligned):** `paper_texture_filename` (imagem ou papel procedural `paper:rough`, `paper:canvas`, `paper:watercolor`), `paper_scale`, `paper_additive` e `paper_aligned` em `Layer_LullabyTexturedOutline`
+- [x] **Antialiasing toggle:** Parâmetro `antialiasing` alternando amostragem bilinear vs vizinho mais próximo na camada texturizada e no pincel bitmap
+- [x] **Brush presets:** `BrushManager` gerenciando presets de Vector Brush, Pencil, Bitmap Brush e Eraser com persistência em disco
+- [x] **Create Brush Preset:** Botão *Save Preset* na Brush Tool (gravando `.myb` v3 real via `write_myb_v3_file`) e *Save New Preset* no popover de propriedades do Draw Tool
+- [x] **Update Brush Preset:** Botão *Update Preset* regravando o `.myb` v3 selecionado + `BrushManager::update_preset`
+- [x] **Brush preset display (small thumbnail, large thumbnail, stroke view):** Seletor `BrushDisplayMode` (`Small Thumbnail`, `Large Thumbnail`, `Stroke View`) na aba *Brushes*
+- [x] **Eraser presets (select, create, update, rename, delete, display):** Aba dedicada *Erasers* na Brush Tool com criar, atualizar, renomear, apagar e selecionar presets de borracha (`PRESET_ERASER`)
+- [x] **Brush tips library (add, rename, delete, display, export, import):** `BrushManager` com biblioteca completa de pontas (`add_tip`, `import_texture_file`, `rename_tip`, `delete_tip`, `export_tip`, `list_tips`)
+- [x] **Brush and Pencil presets / properties:** Popover *Brush & Pencil Properties* integrando todos os presets, texturas e parâmetros no Tool Options
+- [x] **Textured Bitmap Brush:** Camada raster animada + `StateBrush` com `libmypaint` recebendo pressão, inclinação, rotação e estabilizador
+- [x] **Brush Properties (Maximum Size, Flow, Opacity):** `min_size`, `max_size`, `flow`, `min_opacity` e `max_opacity` em `Layer_LullabyTexturedOutline` e no popover de propriedades
+- [x] **Drawing Options (Draw Behind, Auto Fill, Stencil Brush, Overlay e Repaint Brush mode):** Seletor *Drawing Option* (`Normal`, `Draw Behind`, `Auto Fill`, `Stencil Brush`, `Overlay`, `Repaint Brush`) aplicado diretamente em `StateDraw_Context::new_bline`
+- [x] **Brush Properties dialog › Tip (tipo sólido ou texturizado, biblioteca de pontas, tamanho mínimo e máximo, forma, dureza, espaçamento):** Controles de ponta sólida/texturizada, biblioteca, `min_size`/`max_size`, `roundness`, `hardness` e `spacing` no popover de propriedades
+- [x] **Brush Properties dialog › Randomness (tamanho, ângulo, espaçamento, quantidade, deslocamento):** `size_jitter`, `angle_jitter`, `spacing_jitter`, `count_per_stamp`, `count_jitter`, `scatter`, `offset_x`, `offset_y` no core e no popover
+- [x] **Brush Properties dialog › Transparency (antialiasing, fluxo, opacidade mínima e máxima):** `antialiasing`, `flow`, `min_opacity`, `max_opacity` e `opacity_by_pressure`
+- [x] **Pencil Properties dialog › Size and Smoothness, Opacidade e Pressure:** Tamanho mín/máx, suavização de linha central/contorno, opacidade por pressão e curva de pressão
+- [x] **Pencil Properties dialog › Texture (paleta de textura de lápis):** Paleta editável de texturas de lápis (`list_pencil_textures`, adicionar/importar/renomear/apagar) no Draw Tool
+- [x] **Pencil Editor properties (Maximum, Minimum, presets, texturas de lápis):** `BrushPreset` + `EditPencilLinesParams` com espessura mín/máx, presets e texturas de lápis
+- [x] **Pump / Deflate Pencil Pressure:** `PencilEditEngine::pump_deflate_pencil_pressure` (global ou por raio) com botões *Pump Pressure (+20%)* e *Deflate Pressure (-20%)* no Draw Tool e Width Tool
+- [x] **Pencil Selection (espessura máxima e mínima, Pencil Line Shape, Pencil Stencils, textura):** `PencilLineShape` (`Round`, `Flat`, `Bevel`), 6 *Pencil Stencils* (`Uniform`, `Taper Both Ends`, `Taper Start`, `Taper End`, `Calligraphy`, `Swell Middle`) e textura selecionável
+- [x] **Animate Pencil Line Texture:** Parâmetro `animate_texture` em `Layer_LullabyTexturedOutline` com `set_time_vfunc` (mantendo zero tremor quando desligado)
+- [x] **Animate Pencil Line Texture › Random Seed e Offset Types:** `texture_offset_type` (`Fixed`, `Per Drawing`, `Random Seed`, `Scroll Along Curve`) + `seed` configurável
+- [x] **Default Texture Pixel Density for Vector Drawings:** Preferência global `default_texture_pixel_density` aplicada a `texture_pixel_density` em novos traços texturizados
+- [x] **Auto Save Pencil Styles:** Preferência `auto_save_pencil_styles` persistida nas configurações e na biblioteca de pincéis
+- [x] **Pencil Lines Opacity default:** Preferência `default_pencil_opacity` aplicada aos novos traços de lápis
+- [x] **Default Canvas for Bitmap Layers:** Preferência `default_bitmap_canvas_percent` (`25%..400%`) aplicada na criação de novas camadas bitmap em `StateBrush_Context::find_or_create_layer`
 
 ## 17. T8.7 · Ferramentas de linha e forma (25)
 

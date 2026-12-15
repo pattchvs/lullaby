@@ -37,7 +37,11 @@
 
 #include <gui/states/state_draw.h>
 
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/popover.h>
 #include <gtkmm/radiobutton.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/separator.h>
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
@@ -57,6 +61,7 @@
 #include <synfig/valuenodes/valuenode_composite.h>
 
 #include <synfigapp/blineconvert.h>
+#include <synfigapp/brushmanager.h>
 #include <synfigapp/vectorcut.h>
 #include <synfigapp/main.h>
 #include <synfigapp/wplistconverter.h>
@@ -216,6 +221,48 @@ class studio::StateDraw_Context : public sigc::trackable
 	Gtk::Box auto_export_box;
 
 	Gtk::Button fill_last_stroke_button;
+
+	// T8.6 Harmony Brush / Pencil Controls (GTK 4-safe Popovers)
+	Gtk::Label stabilizer_mode_label;
+	Gtk::ComboBoxText stabilizer_mode_combo;
+	Gtk::Label stabilizer_dist_label;
+	Glib::RefPtr<Gtk::Adjustment> stabilizer_dist_adj;
+	Gtk::SpinButton stabilizer_dist_spin;
+
+	Gtk::Label centerline_smooth_label;
+	Glib::RefPtr<Gtk::Adjustment> centerline_smooth_adj;
+	Gtk::SpinButton centerline_smooth_spin;
+
+	Gtk::Label contour_smooth_label;
+	Glib::RefPtr<Gtk::Adjustment> contour_smooth_adj;
+	Gtk::SpinButton contour_smooth_spin;
+
+	Gtk::Label draw_option_label;
+	Gtk::ComboBoxText draw_option_combo;
+
+	Gtk::Label pencil_texture_label;
+	Gtk::ComboBoxText pencil_texture_combo;
+
+	Gtk::Label pencil_stencil_label;
+	Gtk::ComboBoxText pencil_stencil_combo;
+
+	Gtk::Button pressure_feel_button;
+	Gtk::Button brush_props_button;
+	Gtk::Button edit_pencil_lines_button;
+	Gtk::Box t86_buttons_box;
+
+	Gtk::Popover* pressure_popover;
+	Gtk::Popover* props_popover;
+	Gtk::Popover* edit_lines_popover;
+
+	float last_stroke_tilt_x;
+	float last_stroke_tilt_y;
+	float last_stroke_rotation;
+
+	void rebuild_pencil_texture_combo();
+	void open_pressure_feel_popover();
+	void open_brush_properties_popover();
+	void open_edit_pencil_lines_popover();
 
 
 	void UpdateUsePressure();
@@ -527,7 +574,22 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 	globalthres_spin(globalthres_adj, 0.01, 3),
 	width_max_error_adj(Gtk::Adjustment::create(1.0f, 0.01, 100.0, 0.1,1)),
 	width_max_error_spin(width_max_error_adj, 0.01, 2),
-	fill_last_stroke_button(_("Fill Last Stroke"))
+	fill_last_stroke_button(_("Fill Last Stroke")),
+	stabilizer_dist_adj(Gtk::Adjustment::create(0.0, 0.0, 100.0, 1.0, 10.0)),
+	stabilizer_dist_spin(stabilizer_dist_adj, 1.0, 0),
+	centerline_smooth_adj(Gtk::Adjustment::create(0.0, 0.0, 100.0, 1.0, 10.0)),
+	centerline_smooth_spin(centerline_smooth_adj, 1.0, 0),
+	contour_smooth_adj(Gtk::Adjustment::create(0.0, 0.0, 100.0, 1.0, 10.0)),
+	contour_smooth_spin(contour_smooth_adj, 1.0, 0),
+	pressure_feel_button(_("Pressure Feel...")),
+	brush_props_button(_("Properties & Tips...")),
+	edit_pencil_lines_button(_("Edit Pencil Lines...")),
+	pressure_popover(nullptr),
+	props_popover(nullptr),
+	edit_lines_popover(nullptr),
+	last_stroke_tilt_x(0.0f),
+	last_stroke_tilt_y(0.0f),
+	last_stroke_rotation(0.0f)
 {
 	// Toolbox widgets
 	title_label.set_label(_("Draw Tool"));
@@ -757,6 +819,126 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 	options_grid.attach(align_trim_checkbutton,
 		0, 21, 2, 1);
 
+	// T8.6 Pen Stabilizer, Centerline/Contour Smoothing, Drawing Options, Pencil Textures & Popovers
+	{
+		synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+		bm.load_from_settings();
+
+		stabilizer_mode_label.set_label(_("Stabilizer:"));
+		stabilizer_mode_label.set_halign(Gtk::ALIGN_START);
+		stabilizer_mode_combo.append("0", _("Off"));
+		stabilizer_mode_combo.append("1", _("Average"));
+		stabilizer_mode_combo.append("2", _("Weighted"));
+		stabilizer_mode_combo.set_active(static_cast<int>(bm.stabilizer().mode));
+		stabilizer_mode_combo.signal_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			m.stabilizer().mode = static_cast<synfigapp::StabilizerMode>(std::max(0, stabilizer_mode_combo.get_active_row_number()));
+			m.save_to_settings();
+		});
+
+		stabilizer_dist_label.set_label(_("Stabilizer Distance:"));
+		stabilizer_dist_label.set_halign(Gtk::ALIGN_START);
+		stabilizer_dist_adj->set_value(bm.stabilizer().distance);
+		stabilizer_dist_spin.signal_value_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			m.stabilizer().distance = stabilizer_dist_adj->get_value();
+			m.save_to_settings();
+		});
+
+		synfigapp::BrushPreset active_p = bm.get_active_preset(synfigapp::PRESET_PENCIL);
+		centerline_smooth_label.set_label(_("Centerline Smoothing:"));
+		centerline_smooth_label.set_halign(Gtk::ALIGN_START);
+		centerline_smooth_adj->set_value(active_p.centerline_smoothing);
+		centerline_smooth_spin.signal_value_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			synfigapp::BrushPreset p = m.get_active_preset(synfigapp::PRESET_PENCIL);
+			p.centerline_smoothing = centerline_smooth_adj->get_value();
+			m.update_preset(p.id, p);
+		});
+
+		contour_smooth_label.set_label(_("Contour Smoothing:"));
+		contour_smooth_label.set_halign(Gtk::ALIGN_START);
+		contour_smooth_adj->set_value(active_p.contour_smoothing);
+		contour_smooth_spin.signal_value_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			synfigapp::BrushPreset p = m.get_active_preset(synfigapp::PRESET_PENCIL);
+			p.contour_smoothing = contour_smooth_adj->get_value();
+			m.update_preset(p.id, p);
+		});
+
+		draw_option_label.set_label(_("Drawing Option:"));
+		draw_option_label.set_halign(Gtk::ALIGN_START);
+		draw_option_combo.append("0", _("Normal"));
+		draw_option_combo.append("1", _("Draw Behind"));
+		draw_option_combo.append("2", _("Auto Fill"));
+		draw_option_combo.append("3", _("Stencil Brush"));
+		draw_option_combo.append("4", _("Overlay"));
+		draw_option_combo.append("5", _("Repaint Brush"));
+		draw_option_combo.set_active(static_cast<int>(bm.get_draw_option()));
+		draw_option_combo.signal_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			m.set_draw_option(static_cast<synfigapp::DrawOptionMode>(std::max(0, draw_option_combo.get_active_row_number())));
+			m.save_to_settings();
+		});
+
+		pencil_texture_label.set_label(_("Pencil Texture:"));
+		pencil_texture_label.set_halign(Gtk::ALIGN_START);
+		rebuild_pencil_texture_combo();
+		pencil_texture_combo.signal_changed().connect([this]() {
+			synfig::String tid = pencil_texture_combo.get_active_id();
+			if (!tid.empty()) {
+				synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+				m.set_selected_pencil_texture_id(tid);
+				synfigapp::BrushPreset p = m.get_active_preset(synfigapp::PRESET_PENCIL);
+				p.tip_id = tid;
+				p.textured_tip = true;
+				m.update_preset(p.id, p);
+			}
+		});
+
+		pencil_stencil_label.set_label(_("Pencil Stencil:"));
+		pencil_stencil_label.set_halign(Gtk::ALIGN_START);
+		pencil_stencil_combo.append("0", _("Uniform"));
+		pencil_stencil_combo.append("1", _("Taper Both Ends"));
+		pencil_stencil_combo.append("2", _("Taper Start"));
+		pencil_stencil_combo.append("3", _("Taper End"));
+		pencil_stencil_combo.append("4", _("Calligraphy"));
+		pencil_stencil_combo.append("5", _("Swell Middle"));
+		pencil_stencil_combo.set_active(static_cast<int>(active_p.stencil));
+		pencil_stencil_combo.signal_changed().connect([this]() {
+			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+			synfigapp::BrushPreset p = m.get_active_preset(synfigapp::PRESET_PENCIL);
+			p.stencil = static_cast<synfigapp::PencilStencilType>(std::max(0, pencil_stencil_combo.get_active_row_number()));
+			m.update_preset(p.id, p);
+		});
+
+		t86_buttons_box.set_orientation(Gtk::ORIENTATION_VERTICAL);
+		t86_buttons_box.set_spacing(3);
+		t86_buttons_box.pack_start(pressure_feel_button, false, false, 0);
+		t86_buttons_box.pack_start(brush_props_button, false, false, 0);
+		t86_buttons_box.pack_start(edit_pencil_lines_button, false, false, 0);
+
+		pressure_feel_button.signal_clicked().connect(sigc::mem_fun(*this, &StateDraw_Context::open_pressure_feel_popover));
+		brush_props_button.signal_clicked().connect(sigc::mem_fun(*this, &StateDraw_Context::open_brush_properties_popover));
+		edit_pencil_lines_button.signal_clicked().connect(sigc::mem_fun(*this, &StateDraw_Context::open_edit_pencil_lines_popover));
+
+		options_grid.attach(stabilizer_mode_label, 0, 22, 1, 1);
+		options_grid.attach(stabilizer_mode_combo, 1, 22, 1, 1);
+		options_grid.attach(stabilizer_dist_label, 0, 23, 1, 1);
+		options_grid.attach(stabilizer_dist_spin,  1, 23, 1, 1);
+		options_grid.attach(centerline_smooth_label, 0, 24, 1, 1);
+		options_grid.attach(centerline_smooth_spin,  1, 24, 1, 1);
+		options_grid.attach(contour_smooth_label, 0, 25, 1, 1);
+		options_grid.attach(contour_smooth_spin,  1, 25, 1, 1);
+		options_grid.attach(draw_option_label, 0, 26, 1, 1);
+		options_grid.attach(draw_option_combo, 1, 26, 1, 1);
+		options_grid.attach(pencil_texture_label, 0, 27, 1, 1);
+		options_grid.attach(pencil_texture_combo, 1, 27, 1, 1);
+		options_grid.attach(pencil_stencil_label, 0, 28, 1, 1);
+		options_grid.attach(pencil_stencil_combo, 1, 28, 1, 1);
+		options_grid.attach(t86_buttons_box, 0, 29, 2, 1);
+	}
+
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
 	options_grid.set_row_spacing(GAP);
@@ -849,6 +1031,9 @@ StateDraw_Context::event_refresh_tool_options(const Smach::event& /*x*/)
 
 StateDraw_Context::~StateDraw_Context()
 {
+	delete pressure_popover;
+	delete props_popover;
+	delete edit_lines_popover;
 	save_settings();
 
 	App::dialog_tool_options->clear();
@@ -914,6 +1099,10 @@ StateDraw_Context::event_stroke(const Smach::event& x)
 	const EventStroke& event(*reinterpret_cast<const EventStroke*>(&x));
 
 	assert(event.stroke_data);
+
+	last_stroke_tilt_x = event.avg_tilt_x;
+	last_stroke_tilt_y = event.avg_tilt_y;
+	last_stroke_rotation = event.avg_rotation;
 
 	get_work_area()->add_stroke(event.stroke_data,synfigapp::Main::get_outline_color());
 
@@ -993,7 +1182,26 @@ StateDraw_Context::process_stroke(StrokeData stroke_data, WidthData width_data, 
 		blineconv.smoothness = get_gthres();
 	}
 
+	// Apply separate Centerline and Contour smoothing (T8.6)
+	{
+		const synfigapp::BrushPreset active_p = synfigapp::BrushManager::instance().get_active_preset(synfigapp::PRESET_PENCIL);
+		if (active_p.centerline_smoothing > 0.1)
+			synfigapp::StrokeSmoother::smooth_centerline(*stroke_data, active_p.centerline_smoothing);
+		if (active_p.contour_smoothing > 0.1)
+			synfigapp::StrokeSmoother::smooth_contour(*width_data, active_p.contour_smoothing);
+	}
+
 	blineconv(bline,*stroke_data,*width_data);
+
+	// Apply Pencil Stencil profile if selected
+	{
+		const synfigapp::BrushPreset active_p = synfigapp::BrushManager::instance().get_active_preset(synfigapp::PRESET_PENCIL);
+		if (active_p.stencil != synfigapp::STENCIL_UNIFORM && !bline.empty()) {
+			std::vector<synfig::BLinePoint> pts(bline.begin(), bline.end());
+			synfigapp::StrokeSmoother::apply_pencil_stencil(pts, active_p.stencil, active_p.min_size, active_p.max_size);
+			bline.assign(pts.begin(), pts.end());
+		}
+	}
 
 	if(get_layer_advanced_outline_flag())
 	{
@@ -1374,8 +1582,20 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 			canvas=somelayer->get_canvas();
 		}
 
+		// T8.6 Drawing Options (Draw Behind, Auto Fill, Stencil Brush, Overlay, Repaint Brush)
+		const synfigapp::DrawOptionMode draw_opt = synfigapp::BrushManager::instance().get_draw_option();
+		if (draw_opt == synfigapp::DRAW_BEHIND && canvas) {
+			depth = static_cast<int>(canvas->size());
+		} else if (draw_opt == synfigapp::DRAW_STENCIL_BRUSH || draw_opt == synfigapp::DRAW_REPAINT_BRUSH) {
+			blend_param_value = ValueBase(int(Color::BLEND_ONTO));
+		} else if (draw_opt == synfigapp::DRAW_OVERLAY) {
+			blend_param_value = ValueBase(int(Color::BLEND_OVERLAY));
+		}
+
+		const bool want_region = get_layer_region_flag() || (draw_opt == synfigapp::DRAW_AUTO_FILL && loop_bline_flag);
+
 		// fill_last_stroke() will take care of clearing the selection if we're calling it
-		if((get_layer_outline_flag() || get_layer_advanced_outline_flag() || get_layer_textured_outline_flag()) && get_layer_region_flag())
+		if((get_layer_outline_flag() || get_layer_advanced_outline_flag() || get_layer_textured_outline_flag()) && want_region)
 		{
 			if (fill_last_stroke_and_unselect_other_layers() == Smach::RESULT_ERROR)
 			{
@@ -1476,10 +1696,14 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 				layer3->set_param("blend_method",blend_param_value);
 				get_canvas_interface()->signal_layer_param_changed()(layer3,"blend_method");
 
-				layer3->set_param("amount",get_opacity());
-				get_canvas_interface()->signal_layer_param_changed()(layer3,"amount");
+				synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+				synfigapp::BrushPreset active_p = bm.get_active_preset(synfigapp::PRESET_PENCIL);
+				active_p.base_width = get_bline_width();
+				active_p.tip_id = bm.get_selected_pencil_texture_id();
+				bm.apply_preset_to_layer(active_p, layer3, last_stroke_tilt_x, last_stroke_tilt_y, last_stroke_rotation);
 
-				layer3->set_param("width",get_bline_width());
+				layer3->set_param("amount", get_opacity() * bm.get_default_pencil_opacity());
+				get_canvas_interface()->signal_layer_param_changed()(layer3,"amount");
 				get_canvas_interface()->signal_layer_param_changed()(layer3,"width");
 			}
 		}
@@ -2908,4 +3132,347 @@ StateDraw_Context::toggle_layer_creation()
 			link_origins_box.set_sensitive(true);
 		}
 	else link_origins_box.set_sensitive(false);
+}
+
+void
+StateDraw_Context::rebuild_pencil_texture_combo()
+{
+	pencil_texture_combo.remove_all();
+	synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+	std::vector<synfigapp::BrushTipEntry> texs = bm.list_pencil_textures();
+	for (size_t i = 0; i < texs.size(); ++i)
+		pencil_texture_combo.append(texs[i].id, texs[i].name);
+	if (!bm.get_selected_pencil_texture_id().empty())
+		pencil_texture_combo.set_active_id(bm.get_selected_pencil_texture_id());
+	else if (!texs.empty())
+		pencil_texture_combo.set_active(0);
+}
+
+void
+StateDraw_Context::open_pressure_feel_popover()
+{
+	delete pressure_popover;
+	pressure_popover = new Gtk::Popover(pressure_feel_button);
+	pressure_popover->set_border_width(10);
+
+	Gtk::Grid* g = Gtk::manage(new Gtk::Grid());
+	g->set_row_spacing(6);
+	g->set_column_spacing(8);
+
+	synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+	synfigapp::PressureCurve& pc = bm.pressure_curve();
+
+	Gtk::Label* title = Gtk::manage(new Gtk::Label(_("Pen Pressure Feel")));
+	g->attach(*title, 0, 0, 2, 1);
+
+	Gtk::ComboBoxText* preset_cb = Gtk::manage(new Gtk::ComboBoxText());
+	preset_cb->append("0", _("Linear"));
+	preset_cb->append("1", _("Soft"));
+	preset_cb->append("2", _("Hard"));
+	preset_cb->append("3", _("Custom"));
+	preset_cb->set_active(static_cast<int>(pc.preset));
+
+	Gtk::SpinButton* cp1y = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(pc.cp1_y, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* cp2y = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(pc.cp2_y, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* min_o = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(pc.min_output, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* max_o = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(pc.max_output, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+
+	preset_cb->signal_changed().connect([preset_cb, cp1y, cp2y]() {
+		int idx = std::max(0, preset_cb->get_active_row_number());
+		synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+		if (idx < 3) {
+			m.pressure_curve().apply_preset(static_cast<synfigapp::PressureCurvePreset>(idx));
+			cp1y->set_value(m.pressure_curve().cp1_y);
+			cp2y->set_value(m.pressure_curve().cp2_y);
+		} else {
+			m.pressure_curve().preset = synfigapp::PRESSURE_CURVE_CUSTOM;
+		}
+		m.save_to_settings();
+	});
+	auto update_curve = [cp1y, cp2y, min_o, max_o]() {
+		synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+		m.pressure_curve().cp1_y = cp1y->get_value();
+		m.pressure_curve().cp2_y = cp2y->get_value();
+		m.pressure_curve().min_output = min_o->get_value();
+		m.pressure_curve().max_output = max_o->get_value();
+		m.save_to_settings();
+	};
+	cp1y->signal_value_changed().connect(update_curve);
+	cp2y->signal_value_changed().connect(update_curve);
+	min_o->signal_value_changed().connect(update_curve);
+	max_o->signal_value_changed().connect(update_curve);
+
+	g->attach(*Gtk::manage(new Gtk::Label(_("Curve Preset:"))), 0, 1, 1, 1);
+	g->attach(*preset_cb, 1, 1, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Low Pressure Boost:"))), 0, 2, 1, 1);
+	g->attach(*cp1y, 1, 2, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("High Pressure Boost:"))), 0, 3, 1, 1);
+	g->attach(*cp2y, 1, 3, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Min Output:"))), 0, 4, 1, 1);
+	g->attach(*min_o, 1, 4, 1, 1);
+	g->attach(*Gtk::manage(new Gtk::Label(_("Max Output:"))), 0, 5, 1, 1);
+	g->attach(*max_o, 1, 5, 1, 1);
+
+	pressure_popover->add(*g);
+	pressure_popover->show_all();
+	pressure_popover->popup();
+}
+
+void
+StateDraw_Context::open_brush_properties_popover()
+{
+	delete props_popover;
+	props_popover = new Gtk::Popover(brush_props_button);
+	props_popover->set_border_width(10);
+
+	Gtk::ScrolledWindow* sc = Gtk::manage(new Gtk::ScrolledWindow());
+	sc->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+	sc->set_size_request(330, 380);
+
+	Gtk::Grid* g = Gtk::manage(new Gtk::Grid());
+	g->set_row_spacing(5);
+	g->set_column_spacing(8);
+
+	synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+	synfigapp::BrushPreset p = bm.get_active_preset(synfigapp::PRESET_PENCIL);
+
+	int r = 0;
+	g->attach(*Gtk::manage(new Gtk::Label(_("Brush & Pencil Properties"))), 0, r++, 2, 1);
+
+	Gtk::SpinButton* round_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.roundness, 0.05, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* angle_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.angle_deg, -180.0, 180.0, 5.0, 15.0), 1.0, 1));
+	Gtk::ComboBoxText* angfn_cb = Gtk::manage(new Gtk::ComboBoxText());
+	angfn_cb->append("0", _("Constant"));
+	angfn_cb->append("1", _("Heading"));
+	angfn_cb->append("2", _("Azimuth"));
+	angfn_cb->append("3", _("Twist"));
+	angfn_cb->set_active(p.angle_function);
+
+	Gtk::SpinButton* tilt_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.pen_tilt_sensitivity, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* hard_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.hardness, 0.05, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* space_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.spacing, 0.04, 2.0, 0.02, 0.1), 0.02, 2));
+	Gtk::SpinButton* flow_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.flow, 0.01, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* min_op_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.min_opacity, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* max_op_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.max_opacity, 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::CheckButton* opa_press_cb = Gtk::manage(new Gtk::CheckButton(_("Opacity by Pressure")));
+	opa_press_cb->set_active(p.opacity_by_pressure);
+	Gtk::CheckButton* aa_cb = Gtk::manage(new Gtk::CheckButton(_("Antialiasing")));
+	aa_cb->set_active(p.antialiasing);
+
+	Gtk::SpinButton* sz_jit_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.size_jitter, 0.0, 0.8, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* ang_jit_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.angle_jitter_deg, 0.0, 180.0, 5.0, 15.0), 1.0, 1));
+	Gtk::SpinButton* sp_jit_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.spacing_jitter, 0.0, 0.9, 0.05, 0.1), 0.05, 2));
+	Gtk::SpinButton* cnt_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.count_per_stamp, 1.0, 8.0, 1.0, 1.0), 1.0, 0));
+
+	Gtk::CheckButton* dual_cb = Gtk::manage(new Gtk::CheckButton(_("Dual Tip")));
+	dual_cb->set_active(p.dual_tip_enabled);
+
+	Gtk::ComboBoxText* paper_cb = Gtk::manage(new Gtk::ComboBoxText());
+	paper_cb->append("", _("None"));
+	paper_cb->append("paper:rough", _("Rough Paper"));
+	paper_cb->append("paper:canvas", _("Canvas Weave"));
+	paper_cb->append("paper:watercolor", _("Watercolor Paper"));
+	paper_cb->set_active_id(p.paper_texture_filename);
+
+	Gtk::SpinButton* paper_sc_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(p.paper_scale, 0.1, 10.0, 0.25, 1.0), 0.25, 2));
+	Gtk::CheckButton* paper_add_cb = Gtk::manage(new Gtk::CheckButton(_("Paper Additive")));
+	paper_add_cb->set_active(p.paper_additive);
+	Gtk::CheckButton* paper_aln_cb = Gtk::manage(new Gtk::CheckButton(_("Paper Aligned")));
+	paper_aln_cb->set_active(p.paper_aligned);
+
+	Gtk::CheckButton* anim_tex_cb = Gtk::manage(new Gtk::CheckButton(_("Animate Pencil Line Texture")));
+	anim_tex_cb->set_active(p.animate_texture);
+	Gtk::ComboBoxText* off_type_cb = Gtk::manage(new Gtk::ComboBoxText());
+	off_type_cb->append("0", _("Fixed"));
+	off_type_cb->append("1", _("Per Drawing"));
+	off_type_cb->append("2", _("Random Seed"));
+	off_type_cb->append("3", _("Scroll Along Curve"));
+	off_type_cb->set_active(p.texture_offset_type);
+
+	Gtk::SpinButton* density_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(bm.get_default_texture_pixel_density(), 0.25, 8.0, 0.25, 1.0), 0.25, 2));
+	Gtk::CheckButton* autosave_cb = Gtk::manage(new Gtk::CheckButton(_("Auto Save Pencil Styles")));
+	autosave_cb->set_active(bm.get_auto_save_pencil_styles());
+	Gtk::SpinButton* def_opa_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(bm.get_default_pencil_opacity(), 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+
+	Gtk::Entry* tip_path_entry = Gtk::manage(new Gtk::Entry());
+	tip_path_entry->set_placeholder_text(_("Texture path (PNG, TGA, TIF, PSD, SGI)"));
+	Gtk::Button* add_tip_btn = Gtk::manage(new Gtk::Button(_("Add Pencil Line Texture")));
+
+	Gtk::Entry* preset_name_entry = Gtk::manage(new Gtk::Entry());
+	preset_name_entry->set_text(p.name);
+	Gtk::Button* save_preset_btn = Gtk::manage(new Gtk::Button(_("Save New Preset")));
+	Gtk::Button* apply_btn = Gtk::manage(new Gtk::Button(_("Apply")));
+
+	auto add_row = [&](const Glib::ustring& lbl, Gtk::Widget& w) {
+		Gtk::Label* l = Gtk::manage(new Gtk::Label(lbl));
+		l->set_halign(Gtk::ALIGN_START);
+		g->attach(*l, 0, r, 1, 1);
+		g->attach(w, 1, r, 1, 1);
+		++r;
+	};
+
+	add_row(_("Roundness:"), *round_sp);
+	add_row(_("Angle:"), *angle_sp);
+	add_row(_("Angle Function:"), *angfn_cb);
+	add_row(_("Pen Tilt Sensitivity:"), *tilt_sp);
+	add_row(_("Hardness:"), *hard_sp);
+	add_row(_("Spacing:"), *space_sp);
+	add_row(_("Flow:"), *flow_sp);
+	add_row(_("Min Opacity:"), *min_op_sp);
+	add_row(_("Max Opacity:"), *max_op_sp);
+	g->attach(*opa_press_cb, 0, r++, 2, 1);
+	g->attach(*aa_cb, 0, r++, 2, 1);
+	add_row(_("Size Jitter:"), *sz_jit_sp);
+	add_row(_("Angle Jitter:"), *ang_jit_sp);
+	add_row(_("Spacing Jitter:"), *sp_jit_sp);
+	add_row(_("Stamp Count:"), *cnt_sp);
+	g->attach(*dual_cb, 0, r++, 2, 1);
+	add_row(_("Paper Texture:"), *paper_cb);
+	add_row(_("Paper Scale:"), *paper_sc_sp);
+	g->attach(*paper_add_cb, 0, r++, 2, 1);
+	g->attach(*paper_aln_cb, 0, r++, 2, 1);
+	g->attach(*anim_tex_cb, 0, r++, 2, 1);
+	add_row(_("Texture Offset Type:"), *off_type_cb);
+	add_row(_("Default Texture Pixel Density:"), *density_sp);
+	g->attach(*autosave_cb, 0, r++, 2, 1);
+	add_row(_("Default Pencil Opacity:"), *def_opa_sp);
+	g->attach(*tip_path_entry, 0, r, 1, 1);
+	g->attach(*add_tip_btn, 1, r++, 1, 1);
+	g->attach(*preset_name_entry, 0, r, 1, 1);
+	g->attach(*save_preset_btn, 1, r++, 1, 1);
+	g->attach(*apply_btn, 0, r++, 2, 1);
+
+	auto collect_preset = [=]() -> synfigapp::BrushPreset {
+		synfigapp::BrushPreset out = synfigapp::BrushManager::instance().get_active_preset(synfigapp::PRESET_PENCIL);
+		out.name = preset_name_entry->get_text();
+		out.roundness = round_sp->get_value();
+		out.angle_deg = angle_sp->get_value();
+		out.angle_function = std::max(0, angfn_cb->get_active_row_number());
+		out.pen_tilt_sensitivity = tilt_sp->get_value();
+		out.hardness = hard_sp->get_value();
+		out.spacing = space_sp->get_value();
+		out.flow = flow_sp->get_value();
+		out.min_opacity = min_op_sp->get_value();
+		out.max_opacity = max_op_sp->get_value();
+		out.opacity_by_pressure = opa_press_cb->get_active();
+		out.antialiasing = aa_cb->get_active();
+		out.size_jitter = sz_jit_sp->get_value();
+		out.angle_jitter_deg = ang_jit_sp->get_value();
+		out.spacing_jitter = sp_jit_sp->get_value();
+		out.count_per_stamp = cnt_sp->get_value_as_int();
+		out.dual_tip_enabled = dual_cb->get_active();
+		out.paper_texture_filename = paper_cb->get_active_id();
+		out.paper_scale = paper_sc_sp->get_value();
+		out.paper_additive = paper_add_cb->get_active();
+		out.paper_aligned = paper_aln_cb->get_active();
+		out.animate_texture = anim_tex_cb->get_active();
+		out.texture_offset_type = std::max(0, off_type_cb->get_active_row_number());
+		return out;
+	};
+
+	add_tip_btn->signal_clicked().connect([this, tip_path_entry]() {
+		synfig::String path = tip_path_entry->get_text();
+		if (synfigapp::BrushManager::is_supported_texture_extension(path)) {
+			synfig::String tid = synfigapp::BrushManager::instance().add_tip("", path, true);
+			synfigapp::BrushManager::instance().set_selected_pencil_texture_id(tid);
+			rebuild_pencil_texture_combo();
+			tip_path_entry->set_text("");
+		}
+	});
+
+	save_preset_btn->signal_clicked().connect([collect_preset]() {
+		synfigapp::BrushPreset np = collect_preset();
+		np.id.clear();
+		synfigapp::BrushManager::instance().create_preset(np);
+	});
+
+	apply_btn->signal_clicked().connect([this, collect_preset, density_sp, autosave_cb, def_opa_sp]() {
+		synfigapp::BrushManager& m = synfigapp::BrushManager::instance();
+		synfigapp::BrushPreset np = collect_preset();
+		m.update_preset(np.id, np);
+		m.set_default_texture_pixel_density(density_sp->get_value());
+		m.set_auto_save_pencil_styles(autosave_cb->get_active());
+		m.set_default_pencil_opacity(def_opa_sp->get_value());
+		m.save_to_settings();
+		if (props_popover)
+			props_popover->popdown();
+	});
+
+	sc->add(*g);
+	props_popover->add(*sc);
+	props_popover->show_all();
+	props_popover->popup();
+}
+
+void
+StateDraw_Context::open_edit_pencil_lines_popover()
+{
+	delete edit_lines_popover;
+	edit_lines_popover = new Gtk::Popover(edit_pencil_lines_button);
+	edit_lines_popover->set_border_width(10);
+
+	Gtk::Grid* g = Gtk::manage(new Gtk::Grid());
+	g->set_row_spacing(6);
+	g->set_column_spacing(8);
+
+	g->attach(*Gtk::manage(new Gtk::Label(_("Edit Selected Pencil Lines"))), 0, 0, 2, 1);
+
+	Gtk::SpinButton* w_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(get_bline_width(), 0.01, 50.0, 0.02, 0.1), 0.02, 3));
+	Gtk::SpinButton* op_sp = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(get_opacity(), 0.0, 1.0, 0.05, 0.1), 0.05, 2));
+	Gtk::CheckButton* apply_w = Gtk::manage(new Gtk::CheckButton(_("Set Width:")));
+	apply_w->set_active(true);
+	Gtk::CheckButton* apply_op = Gtk::manage(new Gtk::CheckButton(_("Set Opacity:")));
+	Gtk::CheckButton* apply_tex = Gtk::manage(new Gtk::CheckButton(_("Apply Active Pencil Texture")));
+	Gtk::CheckButton* apply_st = Gtk::manage(new Gtk::CheckButton(_("Apply Active Pencil Stencil")));
+
+	Gtk::Button* batch_btn = Gtk::manage(new Gtk::Button(_("Apply to Selected Lines")));
+	Gtk::Button* pump_btn = Gtk::manage(new Gtk::Button(_("Pump Pencil Pressure (+20%)")));
+	Gtk::Button* deflate_btn = Gtk::manage(new Gtk::Button(_("Deflate Pencil Pressure (-20%)")));
+
+	g->attach(*apply_w, 0, 1, 1, 1);
+	g->attach(*w_sp, 1, 1, 1, 1);
+	g->attach(*apply_op, 0, 2, 1, 1);
+	g->attach(*op_sp, 1, 2, 1, 1);
+	g->attach(*apply_tex, 0, 3, 2, 1);
+	g->attach(*apply_st, 0, 4, 2, 1);
+	g->attach(*batch_btn, 0, 5, 2, 1);
+	g->attach(*pump_btn, 0, 6, 2, 1);
+	g->attach(*deflate_btn, 0, 7, 2, 1);
+
+	batch_btn->signal_clicked().connect([this, apply_w, w_sp, apply_op, op_sp, apply_tex, apply_st]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		std::vector<synfig::Layer::Handle> layers(sel.begin(), sel.end());
+		synfigapp::EditPencilLinesParams ep;
+		ep.set_width = apply_w->get_active();
+		ep.width = w_sp->get_value();
+		ep.set_opacity = apply_op->get_active();
+		ep.opacity = op_sp->get_value();
+		if (apply_tex->get_active()) {
+			ep.set_tip = true;
+			ep.tip_id = synfigapp::BrushManager::instance().get_selected_pencil_texture_id();
+		}
+		if (apply_st->get_active()) {
+			ep.set_stencil = true;
+			ep.stencil = synfigapp::BrushManager::instance().get_active_preset(synfigapp::PRESET_PENCIL).stencil;
+		}
+		synfigapp::PencilEditEngine::batch_edit_pencil_lines(get_canvas_interface(), layers, ep);
+		if (edit_lines_popover)
+			edit_lines_popover->popdown();
+	});
+
+	pump_btn->signal_clicked().connect([this]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		for (synfigapp::SelectionManager::LayerList::const_iterator it = sel.begin(); it != sel.end(); ++it)
+			synfigapp::PencilEditEngine::pump_deflate_pencil_pressure(get_canvas_interface(), *it, 1.20);
+	});
+
+	deflate_btn->signal_clicked().connect([this]() {
+		synfigapp::SelectionManager::LayerList sel = get_canvas_view()->get_selection_manager()->get_selected_layers();
+		for (synfigapp::SelectionManager::LayerList::const_iterator it = sel.begin(); it != sel.end(); ++it)
+			synfigapp::PencilEditEngine::pump_deflate_pencil_pressure(get_canvas_interface(), *it, 0.80);
+	});
+
+	edit_lines_popover->add(*g);
+	edit_lines_popover->show_all();
+	edit_lines_popover->popup();
 }

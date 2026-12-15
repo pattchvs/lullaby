@@ -44,6 +44,7 @@
 
 #include <synfig/valuenodes/valuenode_dynamiclist.h>
 
+#include <synfigapp/brushmanager.h>
 #include <synfigapp/main.h>
 
 #endif
@@ -72,6 +73,10 @@ class studio::StateStroke_Context : public sigc::trackable
 	std::shared_ptr<std::list<synfig::Real>> width_data;
 
 	Gdk::ModifierType modifier;
+	double sum_tilt_x;
+	double sum_tilt_y;
+	double sum_rotation;
+	int sample_count;
 
 public:
 
@@ -124,8 +129,13 @@ StateStroke_Context::StateStroke_Context(CanvasView* canvas_view):
 	duckmatic_push(get_work_area()),
 	stroke_data(std::make_shared<std::list<synfig::Point>>()),
 	width_data(std::make_shared<std::list<synfig::Real>>()),
-	modifier()
+	modifier(),
+	sum_tilt_x(0.0),
+	sum_tilt_y(0.0),
+	sum_rotation(0.0),
+	sample_count(0)
 {
+	synfigapp::BrushManager::instance().stabilizer().reset();
 	get_work_area()->add_stroke(stroke_data, synfigapp::Main::get_outline_color());
 }
 
@@ -137,8 +147,14 @@ StateStroke_Context::~StateStroke_Context()
 
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
 	// Send the stroke data to whatever previously called this state.
-	if(stroke_data->size()>=2)
-		get_canvas_view()->get_smach().process_event(EventStroke(stroke_data,width_data,modifier));
+	if(stroke_data->size()>=2) {
+		const float inv = (sample_count > 0) ? (1.0f / static_cast<float>(sample_count)) : 0.0f;
+		get_canvas_view()->get_smach().process_event(EventStroke(
+			stroke_data, width_data, modifier,
+			static_cast<float>(sum_tilt_x) * inv,
+			static_cast<float>(sum_tilt_y) * inv,
+			static_cast<float>(sum_rotation) * inv));
+	}
 	SYNFIG_EXCEPTION_GUARD_END_NO_RETURN()
 }
 
@@ -185,8 +201,16 @@ StateStroke_Context::event_mouse_draw_handler(const Smach::event& x)
 	{
 	case BUTTON_LEFT:
 		{
-			stroke_data->push_back(event.pos);
-			width_data->push_back(event.pressure);
+			synfigapp::BrushManager& bm = synfigapp::BrushManager::instance();
+			const float mapped_pressure = bm.pressure_curve().evaluate(event.pressure);
+			const synfigapp::StrokeSample filtered = bm.stabilizer().filter(
+				synfigapp::StrokeSample(event.pos, mapped_pressure, event.tilt_x, event.tilt_y, event.rotation));
+			stroke_data->push_back(filtered.pos);
+			width_data->push_back(filtered.pressure);
+			sum_tilt_x += filtered.tilt_x;
+			sum_tilt_y += filtered.tilt_y;
+			sum_rotation += filtered.rotation;
+			++sample_count;
 			get_work_area()->queue_draw();
 			return Smach::RESULT_ACCEPT;
 		}

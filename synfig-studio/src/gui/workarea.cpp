@@ -1341,6 +1341,9 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 	const float radius((std::fabs(pw)+std::fabs(ph))*4);
 	int button_pressed(0);
 	float pressure(0);
+	float tilt_x(0);
+	float tilt_y(0);
+	float pen_rotation(0);
 	Gdk::ModifierType modifier(Gdk::ModifierType(0));
 
 	// Handle input stuff
@@ -1376,6 +1379,18 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 		if (!gdk_device_get_axis(device, event->motion.axes, GDK_AXIS_PRESSURE, &p)) {
 			p = 1.0;
 		}
+		double tx = 0.0, ty = 0.0, rot = 0.0;
+		if (gdk_device_get_axis(device, event->motion.axes, GDK_AXIS_XTILT, &tx) && !std::isnan(tx))
+			tilt_x = static_cast<float>(tx);
+		if (gdk_device_get_axis(device, event->motion.axes, GDK_AXIS_YTILT, &ty) && !std::isnan(ty))
+			tilt_y = static_cast<float>(ty);
+#ifdef GDK_AXIS_ROTATION
+		if (gdk_device_get_axis(device, event->motion.axes, GDK_AXIS_ROTATION, &rot) && !std::isnan(rot))
+			pen_rotation = static_cast<float>(rot * 360.0);
+		else
+#endif
+		if (gdk_device_get_axis(device, event->motion.axes, GDK_AXIS_WHEEL, &rot) && !std::isnan(rot))
+			pen_rotation = static_cast<float>(rot * 360.0);
 
 		if(std::isnan(x) || std::isnan(y) || std::isnan(p))
 			return false;
@@ -1399,6 +1414,18 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 		if (!gdk_device_get_axis(device, event->button.axes, GDK_AXIS_PRESSURE, &p)) {
 			p = 1.0;
 		}
+		double tx = 0.0, ty = 0.0, rot = 0.0;
+		if (gdk_device_get_axis(device, event->button.axes, GDK_AXIS_XTILT, &tx) && !std::isnan(tx))
+			tilt_x = static_cast<float>(tx);
+		if (gdk_device_get_axis(device, event->button.axes, GDK_AXIS_YTILT, &ty) && !std::isnan(ty))
+			tilt_y = static_cast<float>(ty);
+#ifdef GDK_AXIS_ROTATION
+		if (gdk_device_get_axis(device, event->button.axes, GDK_AXIS_ROTATION, &rot) && !std::isnan(rot))
+			pen_rotation = static_cast<float>(rot * 360.0);
+		else
+#endif
+		if (gdk_device_get_axis(device, event->button.axes, GDK_AXIS_WHEEL, &rot) && !std::isnan(rot))
+			pen_rotation = static_cast<float>(rot * 360.0);
 
 		// Make sure we recognize the device
 		if(curr_input_device)
@@ -1559,7 +1586,7 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 				get_canvas_view()->reset_cancel_status();
 				return true;
 			} else
-			if (canvas_view->get_smach().process_event(EventMouse(EVENT_WORKAREA_MOUSE_BUTTON_DOWN,BUTTON_LEFT,mouse_pos,pressure,modifier))==Smach::RESULT_OK) {
+			if (canvas_view->get_smach().process_event(EventMouse(EVENT_WORKAREA_MOUSE_BUTTON_DOWN,BUTTON_LEFT,mouse_pos,pressure,modifier,{},tilt_x,tilt_y,pen_rotation))==Smach::RESULT_OK) {
 				if (selected_bezier) {
 					synfig::Point distance_1 = selected_bezier->p1->get_trans_point() - mouse_pos;
 					synfig::Point distance_2 = selected_bezier->p2->get_trans_point() - mouse_pos;
@@ -1784,7 +1811,7 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 					           : BUTTON_NONE;
 			EventKey event = button == BUTTON_NONE ? EVENT_WORKAREA_MOUSE_MOTION : EVENT_WORKAREA_MOUSE_BUTTON_DRAG;
 			Smach::event_result er = canvas_view->get_smach().process_event(
-				EventMouse(event, button, mouse_pos, pressure, modifier) );
+				EventMouse(event, button, mouse_pos, pressure, modifier, {}, tilt_x, tilt_y, pen_rotation) );
 			if (er == Smach::RESULT_ACCEPT)
 				return true;
 		}
@@ -1920,7 +1947,11 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 				MouseButton(event->button.button),
 				mouse_pos,
 				pressure,
-				modifier ));
+				modifier,
+				{},
+				tilt_x,
+				tilt_y,
+				pen_rotation ));
 		if (er == Smach::RESULT_ACCEPT)
 			ret = true;
 		return ret;
