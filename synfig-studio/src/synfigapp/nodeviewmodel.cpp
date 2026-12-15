@@ -35,9 +35,11 @@
 #include <synfig/localization.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_bline.h>
+#include <synfig/valuenodes/valuenode_const.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/layerkeys.h>
+#include <synfigapp/main.h>
 #include <synfigapp/value_desc.h>
 
 #endif
@@ -99,7 +101,7 @@ static bool uses_layer(const LullabyGraphNode& n)
 //! Nodes that pass a movement on
 static bool has_transform(const LullabyGraphNode& n)
 {
-	return uses_layer(n) || n.type == "retime_transform" || n.type == "loop_transform";
+	return uses_layer(n) || n.type == "retime_transform" || n.type == "loop_transform" || n.type == "waypoint";
 }
 
 //! Effects, Cutters, Retimes and Loops can keep their parameters in a layer.
@@ -335,11 +337,17 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.has_image_out = true;
 		item.sublabel = "Apply Peg";
 	} else if (n.type == "effect") {
-		const bool has_matte = (n.effect_type == "tone" || n.effect_type == "highlight"
-		                     || n.effect_type == "drop_shadow" || n.effect_type == "shadow");
-		item.image_in_count = has_matte ? 2 : 1;
-		item.has_image_out = true;
-		item.sublabel = n.effect_type.empty() ? "Effect" : n.effect_type;
+		if (n.effect_type == "colour_card") {
+			item.image_in_count = 0;
+			item.has_image_out = true;
+			item.sublabel = "Colour-Card";
+		} else {
+			const bool has_matte = (n.effect_type == "tone" || n.effect_type == "highlight"
+			                     || n.effect_type == "drop_shadow" || n.effect_type == "shadow");
+			item.image_in_count = has_matte ? 2 : 1;
+			item.has_image_out = true;
+			item.sublabel = n.effect_type.empty() ? "Effect" : n.effect_type;
+		}
 	} else if (n.type == "art_layer") {
 		item.image_in_count = 1;
 		item.has_image_out = true;
@@ -354,6 +362,35 @@ static void configure_port_capabilities(const LullabyGraphNode& n, NodeViewItem&
 		item.width = 96.0;
 		item.height = 20.0;
 		item.sublabel = "Output";
+	} else if (n.type == "write") {
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.width = 96.0;
+		item.height = 20.0;
+		item.sublabel = "Write";
+	} else if (n.type == "camera") {
+		item.has_transform_in = true;
+		item.has_transform_out = false;
+		item.width = 104.0;
+		item.height = 22.0;
+		item.sublabel = "Camera";
+	} else if (n.type == "waypoint") {
+		item.has_transform_in = true;
+		item.has_transform_out = true;
+		item.image_in_count = 1;
+		item.has_image_out = true;
+		item.width = 24.0;
+		item.height = 18.0;
+		item.sublabel = "Waypoint";
+	} else if (n.type == "note") {
+		item.has_transform_in = false;
+		item.has_transform_out = false;
+		item.image_in_count = 0;
+		item.has_image_out = false;
+		item.width = 156.0;
+		item.height = 62.0;
+		auto it = n.params.find("text");
+		item.sublabel = (it != n.params.end() && !it->second.empty()) ? it->second : _("Double-click to edit note");
 	} else {
 		item.has_transform_in = true;
 		item.has_transform_out = true;
@@ -369,19 +406,21 @@ static bool node_accepts_transform_out(const LullabyGraphNode& n)
 
 static bool node_accepts_transform_in(const LullabyGraphNode& n)
 {
-	return has_transform(n) || n.type == "apply_peg" || n.type == "group";
+	return has_transform(n) || n.type == "apply_peg" || n.type == "camera" || n.type == "group";
 }
 
 static bool node_accepts_image_out(const LullabyGraphNode& n)
 {
-	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "loop_transform" && n.type != "display";
+	return n.type != "peg" && n.type != "deformer" && n.type != "retime_transform" && n.type != "loop_transform" && n.type != "display" && n.type != "camera" && n.type != "note";
 }
 
 static bool node_accepts_image_in(const LullabyGraphNode& n)
 {
+	if (n.type == "effect" && n.effect_type == "colour_card")
+		return false;
 	return n.type == "composite" || n.type == "cutter" || n.type == "effect"
 	    || n.type == "apply_peg" || n.type == "art_layer" || n.type == "auto_patch"
-	    || n.type == "display" || n.type == "group";
+	    || n.type == "display" || n.type == "write" || n.type == "waypoint" || n.type == "group";
 }
 
 } // anonymous namespace
@@ -1252,26 +1291,38 @@ std::vector<NodeCatalogEntry>
 NodeViewModel::node_catalog()
 {
 	std::vector<NodeCatalogEntry> cat;
-	cat.push_back({ "peg",       "",                _("Peg"),                  _("Rigging"),     "Peg" });
-	cat.push_back({ "apply_peg", "",                _("Apply-Peg-Transformation"), _("Rigging"), "ApplyPeg" });
-	cat.push_back({ "drawing",   "",                _("Drawing"),              _("Rigging"),     "Drawing" });
-	cat.push_back({ "composite", "",                _("Composite"),            _("Compositing"), "Composite" });
-	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),        _("Compositing"), "Cutter" });
-	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),   _("Rigging"),     "LineArt" });
-	cat.push_back({ "auto_patch","",                _("Auto-Patch"),           _("Rigging"),     "AutoPatch" });
-	cat.push_back({ "effect",    "blur",            _("Blur"),                 _("Effects"),     "Blur" });
-	cat.push_back({ "effect",    "glow",            _("Glow"),                 _("Effects"),     "Glow" });
-	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),          _("Effects"),     "DropShadow" });
-	cat.push_back({ "effect",    "tone",            _("Tone"),                 _("Effects"),     "Tone" });
-	cat.push_back({ "effect",    "highlight",       _("Highlight"),            _("Effects"),     "Highlight" });
-	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"), _("Effects"),   "Transparency" });
-	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),      _("Effects"),     "ColourOverride" });
-	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),       _("Rigging"),     "SelectionLock" });
-	cat.push_back({ "effect",    "retime",          _("Retime"),               _("Timing"),      "Retime" });
-	cat.push_back({ "retime_transform", "",         _("Retime-Transformation"), _("Timing"),     "RetimeTransformation" });
-	cat.push_back({ "effect",    "loop",            _("Loop"),                 _("Timing"),      "Loop" });
-	cat.push_back({ "loop_transform", "",           _("Loop-Transformation"),  _("Timing"),      "LoopTransformation" });
-	cat.push_back({ "display",   "",                _("Display"),              _("Output"),      "Display" });
+	// Move / Transformation
+	cat.push_back({ "peg",       "",                _("Peg"),                     _("Move"),        "Peg",        _("Transform hierarchy parent for position, rotation, scale and skew") });
+	cat.push_back({ "apply_peg", "",                _("Apply-Peg-Transformation"),_("Move"),        "ApplyPeg",   _("Apply a Peg transformation directly to an image stream") });
+	cat.push_back({ "camera",    "",                _("Camera"),                  _("Move"),        "Camera",     _("Scene camera node driven by a Peg") });
+	// Drawings / Generator
+	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",    _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
+	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard", _("Solid background colour generator card") });
+	// Combine / Compositing
+	cat.push_back({ "composite", "",                _("Composite"),               _("Combine"),     "Composite",  _("Combine multiple image streams in Pass-Through or Bitmap mode") });
+	cat.push_back({ "cutter",    "",                _("Cutter / Mask"),           _("Filter"),      "Cutter",     _("Cut or mask an image using a matte input") });
+	cat.push_back({ "art_layer", "",                _("Art Layer Selector"),      _("Filter"),      "LineArt",    _("Extract Overlay, Line Art, Colour Art or Underlay from a Drawing") });
+	cat.push_back({ "auto_patch","",                _("Auto-Patch"),              _("Filter"),      "AutoPatch",  _("Seamless joint patch hiding seam lines between connected limbs") });
+	// Filter / Shading / Effects
+	cat.push_back({ "effect",    "blur",            _("Blur"),                    _("Filter"),      "Blur",       _("Gaussian blur effect with animatable radius") });
+	cat.push_back({ "effect",    "glow",            _("Glow"),                    _("Filter"),      "Glow",       _("Additive luminous glow with source or custom colour") });
+	cat.push_back({ "effect",    "drop_shadow",     _("Drop Shadow"),             _("Shading"),     "DropShadow", _("Offset blurred shadow cast behind artwork") });
+	cat.push_back({ "effect",    "tone",            _("Tone"),                    _("Shading"),     "Tone",       _("Multiply shading using a matte shape") });
+	cat.push_back({ "effect",    "highlight",       _("Highlight"),               _("Shading"),     "Highlight",  _("Additive rim/highlight using a matte shape") });
+	cat.push_back({ "effect",    "opacity",         _("Transparency / Opacity"),  _("Filter"),      "Transparency", _("Fade or animate opacity of an image stream") });
+	cat.push_back({ "effect",    "colour_override", _("Colour-Override"),         _("Filter"),      "ColourOverride", _("Override or swap palette colours on the fly") });
+	// Misc / Rigging
+	cat.push_back({ "effect",    "selection_lock",  _("Selection Lock"),          _("Misc"),        "SelectionLock", _("Prevent stage clicks from selecting drawings behind this node") });
+	cat.push_back({ "waypoint",  "",                _("Waypoint"),                _("Misc"),        "Waypoint",   _("Cable junction point to split or route a wire into multiple branches") });
+	cat.push_back({ "note",      "",                _("Note"),                    _("Misc"),        "Note",       _("Free-form text note inside the Node View") });
+	// Timing
+	cat.push_back({ "effect",    "retime",          _("Retime"),                  _("Timing"),      "Retime",     _("Remap frame timing of an incoming image stream") });
+	cat.push_back({ "retime_transform", "",         _("Retime-Transformation"),   _("Timing"),      "RetimeTransformation", _("Remap frame timing of upstream Pegs and deformers") });
+	cat.push_back({ "effect",    "loop",            _("Loop"),                    _("Timing"),      "Loop",       _("Repeat or ping-pong an image range continuously") });
+	cat.push_back({ "loop_transform", "",           _("Loop-Transformation"),     _("Timing"),      "LoopTransformation", _("Repeat, ping-pong, or accumulate offset on upstream transforms") });
+	// Output
+	cat.push_back({ "display",   "",                _("Display"),                 _("Output"),      "Display",    _("Stage preview output node") });
+	cat.push_back({ "write",     "",                _("Write"),                   _("Output"),      "Write",      _("Render output node for exporting frames or movies") });
 	return cat;
 }
 
@@ -1558,7 +1609,7 @@ NodeViewModel::add_node(
 	node.y = y;
 
 	if (type == "composite")
-		node.mode = "passthrough";
+		node.mode = synfigapp::Main::settings().get_value("nodeview.default_pass_through_composite", true) ? "passthrough" : "bitmap";
 	else if (type == "art_layer")
 		node.art = "line_art";
 	else if (type == "effect" && effect_type == "blur")
@@ -1584,6 +1635,11 @@ NodeViewModel::add_node(
 		node.params["offset_x"] = "0.16";
 		node.params["offset_y"] = "-0.16";
 		node.opacity = 0.55;
+	} else if (type == "effect" && effect_type == "colour_card") {
+		node.params["color"] = "#FFFFFF";
+		node.opacity = 1.0;
+	} else if (type == "note") {
+		node.color = "#E8D578";
 	}
 
 	if (creates_layer || creates_params)
@@ -3081,7 +3137,7 @@ NodeViewModel::add_composite(const std::vector<String>& node_ids)
 	LullabyNodeGraph updated = graph_;
 	LullabyGraphNode node;
 	node.type = "composite";
-	node.mode = "passthrough";
+	node.mode = synfigapp::Main::settings().get_value("nodeview.default_pass_through_composite", true) ? "passthrough" : "bitmap";
 	node.id = node.name = updated.make_unique_id("Composite");
 	node.group = current_group_;
 	std::sort(sources.begin(), sources.end(),
@@ -3456,6 +3512,74 @@ NodeViewModel::toggle_node_enabled(const String& node_id)
 }
 
 bool
+NodeViewModel::set_nodes_enabled(const std::vector<String>& item_ids, bool enabled)
+{
+	if (!active_layer_ || item_ids.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	for (size_t i = 0; i < ids.size(); ++i) {
+		LullabyGraphNode* n = updated.find_node(ids[i]);
+		if (!n || n->type == "display")
+			continue;
+		if (n->enabled != enabled) {
+			n->enabled = enabled;
+			changed = true;
+		}
+	}
+	return changed && commit_graph(updated, enabled ? _("Enable Node(s)") : _("Disable Node(s)"));
+}
+
+bool
+NodeViewModel::set_all_nodes_enabled(bool enabled)
+{
+	if (!active_layer_)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	for (size_t i = 0; i < updated.nodes.size(); ++i) {
+		LullabyGraphNode& n = updated.nodes[i];
+		if (n.type == "display")
+			continue;
+		if (n.enabled != enabled) {
+			n.enabled = enabled;
+			changed = true;
+		}
+	}
+	return changed && commit_graph(updated, enabled ? _("Enable All Nodes") : _("Disable All Nodes"));
+}
+
+bool
+NodeViewModel::disable_other_nodes(const std::vector<String>& keep_item_ids)
+{
+	if (!active_layer_ || keep_item_ids.empty())
+		return false;
+
+	const std::vector<String> keep_vec = nodes_of_items(keep_item_ids);
+	std::set<String> keep(keep_vec.begin(), keep_vec.end());
+	if (keep.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	for (size_t i = 0; i < updated.nodes.size(); ++i) {
+		LullabyGraphNode& n = updated.nodes[i];
+		if (n.type == "display" || n.type == "write" || n.type == "composite"
+		 || n.type == "waypoint" || n.type == "note" || n.type == "camera")
+			continue;
+		const bool want = keep.count(n.id) > 0;
+		if (n.enabled != want) {
+			n.enabled = want;
+			changed = true;
+		}
+	}
+	return changed && commit_graph(updated, _("Disable All Other Nodes"));
+}
+
+bool
 NodeViewModel::toggle_composite_mode(const String& node_id)
 {
 	if (!active_layer_)
@@ -3467,6 +3591,818 @@ NodeViewModel::toggle_composite_mode(const String& node_id)
 		return false;
 	n->mode = (n->mode == "bitmap") ? "passthrough" : "bitmap";
 	return commit_graph(updated, _("Toggle Composite Mode"));
+}
+
+bool
+NodeViewModel::set_composite_mode(const std::vector<String>& item_ids, const String& mode)
+{
+	if (!active_layer_ || item_ids.empty())
+		return false;
+	if (mode != "passthrough" && mode != "bitmap")
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	for (size_t i = 0; i < ids.size(); ++i) {
+		LullabyGraphNode* n = updated.find_node(ids[i]);
+		if (!n || n->type != "composite")
+			continue;
+		if (n->mode != mode) {
+			n->mode = mode;
+			changed = true;
+		}
+	}
+	return changed && commit_graph(updated, _("Set Composite Mode"));
+}
+
+std::vector<String>
+NodeViewModel::add_parent_peg(const std::vector<String>& item_ids, bool one_per_node)
+{
+	std::vector<String> created;
+	if (!active_layer_ || !canvas_interface_)
+		return created;
+
+	std::vector<String> targets;
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	for (size_t i = 0; i < ids.size(); ++i) {
+		const LullabyGraphNode* n = graph_.find_node(ids[i]);
+		if (n && has_transform(*n) && n->type != "waypoint")
+			targets.push_back(n->id);
+	}
+	if (targets.empty())
+		return created;
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		one_per_node ? _("Add Parent Peg to Each") : _("Add Parent Peg") );
+
+	if (one_per_node || targets.size() == 1) {
+		for (size_t i = 0; i < targets.size(); ++i) {
+			const LullabyGraphNode* n = graph_.find_node(targets[i]);
+			if (!n)
+				continue;
+			const String peg_name = n->name + "-P";
+			const String peg_id = add_node("peg", peg_name, n->x, n->y - 60.0, String(), String(), n->id);
+			if (!peg_id.empty())
+				created.push_back(peg_id);
+		}
+		if (created.empty())
+			group.cancel();
+		return created;
+	}
+
+	// Shared parent Peg above all selected transformable nodes (Ctrl+P).
+	std::vector<String> top_targets;
+	std::set<String> seen_top;
+	for (size_t i = 0; i < targets.size(); ++i) {
+		const LullabyGraphNode* target = graph_.find_node(targets[i]);
+		if (!target)
+			continue;
+		for (const LullabyGraphNode* up = graph_.find_node(transform_parent(graph_, target->id));
+		     up && up->type == "deformer";
+		     up = graph_.find_node(transform_parent(graph_, target->id)))
+			target = up;
+		if (seen_top.insert(target->id).second)
+			top_targets.push_back(target->id);
+	}
+	if (top_targets.empty()) {
+		group.cancel();
+		return created;
+	}
+
+	String common_parent = transform_parent(graph_, top_targets.front());
+	for (size_t i = 1; i < top_targets.size() && !common_parent.empty(); ++i) {
+		if (transform_parent(graph_, top_targets[i]) != common_parent)
+			common_parent.clear();
+	}
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode peg;
+	peg.type = "peg";
+	const String base_name = "Peg";
+	peg.id = updated.make_unique_id(base_name);
+	const LayerIndex index = index_layers_of(active_layer_);
+	for (int k = 1; index.count(peg.id) || updated.find_node(peg.id); ++k)
+		peg.id = base_name + "_" + std::to_string(k);
+	peg.name = peg.layer = peg.id;
+	peg.group = current_group_;
+
+	Real sum_x = 0.0;
+	Real min_y = 1e9;
+	for (size_t i = 0; i < top_targets.size(); ++i) {
+		const LullabyGraphNode* n = updated.find_node(top_targets[i]);
+		if (!n)
+			continue;
+		sum_x += n->x;
+		if (n->y < min_y)
+			min_y = n->y;
+	}
+	peg.x = sum_x / static_cast<Real>(top_targets.size());
+	peg.y = min_y - 64.0;
+
+	if (!updated.add_node(peg)) {
+		group.cancel();
+		return created;
+	}
+	find_free_place(updated, peg.id);
+
+	for (size_t i = 0; i < top_targets.size(); ++i) {
+		const std::vector<LullabyGraphLink> inc = updated.incoming_links(top_targets[i], "transform");
+		for (size_t k = 0; k < inc.size(); ++k)
+			updated.remove_link(inc[k].from, inc[k].from_port, inc[k].to, inc[k].to_port, inc[k].kind);
+		updated.add_link({ peg.id, 0, top_targets[i], 0, "transform" });
+	}
+	if (!common_parent.empty())
+		updated.add_link({ common_parent, 0, peg.id, 0, "transform" });
+
+	if (updated.has_cycle() || !create_node_layer("peg", peg.id) || !commit_graph(updated, _("Add Parent Peg"))) {
+		group.cancel();
+		reload();
+		return created;
+	}
+	nest_node_layer(updated, peg.id);
+	for (size_t i = 0; i < top_targets.size(); ++i)
+		nest_node_layer(updated, top_targets[i]);
+	created.push_back(peg.id);
+	return created;
+}
+
+bool
+NodeViewModel::connect_selected_to_target(const std::vector<String>& item_ids, const String& target_id, bool as_parent)
+{
+	if (!active_layer_ || item_ids.empty() || target_id.empty())
+		return false;
+	const LullabyGraphNode* target = graph_.find_node(target_id);
+	if (!target)
+		return false;
+
+	std::vector<const LullabyGraphNode*> sources;
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	for (size_t i = 0; i < ids.size(); ++i) {
+		if (ids[i] == target_id)
+			continue;
+		if (const LullabyGraphNode* n = graph_.find_node(ids[i]))
+			sources.push_back(n);
+	}
+	if (sources.empty())
+		return false;
+
+	std::stable_sort(sources.begin(), sources.end(),
+		[](const LullabyGraphNode* a, const LullabyGraphNode* b) { return a->x < b->x; });
+
+	std::vector<LullabyGraphLink> links;
+	if (as_parent) {
+		if (!node_accepts_transform_out(*target))
+			return false;
+		for (size_t i = 0; i < sources.size(); ++i) {
+			if (node_accepts_transform_in(*sources[i]))
+				links.push_back({ target_id, 0, sources[i]->id, 0, "transform" });
+		}
+	} else if (node_accepts_image_in(*target)) {
+		const int to_port = (target->type == "composite") ? -1 : 0;
+		for (size_t i = 0; i < sources.size(); ++i) {
+			if (node_accepts_image_out(*sources[i])) {
+				links.push_back({ sources[i]->id, 0, target_id, to_port, "image" });
+				if (target->type != "composite")
+					break;
+			}
+		}
+	} else if (node_accepts_transform_in(*target)) {
+		for (size_t i = 0; i < sources.size(); ++i) {
+			if (node_accepts_transform_out(*sources[i])) {
+				links.push_back({ sources[i]->id, 0, target_id, 0, "transform" });
+				break;
+			}
+		}
+	}
+	return !links.empty() && connect_links(links);
+}
+
+bool
+NodeViewModel::group_selection_with_composite(const std::vector<String>& item_ids, const String& group_name)
+{
+	if (!active_layer_ || !canvas_interface_ || item_ids.empty())
+		return false;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Group Selection With Composite"));
+	std::vector<String> image_nodes;
+	for (size_t i = 0; i < item_ids.size(); ++i) {
+		if (item_ids[i].compare(0, 8, "__grp__:") == 0)
+			continue;
+		const LullabyGraphNode* n = graph_.find_node(item_ids[i]);
+		if (n && node_accepts_image_out(*n))
+			image_nodes.push_back(n->id);
+	}
+
+	std::vector<String> all_items = item_ids;
+	if (!image_nodes.empty()) {
+		const bool already_single_comp = (image_nodes.size() == 1
+			&& graph_.find_node(image_nodes.front())
+			&& graph_.find_node(image_nodes.front())->type == "composite");
+		if (!already_single_comp) {
+			const String comp_id = add_composite(image_nodes);
+			if (!comp_id.empty())
+				all_items.push_back(comp_id);
+		}
+	}
+
+	if (!group_selection(all_items, group_name)) {
+		group.cancel();
+		reload();
+		return false;
+	}
+	return true;
+}
+
+bool
+NodeViewModel::move_items_to_group(const std::vector<String>& item_ids, const String& target_group)
+{
+	if (!active_layer_ || item_ids.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	std::set<String> moved_nodes;
+	std::map<String, String> old_group_of;
+
+	for (size_t i = 0; i < item_ids.size(); ++i) {
+		const String& id = item_ids[i];
+		if (id.compare(0, 8, "__grp__:") == 0) {
+			const String path = id.substr(8);
+			if (is_inside_group(target_group, path))
+				continue; // cannot move a group into itself or its descendant
+			const String new_path = target_group.empty()
+				? group_leaf_name(path)
+				: (target_group + "/" + group_leaf_name(path));
+			if (new_path == path)
+				continue;
+			if (updated.move_group(path, new_path)) {
+				changed = true;
+				for (size_t k = 0; k < updated.nodes.size(); ++k) {
+					if (is_inside_group(updated.nodes[k].group, new_path))
+						moved_nodes.insert(updated.nodes[k].id);
+				}
+			}
+		} else {
+			LullabyGraphNode* n = updated.find_node(id);
+			if (!n || n->group == target_group || n->type == "display")
+				continue;
+			old_group_of[n->id] = n->group;
+			n->group = target_group;
+			moved_nodes.insert(n->id);
+			changed = true;
+		}
+	}
+	if (!changed)
+		return false;
+
+	for (size_t i = 0; i < updated.links.size(); ++i) {
+		LullabyGraphLink& l = updated.links[i];
+		if (moved_nodes.count(l.from) && moved_nodes.count(l.to)) {
+			const std::map<String, String>::const_iterator og = old_group_of.find(l.from);
+			if (og != old_group_of.end()) {
+				std::map<String, String>::iterator bit = l.bends.find(og->second);
+				if (bit != l.bends.end()) {
+					l.bends[target_group] = bit->second;
+					l.bends.erase(bit);
+				}
+			}
+		}
+	}
+
+	return commit_graph(updated, _("Move Nodes Between Groups"));
+}
+
+bool
+NodeViewModel::move_items_to_parent_group(const std::vector<String>& item_ids)
+{
+	if (current_group_.empty())
+		return false;
+	const size_t slash = current_group_.rfind('/');
+	const String parent = (slash == String::npos) ? String() : current_group_.substr(0, slash);
+	return move_items_to_group(item_ids, parent);
+}
+
+bool
+NodeViewModel::move_backdrop_only(int index, const Vector& offset)
+{
+	if (!active_layer_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size()) || offset.mag() < 1e-4)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	updated.backdrops[index].x += offset[0];
+	updated.backdrops[index].y += offset[1];
+	return commit_graph(updated, _("Move Backdrop"));
+}
+
+bool
+NodeViewModel::remove_backdrop_with_contents(int index)
+{
+	if (!active_layer_ || !canvas_interface_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size()))
+		return false;
+
+	const std::vector<String> contents = nodes_of_items(items_on_backdrop(index));
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Delete Backdrop and Contents"));
+	if (!remove_backdrop(index)) {
+		group.cancel();
+		return false;
+	}
+	if (!contents.empty())
+		remove_nodes(contents);
+	return true;
+}
+
+int
+NodeViewModel::copy_backdrop(int index, bool with_contents, const Vector& offset)
+{
+	if (!active_layer_ || !canvas_interface_ || index < 0 || index >= static_cast<int>(graph_.backdrops.size()))
+		return -1;
+
+	const LullabyGraphBackdrop orig = graph_.backdrops[index];
+	const std::vector<String> items = with_contents ? items_on_backdrop(index) : std::vector<String>();
+	const NodeViewScene before_scene = build_scene();
+
+	Real orig_min_x = 1e9, orig_min_y = 1e9;
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (const NodeViewItem* it = before_scene.find_item(items[i])) {
+			if (it->x < orig_min_x) orig_min_x = it->x;
+			if (it->y < orig_min_y) orig_min_y = it->y;
+		}
+	}
+
+	Action::PassiveGrouper group(
+		canvas_interface_->get_instance().get(),
+		with_contents ? _("Copy Backdrop with Contents") : _("Copy Backdrop") );
+
+	if (with_contents && !items.empty()) {
+		const std::vector<String> created = copy_items(items, COPY_DUPLICATE);
+		if (!created.empty()) {
+			const NodeViewScene after_scene = build_scene();
+			Real new_min_x = 1e9, new_min_y = 1e9;
+			for (size_t i = 0; i < created.size(); ++i) {
+				if (const NodeViewItem* it = after_scene.find_item(created[i])) {
+					if (it->x < new_min_x) new_min_x = it->x;
+					if (it->y < new_min_y) new_min_y = it->y;
+				}
+			}
+			if (orig_min_x < 1e8 && new_min_x < 1e8) {
+				const Vector shift((orig_min_x + offset[0]) - new_min_x, (orig_min_y + offset[1]) - new_min_y);
+				if (shift.mag() > 1e-4) {
+					std::map<String, Point> places;
+					for (size_t i = 0; i < created.size(); ++i) {
+						if (const NodeViewItem* it = after_scene.find_item(created[i]))
+							places[created[i]] = Point(it->x, it->y) + shift;
+					}
+					move_nodes(places);
+				}
+			}
+		}
+	}
+
+	NodeViewBackdrop bd;
+	bd.title = orig.title;
+	bd.description = orig.description;
+	bd.color = orig.color;
+	bd.x = orig.x + offset[0];
+	bd.y = orig.y + offset[1];
+	bd.width = orig.w;
+	bd.height = orig.h;
+	const int new_idx = add_backdrop(bd);
+	if (new_idx < 0)
+		group.cancel();
+	return new_idx;
+}
+
+String
+NodeViewModel::split_wire_at_waypoint(const LullabyGraphLink& link, const Point& pos)
+{
+	if (!active_layer_)
+		return String();
+
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphLink* target = nullptr;
+	for (size_t i = 0; i < updated.links.size(); ++i) {
+		LullabyGraphLink& l = updated.links[i];
+		if (l.from == link.from && l.from_port == link.from_port
+		 && l.to == link.to && l.to_port == link.to_port && l.kind == link.kind) {
+			target = &l;
+			break;
+		}
+	}
+	if (!target)
+		return String();
+
+	LullabyGraphNode wp;
+	wp.type = "waypoint";
+	wp.id = wp.name = updated.make_unique_id("Waypoint");
+	wp.group = current_group_;
+	wp.x = pos[0];
+	wp.y = pos[1];
+	if (!updated.add_node(wp))
+		return String();
+
+	const String orig_from = target->from;
+	const int orig_from_port = target->from_port;
+	const String orig_kind = target->kind;
+	target->from = wp.id;
+	target->from_port = 0;
+	target->bends.clear();
+
+	if (!updated.add_link({ orig_from, orig_from_port, wp.id, 0, orig_kind }))
+		return String();
+
+	return commit_graph(updated, _("Insert Cable Waypoint")) ? wp.id : String();
+}
+
+bool
+NodeViewModel::nudge_bends(const std::vector<std::pair<NodeViewWire, int> >& bends, const Vector& delta)
+{
+	if (!active_layer_ || bends.empty() || delta.mag() < 1e-4)
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	std::set<std::pair<size_t, int> > done;
+	bool changed = false;
+	for (size_t bi = 0; bi < bends.size(); ++bi) {
+		const NodeViewWire& wire = bends[bi].first;
+		const int bend_idx = bends[bi].second;
+		if (bend_idx < 0)
+			continue;
+		for (size_t wi = 0; wi < wire.links.size(); ++wi) {
+			const LullabyGraphLink& w = wire.links[wi];
+			for (size_t li = 0; li < updated.links.size(); ++li) {
+				LullabyGraphLink& l = updated.links[li];
+				if (l.from != w.from || l.to != w.to || l.to_port != w.to_port || l.kind != w.kind)
+					continue;
+				if (!done.insert(std::make_pair(li, bend_idx)).second)
+					continue;
+				std::map<String, String>::iterator it = l.bends.find(current_group_);
+				if (it == l.bends.end())
+					continue;
+				std::vector<Point> pts = parse_points(it->second);
+				if (bend_idx >= static_cast<int>(pts.size()))
+					continue;
+				pts[bend_idx] += delta;
+				it->second = format_points(pts);
+				changed = true;
+			}
+		}
+	}
+	return changed && commit_graph(updated, _("Nudge Cable Waypoints"));
+}
+
+bool
+NodeViewModel::order_nodes_layout(bool up_direction, Real arc_curvature, Real h_spacing, Real v_spacing)
+{
+	if (!active_layer_)
+		return false;
+
+	h_spacing = std::max(Real(48.0), h_spacing);
+	v_spacing = std::max(Real(36.0), v_spacing);
+
+	LullabyNodeGraph updated = graph_;
+	updated.auto_layout(current_group_, false);
+
+	// Group nodes in current_group_ into rows by their auto_layout y coordinate.
+	std::vector<LullabyGraphNode*> local;
+	for (size_t i = 0; i < updated.nodes.size(); ++i) {
+		if (updated.nodes[i].group == current_group_)
+			local.push_back(&updated.nodes[i]);
+	}
+	if (local.empty())
+		return false;
+
+	std::stable_sort(local.begin(), local.end(),
+		[](const LullabyGraphNode* a, const LullabyGraphNode* b) {
+			if (std::fabs(a->y - b->y) > 2.0)
+				return a->y < b->y;
+			return a->x < b->x;
+		});
+
+	std::vector<std::vector<LullabyGraphNode*> > rows;
+	for (size_t i = 0; i < local.size(); ++i) {
+		if (rows.empty() || std::fabs(local[i]->y - rows.back().front()->y) > 2.0)
+			rows.push_back(std::vector<LullabyGraphNode*>(1, local[i]));
+		else
+			rows.back().push_back(local[i]);
+	}
+
+	for (size_t r = 0; r < rows.size(); ++r) {
+		std::vector<LullabyGraphNode*>& row = rows[r];
+		const Real base_y = up_direction
+			? -static_cast<Real>(r) * v_spacing
+			:  static_cast<Real>(r) * v_spacing;
+		const size_t m = row.size();
+		for (size_t k = 0; k < m; ++k) {
+			const Real x = (static_cast<Real>(k) - static_cast<Real>(m - 1) * 0.5) * h_spacing;
+			const Real u = (m > 1) ? ((2.0 * static_cast<Real>(k) / static_cast<Real>(m - 1)) - 1.0) : 0.0;
+			const Real arc_y = arc_curvature * (1.0 - u * u) * 60.0 * (up_direction ? -1.0 : 1.0);
+			row[k]->x = x;
+			row[k]->y = base_y + arc_y;
+		}
+	}
+
+	for (size_t i = 0; i < updated.links.size(); ++i)
+		updated.links[i].bends.erase(current_group_);
+
+	return commit_graph(updated, up_direction ? _("Order Node View Up") : _("Order Node View Down"));
+}
+
+String
+NodeViewModel::add_note_node(const String& title, const String& text, Real x, Real y)
+{
+	if (!active_layer_)
+		return String();
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode node;
+	node.type = "note";
+	const String base = title.empty() ? "Note" : title;
+	node.id = updated.make_unique_id(base);
+	node.name = title.empty() ? node.id : title;
+	node.group = current_group_;
+	node.x = x;
+	node.y = y;
+	node.color = "#E8D578";
+	node.params["text"] = text;
+	if (!updated.add_node(node))
+		return String();
+	find_free_place(updated, node.id);
+	return commit_graph(updated, _("Add Note")) ? node.id : String();
+}
+
+bool
+NodeViewModel::set_note_text(const String& node_id, const String& text)
+{
+	if (!active_layer_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	LullabyGraphNode* n = updated.find_node(node_id);
+	if (!n || n->type != "note")
+		return false;
+	if (n->params["text"] == text)
+		return false;
+	n->params["text"] = text;
+	return commit_graph(updated, _("Edit Note"));
+}
+
+std::vector<String>
+NodeViewModel::clone_drawings_only(const std::vector<String>& item_ids)
+{
+	std::vector<String> result;
+	if (!active_layer_ || !canvas_interface_ || item_ids.empty())
+		return result;
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Clone: Drawings Only"));
+
+	// Export each selected Drawing's inline sub-canvas to a shared root child canvas so that
+	// COPY_DUPLICATE creates independent Layer_Switch layers (independent timing) referencing
+	// the exact same shared drawing sub-canvas.
+	Canvas::Handle root = active_layer_->get_canvas()->get_root();
+	const LayerIndex index = index_layers_of(active_layer_);
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	for (size_t i = 0; i < ids.size(); ++i) {
+		const LullabyGraphNode* n = graph_.find_node(ids[i]);
+		if (!n || n->type != "drawing")
+			continue;
+		Layer::Handle layer = find_node_layer(index, *n);
+		etl::handle<Layer_Switch> sw = etl::handle<Layer_Switch>::cast_dynamic(layer);
+		if (!sw)
+			continue;
+		Canvas::Handle sub = sw->get_sub_canvas();
+		if (!sub || !sub->is_inline())
+			continue;
+
+		// Build a valid, unique Synfig child canvas ID.
+		String base;
+		for (size_t c = 0; c < n->name.size(); ++c) {
+			const unsigned char ch = static_cast<unsigned char>(n->name[c]);
+			if (std::isalnum(ch) || ch == '_')
+				base.push_back(static_cast<char>(ch));
+			else
+				base.push_back('_');
+		}
+		if (base.empty() || !std::isalpha(static_cast<unsigned char>(base[0])))
+			base = "Drawing_" + base;
+		base += "_drawings";
+		String export_id = base;
+		for (int k = 1; ; ++k) {
+			bool taken = false;
+			for (Canvas::Children::const_iterator it = root->children().begin(); it != root->children().end(); ++it) {
+				if ((*it) && (*it)->get_id() == export_id) {
+					taken = true;
+					break;
+				}
+			}
+			if (!taken)
+				break;
+			export_id = base + "_" + std::to_string(k);
+		}
+
+		Action::Handle act = Action::create("ValueDescExport");
+		if (act) {
+			act->set_param("canvas", root);
+			act->set_param("canvas_interface", canvas_interface_);
+			act->set_param("value_desc", ValueDesc(layer, "canvas"));
+			act->set_param("name", export_id);
+			if (act->is_ready())
+				canvas_interface_->get_instance()->perform_action(act);
+		}
+	}
+
+	result = copy_items(item_ids, COPY_DUPLICATE);
+	if (result.empty())
+		group.cancel();
+	return result;
+}
+
+String
+NodeViewModel::add_drawing_node_ex(
+	const String& name, bool bitmap, bool extend_exposure, bool add_peg, Real x, Real y )
+{
+	if (!active_layer_ || !canvas_interface_)
+		return String();
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Add Drawing Layer"));
+	String node_id;
+
+	if (!bitmap) {
+		node_id = add_node("drawing", name.empty() ? "Drawing" : name, x, y);
+		if (node_id.empty()) {
+			group.cancel();
+			return String();
+		}
+	} else {
+		Canvas::Handle canvas = get_layers_canvas();
+		if (!canvas) {
+			group.cancel();
+			return String();
+		}
+		LullabyNodeGraph updated = graph_;
+		LullabyGraphNode node;
+		node.type = "drawing";
+		const String base_name = name.empty() ? "Bitmap" : name;
+		node.id = updated.make_unique_id(base_name);
+		const LayerIndex index = index_layers_of(active_layer_);
+		for (int i = 1; index.count(node.id) || updated.find_node(node.id); ++i)
+			node.id = base_name + "_" + std::to_string(i);
+		node.name = node.layer = node.id;
+		node.group = current_group_;
+		node.x = x;
+		node.y = y;
+
+		Layer::Handle layer = canvas_interface_->layer_create("lullaby_raster_anim", canvas);
+		if (!layer) {
+			group.cancel();
+			return String();
+		}
+		layer->set_description(node.id);
+		layer->set_param("drawing", ValueBase(String("1")));
+
+		if (!updated.add_node(node)) {
+			group.cancel();
+			return String();
+		}
+		const String composite = find_main_composite(updated, current_group_);
+		if (!composite.empty()) {
+			updated.add_link({ node.id, 0, composite, -1, "image" });
+			if (LullabyGraphNode* added = updated.find_node(node.id))
+				added->y = std::min(added->y, updated.find_node(composite)->y - 80.0);
+		}
+		find_free_place(updated, node.id);
+
+		if (!canvas_interface_->layer_add_action(layer) || !commit_graph(updated, _("Add Drawing Layer"))) {
+			group.cancel();
+			reload();
+			return String();
+		}
+		node_id = node.id;
+	}
+
+	// When Extend Exposure is unchecked, expose drawing "1" only on the current frame and clear on the next frame.
+	if (!extend_exposure) {
+		Layer::Handle layer = find_layer_for_node(node_id);
+		if (layer) {
+			const String param_name = bitmap ? "drawing" : "layer_name";
+			const RendDesc& desc = canvas_interface_->get_canvas()->rend_desc();
+			const float fps = desc.get_frame_rate() > 0.0f ? desc.get_frame_rate() : 24.0f;
+			const Time t = canvas_interface_->get_time();
+			const Time next_t = t + Time(1.0 / static_cast<double>(fps));
+			ValueNode_Animated::Handle anim = ValueNode_Animated::create(type_string);
+			if (anim) {
+				ValueNode_Animated::WaypointList::iterator wp1 = anim->new_waypoint(t, ValueBase(String("1")));
+				wp1->set_before(INTERPOLATION_CONSTANT);
+				wp1->set_after(INTERPOLATION_CONSTANT);
+				if (next_t <= desc.get_time_end() + Time(1e-4)) {
+					ValueNode_Animated::WaypointList::iterator wp2 = anim->new_waypoint(next_t, ValueBase(String()));
+					wp2->set_before(INTERPOLATION_CONSTANT);
+					wp2->set_after(INTERPOLATION_CONSTANT);
+				}
+				Action::Handle connect = Action::create("LayerParamConnect");
+				if (connect) {
+					connect->set_param("canvas", layer->get_canvas());
+					connect->set_param("canvas_interface", canvas_interface_);
+					connect->set_param("layer", layer);
+					connect->set_param("param", param_name);
+					connect->set_param("value_node", ValueNode::Handle(anim));
+					if (connect->is_ready())
+						canvas_interface_->get_instance()->perform_action(connect);
+				}
+			}
+		}
+	}
+
+	if (add_peg)
+		add_parent_peg(std::vector<String>(1, node_id), false);
+
+	return node_id;
+}
+
+bool
+NodeViewModel::set_properties_for_many(
+	const std::vector<String>& item_ids,
+	int enabled_state,
+	const String& composite_mode,
+	const String& color,
+	bool apply_opacity, Real opacity,
+	bool apply_z, Real z_depth )
+{
+	if (!active_layer_ || !canvas_interface_ || item_ids.empty())
+		return false;
+
+	const std::vector<String> ids = nodes_of_items(item_ids);
+	if (ids.empty())
+		return false;
+
+	LullabyNodeGraph updated = graph_;
+	bool graph_changed = false;
+	for (size_t i = 0; i < ids.size(); ++i) {
+		LullabyGraphNode* n = updated.find_node(ids[i]);
+		if (!n)
+			continue;
+		if (enabled_state >= 0 && n->type != "display") {
+			const bool want = (enabled_state != 0);
+			if (n->enabled != want) {
+				n->enabled = want;
+				graph_changed = true;
+			}
+		}
+		if (!composite_mode.empty() && n->type == "composite"
+		 && (composite_mode == "passthrough" || composite_mode == "bitmap")
+		 && n->mode != composite_mode) {
+			n->mode = composite_mode;
+			graph_changed = true;
+		}
+		if (!color.empty()) {
+			const String val = (color == "default") ? String() : color;
+			if (n->color != val) {
+				n->color = val;
+				graph_changed = true;
+			}
+		}
+		if (apply_opacity && (n->type == "effect" || n->type == "cutter")) {
+			n->opacity = opacity;
+			graph_changed = true;
+		}
+	}
+
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Set Properties for Many Layers"));
+	bool any_changed = false;
+	if (graph_changed) {
+		if (!commit_graph(updated, _("Set Properties for Many Layers"))) {
+			group.cancel();
+			return false;
+		}
+		any_changed = true;
+	}
+
+	if (apply_opacity || apply_z) {
+		const LayerIndex index = index_layers_of(active_layer_);
+		for (size_t i = 0; i < ids.size(); ++i) {
+			const LullabyGraphNode* n = graph_.find_node(ids[i]);
+			if (!n)
+				continue;
+			Layer::Handle layer = find_node_layer(index, *n);
+			if (!layer)
+				continue;
+			if (apply_opacity) {
+				if (layer->get_name() == "lullaby_node_params") {
+					if (canvas_interface_->change_value(ValueDesc(layer, "opacity"), ValueBase(opacity)))
+						any_changed = true;
+				} else if (layer->get_param("amount").is_valid()) {
+					if (canvas_interface_->change_value(ValueDesc(layer, "amount"), ValueBase(opacity)))
+						any_changed = true;
+				}
+			}
+			if (apply_z && layer->get_param("z_depth").is_valid()) {
+				if (canvas_interface_->change_value(ValueDesc(layer, "z_depth"), ValueBase(z_depth)))
+					any_changed = true;
+			}
+		}
+	}
+
+	if (!any_changed)
+		group.cancel();
+	return any_changed;
 }
 
 bool
@@ -3508,6 +4444,10 @@ NodeViewModel::rename_node(const String& node_id, const String& new_name)
 	if (!old || old->name == new_name)
 		return false;
 
+	const String old_name = old->name;
+	const String old_type = old->type;
+	const String parent_peg_id = (old_type == "drawing") ? transform_parent(graph_, node_id) : String();
+
 	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Rename Node"));
 	const LayerIndex index = index_layers_of(active_layer_);
 	Layer::Handle layer = find_node_layer(index, *old);
@@ -3530,10 +4470,20 @@ NodeViewModel::rename_node(const String& node_id, const String& new_name)
 	LullabyGraphNode* n = updated.find_node(node_id);
 	if (!n)
 		return false;
-	if (n->name == new_name)
-		return true;
-	n->name = new_name;
-	return commit_graph(updated, _("Rename Node"));
+	if (n->name != new_name) {
+		n->name = new_name;
+		if (!commit_graph(updated, _("Rename Node")))
+			return false;
+	}
+
+	// Auto-rename Elements: if a Drawing's direct parent Peg followed "<OldName>-P", rename it to "<NewName>-P".
+	if (old_type == "drawing" && !parent_peg_id.empty()
+	 && synfigapp::Main::settings().get_value("nodeview.auto_rename_elements", true)) {
+		const LullabyGraphNode* peg = graph_.find_node(parent_peg_id);
+		if (peg && peg->type == "peg" && peg->name == old_name + "-P")
+			rename_node(parent_peg_id, new_name + "-P");
+	}
+	return true;
 }
 
 bool

@@ -47,7 +47,11 @@
 #include <gtkmm/menuitem.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
+#include <gtkmm/separator.h>
 #include <gtkmm/separatormenuitem.h>
+#include <gtkmm/spinbutton.h>
+#include <gtkmm/textview.h>
+#include <gtkmm/togglebutton.h>
 #include <gtkmm/tooltip.h>
 #include <gdk/gdkkeysyms.h>
 
@@ -189,6 +193,10 @@ static const char* item_badge_glyph(const String& type)
 	if (type == "auto_patch")     return "A";
 	if (type == "group")          return "G";
 	if (type == "display")        return "O";
+	if (type == "write")          return "W";
+	if (type == "camera")         return "K";
+	if (type == "waypoint")       return "•";
+	if (type == "note")           return "N";
 	return "N";
 }
 
@@ -229,6 +237,10 @@ static void item_accent_color(const String& type, double& r, double& g, double& 
 	else if (type == "auto_patch"){ r = 0.66; g = 0.54; b = 0.84; } // Auto-patch lavender
 	else if (type == "group")     { r = 0.54; g = 0.46; b = 0.78; } // Group violet
 	else if (type == "display")   { r = 0.84; g = 0.34; b = 0.36; } // Display crimson
+	else if (type == "write")     { r = 0.24; g = 0.74; b = 0.60; } // Write output emerald
+	else if (type == "camera")    { r = 0.48; g = 0.66; b = 0.86; } // Camera slate-blue
+	else if (type == "waypoint")  { r = 0.90; g = 0.74; b = 0.34; } // Waypoint junction gold
+	else if (type == "note")      { r = 0.91; g = 0.84; b = 0.47; } // Sticky note yellow
 	else if (type == "multi_in" || type == "multi_out") { r = 0.46; g = 0.54; b = 0.64; }
 	else                          { r = 0.55; g = 0.60; b = 0.68; }
 }
@@ -453,6 +465,29 @@ static String to_lower_ascii(const String& s)
 	return out;
 }
 
+static bool matches_search_tokens(const NodeCatalogEntry& e, const String& query)
+{
+	const String q = to_lower_ascii(query);
+	if (q.empty())
+		return true;
+	const String hay = to_lower_ascii(e.label + " " + e.category + " " + e.type + " " + e.effect_type + " " + e.description);
+	std::istringstream iss(q);
+	String tok;
+	while (iss >> tok) {
+		if (hay.find(tok) == String::npos)
+			return false;
+	}
+	return true;
+}
+
+static bool supports_thumbnail(const NodeViewItem& it)
+{
+	return !it.is_port_bar && (it.type == "drawing" || it.type == "composite" || it.type == "effect"
+	                        || it.type == "cutter" || it.is_group_box);
+}
+
+static const double kThumbToggleW = 14.0;
+
 } // anonymous namespace
 
 namespace studio {
@@ -469,6 +504,7 @@ private:
 	// Toolbar & Breadcrumbs
 	Gtk::Box toolbar_;
 	Gtk::ComboBoxText layer_combo_;
+	Gtk::ToggleButton btn_library_;
 	Gtk::Button btn_add_node_;
 	Gtk::Button btn_zoom_100_;
 	Gtk::Button btn_fit_;
@@ -476,11 +512,85 @@ private:
 	Gtk::Popover actions_popover_;
 	Gtk::Box actions_box_;
 	Gtk::Button btn_new_graph_;
+	Gtk::Button btn_add_drawing_dlg_;
 	Gtk::Button btn_from_stack_;
 	Gtk::Button btn_to_stack_;
 	Gtk::Button btn_group_;
+	Gtk::Button btn_group_comp_;
 	Gtk::Button btn_ungroup_;
 	Gtk::Button btn_auto_layout_;
+	Gtk::Button btn_order_dlg_;
+	Gtk::Button btn_set_many_;
+	Gtk::Button btn_thumb_settings_;
+	Gtk::CheckButton chk_default_passthrough_;
+	Gtk::CheckButton chk_auto_rename_;
+	Gtk::CheckButton chk_snap_align_;
+	Gtk::CheckButton chk_navigator_;
+	Gtk::ComboBoxText combo_nav_corner_;
+
+	// Collapsible Harmony Node Library drawer
+	Gtk::Box content_box_;
+	Gtk::Box library_box_;
+	Gtk::Entry library_search_;
+	Gtk::ComboBoxText library_cat_combo_;
+	Gtk::Box library_cat_btns_;
+	Gtk::Button btn_cat_add_;
+	Gtk::Button btn_cat_rename_;
+	Gtk::Button btn_cat_remove_;
+	Gtk::ScrolledWindow library_scroll_;
+	Gtk::ListBox library_list_;
+	std::vector<NodeCatalogEntry> library_entries_;
+	bool updating_lib_cat_ = false;
+	String active_lib_cat_ = "All";
+
+	// Custom category inline popover (GTK4-safe, no Dialog::run)
+	Gtk::Popover cat_popover_;
+	Gtk::Entry cat_entry_;
+	Gtk::Button cat_ok_btn_;
+	bool cat_popover_rename_ = false;
+
+	// Order Node View (Up / Down / Arc) popover
+	Gtk::Popover order_popover_;
+	Gtk::ComboBoxText order_dir_combo_;
+	Gtk::SpinButton order_arc_spin_;
+	Gtk::SpinButton order_h_spin_;
+	Gtk::SpinButton order_v_spin_;
+	Gtk::Button order_apply_btn_;
+
+	// Thumbnail settings popover (Size, Resolution, Background)
+	Gtk::Popover thumb_popover_;
+	Gtk::ComboBoxText thumb_size_combo_;
+	Gtk::ComboBoxText thumb_res_combo_;
+	Gtk::ComboBoxText thumb_bg_combo_;
+	Gtk::Button thumb_show_sel_btn_;
+	Gtk::Button thumb_hide_all_btn_;
+
+	// Add Drawing Layer popover (Vector/Bitmap, Extend Exposure, Add Parent Peg)
+	Gtk::Popover add_drawing_popover_;
+	Gtk::Entry add_drw_name_;
+	Gtk::ComboBoxText add_drw_type_;
+	Gtk::CheckButton add_drw_extend_;
+	Gtk::CheckButton add_drw_peg_;
+	Gtk::Button add_drw_ok_;
+
+	// Set Properties for Many Layers popover
+	Gtk::Popover set_many_popover_;
+	Gtk::ComboBoxText many_enabled_combo_;
+	Gtk::ComboBoxText many_comp_combo_;
+	Gtk::CheckButton many_color_chk_;
+	Gtk::ColorButton many_color_btn_;
+	Gtk::CheckButton many_color_default_chk_;
+	Gtk::CheckButton many_opacity_chk_;
+	Gtk::SpinButton many_opacity_spin_;
+	Gtk::CheckButton many_z_chk_;
+	Gtk::SpinButton many_z_spin_;
+	Gtk::Button many_apply_btn_;
+
+	// Sticky Note inline editor popover
+	Gtk::Popover note_popover_;
+	Gtk::TextView note_text_view_;
+	Gtk::Button note_save_btn_;
+	String editing_note_id_;
 
 	Gtk::Box crumb_bar_;
 	Gtk::Button btn_up_;
@@ -513,24 +623,45 @@ private:
 	std::set<String> selected_items_;
 	int selected_wire_idx_;
 	int selected_backdrop_ = -1;       //!< Index in the graph
+	std::set<std::pair<int, int> > selected_bends_; //!< Multi-selected (wire_idx, bend_idx)
 	std::vector< std::vector<Point> > drag_bends_; //!< Bend points of all wires when a drag starts
 	int drag_bend_ = -1;               //!< Point of the selected wire being dragged
 	NodeViewBackdrop drag_backdrop_;   //!< As it was when the drag started
+	bool drag_backdrop_only_ = false;  //!< Alt+drag backdrop moves backdrop without nodes
 	int drag_edge_x_ = 0;              //!< Side being resized: -1, 0 or 1. Both 0 to move.
 	int drag_edge_y_ = 0;
 	std::vector<NodeViewBackdrop> drag_backdrops_; //!< Those that move together
 	bool show_thumbs_ = false;
+	std::set<String> thumb_nodes_;     //!< Per-node thumbnail visibility (T / node arrow toggle)
+	int thumb_size_idx_ = 0;           //!< 0=Small, 1=Medium, 2=Large
+	int thumb_res_idx_ = 1;            //!< 0=Low, 1=Medium, 2=High
+	int thumb_bg_idx_ = 0;             //!< 0=Checker, 1=Dark, 2=Light
 	struct Thumb { Cairo::RefPtr<Cairo::ImageSurface> image; Layer::Handle drawing; bool dirty; };
 	std::map<Layer::Handle, Thumb> thumbs_;
-	std::map<String, Layer::Handle> thumb_layers_; //!< Layers of the Drawing nodes in the scene
+	std::map<String, Layer::Handle> thumb_layers_; //!< Resolved preview layer per node in scene
 	sigc::connection conn_thumbs_;
 	sigc::connection conn_time_;
 	Gtk::CheckButton btn_thumbs_;
 	int drop_wire_idx_ = -1;           //!< Wire under the node being dragged
 	bool drag_detach_ = false;         //!< Alt+drag, as in Harmony, or Ctrl+drag, because some Linux desktops use Alt
 	bool cut_mode_ = false;            //!< The next drag cuts wires
-	std::vector<String> copied_items_; //!< Copied with Ctrl+C
+	bool snap_align_enabled_ = true;   //!< Magnetic snap-to-align while dragging nodes
+	bool snap_guide_x_valid_ = false;
+	double snap_guide_x_ = 0.0;
+	bool snap_guide_y_valid_ = false;
+	double snap_guide_y_ = 0.0;
+	bool navigator_visible_ = true;    //!< Show/Hide Node View Navigator minimap
+	int navigator_corner_ = 1;         //!< 0=Bottom-Left, 1=Bottom-Right, 2=Top-Left, 3=Top-Right
+	bool has_pending_port_ = false;    //!< Ctrl+click first port waiting for second port
+	PortHit pending_port_;
+	bool has_clicked_port_ = false;    //!< Port name shown on click
+	PortHit clicked_port_;
+	String clicked_port_label_;
+	std::vector<String> copied_items_; //!< Copied with Ctrl+C or cut with Ctrl+X
 	Layer::Handle copied_from_;
+	bool cut_clipboard_move_ = false;  //!< True after Ctrl+X to move items between groups on Ctrl+V
+	int copied_backdrop_ = -1;
+	bool copied_backdrop_with_contents_ = false;
 
 	enum DragMode {
 		DRAG_NONE,
@@ -662,6 +793,80 @@ private:
 		return wx >= (right - kGroupEnterBtnWidth) && wx <= right && wy >= top && wy <= bot;
 	}
 
+	bool hit_thumb_toggle(const NodeViewItem& it, double wx, double wy) const
+	{
+		if (!supports_thumbnail(it) || it.type == "composite")
+			return false;
+		const double right_edge = it.x + it.width * 0.5 - (it.is_group_box ? kGroupEnterBtnWidth : 2.0);
+		const double top = it.y - it.height * 0.5;
+		const double label_h = node_shows_thumb(it) ? (it.height - thumb_box_h() - 4.0) : it.height;
+		return wx >= (right_edge - kThumbToggleW) && wx <= right_edge
+		    && wy >= top && wy <= (top + label_h);
+	}
+
+	double thumb_box_w() const
+	{
+		return thumb_size_idx_ == 2 ? 96.0 : (thumb_size_idx_ == 1 ? 74.0 : kThumbW);
+	}
+
+	double thumb_box_h() const
+	{
+		return thumb_size_idx_ == 2 ? 56.0 : (thumb_size_idx_ == 1 ? 44.0 : kThumbH);
+	}
+
+	int thumb_render_scale() const
+	{
+		return thumb_res_idx_ == 2 ? 3 : (thumb_res_idx_ == 1 ? 2 : 1);
+	}
+
+	bool node_shows_thumb(const NodeViewItem& it) const
+	{
+		if (!supports_thumbnail(it))
+			return false;
+		if (thumb_nodes_.count(it.id) > 0)
+			return true;
+		return show_thumbs_ && it.type == "drawing";
+	}
+
+	//! Resolve a previewable layer for any node (Drawing directly, or first upstream Drawing for Effects/Composites/Groups).
+	Layer::Handle resolve_preview_layer(const String& item_id) const
+	{
+		if (is_box_id(item_id)) {
+			const std::vector<String> inside = model_.nodes_of_items(std::vector<String>(1, item_id));
+			for (size_t i = 0; i < inside.size(); ++i) {
+				const LullabyGraphNode* n = model_.graph().find_node(inside[i]);
+				if (n && n->type == "drawing") {
+					if (Layer::Handle l = model_.find_layer_for_node(n->id))
+						return l;
+				}
+			}
+			return Layer::Handle();
+		}
+		const LullabyGraphNode* n = model_.graph().find_node(item_id);
+		if (!n)
+			return Layer::Handle();
+		if (n->type == "drawing")
+			return model_.find_layer_for_node(n->id);
+		// Breadth-first search upstream along image wires to find a Drawing layer to preview.
+		std::set<String> visited;
+		std::vector<String> queue(1, item_id);
+		visited.insert(item_id);
+		for (size_t qi = 0; qi < queue.size(); ++qi) {
+			const std::vector<LullabyGraphLink> inc = model_.graph().incoming_links(queue[qi], "image");
+			for (size_t k = 0; k < inc.size(); ++k) {
+				if (!visited.insert(inc[k].from).second)
+					continue;
+				const LullabyGraphNode* src = model_.graph().find_node(inc[k].from);
+				if (src && src->type == "drawing") {
+					if (Layer::Handle l = model_.find_layer_for_node(src->id))
+						return l;
+				}
+				queue.push_back(inc[k].from);
+			}
+		}
+		return Layer::Handle();
+	}
+
 	bool scene_world_bounds(double& minx, double& miny, double& maxx, double& maxy) const
 	{
 		if (scene_.items.empty() && scene_.backdrops.empty())
@@ -687,11 +892,11 @@ private:
 
 	bool minimap_visible() const
 	{
-		if (!model_.get_active_layer())
+		if (!navigator_visible_ || !model_.get_active_layer())
 			return false;
 		if (area_.get_allocated_width() < 260 || area_.get_allocated_height() < 180)
 			return false;
-		return scene_.items.size() > 8 || !scene_.backdrops.empty();
+		return !scene_.items.empty() || !scene_.backdrops.empty();
 	}
 
 	bool minimap_rect(double& mx, double& my, double& mw, double& mh) const
@@ -702,8 +907,11 @@ private:
 		const double ah = static_cast<double>(area_.get_allocated_height());
 		mw = std::max(84.0, std::min(kMinimapW, aw * 0.36));
 		mh = std::max(58.0, std::min(kMinimapH, ah * 0.34));
-		mx = aw - mw - kMinimapMargin;
-		my = ah - mh - kMinimapMargin;
+		// 0=Bottom-Left, 1=Bottom-Right, 2=Top-Left, 3=Top-Right
+		const bool left = (navigator_corner_ == 0 || navigator_corner_ == 2);
+		const bool top  = (navigator_corner_ == 2 || navigator_corner_ == 3);
+		mx = left ? kMinimapMargin : (aw - mw - kMinimapMargin);
+		my = top  ? kMinimapMargin : (ah - mh - kMinimapMargin);
 		return true;
 	}
 
@@ -829,19 +1037,21 @@ private:
 
 	void queue_thumbs()
 	{
-		if (show_thumbs_ && !conn_thumbs_.connected())
+		if ((show_thumbs_ || !thumb_nodes_.empty()) && !conn_thumbs_.connected())
 			conn_thumbs_ = Glib::signal_timeout().connect([this]() { return draw_next_thumb(); }, 30, Glib::PRIORITY_LOW);
 	}
 
 	bool draw_next_thumb()
 	{
-		if (!show_thumbs_ || !area_.get_mapped() || (canvas_view_ && canvas_view_->is_playing()))
+		if ((!show_thumbs_ && thumb_nodes_.empty()) || !area_.get_mapped() || (canvas_view_ && canvas_view_->is_playing()))
 			return false;
 		double x0, y0, x1, y1;
 		screen_to_world(0.0, 0.0, x0, y0);
 		screen_to_world(area_.get_allocated_width(), area_.get_allocated_height(), x1, y1);
+		const int rw = std::max(24, static_cast<int>(thumb_box_w()) * thumb_render_scale());
+		const int rh = std::max(16, static_cast<int>(thumb_box_h()) * thumb_render_scale());
 		for (const NodeViewItem& it : scene_.items) {
-			if (it.type != "drawing" || zoom_ < 0.5 || it.x + it.width < x0 || it.x - it.width > x1 || it.y + it.height < y0 || it.y - it.height > y1)
+			if (!node_shows_thumb(it) || zoom_ < 0.45 || it.x + it.width < x0 || it.x - it.width > x1 || it.y + it.height < y0 || it.y - it.height > y1)
 				continue;
 			const Layer::Handle layer = thumb_layers_[it.id];
 			if (!layer)
@@ -852,7 +1062,7 @@ private:
 				continue;
 			if (found == thumbs_.end() && thumbs_.size() >= kMaxThumbs)
 				thumbs_.clear();
-			thumbs_[layer] = { drawing ? render_layer_thumbnail(drawing, 2*int(kThumbW), 2*int(kThumbH)) : Cairo::RefPtr<Cairo::ImageSurface>(), drawing, false };
+			thumbs_[layer] = { drawing ? render_layer_thumbnail(drawing, rw, rh) : Cairo::RefPtr<Cairo::ImageSurface>(), drawing, false };
 			area_.queue_draw();
 			return true;
 		}
@@ -862,7 +1072,7 @@ private:
 	//! A layer changed: the drawing that holds it is drawn again.
 	void mark_thumb(const Layer::Handle& layer)
 	{
-		if (!show_thumbs_)
+		if (!show_thumbs_ && thumb_nodes_.empty())
 			return;
 		for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer())) {
 			const auto found = thumbs_.find(l);
@@ -943,12 +1153,15 @@ private:
 		scene_ = model_.build_scene();
 		if (!find_backdrop(selected_backdrop_))
 			selected_backdrop_ = -1;
-		if (show_thumbs_) {
+		if (show_thumbs_ || !thumb_nodes_.empty()) {
 			thumb_layers_.clear();
+			const double tw = thumb_box_w();
+			const double th = thumb_box_h();
 			for (NodeViewItem& it : scene_.items)
-				if (it.type == "drawing") {
-					it.height += kThumbH + 4.0;
-					thumb_layers_[it.id] = model_.find_layer_for_node(it.id);
+				if (node_shows_thumb(it)) {
+					it.height += th + 4.0;
+					it.width = std::max(it.width, tw + 26.0);
+					thumb_layers_[it.id] = resolve_preview_layer(it.id);
 				}
 			queue_thumbs();
 		}
@@ -1081,14 +1294,56 @@ private:
 	void reset_zoom_100()
 	{
 		zoom_ = 1.0;
-		if (!selected_items_.empty()) {
-			if (const NodeViewItem* item = scene_.find_item(*selected_items_.begin())) {
-				pan_x_ = -item->x;
-				pan_y_ = -item->y;
-			}
-		}
 		update_status_zoom();
 		area_.queue_draw();
+	}
+
+	void reset_pan()
+	{
+		pan_x_ = 0.0;
+		pan_y_ = 0.0;
+		area_.queue_draw();
+	}
+
+	void reset_view()
+	{
+		zoom_ = 1.0;
+		pan_x_ = 0.0;
+		pan_y_ = 0.0;
+		update_status_zoom();
+		area_.queue_draw();
+	}
+
+	void zoom_in()
+	{
+		zoom_at_screen(zoom_ * 1.2, area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5);
+	}
+
+	void zoom_out()
+	{
+		zoom_at_screen(zoom_ / 1.2, area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5);
+	}
+
+	void center_on_selection()
+	{
+		if (selected_items_.empty()) {
+			fit_view();
+			return;
+		}
+		double sumx = 0.0, sumy = 0.0;
+		int count = 0;
+		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+			if (const NodeViewItem* item = scene_.find_item(*it)) {
+				sumx += item->x;
+				sumy += item->y;
+				++count;
+			}
+		}
+		if (count > 0) {
+			pan_x_ = -(sumx / count);
+			pan_y_ = -(sumy / count);
+			area_.queue_draw();
+		}
 	}
 
 	void warn(const char* text) const
@@ -1134,13 +1389,56 @@ private:
 		area_.queue_draw();
 	}
 
+	String port_display_name(const NodeViewItem& item, const PortHit& p) const
+	{
+		if (!p.name.empty())
+			return p.name;
+		if (p.kind == "transform")
+			return p.is_output ? _("Transform Out") : _("Transform In");
+		if (!p.is_output && (item.type == "cutter" || (item.type == "effect" && item.image_in_count == 2)) && p.port_index == 1)
+			return _("Matte");
+		if (!p.is_output && item.type == "composite")
+			return strprintf(_("Input %d"), p.port_index + 1);
+		return p.is_output ? _("Image Out") : _("Image In");
+	}
+
+	String port_tooltip_text(const PortHit& port) const
+	{
+		const NodeViewItem* owner = scene_.find_item(port.item_id);
+		const String pname = owner ? port_display_name(*owner, port) : port.name;
+		if (!port.tip.empty())
+			return (pname.empty() ? String() : pname + "\n") + port.tip;
+
+		String connected;
+		for (size_t i = 0; i < scene_.wires.size(); ++i) {
+			const NodeViewWire& w = scene_.wires[i];
+			if (w.kind != port.kind)
+				continue;
+			if (port.is_output && w.src_item_id == port.item_id && w.src_port == port.port_index) {
+				if (const NodeViewItem* dst = scene_.find_item(w.dst_item_id))
+					connected += (connected.empty() ? "" : ", ") + dst->label;
+			} else if (!port.is_output && w.dst_item_id == port.item_id && w.dst_port == port.port_index) {
+				if (const NodeViewItem* src = scene_.find_item(w.src_item_id))
+					connected += (connected.empty() ? "" : ", ") + src->label;
+			}
+		}
+		String tip = pname;
+		if (owner)
+			tip += " (" + owner->label + ")";
+		if (!connected.empty())
+			tip += "\n" + String(port.is_output ? _("Connected to: ") : _("Connected from: ")) + connected;
+		else
+			tip += "\n" + String(_("Unconnected (Ctrl+click two ports to connect)"));
+		return tip;
+	}
+
 	bool on_query_tooltip(int sx, int sy, bool, const Glib::RefPtr<Gtk::Tooltip>& tooltip)
 	{
 		double wx, wy;
 		screen_to_world(sx, sy, wx, wy);
 		PortHit port;
-		if (hit_port(wx, wy, port) && !port.tip.empty()) {
-			tooltip->set_text((port.name.empty() ? String() : port.name + "\n") + port.tip);
+		if (hit_port(wx, wy, port)) {
+			tooltip->set_text(port_tooltip_text(port));
 			return true;
 		}
 		if (const NodeViewItem* it = hit_item(wx, wy)) {
@@ -1182,6 +1480,236 @@ private:
 		for (const String& key : keys)
 			text += (text.empty() ? "" : " ") + key;
 		synfigapp::Main::settings().set_value("node_view.favorites", text);
+		populate_library_list();
+	}
+
+	//! Quick Insert MRU history (last 5 inserted node types).
+	static std::vector<String> read_recent_nodes()
+	{
+		std::vector<String> keys;
+		std::istringstream in(synfigapp::Main::settings().get_value("nodeview.recent_nodes", ""));
+		for (String key; std::getline(in, key, ' '); )
+			if (!key.empty() && keys.size() < 5)
+				keys.push_back(key);
+		return keys;
+	}
+
+	static void push_recent_node(const NodeCatalogEntry& e)
+	{
+		const String key = favorite_key(e);
+		std::vector<String> keys = read_recent_nodes();
+		keys.erase(std::remove(keys.begin(), keys.end(), key), keys.end());
+		keys.insert(keys.begin(), key);
+		if (keys.size() > 5)
+			keys.resize(5);
+		String text;
+		for (size_t i = 0; i < keys.size(); ++i)
+			text += (i == 0 ? "" : " ") + keys[i];
+		synfigapp::Main::settings().set_value("nodeview.recent_nodes", text);
+	}
+
+	//! User-defined custom Node Library categories stored as "Cat=key1,key2;Cat2=key3".
+	static std::map<String, std::vector<String> > read_custom_categories()
+	{
+		std::map<String, std::vector<String> > cats;
+		const String raw = synfigapp::Main::settings().get_value("nodeview.custom_categories", "");
+		std::istringstream in(raw);
+		for (String entry; std::getline(in, entry, ';'); ) {
+			const size_t eq = entry.find('=');
+			if (eq == String::npos || eq == 0)
+				continue;
+			const String name = entry.substr(0, eq);
+			std::vector<String>& items = cats[name];
+			std::istringstream ks(entry.substr(eq + 1));
+			for (String k; std::getline(ks, k, ','); )
+				if (!k.empty())
+					items.push_back(k);
+		}
+		return cats;
+	}
+
+	static void write_custom_categories(const std::map<String, std::vector<String> >& cats)
+	{
+		String out;
+		for (auto it = cats.begin(); it != cats.end(); ++it) {
+			if (!out.empty())
+				out += ";";
+			out += it->first + "=";
+			for (size_t i = 0; i < it->second.size(); ++i)
+				out += (i == 0 ? "" : ",") + it->second[i];
+		}
+		synfigapp::Main::settings().set_value("nodeview.custom_categories", out);
+	}
+
+	static std::vector<String> builtin_library_categories()
+	{
+		return {
+			"All", "Favorites", "Recent",
+			"3D", "Combine", "Deformation", "Filter", "Generator",
+			"Group", "Misc", "Move", "Output", "Particle", "Shading", "Timing"
+		};
+	}
+
+	static bool is_builtin_category(const String& id)
+	{
+		const std::vector<String> b = builtin_library_categories();
+		return std::find(b.begin(), b.end(), id) != b.end();
+	}
+
+	static String localized_category_label(const String& id)
+	{
+		if (id == "All")         return _("All");
+		if (id == "Favorites")   return _("Favorites");
+		if (id == "Recent")      return _("Recent (Last 5)");
+		if (id == "3D")          return _("3D");
+		if (id == "Combine")     return _("Combine");
+		if (id == "Deformation") return _("Deformation");
+		if (id == "Filter")      return _("Filter");
+		if (id == "Generator")   return _("Generator");
+		if (id == "Group")       return _("Group");
+		if (id == "Misc")        return _("Misc");
+		if (id == "Move")        return _("Move");
+		if (id == "Output")      return _("Output");
+		if (id == "Particle")    return _("Particle");
+		if (id == "Shading")     return _("Shading");
+		if (id == "Timing")      return _("Timing");
+		return id;
+	}
+
+	void rebuild_library_categories()
+	{
+		updating_lib_cat_ = true;
+		library_cat_combo_.remove_all();
+		const std::vector<String> builtins = builtin_library_categories();
+		for (size_t i = 0; i < builtins.size(); ++i)
+			library_cat_combo_.append(builtins[i], localized_category_label(builtins[i]));
+		const std::map<String, std::vector<String> > custom = read_custom_categories();
+		for (auto it = custom.begin(); it != custom.end(); ++it)
+			library_cat_combo_.append("custom:" + it->first, "★ " + it->first);
+		if (!library_cat_combo_.set_active_id(active_lib_cat_)) {
+			active_lib_cat_ = "All";
+			library_cat_combo_.set_active_id("All");
+		}
+		const bool is_custom = active_lib_cat_.compare(0, 7, "custom:") == 0;
+		btn_cat_rename_.set_sensitive(is_custom);
+		btn_cat_remove_.set_sensitive(is_custom);
+		updating_lib_cat_ = false;
+	}
+
+	void populate_library_list()
+	{
+		std::vector<Gtk::Widget*> children = library_list_.get_children();
+		for (size_t i = 0; i < children.size(); ++i) {
+			library_list_.remove(*children[i]);
+			delete children[i];
+		}
+		library_entries_.clear();
+
+		const String query = library_search_.get_text();
+		const std::vector<NodeCatalogEntry> all = sorted_catalog();
+		const std::set<String> favorites = read_favorites();
+		const std::vector<String> recent = read_recent_nodes();
+		const std::map<String, std::vector<String> > custom = read_custom_categories();
+
+		std::vector<NodeCatalogEntry> source;
+		if (!query.empty() || active_lib_cat_ == "All") {
+			source = all;
+		} else if (active_lib_cat_ == "Favorites") {
+			for (size_t i = 0; i < all.size(); ++i)
+				if (favorites.count(favorite_key(all[i])) > 0)
+					source.push_back(all[i]);
+		} else if (active_lib_cat_ == "Recent") {
+			for (size_t r = 0; r < recent.size(); ++r)
+				for (size_t i = 0; i < all.size(); ++i)
+					if (favorite_key(all[i]) == recent[r])
+						source.push_back(all[i]);
+		} else if (active_lib_cat_.compare(0, 7, "custom:") == 0) {
+			const String cname = active_lib_cat_.substr(7);
+			auto cit = custom.find(cname);
+			if (cit != custom.end()) {
+				for (size_t k = 0; k < cit->second.size(); ++k)
+					for (size_t i = 0; i < all.size(); ++i)
+						if (favorite_key(all[i]) == cit->second[k])
+							source.push_back(all[i]);
+			}
+		} else {
+			const String loc_cat = localized_category_label(active_lib_cat_);
+			for (size_t i = 0; i < all.size(); ++i) {
+				if (all[i].category == active_lib_cat_ || all[i].category == loc_cat)
+					source.push_back(all[i]);
+			}
+		}
+
+		for (size_t i = 0; i < source.size(); ++i) {
+			if (!matches_search_tokens(source[i], query))
+				continue;
+			const NodeCatalogEntry entry = source[i];
+			library_entries_.push_back(entry);
+
+			Gtk::Box* row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+			row->set_margin_start(4);
+			row->set_margin_end(4);
+			row->set_margin_top(2);
+			row->set_margin_bottom(2);
+			Gtk::Label* lbl = Gtk::manage(new Gtk::Label(entry.label));
+			lbl->set_halign(Gtk::ALIGN_START);
+			lbl->set_ellipsize(Pango::ELLIPSIZE_END);
+			if (!entry.description.empty())
+				row->set_tooltip_text(entry.label + " (" + entry.category + ")\n" + entry.description);
+
+			Gtk::Button* star = Gtk::manage(new Gtk::Button(favorites.count(favorite_key(entry)) ? "★" : "☆"));
+			star->set_relief(Gtk::RELIEF_NONE);
+			star->set_can_focus(false);
+			star->signal_clicked().connect([this, entry]() {
+				toggle_favorite(entry);
+				Glib::signal_idle().connect_once([this]() { populate_library_list(); });
+			});
+
+			Gtk::MenuButton* more = Gtk::manage(new Gtk::MenuButton());
+			more->set_label("⋯");
+			more->set_relief(Gtk::RELIEF_NONE);
+			more->set_can_focus(false);
+			Gtk::Menu* cmenu = Gtk::manage(new Gtk::Menu());
+			Gtk::MenuItem* mi_ins = Gtk::manage(new Gtk::MenuItem(_("Insert Node")));
+			mi_ins->signal_activate().connect([this, entry]() {
+				if (!model_.get_active_layer() && !create_graph())
+					return;
+				double wx, wy;
+				screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+				add_catalog_node(entry, wx, wy);
+			});
+			cmenu->append(*mi_ins);
+			if (!custom.empty()) {
+				cmenu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				for (auto cit = custom.begin(); cit != custom.end(); ++cit) {
+					const String cname = cit->first;
+					const String key = favorite_key(entry);
+					const bool has = std::find(cit->second.begin(), cit->second.end(), key) != cit->second.end();
+					Gtk::MenuItem* mi_c = Gtk::manage(new Gtk::MenuItem(
+						has ? strprintf(_("Remove from '%s'"), cname.c_str())
+						    : strprintf(_("Add to '%s'"), cname.c_str()) ));
+					mi_c->signal_activate().connect([this, cname, key, has]() {
+						std::map<String, std::vector<String> > cats = read_custom_categories();
+						std::vector<String>& list = cats[cname];
+						if (has)
+							list.erase(std::remove(list.begin(), list.end(), key), list.end());
+						else if (std::find(list.begin(), list.end(), key) == list.end())
+							list.push_back(key);
+						write_custom_categories(cats);
+						Glib::signal_idle().connect_once([this]() { populate_library_list(); });
+					});
+					cmenu->append(*mi_c);
+				}
+			}
+			cmenu->show_all();
+			more->set_popup(*cmenu);
+
+			row->pack_start(*star, false, false, 0);
+			row->pack_start(*lbl, true, true, 0);
+			row->pack_end(*more, false, false, 0);
+			library_list_.append(*row);
+		}
+		library_list_.show_all();
 	}
 
 	static std::vector<NodeCatalogEntry> sorted_catalog()
@@ -1201,37 +1729,54 @@ private:
 		}
 		filtered_catalog_.clear();
 
-		const String q = to_lower_ascii(query);
 		const std::vector<NodeCatalogEntry> all = sorted_catalog();
 		const std::set<String> favorites = read_favorites();
-		for (size_t i = 0; i < all.size(); ++i) {
-			const String hay = to_lower_ascii(all[i].label + " " + all[i].category + " " + all[i].type + " " + all[i].effect_type);
-			if (!q.empty() && hay.find(q) == String::npos)
-				continue;
-			filtered_catalog_.push_back(all[i]);
+		const std::vector<String> recent = read_recent_nodes();
+		std::set<String> recent_shown;
+
+		auto append_entry = [&](const NodeCatalogEntry& entry, bool is_recent) {
+			filtered_catalog_.push_back(entry);
 			Gtk::Box* row_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 			row_box->set_margin_start(6);
 			row_box->set_margin_end(6);
 			row_box->set_margin_top(3);
 			row_box->set_margin_bottom(3);
-			Gtk::Label* lbl = Gtk::manage(new Gtk::Label(all[i].label));
+			if (!entry.description.empty())
+				row_box->set_tooltip_text(entry.description);
+			Gtk::Label* lbl = Gtk::manage(new Gtk::Label(entry.label));
 			lbl->set_halign(Gtk::ALIGN_START);
-			Gtk::Label* cat = Gtk::manage(new Gtk::Label(all[i].category));
+			Gtk::Label* cat = Gtk::manage(new Gtk::Label(is_recent ? _("Recent") : entry.category));
 			cat->set_opacity(0.6);
-			Gtk::Button* star = Gtk::manage(new Gtk::Button(favorites.count(favorite_key(all[i])) ? "★" : "☆"));
+			Gtk::Button* star = Gtk::manage(new Gtk::Button(favorites.count(favorite_key(entry)) ? "★" : "☆"));
 			star->set_relief(Gtk::RELIEF_NONE);
 			star->set_can_focus(false);
 			star->set_tooltip_text(_("Keep this node at the top of the list"));
-			const NodeCatalogEntry entry = all[i];
 			star->signal_clicked().connect([this, entry]() {
 				toggle_favorite(entry);
-				// The list, with this button, is made again.
 				Glib::signal_idle().connect_once([this]() { populate_insert_list(insert_search_.get_text()); });
 			});
 			row_box->pack_start(*star, false, false, 0);
 			row_box->pack_start(*lbl, true, true, 0);
 			row_box->pack_end(*cat, false, false, 0);
 			insert_list_.append(*row_box);
+		};
+
+		// When query is empty, show Quick Insert MRU history (last 5 nodes) first.
+		if (query.empty()) {
+			for (size_t r = 0; r < recent.size(); ++r) {
+				for (size_t i = 0; i < all.size(); ++i) {
+					if (favorite_key(all[i]) == recent[r] && recent_shown.insert(recent[r]).second)
+						append_entry(all[i], true);
+				}
+			}
+		}
+
+		for (size_t i = 0; i < all.size(); ++i) {
+			if (recent_shown.count(favorite_key(all[i])) > 0)
+				continue;
+			if (!matches_search_tokens(all[i], query))
+				continue;
+			append_entry(all[i], false);
 		}
 		insert_list_.show_all();
 		if (Gtk::ListBoxRow* first = insert_list_.get_row_at_index(0))
@@ -1263,7 +1808,17 @@ private:
 	//! Goes into the selected wire when it fits there.
 	void add_catalog_node(const NodeCatalogEntry& e, double wx, double wy)
 	{
+		push_recent_node(e);
+		if (active_lib_cat_ == "Recent")
+			populate_library_list();
 		String id;
+		if (e.type == "note") {
+			id = model_.add_note_node(e.default_name, "", wx, wy);
+			select_new_node(id);
+			if (!id.empty())
+				action_edit_note(id);
+			return;
+		}
 		if (selected_wire_idx_ >= 0 && selected_wire_idx_ < static_cast<int>(scene_.wires.size())) {
 			const NodeViewWire& wire = scene_.wires[selected_wire_idx_];
 			const NodeViewItem* src = scene_.find_item(wire.src_item_id);
@@ -1338,14 +1893,45 @@ private:
 
 	void action_copy()
 	{
+		if (selected_backdrop_ >= 0 && selected_items_.empty()) {
+			copied_backdrop_ = selected_backdrop_;
+			copied_backdrop_with_contents_ = false;
+			copied_items_.clear();
+			cut_clipboard_move_ = false;
+			copied_from_ = model_.get_active_layer();
+			return;
+		}
 		if (!need_nodes())
 			return;
+		copied_backdrop_ = -1;
 		copied_items_ = selected_ids();
+		cut_clipboard_move_ = false;
+		copied_from_ = model_.get_active_layer();
+	}
+
+	void action_cut()
+	{
+		if (!need_nodes())
+			return;
+		copied_backdrop_ = -1;
+		copied_items_ = selected_ids();
+		cut_clipboard_move_ = true;
 		copied_from_ = model_.get_active_layer();
 	}
 
 	void action_paste()
 	{
+		if (copied_backdrop_ >= 0 && copied_items_.empty()) {
+			if (copied_from_ != model_.get_active_layer())
+				return;
+			const int idx = model_.copy_backdrop(copied_backdrop_, copied_backdrop_with_contents_, Vector(36.0, 36.0));
+			if (idx >= 0) {
+				selected_backdrop_ = idx;
+				selected_items_.clear();
+				refresh_scene();
+			}
+			return;
+		}
 		if (copied_items_.empty()) {
 			warn(_("There is nothing to paste. Copy some nodes first."));
 			return;
@@ -1355,7 +1941,167 @@ private:
 				canvas_view_->get_ui_interface()->error(_("Nodes can only be pasted in the Node Graph they came from. Use Plug-Ins > Save as Template for other scenes."));
 			return;
 		}
+		if (cut_clipboard_move_) {
+			const std::vector<String> to_move = copied_items_;
+			cut_clipboard_move_ = false;
+			copied_items_.clear();
+			if (model_.move_items_to_group(to_move, model_.current_group())) {
+				selected_items_ = std::set<String>(to_move.begin(), to_move.end());
+				refresh_scene();
+			}
+			return;
+		}
 		copy_items(copied_items_, NodeViewModel::COPY_CLONE);
+	}
+
+	void action_clone_drawings_only()
+	{
+		if (!need_nodes())
+			return;
+		const std::vector<String> created = model_.clone_drawings_only(selected_ids());
+		if (created.empty()) {
+			warn(_("These nodes cannot be cloned."));
+			return;
+		}
+		selected_items_ = std::set<String>(created.begin(), created.end());
+		selected_wire_idx_ = -1;
+		refresh_scene();
+		fit_view();
+		area_.grab_focus();
+	}
+
+	void action_parent_peg(bool one_per_node)
+	{
+		if (!model_.get_active_layer() && !create_graph())
+			return;
+		if (selected_items_.empty()) {
+			double wx, wy;
+			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+			select_new_node(model_.add_node("peg", "Peg", wx, wy));
+			return;
+		}
+		const std::vector<String> pegs = model_.add_parent_peg(selected_ids(), one_per_node);
+		if (pegs.empty()) {
+			warn(_("Select nodes that accept a parent Peg first."));
+			return;
+		}
+		selected_items_ = std::set<String>(pegs.begin(), pegs.end());
+		selected_wire_idx_ = -1;
+		refresh_scene();
+		sync_studio_layer_selection(pegs.front());
+		area_.grab_focus();
+	}
+
+	void action_move_to_parent_group()
+	{
+		if (!need_nodes())
+			return;
+		if (model_.current_group().empty()) {
+			warn(_("Already at the Root group."));
+			return;
+		}
+		if (model_.move_items_to_parent_group(selected_ids())) {
+			selected_items_.clear();
+			refresh_scene();
+		}
+	}
+
+	void action_toggle_selected_thumbs()
+	{
+		if (!need_nodes())
+			return;
+		bool any_hidden = false;
+		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+			const NodeViewItem* item = scene_.find_item(*it);
+			if (item && supports_thumbnail(*item) && !node_shows_thumb(*item)) {
+				any_hidden = true;
+				break;
+			}
+		}
+		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+			const NodeViewItem* item = scene_.find_item(*it);
+			if (!item || !supports_thumbnail(*item))
+				continue;
+			if (any_hidden)
+				thumb_nodes_.insert(*it);
+			else
+				thumb_nodes_.erase(*it);
+		}
+		if (!any_hidden && show_thumbs_) {
+			show_thumbs_ = false;
+			btn_thumbs_.set_active(false);
+		}
+		refresh_scene();
+	}
+
+	void action_hide_all_thumbs()
+	{
+		thumb_nodes_.clear();
+		if (show_thumbs_) {
+			show_thumbs_ = false;
+			synfigapp::Main::settings().set_value("node_view.thumbnails", false);
+			btn_thumbs_.set_active(false);
+		}
+		thumbs_.clear();
+		refresh_scene();
+	}
+
+	void action_edit_note(const String& node_id)
+	{
+		const LullabyGraphNode* n = model_.graph().find_node(node_id);
+		if (!n || n->type != "note")
+			return;
+		editing_note_id_ = node_id;
+		auto it = n->params.find("text");
+		note_text_view_.get_buffer()->set_text(it != n->params.end() ? it->second : String());
+		double sx = area_.get_allocated_width() * 0.5;
+		double sy = area_.get_allocated_height() * 0.5;
+		world_to_screen(n->x, n->y, sx, sy);
+		note_popover_.set_pointing_to(Gdk::Rectangle(
+			std::max(10, std::min(area_.get_allocated_width() - 10, static_cast<int>(sx))),
+			std::max(10, std::min(area_.get_allocated_height() - 10, static_cast<int>(sy))), 1, 1));
+		note_popover_.popup();
+		note_text_view_.grab_focus();
+	}
+
+	void action_open_order_popover()
+	{
+		order_popover_.set_pointing_to(Gdk::Rectangle(
+			area_.get_allocated_width() / 2, area_.get_allocated_height() / 2, 1, 1));
+		order_popover_.popup();
+	}
+
+	void action_open_thumb_settings()
+	{
+		thumb_popover_.set_pointing_to(Gdk::Rectangle(
+			area_.get_allocated_width() / 2, area_.get_allocated_height() / 2, 1, 1));
+		thumb_popover_.popup();
+	}
+
+	void action_open_add_drawing_popover(double wx, double wy)
+	{
+		pending_insert_wx_ = wx;
+		pending_insert_wy_ = wy;
+		add_drw_name_.set_text("Drawing");
+		add_drawing_popover_.set_pointing_to(Gdk::Rectangle(
+			area_.get_allocated_width() / 2, area_.get_allocated_height() / 2, 1, 1));
+		add_drawing_popover_.popup();
+		add_drw_name_.grab_focus();
+	}
+
+	void action_open_set_many_popover()
+	{
+		if (!need_nodes())
+			return;
+		many_enabled_combo_.set_active_id("keep");
+		many_comp_combo_.set_active_id("keep");
+		many_color_chk_.set_active(false);
+		many_color_default_chk_.set_active(false);
+		many_opacity_chk_.set_active(false);
+		many_z_chk_.set_active(false);
+		set_many_popover_.set_pointing_to(Gdk::Rectangle(
+			area_.get_allocated_width() / 2, area_.get_allocated_height() / 2, 1, 1));
+		set_many_popover_.popup();
 	}
 
 	void action_paste_special()
@@ -1426,16 +2172,46 @@ private:
 	void add_selection_menu()
 	{
 		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add_menu_item(_("Enable Selected (A)"), [this]() {
+			if (model_.set_nodes_enabled(selected_ids(), true))
+				refresh_scene();
+		});
+		add_menu_item(_("Disable Selected (D)"), [this]() {
+			if (model_.set_nodes_enabled(selected_ids(), false))
+				refresh_scene();
+		});
+		add_menu_item(_("Enable All Nodes"), [this]() {
+			if (model_.set_all_nodes_enabled(true))
+				refresh_scene();
+		});
+		add_menu_item(_("Disable All Others"), [this]() {
+			if (model_.disable_other_nodes(selected_ids()))
+				refresh_scene();
+		});
+		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add_menu_item(_("Add Shared Parent Peg (Ctrl+P)"), [this]() { action_parent_peg(false); });
+		add_menu_item(_("Add Parent Peg to Each (Ctrl+Shift+P)"), [this]() { action_parent_peg(true); });
+		add_menu_item(_("New Composite for Selection (Ctrl+H)"), [this]() { action_composite(); });
+		add_menu_item(_("Group Selection (Ctrl+G)"), [this]() { action_group_selected(); });
+		add_menu_item(_("Group Selection With Composite (Ctrl+Shift+G)"), [this]() { action_group_with_composite(); });
+		if (!model_.current_group().empty())
+			add_menu_item(_("Move to Parent Group"), [this]() { action_move_to_parent_group(); });
+		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add_menu_item(_("Cut for Group Move (Ctrl+X)"), [this]() { action_cut(); });
 		add_menu_item(_("Copy (Ctrl+C, paste with Ctrl+V)"), [this]() { action_copy(); });
+		add_menu_item(_("Clone: Drawings and Timing"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_CLONE); });
+		add_menu_item(_("Clone: Drawings Only"), [this]() { action_clone_drawings_only(); });
 		add_menu_item(_("Duplicate (Ctrl+D)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); });
 		add_menu_item(_("Duplicate Mirrored (Ctrl+M)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); });
-		add_menu_item(_("New Composite for Selection (Ctrl+H)"), [this]() { action_composite(); });
+		add_menu_item(_("Set Properties for Many Layers..."), [this]() { action_open_set_many_popover(); });
+		add_menu_item(_("Show / Hide Selected Thumbnails (T)"), [this]() { action_toggle_selected_thumbs(); });
+		add_menu_item(_("Hide All Thumbnails"), [this]() { action_hide_all_thumbs(); });
 		add_menu_item(_("Color..."), [this]() { action_color(false); });
 		add_menu_item(_("Default Color"), [this]() { action_color(true); });
 		add_menu_item(_("Backdrop Around Selection (Ctrl+B)"), [this]() { action_add_backdrop(0.0, 0.0); });
 		if (selected_items_.size() > 1) {
-			add_menu_item(_("Align in a Row"), [this]() { action_align(true); });
-			add_menu_item(_("Align in a Column"), [this]() { action_align(false); });
+			add_menu_item(_("Align Nodes Horizontally"), [this]() { action_align(true); });
+			add_menu_item(_("Align Nodes Vertically"), [this]() { action_align(false); });
 		}
 		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 	}
@@ -1532,6 +2308,35 @@ private:
 		}
 
 		if (model_.group_selection(ids, gname)) {
+			selected_items_.clear();
+			selected_items_.insert("__grp__:" + (model_.current_group().empty() ? String() : model_.current_group() + "/") + gname);
+			refresh_scene();
+		}
+	}
+
+	void action_group_with_composite()
+	{
+		std::vector<String> ids;
+		for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+			const NodeViewItem* item = scene_.find_item(*it);
+			if (item && !item->is_port_bar)
+				ids.push_back(item->id);
+		}
+		if (ids.empty()) {
+			need_nodes();
+			return;
+		}
+		const std::vector<LullabyGraphNode>& nodes = model_.graph().nodes;
+		String gname = "Group-G";
+		for (int i = 1; i < 1000; ++i) {
+			const String cand = (i == 1) ? "Group-G" : ("Group_" + std::to_string(i) + "-G");
+			const String full = model_.current_group().empty() ? cand : (model_.current_group() + "/" + cand);
+			if (std::none_of(nodes.begin(), nodes.end(), [&](const LullabyGraphNode& n) { return LullabyNodeGraph::is_inside(n.group, full); })) {
+				gname = cand;
+				break;
+			}
+		}
+		if (model_.group_selection_with_composite(ids, gname)) {
 			selected_items_.clear();
 			selected_items_.insert("__grp__:" + (model_.current_group().empty() ? String() : model_.current_group() + "/") + gname);
 			refresh_scene();
@@ -1922,12 +2727,25 @@ private:
 			active_menu_->append(*mi_en);
 
 			if (ntype == "composite") {
-				Gtk::MenuItem* mi_mode = Gtk::manage(new Gtk::MenuItem(_("Toggle Pass-Through / Bitmap")));
-				mi_mode->signal_activate().connect([this, nid]() {
-					if (model_.toggle_composite_mode(nid))
+				Gtk::MenuItem* mi_mode = Gtk::manage(new Gtk::MenuItem(_("Composite Mode")));
+				Gtk::Menu* msub = Gtk::manage(new Gtk::Menu());
+				Gtk::MenuItem* mi_pt = Gtk::manage(new Gtk::MenuItem(_("Pass-Through")));
+				mi_pt->signal_activate().connect([this]() {
+					if (model_.set_composite_mode(selected_ids(), "passthrough"))
 						refresh_scene();
 				});
+				Gtk::MenuItem* mi_bm = Gtk::manage(new Gtk::MenuItem(_("As Bitmap")));
+				mi_bm->signal_activate().connect([this]() {
+					if (model_.set_composite_mode(selected_ids(), "bitmap"))
+						refresh_scene();
+				});
+				msub->append(*mi_pt);
+				msub->append(*mi_bm);
+				mi_mode->set_submenu(*msub);
 				active_menu_->append(*mi_mode);
+			}
+			if (ntype == "note") {
+				add_menu_item(_("Edit Note Text (Double-Click)"), [this, nid]() { action_edit_note(nid); });
 			}
 			if (ntype == "cutter") {
 				Gtk::MenuItem* mi_inv = Gtk::manage(new Gtk::MenuItem(_("Toggle Inverted Matte")));
@@ -2025,6 +2843,11 @@ private:
 						if (model_.set_bends(wire, points))
 							refresh_scene();
 					});
+					add_menu_item(_("Split Wire with Waypoint"), [this, wire, wx, wy]() {
+						const String wp = model_.split_wire_at_waypoint(wire.orig_link, Point(wx, wy));
+						if (!wp.empty())
+							select_new_node(wp);
+					});
 				}
 				if (!wire.bends.empty())
 					add_menu_item(_("Straighten Wire"), [this, wire]() {
@@ -2074,38 +2897,141 @@ private:
 					update_selection_buttons();
 					area_.queue_draw();
 				});
-				add_menu_item(_("Delete Backdrop (Del)"), [this, index]() { action_remove_backdrop(index); });
-			} else if (model_.get_active_layer()) {
-				const std::vector<NodeCatalogEntry> cat = sorted_catalog();
-				for (size_t i = 0; i < cat.size(); ++i) {
-					const NodeCatalogEntry entry = cat[i];
-					Gtk::MenuItem* mi = Gtk::manage(new Gtk::MenuItem(_("Add ") + entry.label));
-					mi->signal_activate().connect([this, entry, wx, wy]() {
-						add_catalog_node(entry, wx, wy);
-					});
-					active_menu_->append(*mi);
-				}
+				add_menu_item(_("Copy Backdrop"), [this, index]() {
+					copied_backdrop_ = index;
+					copied_backdrop_with_contents_ = false;
+					copied_items_.clear();
+					copied_from_ = model_.get_active_layer();
+				});
+				add_menu_item(_("Copy Backdrop with Contents"), [this, index]() {
+					copied_backdrop_ = index;
+					copied_backdrop_with_contents_ = true;
+					copied_items_.clear();
+					copied_from_ = model_.get_active_layer();
+				});
+				add_menu_item(_("Duplicate Backdrop"), [this, index]() {
+					const int ni = model_.copy_backdrop(index, false, Vector(36.0, 36.0));
+					if (ni >= 0) {
+						selected_backdrop_ = ni;
+						refresh_scene();
+					}
+				});
+				add_menu_item(_("Duplicate Backdrop with Contents"), [this, index]() {
+					const int ni = model_.copy_backdrop(index, true, Vector(36.0, 36.0));
+					if (ni >= 0) {
+						selected_backdrop_ = ni;
+						refresh_scene();
+					}
+				});
 				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				add_menu_item(_("Delete Backdrop (Del)"), [this, index]() { action_remove_backdrop(index); });
+				add_menu_item(_("Delete Backdrop and Contents"), [this, index]() {
+					selected_backdrop_ = -1;
+					if (model_.remove_backdrop_with_contents(index))
+						refresh_scene();
+				});
+			} else if (model_.get_active_layer()) {
+				// Categorized Harmony Insert sub-menu
+				Gtk::MenuItem* mi_insert = Gtk::manage(new Gtk::MenuItem(_("Insert")));
+				Gtk::Menu* ins_menu = Gtk::manage(new Gtk::Menu());
+				const std::vector<NodeCatalogEntry> cat = sorted_catalog();
+				std::vector<String> cat_order;
+				std::map<String, std::vector<NodeCatalogEntry> > by_cat;
+				for (size_t i = 0; i < cat.size(); ++i) {
+					if (!by_cat.count(cat[i].category))
+						cat_order.push_back(cat[i].category);
+					by_cat[cat[i].category].push_back(cat[i]);
+				}
+				const std::vector<String> recent = read_recent_nodes();
+				if (!recent.empty()) {
+					Gtk::MenuItem* mi_rec = Gtk::manage(new Gtk::MenuItem(_("Recent")));
+					Gtk::Menu* rsub = Gtk::manage(new Gtk::Menu());
+					for (size_t r = 0; r < recent.size(); ++r) {
+						for (size_t i = 0; i < cat.size(); ++i) {
+							if (favorite_key(cat[i]) == recent[r]) {
+								const NodeCatalogEntry entry = cat[i];
+								Gtk::MenuItem* ri = Gtk::manage(new Gtk::MenuItem(entry.label));
+								ri->signal_activate().connect([this, entry, wx, wy]() { add_catalog_node(entry, wx, wy); });
+								rsub->append(*ri);
+								break;
+							}
+						}
+					}
+					mi_rec->set_submenu(*rsub);
+					ins_menu->append(*mi_rec);
+					ins_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				}
+				for (size_t c = 0; c < cat_order.size(); ++c) {
+					const String& cname = cat_order[c];
+					Gtk::MenuItem* mi_c = Gtk::manage(new Gtk::MenuItem(cname));
+					Gtk::Menu* csub = Gtk::manage(new Gtk::Menu());
+					const std::vector<NodeCatalogEntry>& list = by_cat[cname];
+					for (size_t i = 0; i < list.size(); ++i) {
+						const NodeCatalogEntry entry = list[i];
+						Gtk::MenuItem* ni = Gtk::manage(new Gtk::MenuItem(entry.label));
+						ni->signal_activate().connect([this, entry, wx, wy]() { add_catalog_node(entry, wx, wy); });
+						csub->append(*ni);
+					}
+					mi_c->set_submenu(*csub);
+					ins_menu->append(*mi_c);
+				}
+				mi_insert->set_submenu(*ins_menu);
+				active_menu_->append(*mi_insert);
+
+				add_menu_item(_("Add Drawing Layer..."), [this, wx, wy]() { action_open_add_drawing_popover(wx, wy); });
+				add_menu_item(_("Add Note"), [this, wx, wy]() {
+					const String id = model_.add_note_node("Note", "", wx, wy);
+					select_new_node(id);
+					if (!id.empty())
+						action_edit_note(id);
+				});
 				add_menu_item(_("Add Backdrop (Ctrl+B)"), [this, wx, wy]() {
 					selected_items_.clear();
 					action_add_backdrop(wx, wy);
 				});
-				if (!copied_items_.empty()) {
-					add_menu_item(_("Paste as Clone (Ctrl+V)"), [this]() { action_paste(); });
-					add_menu_item(_("Paste Special... (Ctrl+Shift+V)"), [this]() { action_paste_special(); });
+				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				if (!copied_items_.empty() || copied_backdrop_ >= 0) {
+					add_menu_item(cut_clipboard_move_ ? _("Paste (Move Here) (Ctrl+V)") : _("Paste (Ctrl+V)"), [this]() { action_paste(); });
+					if (!copied_items_.empty())
+						add_menu_item(_("Paste Special... (Ctrl+Shift+V)"), [this]() { action_paste_special(); });
 				}
-				add_menu_item(_("Cut Wires (Ctrl+Drag)"), [this]() {
+				add_menu_item(_("Enable All Nodes"), [this]() {
+					if (model_.set_all_nodes_enabled(true))
+						refresh_scene();
+				});
+				add_menu_item(_("Cut Wires (K / Ctrl+Drag)"), [this]() {
 					cut_mode_ = true;
 					set_canvas_cursor("crosshair");
 				});
-				Gtk::MenuItem* mi_layout = Gtk::manage(new Gtk::MenuItem(_("Auto Layout")));
-				mi_layout->signal_activate().connect([this]() {
-					if (model_.auto_layout_current_group()) {
+				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				add_menu_item(_("Order Node View..."), [this]() { action_open_order_popover(); });
+				add_menu_item(_("Order Node View Down"), [this]() {
+					if (model_.order_nodes_layout(false, 0.0)) {
 						refresh_scene();
 						fit_view();
 					}
 				});
-				active_menu_->append(*mi_layout);
+				add_menu_item(_("Order Node View Up"), [this]() {
+					if (model_.order_nodes_layout(true, 0.0)) {
+						refresh_scene();
+						fit_view();
+					}
+				});
+				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				add_menu_item(_("Show All Nodes (F)"), [this]() { fit_view(); });
+				add_menu_item(_("Centre on Selection (O)"), [this]() { center_on_selection(); });
+				add_menu_item(_("Reset Zoom (1)"), [this]() { reset_zoom_100(); });
+				add_menu_item(_("Reset Pan (Shift+1)"), [this]() { reset_pan(); });
+				add_menu_item(_("Reset View (Shift+R)"), [this]() { reset_view(); });
+				active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				add_menu_item(_("Thumbnail Settings..."), [this]() { action_open_thumb_settings(); });
+				add_menu_item(_("Hide All Thumbnails"), [this]() { action_hide_all_thumbs(); });
+				add_menu_item(navigator_visible_ ? _("Hide Navigator") : _("Show Navigator"), [this]() {
+					navigator_visible_ = !navigator_visible_;
+					synfigapp::Main::settings().set_value("nodeview.navigator_visible", navigator_visible_);
+					chk_navigator_.set_active(navigator_visible_);
+					area_.queue_draw();
+				});
 			}
 		}
 
@@ -2280,8 +3206,15 @@ private:
 					cr->curve_to(c.x1, c.y1, c.x2, c.y2, c.x3, c.y3);
 				cr->stroke();
 				if (draw_ports)
-					for (const Point& p : wire.bends) {
-						cr->rectangle(p[0] - 2.6, p[1] - 2.6, 5.2, 5.2);
+					for (size_t bi = 0; bi < wire.bends.size(); ++bi) {
+						const Point& p = wire.bends[bi];
+						const bool bsel = selected_bends_.count(std::make_pair(static_cast<int>(i), static_cast<int>(bi))) > 0;
+						if (bsel) {
+							cr->set_source_rgb(0.98, 0.82, 0.25);
+							cr->rectangle(p[0] - 3.6, p[1] - 3.6, 7.2, 7.2);
+						} else {
+							cr->rectangle(p[0] - 2.6, p[1] - 2.6, 5.2, 5.2);
+						}
 						cr->fill();
 					}
 			}
@@ -2319,7 +3252,24 @@ private:
 				item_accent_color(it.type, ar, ag, ab);
 			else
 				parse_hex_rgb(it.color, ar, ag, ab);
-			const double label_h = show_thumbs_ && it.type == "drawing" ? it.height - kThumbH - 4.0 : it.height;
+			const bool has_thumb = node_shows_thumb(it);
+			const double label_h = has_thumb ? (it.height - thumb_box_h() - 4.0) : it.height;
+
+			// Compact circular junction dot for cable Waypoint nodes
+			if (it.type == "waypoint") {
+				const double wr = 8.0;
+				cr->begin_new_sub_path();
+				cr->arc(it.x, it.y, wr, 0.0, 2.0 * 3.14159265358979323846);
+				cr->set_source_rgba(ar, ag, ab, it.enabled ? 0.92 : 0.40);
+				cr->fill_preserve();
+				if (is_sel)
+					cr->set_source_rgb(0.98, 0.78, 0.30);
+				else
+					cr->set_source_rgb(0.10, 0.12, 0.15);
+				cr->set_line_width(is_sel ? 2.2 : 1.3);
+				cr->stroke();
+				continue;
+			}
 
 			// Subtle drop shadow (LOD: skip when zoomed far out)
 			if (draw_shadows) {
@@ -2333,7 +3283,9 @@ private:
 
 			// Body fill
 			const double alpha_body = it.enabled ? 0.96 : 0.42;
-			if (it.type == "composite")
+			if (it.type == "note")
+				cr->set_source_rgba(ar * 0.92, ag * 0.88, ab * 0.76, alpha_body);
+			else if (it.type == "composite")
 				cr->set_source_rgba(ar * 0.42, ag * 0.48, ab * 0.56, alpha_body);
 			else if (!it.color.empty())
 				cr->set_source_rgba(0.10 + ar*0.35, 0.11 + ag*0.35, 0.13 + ab*0.35, alpha_body);
@@ -2361,6 +3313,38 @@ private:
 			}
 			cr->stroke();
 
+			// Sticky Note multiline body rendering
+			if (it.type == "note") {
+				if (draw_text) {
+					cr->save();
+					rounded_rect(cr, x + 1.0, y + 1.0, it.width - 2.0, it.height - 2.0, 3.0);
+					cr->clip();
+					cr->set_source_rgba(0.14, 0.12, 0.08, 0.92);
+					cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+					cr->set_font_size(9.5);
+					cr->move_to(x + 7.0, y + 13.0);
+					cr->show_text(fit_text_ellipsis(cr, it.label, it.width - 14.0));
+					cr->set_source_rgba(0.14, 0.12, 0.08, 0.25);
+					cr->set_line_width(0.8);
+					cr->move_to(x + 5.0, y + 17.0);
+					cr->line_to(x + it.width - 5.0, y + 17.0);
+					cr->stroke();
+					cr->set_source_rgba(0.16, 0.14, 0.09, 0.90);
+					cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_NORMAL);
+					cr->set_font_size(8.8);
+					std::istringstream ns(it.sublabel);
+					String line;
+					double ly = y + 29.0;
+					while (std::getline(ns, line) && ly < y + it.height - 4.0) {
+						cr->move_to(x + 7.0, ly);
+						cr->show_text(fit_text_ellipsis(cr, line, it.width - 14.0));
+						ly += 11.5;
+					}
+					cr->restore();
+				}
+				continue;
+			}
+
 			// Left colored type badge pill (Harmony style)
 			const double badge_w = (!it.is_port_bar && it.type != "composite") ? 16.0 : 0.0;
 			if (badge_w > 0.0) {
@@ -2383,8 +3367,26 @@ private:
 				cr->restore();
 			}
 
-			// Right clickable Enter-Group button (`▶`) on collapsed group cards
-			const double right_reserve = it.is_group_box ? kGroupEnterBtnWidth : 4.0;
+			// Right clickable Enter-Group button (`▶`) and Thumbnail toggle arrow (`▸`/`▾`)
+			const bool has_thumb_arrow = supports_thumbnail(it) && it.type != "composite";
+			const double right_reserve = (it.is_group_box ? kGroupEnterBtnWidth : 4.0)
+			                           + (has_thumb_arrow ? kThumbToggleW : 0.0);
+			if (has_thumb_arrow && draw_badges) {
+				const double ax = x + it.width - (it.is_group_box ? kGroupEnterBtnWidth : 2.0) - kThumbToggleW * 0.5;
+				const double ay = y + label_h * 0.5;
+				cr->set_source_rgba(0.84, 0.88, 0.94, 0.78);
+				if (has_thumb) {
+					cr->move_to(ax - 3.2, ay - 2.0);
+					cr->line_to(ax + 3.2, ay - 2.0);
+					cr->line_to(ax, ay + 2.8);
+				} else {
+					cr->move_to(ax - 2.0, ay - 3.2);
+					cr->line_to(ax + 2.8, ay);
+					cr->line_to(ax - 2.0, ay + 3.2);
+				}
+				cr->close_path();
+				cr->fill();
+			}
 			if (it.is_group_box) {
 				const double bx = x + it.width - kGroupEnterBtnWidth;
 				cr->save();
@@ -2438,16 +3440,37 @@ private:
 				cr->restore();
 			}
 
-			if (show_thumbs_ && it.type == "drawing" && zoom_ >= 0.5) {
-				const double tx = x + 16.0 + 0.5*(it.width - 16.0 - kThumbW), ty = y + label_h;
-				cr->set_source_rgb(0.80, 0.83, 0.86);
-				cr->rectangle(tx, ty, kThumbW, kThumbH);
-				cr->fill();
+			if (has_thumb && zoom_ >= 0.45) {
+				const double tw = thumb_box_w();
+				const double th = thumb_box_h();
+				const double tx = x + 16.0 + 0.5*(it.width - 16.0 - tw), ty = y + label_h;
+				if (thumb_bg_idx_ == 1) {
+					cr->set_source_rgb(0.14, 0.16, 0.19);
+					cr->rectangle(tx, ty, tw, th);
+					cr->fill();
+				} else if (thumb_bg_idx_ == 2) {
+					cr->set_source_rgb(0.92, 0.93, 0.95);
+					cr->rectangle(tx, ty, tw, th);
+					cr->fill();
+				} else {
+					cr->set_source_rgb(0.78, 0.80, 0.83);
+					cr->rectangle(tx, ty, tw, th);
+					cr->fill();
+					cr->set_source_rgb(0.66, 0.68, 0.72);
+					const double cs = 6.0;
+					for (double cy = 0.0; cy < th; cy += cs) {
+						for (double cx = (static_cast<int>(cy / cs) % 2) * cs; cx < tw; cx += 2.0 * cs) {
+							cr->rectangle(tx + cx, ty + cy, std::min(cs, tw - cx), std::min(cs, th - cy));
+						}
+					}
+					cr->fill();
+				}
 				const auto thumb = thumbs_.find(thumb_layers_[it.id]);
 				if (thumb != thumbs_.end() && thumb->second.image) {
 					cr->save();
 					cr->translate(tx, ty);
-					cr->scale(0.5, 0.5);
+					cr->scale(tw / std::max(1, thumb->second.image->get_width()),
+					          th / std::max(1, thumb->second.image->get_height()));
 					cr->set_source(thumb->second.image, 0.0, 0.0);
 					cr->paint();
 					cr->restore();
@@ -2474,6 +3497,15 @@ private:
 					cr->set_source_rgb(0.08, 0.10, 0.12);
 					cr->set_line_width(0.95);
 					cr->stroke();
+					if (has_pending_port_ && pending_port_.item_id == p.item_id
+					 && pending_port_.is_output == p.is_output && pending_port_.port_index == p.port_index
+					 && pending_port_.kind == p.kind) {
+						cr->begin_new_sub_path();
+						cr->arc(p.wx, p.wy, kPortRadius + 3.2, 0.0, 2.0 * 3.14159265358979323846);
+						cr->set_source_rgb(0.98, 0.82, 0.25);
+						cr->set_line_width(1.8);
+						cr->stroke();
+					}
 					if (!p.name.empty() && draw_text) {
 						// Slanted, so that names of neighbor ports do not cover each other.
 						cr->save();
@@ -2488,6 +3520,50 @@ private:
 					}
 				}
 			}
+		}
+
+		// Snap-to-align guide lines during node drag
+		if (drag_mode_ == DRAG_NODES && (snap_guide_x_valid_ || snap_guide_y_valid_)) {
+			double wx0, wy0, wx1, wy1;
+			screen_to_world(0, 0, wx0, wy0);
+			screen_to_world(w, h, wx1, wy1);
+			std::vector<double> gdash = { 5.0 * inv_zoom, 4.0 * inv_zoom };
+			cr->set_dash(gdash, 0.0);
+			cr->set_source_rgba(0.32, 0.88, 0.96, 0.78);
+			cr->set_line_width(1.1 * inv_zoom);
+			if (snap_guide_x_valid_) {
+				cr->move_to(snap_guide_x_, wy0);
+				cr->line_to(snap_guide_x_, wy1);
+				cr->stroke();
+			}
+			if (snap_guide_y_valid_) {
+				cr->move_to(wx0, snap_guide_y_);
+				cr->line_to(wx1, snap_guide_y_);
+				cr->stroke();
+			}
+			cr->unset_dash();
+		}
+
+		// Port name floating pill shown on port click
+		if (has_clicked_port_ && !clicked_port_label_.empty() && draw_ports) {
+			cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+			cr->set_font_size(9.5 * std::max(0.8, std::min(1.6, inv_zoom)));
+			Cairo::TextExtents te;
+			cr->get_text_extents(clicked_port_label_, te);
+			const double pad = 5.0 * std::max(0.8, std::min(1.4, inv_zoom));
+			const double pw = te.width + 2.0 * pad;
+			const double ph = te.height + 2.0 * pad;
+			const double px = clicked_port_.wx + 6.0 * inv_zoom;
+			const double py = clicked_port_.wy + (clicked_port_.is_output ? 6.0 : -(ph + 6.0)) * inv_zoom;
+			rounded_rect(cr, px, py, pw, ph, 3.0);
+			cr->set_source_rgba(0.06, 0.08, 0.11, 0.92);
+			cr->fill_preserve();
+			cr->set_source_rgba(0.98, 0.80, 0.30, 0.90);
+			cr->set_line_width(1.0 * inv_zoom);
+			cr->stroke();
+			cr->set_source_rgb(0.96, 0.98, 1.0);
+			cr->move_to(px + pad - te.x_bearing, py + pad - te.y_bearing);
+			cr->show_text(clicked_port_label_);
 		}
 
 		cr->restore();
@@ -2627,9 +3703,42 @@ private:
 			drag_bends_.push_back(w.bends);
 	}
 
-	//! Show the dragged nodes, and the bend points between them, in the new place.
-	void drag_items(double dx, double dy)
+	//! Show the dragged nodes, and the bend points between them, in the new place (with magnetic snap-to-align).
+	void drag_items(double dx, double dy, bool allow_snap = false)
 	{
+		snap_guide_x_valid_ = false;
+		snap_guide_y_valid_ = false;
+		if (allow_snap && snap_align_enabled_ && !drag_node_origins_.empty()) {
+			const double tol = 6.0 / std::max(0.4, zoom_);
+			double best_dx = tol + 1.0;
+			double best_dy = tol + 1.0;
+			double snap_dx = 0.0, snap_dy = 0.0;
+			for (auto orig = drag_node_origins_.begin(); orig != drag_node_origins_.end(); ++orig) {
+				const double tx = orig->second[0] + dx;
+				const double ty = orig->second[1] + dy;
+				for (size_t i = 0; i < scene_.items.size(); ++i) {
+					const NodeViewItem& other = scene_.items[i];
+					if (other.is_port_bar || drag_node_origins_.count(other.id))
+						continue;
+					const double ex = std::fabs(other.x - tx);
+					if (ex < best_dx) {
+						best_dx = ex;
+						snap_dx = other.x - tx;
+						snap_guide_x_ = other.x;
+						snap_guide_x_valid_ = true;
+					}
+					const double ey = std::fabs(other.y - ty);
+					if (ey < best_dy) {
+						best_dy = ey;
+						snap_dy = other.y - ty;
+						snap_guide_y_ = other.y;
+						snap_guide_y_valid_ = true;
+					}
+				}
+			}
+			if (snap_guide_x_valid_) dx += snap_dx;
+			if (snap_guide_y_valid_) dy += snap_dy;
+		}
 		for (size_t i = 0; i < scene_.items.size(); ++i) {
 			auto it = drag_node_origins_.find(scene_.items[i].id);
 			if (it != drag_node_origins_.end()) {
@@ -2652,7 +3761,10 @@ private:
 			NodeViewBackdrop& bd = scene_.backdrops[i];
 			const NodeViewBackdrop& was = drag_backdrops_[i];
 			if (!drag_edge_x_ && !drag_edge_y_) {
-				if (was.x >= o.x && was.y >= o.y && was.x + was.width <= o.x + o.width && was.y + was.height <= o.y + o.height) {
+				const bool match = drag_backdrop_only_
+					? (bd.index == o.index)
+					: (was.x >= o.x && was.y >= o.y && was.x + was.width <= o.x + o.width && was.y + was.height <= o.y + o.height);
+				if (match) {
 					bd.x = was.x + dx;
 					bd.y = was.y + dy;
 				}
@@ -2663,7 +3775,8 @@ private:
 				bd.y = drag_edge_y_ < 0 ? o.y + o.height - bd.height : o.y;
 			}
 		}
-		drag_items(dx, dy);
+		if (!drag_backdrop_only_)
+			drag_items(dx, dy, false);
 	}
 
 	bool on_button_press(GdkEventButton* ev)
@@ -2736,7 +3849,10 @@ private:
 					return true;
 				}
 				if (!it->is_group_box && !it->is_port_bar) {
-					action_properties(it->id);
+					if (it->type == "note")
+						action_edit_note(it->id);
+					else
+						action_properties(it->id);
 					return true;
 				}
 			} else {
@@ -2761,11 +3877,31 @@ private:
 			}
 		}
 
-		// 1. Port hit -> start wire drag
+		// 1. Port hit -> show port name on click, Ctrl+click to connect ports, or start wire drag
 		PortHit ph;
 		if (hit_port(wx, wy, ph)) {
 			const NodeViewItem* owner = scene_.find_item(ph.item_id);
 			if (owner) {
+				has_clicked_port_ = true;
+				clicked_port_ = ph;
+				clicked_port_label_ = port_display_name(*owner, ph);
+				if ((ev->state & (GDK_CONTROL_MASK | GDK_META_MASK)) != 0) {
+					if (has_pending_port_
+					 && pending_port_.item_id != ph.item_id
+					 && pending_port_.is_output != ph.is_output
+					 && pending_port_.kind == ph.kind) {
+						const PortHit src = pending_port_.is_output ? pending_port_ : ph;
+						const PortHit dst = pending_port_.is_output ? ph : pending_port_;
+						has_pending_port_ = false;
+						connect_wire(src, dst, reinterpret_cast<const GdkEvent*>(ev));
+					} else {
+						has_pending_port_ = true;
+						pending_port_ = ph;
+					}
+					area_.queue_draw();
+					return true;
+				}
+				has_pending_port_ = false;
 				drag_mode_ = DRAG_WIRE;
 				drag_port_ = ph;
 				drag_start_sx_ = ev->x;
@@ -2776,8 +3912,10 @@ private:
 				return true;
 			}
 		}
+		has_clicked_port_ = false;
+		has_pending_port_ = false;
 
-		// 2. Item hit -> 1-click enter on Group `▶`, else select & begin node/group drag
+		// 2. Item hit -> 1-click enter on Group `▶`, thumbnail arrow toggle, Alt+click connect, else select & drag
 		if (const NodeViewItem* it = hit_item(wx, wy)) {
 			if (hit_group_enter_button(*it, wx, wy)) {
 				if (model_.enter_group(it->group_path)) {
@@ -2788,7 +3926,30 @@ private:
 					return true;
 				}
 			}
+			if (hit_thumb_toggle(*it, wx, wy)) {
+				if (node_shows_thumb(*it)) {
+					thumb_nodes_.erase(it->id);
+					if (show_thumbs_ && it->type == "drawing") {
+						show_thumbs_ = false;
+						btn_thumbs_.set_active(false);
+					}
+				} else {
+					thumb_nodes_.insert(it->id);
+				}
+				refresh_scene();
+				return true;
+			}
+			// Alt+click connects selected nodes into clicked node (e.g. Composite); Alt+Shift+click connects clicked node as parent Peg.
+			if ((ev->state & GDK_MOD1_MASK) != 0 && !selected_items_.empty()
+			 && !selected_items_.count(it->id) && !it->is_port_bar && !it->is_group_box) {
+				const bool as_parent = (ev->state & GDK_SHIFT_MASK) != 0;
+				if (model_.connect_selected_to_target(selected_ids(), it->id, as_parent)) {
+					refresh_scene();
+					return true;
+				}
+			}
 
+			selected_bends_.clear();
 			click_select(it->id, (ev->state & GDK_SHIFT_MASK) != 0);
 
 			if (!it->is_port_bar) {
@@ -2819,14 +3980,23 @@ private:
 			return true;
 		}
 
-		// 3. Bend point -> drag it. Wire hit -> select wire
+		// 3. Bend point -> select/multi-select & drag it. Wire hit -> select wire
 		int widx = -1;
 		if (hit_bend(wx, wy, widx, drag_bend_)) {
+			const std::pair<int, int> key(widx, drag_bend_);
+			if (ev->state & GDK_SHIFT_MASK) {
+				if (!selected_bends_.erase(key))
+					selected_bends_.insert(key);
+			} else if (!selected_bends_.count(key)) {
+				selected_bends_.clear();
+				selected_bends_.insert(key);
+			}
 			drag_mode_ = DRAG_BEND;
 			drag_start_sx_ = ev->x;
 			drag_start_sy_ = ev->y;
 			save_bends();
 		} else {
+			selected_bends_.clear();
 			widx = hit_wire(wx, wy);
 		}
 		if (widx >= 0) {
@@ -2838,19 +4008,20 @@ private:
 			return true;
 		}
 
-		// 4. Title bar or border of a backdrop -> move or resize it
+		// 4. Title bar or border of a backdrop -> move (Alt = backdrop only) or resize it
 		selected_wire_idx_ = -1;
 		if (const NodeViewBackdrop* bd = hit_backdrop(wx, wy, drag_edge_x_, drag_edge_y_)) {
 			selected_items_.clear();
 			selected_backdrop_ = bd->index;
 			drag_mode_ = DRAG_BACKDROP;
 			drag_backdrop_ = *bd;
+			drag_backdrop_only_ = (ev->state & GDK_MOD1_MASK) != 0;
 			drag_backdrops_ = scene_.backdrops;
 			drag_start_sx_ = drag_cur_sx_ = ev->x;
 			drag_start_sy_ = drag_cur_sy_ = ev->y;
 			save_bends();
 			drag_node_origins_.clear();
-			if (!drag_edge_x_ && !drag_edge_y_)
+			if (!drag_edge_x_ && !drag_edge_y_ && !drag_backdrop_only_)
 				for (const String& id : model_.items_on_backdrop(bd->index))
 					if (const NodeViewItem* it = scene_.find_item(id))
 						drag_node_origins_[id] = Point(it->x, it->y);
@@ -2897,7 +4068,8 @@ private:
 		if (drag_mode_ == DRAG_NODES) {
 			const double dx = (ev->x - drag_start_sx_) / zoom_;
 			const double dy = (ev->y - drag_start_sy_) / zoom_;
-			drag_items(dx, dy);
+			const bool allow_snap = (ev->state & GDK_MOD1_MASK) == 0;
+			drag_items(dx, dy, allow_snap);
 			// A loose node, or one dragged with Ctrl or Alt, goes into the wire it is dropped on.
 			drop_wire_idx_ = -1;
 			if (drag_node_origins_.size() == 1 && std::hypot(ev->x - drag_start_sx_, ev->y - drag_start_sy_) >= 3.0) {
@@ -2916,9 +4088,16 @@ private:
 			return true;
 		}
 		if (drag_mode_ == DRAG_BEND) {
-			if (selected_wire_idx_ >= 0 && selected_wire_idx_ < static_cast<int>(scene_.wires.size())
-			 && drag_bend_ < static_cast<int>(scene_.wires[selected_wire_idx_].bends.size()))
-				screen_to_world(ev->x, ev->y, scene_.wires[selected_wire_idx_].bends[drag_bend_][0], scene_.wires[selected_wire_idx_].bends[drag_bend_][1]);
+			const double dx = (ev->x - drag_start_sx_) / zoom_;
+			const double dy = (ev->y - drag_start_sy_) / zoom_;
+			for (auto it = selected_bends_.begin(); it != selected_bends_.end(); ++it) {
+				const int wi = it->first;
+				const int bi = it->second;
+				if (wi >= 0 && wi < static_cast<int>(scene_.wires.size()) && wi < static_cast<int>(drag_bends_.size())
+				 && bi >= 0 && bi < static_cast<int>(scene_.wires[wi].bends.size()) && bi < static_cast<int>(drag_bends_[wi].size())) {
+					scene_.wires[wi].bends[bi] = drag_bends_[wi][bi] + Vector(dx, dy);
+				}
+			}
 			area_.queue_draw();
 			return true;
 		}
@@ -2951,6 +4130,8 @@ private:
 			drag_mode_ = DRAG_NONE;
 			drag_node_origins_.clear();
 			drop_wire_idx_ = -1;
+			snap_guide_x_valid_ = false;
+			snap_guide_y_valid_ = false;
 			bool changed = false;
 			if (dragged && moved.size() == 1 && drop >= 0) {
 				const LullabyGraphLink link = scene_.wires[drop].orig_link;
@@ -2968,17 +4149,27 @@ private:
 			drag_mode_ = DRAG_NONE;
 			drag_node_origins_.clear();
 			if (dragged && bend) {
-				if (selected_wire_idx_ >= 0 && selected_wire_idx_ < static_cast<int>(scene_.wires.size())) {
-					const NodeViewWire wire = scene_.wires[selected_wire_idx_];
-					model_.set_bends(wire, wire.bends);
+				const Vector delta((ev->x - drag_start_sx_) / zoom_, (ev->y - drag_start_sy_) / zoom_);
+				std::vector<std::pair<NodeViewWire, int> > to_nudge;
+				for (auto it = selected_bends_.begin(); it != selected_bends_.end(); ++it) {
+					if (it->first >= 0 && it->first < static_cast<int>(scene_.wires.size()))
+						to_nudge.push_back(std::make_pair(scene_.wires[it->first], it->second));
 				}
+				if (!to_nudge.empty())
+					model_.nudge_bends(to_nudge, delta);
 			} else if (dragged) {
 				const NodeViewBackdrop* bd = find_backdrop(drag_backdrop_.index);
-				if (!drag_edge_x_ && !drag_edge_y_)
-					model_.move_backdrop(drag_backdrop_.index, Vector((ev->x - drag_start_sx_)/zoom_, (ev->y - drag_start_sy_)/zoom_));
-				else if (bd)
+				const Vector delta((ev->x - drag_start_sx_) / zoom_, (ev->y - drag_start_sy_) / zoom_);
+				if (!drag_edge_x_ && !drag_edge_y_) {
+					if (drag_backdrop_only_)
+						model_.move_backdrop_only(drag_backdrop_.index, delta);
+					else
+						model_.move_backdrop(drag_backdrop_.index, delta);
+				} else if (bd) {
 					model_.edit_backdrop(bd->index, NodeViewBackdrop(*bd));
+				}
 			}
+			drag_backdrop_only_ = false;
 			refresh_scene();
 			return true;
 		}
@@ -3146,7 +4337,9 @@ private:
 		const bool accel = (ev->state & (GDK_CONTROL_MASK | GDK_META_MASK)) != 0;
 		const bool shift = (ev->state & GDK_SHIFT_MASK) != 0;
 
-		if (accel && (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F)) {
+		const guint lower = gdk_keyval_to_lower(ev->keyval);
+
+		if (accel && lower == GDK_KEY_f) {
 			search_entry_.grab_focus();
 			search_entry_.select_region(0, -1);
 			return true;
@@ -3160,12 +4353,34 @@ private:
 				action_rename_node(selected_node_id());
 			return true;
 		}
-		if (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F) {
-			fit_selection_or_all();
+		if (!accel && lower == GDK_KEY_f) {
+			if (shift)
+				fit_selection_or_all();
+			else
+				fit_view();
 			return true;
 		}
-		if (ev->keyval == GDK_KEY_1 || ev->keyval == GDK_KEY_KP_1) {
-			reset_zoom_100();
+		if (!accel && lower == GDK_KEY_o) {
+			center_on_selection();
+			return true;
+		}
+		if (!accel && (ev->keyval == GDK_KEY_1 || ev->keyval == GDK_KEY_KP_1 || ev->keyval == GDK_KEY_exclam)) {
+			if (shift || ev->keyval == GDK_KEY_exclam)
+				reset_pan();
+			else
+				reset_zoom_100();
+			return true;
+		}
+		if (!accel && shift && lower == GDK_KEY_r) {
+			reset_view();
+			return true;
+		}
+		if (!accel && (ev->keyval == GDK_KEY_plus || ev->keyval == GDK_KEY_equal || ev->keyval == GDK_KEY_KP_Add)) {
+			zoom_in();
+			return true;
+		}
+		if (!accel && (ev->keyval == GDK_KEY_minus || ev->keyval == GDK_KEY_KP_Subtract)) {
+			zoom_out();
 			return true;
 		}
 		if (ev->keyval == GDK_KEY_Return || ev->keyval == GDK_KEY_KP_Enter) {
@@ -3174,17 +4389,25 @@ private:
 			open_quick_insert(wx, wy, btn_add_node_);
 			return true;
 		}
-		if (accel && shift && gdk_keyval_to_lower(ev->keyval) == GDK_KEY_v) {
-			action_paste_special();
-			return true;
+		if (accel && shift) {
+			switch (lower) {
+			case GDK_KEY_v: action_paste_special(); return true;
+			case GDK_KEY_p: action_parent_peg(true); return true;
+			case GDK_KEY_g: action_group_with_composite(); return true;
+			case GDK_KEY_u: action_ungroup_selected(); return true;
+			default: break;
+			}
 		}
 		if (accel && !shift) {
-			switch (gdk_keyval_to_lower(ev->keyval)) {
+			switch (lower) {
+			case GDK_KEY_x: action_cut(); return true;
 			case GDK_KEY_c: action_copy(); return true;
 			case GDK_KEY_v: action_paste(); return true;
 			case GDK_KEY_d: copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); return true;
 			case GDK_KEY_m: copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); return true;
 			case GDK_KEY_h: action_composite(); return true;
+			case GDK_KEY_p: action_parent_peg(false); return true;
+			case GDK_KEY_g: action_group_selected(); return true;
 			case GDK_KEY_b: {
 				double wx, wy;
 				screen_to_world(area_.get_allocated_width()*0.5 - 100.0, area_.get_allocated_height()*0.5, wx, wy);
@@ -3194,31 +4417,78 @@ private:
 			default: break;
 			}
 		}
-		if (ev->keyval == GDK_KEY_Escape && cut_mode_) {
-			cut_mode_ = false;
-			set_canvas_cursor(nullptr);
-			return true;
+		if (ev->keyval == GDK_KEY_Escape) {
+			bool handled = false;
+			if (cut_mode_) {
+				cut_mode_ = false;
+				set_canvas_cursor(nullptr);
+				handled = true;
+			}
+			if (has_pending_port_ || has_clicked_port_) {
+				has_pending_port_ = false;
+				has_clicked_port_ = false;
+				area_.queue_draw();
+				handled = true;
+			}
+			if (handled)
+				return true;
 		}
-		if (accel && (ev->keyval == GDK_KEY_g || ev->keyval == GDK_KEY_G)) {
-			if (shift)
-				action_ungroup_selected();
-			else
-				action_group_selected();
-			return true;
+		if (!accel && !shift) {
+			// Configurable Cable Cutter shortcut key (default 'k')
+			const String cutter_key = to_lower_ascii(synfigapp::Main::settings().get_value("nodeview.cable_cutter_key", "k"));
+			if (cutter_key.size() == 1 && lower == static_cast<guint>(static_cast<unsigned char>(cutter_key[0]))) {
+				cut_mode_ = !cut_mode_;
+				set_canvas_cursor(cut_mode_ ? "crosshair" : nullptr);
+				return true;
+			}
 		}
-		if (!accel && (ev->keyval == GDK_KEY_j || ev->keyval == GDK_KEY_J)) {
+		if (!accel && lower == GDK_KEY_j) {
 			action_quick_joint();
 			return true;
 		}
-		if (!accel && (ev->keyval == GDK_KEY_d || ev->keyval == GDK_KEY_D)) {
-			bool changed = false;
-			for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
-				if (model_.toggle_node_enabled(*it))
-					changed = true;
-			}
-			if (changed)
+		if (!accel && lower == GDK_KEY_a) {
+			if (model_.set_nodes_enabled(selected_ids(), true))
 				refresh_scene();
 			return true;
+		}
+		if (!accel && lower == GDK_KEY_d) {
+			if (model_.set_nodes_enabled(selected_ids(), false))
+				refresh_scene();
+			return true;
+		}
+		if (!accel && lower == GDK_KEY_t) {
+			action_toggle_selected_thumbs();
+			return true;
+		}
+		// Arrow keys: nudge selected cable waypoints (bends) or selected nodes
+		if (!accel && (ev->keyval == GDK_KEY_Left || ev->keyval == GDK_KEY_Right
+		            || ev->keyval == GDK_KEY_Up   || ev->keyval == GDK_KEY_Down)) {
+			const double step = shift ? 20.0 : 4.0;
+			const Vector delta(
+				ev->keyval == GDK_KEY_Left ? -step : (ev->keyval == GDK_KEY_Right ? step : 0.0),
+				ev->keyval == GDK_KEY_Up   ? -step : (ev->keyval == GDK_KEY_Down  ? step : 0.0) );
+			if (!selected_bends_.empty()) {
+				std::vector<std::pair<NodeViewWire, int> > to_nudge;
+				for (auto it = selected_bends_.begin(); it != selected_bends_.end(); ++it) {
+					if (it->first >= 0 && it->first < static_cast<int>(scene_.wires.size()))
+						to_nudge.push_back(std::make_pair(scene_.wires[it->first], it->second));
+				}
+				if (model_.nudge_bends(to_nudge, delta))
+					refresh_scene();
+				return true;
+			}
+			if (!selected_items_.empty()) {
+				std::map<String, Point> places;
+				for (auto it = selected_items_.begin(); it != selected_items_.end(); ++it) {
+					if (const NodeViewItem* item = scene_.find_item(*it)) {
+						if (!item->is_port_bar)
+							places[item->id] = Point(item->x, item->y) + delta;
+					}
+				}
+				if (model_.move_nodes(places))
+					refresh_scene();
+				return true;
+			}
 		}
 		if (ev->keyval == GDK_KEY_Delete) {
 			action_delete_selected();
@@ -3252,17 +4522,52 @@ public:
 		model_(cv ? etl::loose_handle<CanvasInterface>(cv->canvas_interface()) : etl::loose_handle<CanvasInterface>()),
 		updating_layer_combo_(false),
 		toolbar_(Gtk::ORIENTATION_HORIZONTAL, 3),
+		btn_library_(_("Library")),
 		btn_add_node_("+"),
 		btn_zoom_100_("100%"),
 		btn_fit_(_("Fit")),
 		btn_actions_(),
 		actions_box_(Gtk::ORIENTATION_VERTICAL, 3),
 		btn_new_graph_(_("+ New Graph")),
+		btn_add_drawing_dlg_(_("Add Drawing Layer...")),
 		btn_from_stack_(_("Stack → Nodes")),
 		btn_to_stack_(_("Nodes → Stack")),
-		btn_group_(_("Group Selected")),
-		btn_ungroup_(_("Ungroup")),
+		btn_group_(_("Group Selected (Ctrl+G)")),
+		btn_group_comp_(_("Group With Composite (Ctrl+Shift+G)")),
+		btn_ungroup_(_("Ungroup (Ctrl+Shift+U)")),
 		btn_auto_layout_(_("Auto Layout")),
+		btn_order_dlg_(_("Order Node View...")),
+		btn_set_many_(_("Set Properties for Many...")),
+		btn_thumb_settings_(_("Thumbnail Settings...")),
+		chk_default_passthrough_(_("Default Pass-Through Composite")),
+		chk_auto_rename_(_("Auto-rename Elements")),
+		chk_snap_align_(_("Snap to Align Nodes")),
+		chk_navigator_(_("Show Navigator")),
+		content_box_(Gtk::ORIENTATION_HORIZONTAL, 0),
+		library_box_(Gtk::ORIENTATION_VERTICAL, 4),
+		library_cat_btns_(Gtk::ORIENTATION_HORIZONTAL, 2),
+		btn_cat_add_("+"),
+		btn_cat_rename_("✎"),
+		btn_cat_remove_("−"),
+		cat_popover_(),
+		cat_ok_btn_(_("Save")),
+		order_popover_(),
+		order_apply_btn_(_("Apply Layout")),
+		thumb_popover_(),
+		thumb_show_sel_btn_(_("Show/Hide Selected (T)")),
+		thumb_hide_all_btn_(_("Hide All Thumbnails")),
+		add_drawing_popover_(),
+		add_drw_extend_(_("Extend Exposure")),
+		add_drw_peg_(_("Add Parent Peg")),
+		add_drw_ok_(_("Add Drawing")),
+		set_many_popover_(),
+		many_color_chk_(_("Apply Color:")),
+		many_color_default_chk_(_("Reset to Default Color")),
+		many_opacity_chk_(_("Apply Opacity:")),
+		many_z_chk_(_("Apply Z Depth:")),
+		many_apply_btn_(_("Apply to Selected")),
+		note_popover_(),
+		note_save_btn_(_("Save Note")),
 		crumb_bar_(Gtk::ORIENTATION_HORIZONTAL, 4),
 		btn_up_("↑"),
 		crumb_buttons_box_(Gtk::ORIENTATION_HORIZONTAL, 2),
@@ -3290,6 +4595,266 @@ public:
 		ps_keep_keys_(_("Keep Keyframes / Animation")),
 		ps_apply_btn_(_("Paste Special"))
 	{
+		// Read persisted T8.4 preferences
+		snap_align_enabled_ = synfigapp::Main::settings().get_value("nodeview.snap_to_align", true);
+		navigator_visible_  = synfigapp::Main::settings().get_value("nodeview.navigator_visible", true);
+		navigator_corner_   = synfigapp::Main::settings().get_value("nodeview.navigator_corner", 1);
+		thumb_size_idx_     = synfigapp::Main::settings().get_value("nodeview.thumb_size", 0);
+		thumb_res_idx_      = synfigapp::Main::settings().get_value("nodeview.thumb_res", 1);
+		thumb_bg_idx_       = synfigapp::Main::settings().get_value("nodeview.thumb_bg", 0);
+
+		cat_popover_.set_relative_to(btn_cat_add_);
+		order_popover_.set_relative_to(area_);
+		thumb_popover_.set_relative_to(area_);
+		add_drawing_popover_.set_relative_to(area_);
+		set_many_popover_.set_relative_to(area_);
+		note_popover_.set_relative_to(area_);
+
+		// Custom Category inline popover
+		{
+			auto* cbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 4));
+			cbox->set_border_width(6);
+			cat_entry_.set_placeholder_text(_("Category name"));
+			cat_entry_.set_width_chars(16);
+			auto commit_cat = [this]() {
+				String name = cat_entry_.get_text();
+				name.erase(std::remove(name.begin(), name.end(), ';'), name.end());
+				name.erase(std::remove(name.begin(), name.end(), '='), name.end());
+				if (name.empty())
+					return;
+				std::map<String, std::vector<String> > cats = read_custom_categories();
+				if (cat_popover_rename_ && active_lib_cat_.compare(0, 7, "custom:") == 0) {
+					const String old_name = active_lib_cat_.substr(7);
+					if (old_name != name && cats.count(old_name)) {
+						cats[name] = cats[old_name];
+						cats.erase(old_name);
+					}
+				} else {
+					if (!cats.count(name))
+						cats[name] = std::vector<String>();
+				}
+				write_custom_categories(cats);
+				active_lib_cat_ = "custom:" + name;
+				cat_popover_.popdown();
+				rebuild_library_categories();
+				populate_library_list();
+			};
+			cat_entry_.signal_activate().connect(commit_cat);
+			cat_ok_btn_.signal_clicked().connect(commit_cat);
+			cbox->pack_start(cat_entry_, true, true, 0);
+			cbox->pack_start(cat_ok_btn_, false, false, 0);
+			cbox->show_all();
+			cat_popover_.add(*cbox);
+		}
+
+		// Order Node View (Up / Down / Arc) popover
+		{
+			order_dir_combo_.append("down", _("Down (Top → Bottom)"));
+			order_dir_combo_.append("up", _("Up (Bottom → Top)"));
+			order_dir_combo_.set_active_id("down");
+			order_arc_spin_.set_range(-1.0, 1.0);
+			order_arc_spin_.set_increments(0.1, 0.25);
+			order_arc_spin_.set_digits(2);
+			order_arc_spin_.set_value(0.0);
+			order_h_spin_.set_range(60.0, 320.0);
+			order_h_spin_.set_increments(10.0, 40.0);
+			order_h_spin_.set_value(140.0);
+			order_v_spin_.set_range(44.0, 220.0);
+			order_v_spin_.set_increments(8.0, 24.0);
+			order_v_spin_.set_value(84.0);
+			order_apply_btn_.signal_clicked().connect([this]() {
+				const bool up = (order_dir_combo_.get_active_id() == "up");
+				const Real arc = order_arc_spin_.get_value();
+				const Real hs = order_h_spin_.get_value();
+				const Real vs = order_v_spin_.get_value();
+				order_popover_.popdown();
+				if (model_.order_nodes_layout(up, arc, hs, vs)) {
+					refresh_scene();
+					fit_view();
+				}
+			});
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Direction:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(order_dir_combo_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Arc Curvature:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			g->attach(order_arc_spin_, 1, 1, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Horizontal Spacing:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+			g->attach(order_h_spin_, 1, 2, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Vertical Spacing:"), Gtk::ALIGN_START)), 0, 3, 1, 1);
+			g->attach(order_v_spin_, 1, 3, 1, 1);
+			g->attach(order_apply_btn_, 0, 4, 2, 1);
+			g->show_all();
+			order_popover_.add(*g);
+		}
+
+		// Thumbnail Settings popover (Size, Resolution, Background)
+		{
+			thumb_size_combo_.append("0", _("Small"));
+			thumb_size_combo_.append("1", _("Medium"));
+			thumb_size_combo_.append("2", _("Large"));
+			thumb_size_combo_.set_active_id(std::to_string(thumb_size_idx_));
+			thumb_res_combo_.append("0", _("Low (1x)"));
+			thumb_res_combo_.append("1", _("Medium (2x)"));
+			thumb_res_combo_.append("2", _("High (3x)"));
+			thumb_res_combo_.set_active_id(std::to_string(thumb_res_idx_));
+			thumb_bg_combo_.append("0", _("Checkerboard"));
+			thumb_bg_combo_.append("1", _("Dark"));
+			thumb_bg_combo_.append("2", _("Light"));
+			thumb_bg_combo_.set_active_id(std::to_string(thumb_bg_idx_));
+
+			auto on_thumb_opt = [this]() {
+				thumb_size_idx_ = std::atoi(thumb_size_combo_.get_active_id().c_str());
+				thumb_res_idx_  = std::atoi(thumb_res_combo_.get_active_id().c_str());
+				thumb_bg_idx_   = std::atoi(thumb_bg_combo_.get_active_id().c_str());
+				synfigapp::Main::settings().set_value("nodeview.thumb_size", thumb_size_idx_);
+				synfigapp::Main::settings().set_value("nodeview.thumb_res", thumb_res_idx_);
+				synfigapp::Main::settings().set_value("nodeview.thumb_bg", thumb_bg_idx_);
+				thumbs_.clear();
+				refresh_scene();
+			};
+			thumb_size_combo_.signal_changed().connect(on_thumb_opt);
+			thumb_res_combo_.signal_changed().connect(on_thumb_opt);
+			thumb_bg_combo_.signal_changed().connect(on_thumb_opt);
+			thumb_show_sel_btn_.signal_clicked().connect([this]() {
+				thumb_popover_.popdown();
+				action_toggle_selected_thumbs();
+			});
+			thumb_hide_all_btn_.signal_clicked().connect([this]() {
+				thumb_popover_.popdown();
+				action_hide_all_thumbs();
+			});
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Size:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(thumb_size_combo_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Resolution:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			g->attach(thumb_res_combo_, 1, 1, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Background:"), Gtk::ALIGN_START)), 0, 2, 1, 1);
+			g->attach(thumb_bg_combo_, 1, 2, 1, 1);
+			g->attach(thumb_show_sel_btn_, 0, 3, 2, 1);
+			g->attach(thumb_hide_all_btn_, 0, 4, 2, 1);
+			g->show_all();
+			thumb_popover_.add(*g);
+		}
+
+		// Add Drawing Layer popover
+		{
+			add_drw_name_.set_text("Drawing");
+			add_drw_type_.append("vector", _("Vector (4 Art Layers)"));
+			add_drw_type_.append("bitmap", _("Bitmap (Raster)"));
+			add_drw_type_.set_active_id("vector");
+			add_drw_extend_.set_active(true);
+			add_drw_peg_.set_active(false);
+			auto commit_drw = [this]() {
+				if (!model_.get_active_layer() && !create_graph())
+					return;
+				const String name = add_drw_name_.get_text();
+				const bool bitmap = (add_drw_type_.get_active_id() == "bitmap");
+				const bool extend = add_drw_extend_.get_active();
+				const bool peg = add_drw_peg_.get_active();
+				add_drawing_popover_.popdown();
+				const String id = model_.add_drawing_node_ex(name, bitmap, extend, peg, pending_insert_wx_, pending_insert_wy_);
+				select_new_node(id);
+			};
+			add_drw_name_.signal_activate().connect(commit_drw);
+			add_drw_ok_.signal_clicked().connect(commit_drw);
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Name:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(add_drw_name_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Art Type:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			g->attach(add_drw_type_, 1, 1, 1, 1);
+			g->attach(add_drw_extend_, 0, 2, 2, 1);
+			g->attach(add_drw_peg_, 0, 3, 2, 1);
+			g->attach(add_drw_ok_, 0, 4, 2, 1);
+			g->show_all();
+			add_drawing_popover_.add(*g);
+		}
+
+		// Set Properties for Many Layers popover
+		{
+			many_enabled_combo_.append("keep", _("Unchanged"));
+			many_enabled_combo_.append("on", _("Enable"));
+			many_enabled_combo_.append("off", _("Disable"));
+			many_enabled_combo_.set_active_id("keep");
+			many_comp_combo_.append("keep", _("Unchanged"));
+			many_comp_combo_.append("passthrough", _("Pass-Through"));
+			many_comp_combo_.append("bitmap", _("As Bitmap"));
+			many_comp_combo_.set_active_id("keep");
+			many_opacity_spin_.set_range(0.0, 1.0);
+			many_opacity_spin_.set_increments(0.05, 0.2);
+			many_opacity_spin_.set_digits(2);
+			many_opacity_spin_.set_value(1.0);
+			many_z_spin_.set_range(-1000.0, 1000.0);
+			many_z_spin_.set_increments(0.1, 1.0);
+			many_z_spin_.set_digits(2);
+			many_z_spin_.set_value(0.0);
+			many_apply_btn_.signal_clicked().connect([this]() {
+				const String en_id = many_enabled_combo_.get_active_id();
+				const int en_state = (en_id == "on") ? 1 : ((en_id == "off") ? 0 : -1);
+				const String cm_id = many_comp_combo_.get_active_id();
+				const String comp_mode = (cm_id == "keep") ? String() : cm_id;
+				String color;
+				if (many_color_default_chk_.get_active())
+					color = "default";
+				else if (many_color_chk_.get_active())
+					color = rgba_to_hex(many_color_btn_.get_rgba());
+				const bool do_op = many_opacity_chk_.get_active();
+				const Real op = many_opacity_spin_.get_value();
+				const bool do_z = many_z_chk_.get_active();
+				const Real zv = many_z_spin_.get_value();
+				set_many_popover_.popdown();
+				if (model_.set_properties_for_many(selected_ids(), en_state, comp_mode, color, do_op, op, do_z, zv))
+					refresh_scene();
+			});
+			auto* g = Gtk::manage(new Gtk::Grid());
+			g->set_border_width(8);
+			g->set_row_spacing(6);
+			g->set_column_spacing(6);
+			g->attach(*Gtk::manage(new Gtk::Label(_("State:"), Gtk::ALIGN_START)), 0, 0, 1, 1);
+			g->attach(many_enabled_combo_, 1, 0, 1, 1);
+			g->attach(*Gtk::manage(new Gtk::Label(_("Composite Mode:"), Gtk::ALIGN_START)), 0, 1, 1, 1);
+			g->attach(many_comp_combo_, 1, 1, 1, 1);
+			g->attach(many_color_chk_, 0, 2, 1, 1);
+			g->attach(many_color_btn_, 1, 2, 1, 1);
+			g->attach(many_color_default_chk_, 0, 3, 2, 1);
+			g->attach(many_opacity_chk_, 0, 4, 1, 1);
+			g->attach(many_opacity_spin_, 1, 4, 1, 1);
+			g->attach(many_z_chk_, 0, 5, 1, 1);
+			g->attach(many_z_spin_, 1, 5, 1, 1);
+			g->attach(many_apply_btn_, 0, 6, 2, 1);
+			g->show_all();
+			set_many_popover_.add(*g);
+		}
+
+		// Sticky Note inline editor popover
+		{
+			note_text_view_.set_wrap_mode(Gtk::WRAP_WORD);
+			note_text_view_.set_size_request(210, 96);
+			auto* nscroll = Gtk::manage(new Gtk::ScrolledWindow());
+			nscroll->set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
+			nscroll->add(note_text_view_);
+			note_save_btn_.signal_clicked().connect([this]() {
+				const String txt = note_text_view_.get_buffer()->get_text();
+				note_popover_.popdown();
+				if (!editing_note_id_.empty() && model_.set_note_text(editing_note_id_, txt))
+					refresh_scene();
+			});
+			auto* nbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+			nbox->set_border_width(8);
+			nbox->pack_start(*nscroll, true, true, 0);
+			nbox->pack_start(note_save_btn_, false, false, 0);
+			nbox->show_all();
+			note_popover_.add(*nbox);
+		}
+
 		// Paste Special popover (Create New Columns / Clone / Mirror)
 		ps_mode_combo_.append("dup", _("Create New Columns (Independent Drawings & Timing)"));
 		ps_mode_combo_.append("clone", _("Reuse Drawings (Clone)"));
@@ -3329,31 +4894,41 @@ public:
 		toolbar_.set_margin_bottom(2);
 
 		layer_combo_.set_tooltip_text(_("Select Node Graph layer in this canvas"));
+		btn_library_.set_tooltip_text(_("Show / Hide Node Library categories panel"));
 		btn_add_node_.set_tooltip_text(_("Insert a node (Enter)"));
 		btn_zoom_100_.set_tooltip_text(_("Reset zoom to 100% (1)"));
-		btn_fit_.set_tooltip_text(_("Fit all nodes and backdrops in view (F fits selection)"));
+		btn_fit_.set_tooltip_text(_("Show all nodes (F; Shift+F fits selection; O centres on selection)"));
 		btn_actions_.set_label("⋮");
-		btn_actions_.set_tooltip_text(_("Graph actions (New Graph, Stack ↔ Nodes, Group, Auto Layout)"));
+		btn_actions_.set_tooltip_text(_("Graph actions & Node View settings"));
 
 		btn_new_graph_.set_tooltip_text(_("Create a new Harmony-style Node Graph layer"));
+		btn_add_drawing_dlg_.set_tooltip_text(_("Add Drawing layer (Vector/Bitmap, Extend Exposure, Parent Peg)"));
 		btn_from_stack_.set_tooltip_text(_("Convert the current layer stack into a Node View graph (Ctrl+Z undoable)"));
 		btn_to_stack_.set_tooltip_text(_("Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"));
 		btn_group_.set_tooltip_text(_("Group selected nodes (Ctrl+G)"));
-		btn_ungroup_.set_tooltip_text(_("Ungroup selected or current group (Ctrl+Shift+G)"));
+		btn_group_comp_.set_tooltip_text(_("Group selected nodes with an internal Composite (Ctrl+Shift+G)"));
+		btn_ungroup_.set_tooltip_text(_("Ungroup selected or current group (Ctrl+Shift+U)"));
 		btn_auto_layout_.set_tooltip_text(_("Automatically arrange nodes top-to-bottom"));
+		btn_order_dlg_.set_tooltip_text(_("Order Node View Up / Down with arc layout and spacing"));
+		btn_set_many_.set_tooltip_text(_("Set properties across many selected nodes and layers at once"));
+		btn_thumb_settings_.set_tooltip_text(_("Adjust node thumbnail size, resolution, and background"));
 
 		// Secondary graph actions popover so narrow docks never force the sidebar wide
 		actions_box_.set_margin_start(6);
 		actions_box_.set_margin_end(6);
 		actions_box_.set_margin_top(6);
 		actions_box_.set_margin_bottom(6);
-		for (Gtk::Button* b : {&btn_new_graph_, &btn_from_stack_, &btn_to_stack_, &btn_group_, &btn_ungroup_, &btn_auto_layout_}) {
+		for (Gtk::Button* b : {&btn_new_graph_, &btn_add_drawing_dlg_, &btn_from_stack_, &btn_to_stack_,
+		                       &btn_group_, &btn_group_comp_, &btn_ungroup_, &btn_auto_layout_,
+		                       &btn_order_dlg_, &btn_set_many_, &btn_thumb_settings_}) {
 			b->set_relief(Gtk::RELIEF_NONE);
 			b->set_halign(Gtk::ALIGN_FILL);
 			actions_box_.pack_start(*b, false, false, 0);
 		}
+		actions_box_.pack_start(*Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL)), false, false, 2);
+
 		btn_thumbs_.set_label(_("Show Drawings"));
-		btn_thumbs_.set_tooltip_text(_("Show a small picture in each Drawing node"));
+		btn_thumbs_.set_tooltip_text(_("Show a small picture in each Drawing node (or press T for selected nodes)"));
 		show_thumbs_ = synfigapp::Main::settings().get_value("node_view.thumbnails", false);
 		btn_thumbs_.set_active(show_thumbs_);
 		btn_thumbs_.signal_toggled().connect([this]() {
@@ -3363,6 +4938,46 @@ public:
 			refresh_scene();
 		});
 		actions_box_.pack_start(btn_thumbs_, false, false, 0);
+
+		chk_default_passthrough_.set_active(synfigapp::Main::settings().get_value("nodeview.default_pass_through_composite", true));
+		chk_default_passthrough_.signal_toggled().connect([this]() {
+			synfigapp::Main::settings().set_value("nodeview.default_pass_through_composite", chk_default_passthrough_.get_active());
+		});
+		actions_box_.pack_start(chk_default_passthrough_, false, false, 0);
+
+		chk_auto_rename_.set_active(synfigapp::Main::settings().get_value("nodeview.auto_rename_elements", true));
+		chk_auto_rename_.signal_toggled().connect([this]() {
+			synfigapp::Main::settings().set_value("nodeview.auto_rename_elements", chk_auto_rename_.get_active());
+		});
+		actions_box_.pack_start(chk_auto_rename_, false, false, 0);
+
+		chk_snap_align_.set_active(snap_align_enabled_);
+		chk_snap_align_.signal_toggled().connect([this]() {
+			snap_align_enabled_ = chk_snap_align_.get_active();
+			synfigapp::Main::settings().set_value("nodeview.snap_to_align", snap_align_enabled_);
+		});
+		actions_box_.pack_start(chk_snap_align_, false, false, 0);
+
+		chk_navigator_.set_active(navigator_visible_);
+		chk_navigator_.signal_toggled().connect([this]() {
+			navigator_visible_ = chk_navigator_.get_active();
+			synfigapp::Main::settings().set_value("nodeview.navigator_visible", navigator_visible_);
+			area_.queue_draw();
+		});
+		actions_box_.pack_start(chk_navigator_, false, false, 0);
+
+		combo_nav_corner_.append("0", _("Navigator: Bottom-Left"));
+		combo_nav_corner_.append("1", _("Navigator: Bottom-Right"));
+		combo_nav_corner_.append("2", _("Navigator: Top-Left"));
+		combo_nav_corner_.append("3", _("Navigator: Top-Right"));
+		combo_nav_corner_.set_active_id(std::to_string(navigator_corner_));
+		combo_nav_corner_.signal_changed().connect([this]() {
+			navigator_corner_ = std::atoi(combo_nav_corner_.get_active_id().c_str());
+			synfigapp::Main::settings().set_value("nodeview.navigator_corner", navigator_corner_);
+			area_.queue_draw();
+		});
+		actions_box_.pack_start(combo_nav_corner_, false, false, 2);
+
 		actions_popover_.add(actions_box_);
 		actions_box_.show_all();
 		btn_actions_.set_popover(actions_popover_);
@@ -3372,6 +4987,7 @@ public:
 		toolbar_.pack_end(btn_fit_, false, false, 0);
 		toolbar_.pack_end(btn_zoom_100_, false, false, 0);
 		toolbar_.pack_end(btn_add_node_, false, false, 0);
+		toolbar_.pack_end(btn_library_, false, false, 0);
 		pack_start(toolbar_, false, false, 0);
 
 		// Breadcrumb & Search bar
@@ -3459,7 +5075,91 @@ public:
 			zoom_at_screen(zoom_ * factor, sx, sy);
 		});
 #endif
-		pack_start(area_, true, true, 0);
+		// Collapsible Node Library panel (categories, search, custom categories, MRU)
+		library_box_.set_size_request(196, -1);
+		library_box_.set_margin_start(4);
+		library_box_.set_margin_end(4);
+		library_box_.set_margin_top(2);
+		library_box_.set_margin_bottom(4);
+		library_search_.set_placeholder_text(_("Filter nodes & descriptions…"));
+		library_search_.signal_changed().connect([this]() { populate_library_list(); });
+		library_cat_combo_.signal_changed().connect([this]() {
+			if (updating_lib_cat_)
+				return;
+			active_lib_cat_ = library_cat_combo_.get_active_id();
+			const bool is_custom = active_lib_cat_.compare(0, 7, "custom:") == 0;
+			btn_cat_rename_.set_sensitive(is_custom);
+			btn_cat_remove_.set_sensitive(is_custom);
+			populate_library_list();
+		});
+		btn_cat_add_.set_relief(Gtk::RELIEF_NONE);
+		btn_cat_add_.set_tooltip_text(_("Add custom Node Library category"));
+		btn_cat_add_.signal_clicked().connect([this]() {
+			cat_popover_rename_ = false;
+			cat_entry_.set_text("");
+			cat_popover_.set_relative_to(btn_cat_add_);
+			cat_popover_.popup();
+			cat_entry_.grab_focus();
+		});
+		btn_cat_rename_.set_relief(Gtk::RELIEF_NONE);
+		btn_cat_rename_.set_tooltip_text(_("Rename selected custom category"));
+		btn_cat_rename_.signal_clicked().connect([this]() {
+			if (active_lib_cat_.compare(0, 7, "custom:") != 0)
+				return;
+			cat_popover_rename_ = true;
+			cat_entry_.set_text(active_lib_cat_.substr(7));
+			cat_popover_.set_relative_to(btn_cat_rename_);
+			cat_popover_.popup();
+			cat_entry_.grab_focus();
+		});
+		btn_cat_remove_.set_relief(Gtk::RELIEF_NONE);
+		btn_cat_remove_.set_tooltip_text(_("Remove selected custom category"));
+		btn_cat_remove_.signal_clicked().connect([this]() {
+			if (active_lib_cat_.compare(0, 7, "custom:") != 0)
+				return;
+			std::map<String, std::vector<String> > cats = read_custom_categories();
+			cats.erase(active_lib_cat_.substr(7));
+			write_custom_categories(cats);
+			active_lib_cat_ = "All";
+			rebuild_library_categories();
+			populate_library_list();
+		});
+		library_cat_btns_.pack_start(library_cat_combo_, true, true, 0);
+		library_cat_btns_.pack_start(btn_cat_add_, false, false, 0);
+		library_cat_btns_.pack_start(btn_cat_rename_, false, false, 0);
+		library_cat_btns_.pack_start(btn_cat_remove_, false, false, 0);
+		library_scroll_.set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+		library_scroll_.add(library_list_);
+		library_list_.signal_row_activated().connect([this](Gtk::ListBoxRow* row) {
+			if (!row)
+				return;
+			const int idx = row->get_index();
+			if (idx < 0 || idx >= static_cast<int>(library_entries_.size()))
+				return;
+			if (!model_.get_active_layer() && !create_graph())
+				return;
+			double wx, wy;
+			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+			add_catalog_node(library_entries_[idx], wx, wy);
+		});
+		library_box_.pack_start(library_search_, false, false, 0);
+		library_box_.pack_start(library_cat_btns_, false, false, 0);
+		library_box_.pack_start(library_scroll_, true, true, 0);
+		rebuild_library_categories();
+		populate_library_list();
+
+		btn_library_.signal_toggled().connect([this]() {
+			if (btn_library_.get_active()) {
+				library_box_.show_all();
+				populate_library_list();
+			} else {
+				library_box_.hide();
+			}
+		});
+
+		content_box_.pack_start(library_box_, false, false, 0);
+		content_box_.pack_start(area_, true, true, 0);
+		pack_start(content_box_, true, true, 0);
 
 		// Button signals
 		layer_combo_.signal_changed().connect([this]() {
@@ -3503,8 +5203,18 @@ public:
 			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
 			open_quick_insert(wx, wy, btn_add_node_);
 		});
+		btn_add_drawing_dlg_.signal_clicked().connect([this]() {
+			actions_popover_.popdown();
+			double wx, wy;
+			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+			action_open_add_drawing_popover(wx, wy);
+		});
 		btn_group_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_group_selected(); });
+		btn_group_comp_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_group_with_composite(); });
 		btn_ungroup_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_ungroup_selected(); });
+		btn_order_dlg_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_open_order_popover(); });
+		btn_set_many_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_open_set_many_popover(); });
+		btn_thumb_settings_.signal_clicked().connect([this]() { actions_popover_.popdown(); action_open_thumb_settings(); });
 		btn_auto_layout_.signal_clicked().connect([this]() {
 			actions_popover_.popdown();
 			if (model_.auto_layout_current_group()) {
@@ -3558,6 +5268,7 @@ public:
 		refresh_layer_combo();
 		refresh_scene();
 		show_all();
+		library_box_.hide();
 	}
 
 	std::vector<Layer::Handle> resolved_selected_layers() const

@@ -1429,6 +1429,31 @@ struct GraphEvalContext
 					result.push_back(item);
 				}
 			}
+		} else if (node->type == "waypoint" || node->type == "write") {
+			// Waypoint (cable junction/splitter) and Write pass through incoming image wires unchanged.
+			for (const auto& l : graph.incoming_links(node_id, "image"))
+				for (const CompositeItem& item : eval_image(l.from, filter))
+					result.push_back(item);
+		} else if (node->type == "effect" && node->effect_type == "colour_card") {
+			// Harmony Colour-Card generator: produces a solid background layer.
+			Layer::Handle solid = Layer::create("solid_color");
+			if (solid) {
+				Color card_col = Color::white();
+				values.color(root_canvas, card_col);
+				solid->set_param("color", ValueBase(card_col));
+				solid->set_param("amount", ValueBase(values.real("opacity", 1.0)));
+				CanvasBase cb;
+				cb.push_back(solid);
+				cb.push_back(Layer::Handle());
+				Context ctx(cb.begin(), context_params);
+				if (rendering::Task::Handle t = ctx.build_rendering_task()) {
+					CompositeItem item;
+					item.task = t;
+					item.z_depth = 1000.0; // behind artwork by default
+					item.stable_order = next_order++;
+					result.push_back(item);
+				}
+			}
 		} else if (node->type == "effect" && node->effect_type == "selection_lock") {
 			// Harmony Selection Lock: the image does not change, but clicks go through it.
 			for (const auto& l : graph.incoming_links(node_id, "image"))

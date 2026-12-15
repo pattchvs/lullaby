@@ -10710,3 +10710,422 @@ msgstr "Reusar desenhos (Clone)"
 
 msgid "Paste Mode:"
 msgstr "Modo ao colar:"
+
+# T8.4 Node View and Layers
+msgid "Add Drawing Layer..."
+msgstr "Adicionar camada de desenho..."
+
+msgid "Group With Composite (Ctrl+Shift+G)"
+msgstr "Agrupar com Composto (Ctrl+Shift+G)"
+
+msgid "Ungroup (Ctrl+Shift+U)"
+msgstr "Desagrupar (Ctrl+Shift+U)"
+
+msgid "Order Node View..."
+msgstr "Organizar Visualização de Nós..."
+
+msgid "Set Properties for Many..."
+msgstr "Definir propriedades de várias camadas..."
+
+msgid "Set Properties for Many Layers..."
+msgstr "Definir propriedades de várias camadas..."
+
+msgid "Thumbnail Settings..."
+msgstr "Configurações de miniaturas..."
+
+msgid "Default Pass-Through Composite"
+msgstr "Composto Pass-Through por padrão"
+
+msgid "Auto-rename Elements"
+msgstr "Renomear elementos automaticamente"
+
+msgid "Snap to Align Nodes"
+msgstr "Alinhar nós automaticamente ao arrastar"
+
+msgid "Show Navigator"
+msgstr "Mostrar navegador"
+
+msgid "Hide Navigator"
+msgstr "Ocultar navegador"
+
+msgid "Navigator: Bottom-Left"
+msgstr "Navegador: Inferior esquerdo"
+
+msgid "Navigator: Bottom-Right"
+msgstr "Navegador: Inferior direito"
+
+msgid "Navigator: Top-Left"
+msgstr "Navegador: Superior esquerdo"
+
+msgid "Navigator: Top-Right"
+msgstr "Navegador: Superior direito"
+
+msgid "Apply Layout"
+msgstr "Aplicar organização"
+
+msgid "Show/Hide Selected (T)"
+msgstr "Mostrar/ocultar selecionados (T)"
+
+msgid "Hide All Thumbnails"
+msgstr "Ocultar todas as miniaturas"
+
+msgid "Add Parent Peg"
+msgstr "Adicionar Peg pai"
+
+msgid "Add Drawing"
+msgstr "Adicionar desenho"
+
+msgid "Apply Color:"
+msgstr "Aplicar cor:"
+
+msgid "Reset to Default Color"
+msgstr "Restaurar cor padrão"
+
+msgid "Apply Opacity:"
+msgstr "Aplicar opacidade:"
+
+msgid "Apply Z Depth:"
+msgstr "Aplicar profundidade Z:"
+
+msgid "Apply to Selected"
+msgstr "Aplicar aos selecionados"
+
+msgid "Save Note"
+msgstr "Salvar nota"
+
+msgid "Category name"
+msgstr "Nome da categoria"
+
+msgid "Down (Top → Bottom)"
+msgstr "Para baixo (Topo → Base)"
+
+msgid "Up (Bottom → Top)"
+msgstr "Para cima (Base → Topo)"
+
+msgid "Arc Curvature:"
+msgstr "Curvatura do arco:"
+
+msgid "Horizontal Spacing:"
+msgstr "Espaçamento horizontal:"
+
+msgid "Vertical Spacing:"
+msgstr "Espaçamento vertical:"
+
+msgid "Small"
+msgstr "Pequeno"
+
+msgid "Medium"
+msgstr "Médio"
+
+msgid "Low (1x)"
+msgstr "Baixa (1x)"
+
+msgid "Medium (2x)"
+msgstr "Média (2x)"
+
+msgid "High (3x)"
+msgstr "Alta (3x)"
+
+msgid "Checkerboard"
+msgstr "Xadrez"
+
+msgid "Dark"
+msgstr "Escuro"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Resolution:"
+msgstr "Resolução:"
+
+msgid "Background:"
+msgstr "Fundo:"
+
+msgid "Vector (4 Art Layers)"
+msgstr "Vetor (4 camadas de arte)"
+
+msgid "Bitmap (Raster)"
+msgstr "Bitmap (Raster)"
+
+msgid "Art Type:"
+msgstr "Tipo de arte:"
+
+msgid "Unchanged"
+msgstr "Inalterado"
+
+msgid "State:"
+msgstr "Estado:"
+
+msgid "Composite Mode:"
+msgstr "Modo do Composto:"
+
+msgid "Composite Mode"
+msgstr "Modo do Composto"
+
+msgid "Pass-Through"
+msgstr "Pass-Through"
+
+msgid "As Bitmap"
+msgstr "Como Bitmap"
+
+msgid "Enable Selected (A)"
+msgstr "Ativar selecionados (A)"
+
+msgid "Disable Selected (D)"
+msgstr "Desativar selecionados (D)"
+
+msgid "Enable All Nodes"
+msgstr "Ativar todos os nós"
+
+msgid "Disable All Others"
+msgstr "Desativar todos os outros"
+
+msgid "Add Shared Parent Peg (Ctrl+P)"
+msgstr "Adicionar Peg pai compartilhado (Ctrl+P)"
+
+msgid "Add Parent Peg to Each (Ctrl+Shift+P)"
+msgstr "Adicionar Peg pai para cada nó (Ctrl+Shift+P)"
+
+msgid "Group Selection (Ctrl+G)"
+msgstr "Agrupar seleção (Ctrl+G)"
+
+msgid "Group Selection With Composite (Ctrl+Shift+G)"
+msgstr "Agrupar seleção com Composto (Ctrl+Shift+G)"
+
+msgid "Move to Parent Group"
+msgstr "Mover para o grupo pai"
+
+msgid "Cut for Group Move (Ctrl+X)"
+msgstr "Recortar para mover de grupo (Ctrl+X)"
+
+msgid "Clone: Drawings and Timing"
+msgstr "Clonar: Desenhos e temporização"
+
+msgid "Clone: Drawings Only"
+msgstr "Clonar: Apenas desenhos"
+
+msgid "Show / Hide Selected Thumbnails (T)"
+msgstr "Mostrar / ocultar miniaturas selecionadas (T)"
+
+msgid "Align Nodes Horizontally"
+msgstr "Alinhar nós horizontalmente"
+
+msgid "Align Nodes Vertically"
+msgstr "Alinhar nós verticalmente"
+
+msgid "Edit Note Text (Double-Click)"
+msgstr "Editar texto da nota (clique duplo)"
+
+msgid "Split Wire with Waypoint"
+msgstr "Dividir cabo com ponto de junção"
+
+msgid "Copy Backdrop"
+msgstr "Copiar backdrop"
+
+msgid "Copy Backdrop with Contents"
+msgstr "Copiar backdrop com conteúdo"
+
+msgid "Duplicate Backdrop"
+msgstr "Duplicar backdrop"
+
+msgid "Duplicate Backdrop with Contents"
+msgstr "Duplicar backdrop com conteúdo"
+
+msgid "Delete Backdrop and Contents"
+msgstr "Excluir backdrop e conteúdo"
+
+msgid "Recent"
+msgstr "Recentes"
+
+msgid "Recent (Last 5)"
+msgstr "Recentes (últimos 5)"
+
+msgid "Add Note"
+msgstr "Adicionar nota"
+
+msgid "Paste (Move Here) (Ctrl+V)"
+msgstr "Colar (mover para cá) (Ctrl+V)"
+
+msgid "Paste (Ctrl+V)"
+msgstr "Colar (Ctrl+V)"
+
+msgid "Cut Wires (K / Ctrl+Drag)"
+msgstr "Cortar cabos (K / Ctrl+arrastar)"
+
+msgid "Order Node View Down"
+msgstr "Organizar Visualização de Nós para baixo"
+
+msgid "Order Node View Up"
+msgstr "Organizar Visualização de Nós para cima"
+
+msgid "Show All Nodes (F)"
+msgstr "Mostrar todos os nós (F)"
+
+msgid "Centre on Selection (O)"
+msgstr "Centralizar na seleção (O)"
+
+msgid "Reset Zoom (1)"
+msgstr "Redefinir zoom (1)"
+
+msgid "Reset Pan (Shift+1)"
+msgstr "Redefinir deslocamento (Shift+1)"
+
+msgid "Reset View (Shift+R)"
+msgstr "Redefinir visualização (Shift+R)"
+
+msgid "Filter nodes & descriptions…"
+msgstr "Filtrar nós e descrições…"
+
+msgid "Add custom Node Library category"
+msgstr "Adicionar categoria personalizada"
+
+msgid "Rename selected custom category"
+msgstr "Renomear categoria personalizada"
+
+msgid "Remove selected custom category"
+msgstr "Remover categoria personalizada"
+
+msgid "Remove from '%s'"
+msgstr "Remover de '%s'"
+
+msgid "Add to '%s'"
+msgstr "Adicionar a '%s'"
+
+msgid "Transform Out"
+msgstr "Saída de transformação"
+
+msgid "Transform In"
+msgstr "Entrada de transformação"
+
+msgid "Image Out"
+msgstr "Saída de imagem"
+
+msgid "Image In"
+msgstr "Entrada de imagem"
+
+msgid "Matte"
+msgstr "Máscara"
+
+msgid "Input %d"
+msgstr "Entrada %d"
+
+msgid "Connected to: "
+msgstr "Conectado a: "
+
+msgid "Connected from: "
+msgstr "Conectado de: "
+
+msgid "Unconnected (Ctrl+click two ports to connect)"
+msgstr "Desconectado (Ctrl+clique em duas portas para conectar)"
+
+msgid "Add Position Keyframe"
+msgstr "Adicionar keyframe de posição"
+
+msgid "The selected layers already have a position keyframe at this frame."
+msgstr "As camadas selecionadas já possuem keyframe de posição neste quadro."
+
+msgid "Double-click to edit note"
+msgstr "Clique duplo para editar a nota"
+
+msgid "Read / Drawing"
+msgstr "Leitura / Desenho"
+
+msgid "Colour-Card"
+msgstr "Cartão de Cor"
+
+msgid "Camera"
+msgstr "Câmera"
+
+msgid "Write"
+msgstr "Gravação (Write)"
+
+msgid "Combine"
+msgstr "Combinar"
+
+msgid "Generator"
+msgstr "Gerador"
+
+msgid "Misc"
+msgstr "Diversos"
+
+msgid "Particle"
+msgstr "Partícula"
+
+msgid "Shading"
+msgstr "Sombreamento"
+
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgid "Enable Node(s)"
+msgstr "Ativar nó(s)"
+
+msgid "Disable Node(s)"
+msgstr "Desativar nó(s)"
+
+msgid "Disable All Other Nodes"
+msgstr "Desativar todos os outros nós"
+
+msgid "Add Parent Peg to Each"
+msgstr "Adicionar Peg pai para cada nó"
+
+msgid "Group Selection With Composite"
+msgstr "Agrupar seleção com Composto"
+
+msgid "Move Nodes Between Groups"
+msgstr "Mover nós entre grupos"
+
+msgid "Insert Cable Waypoint"
+msgstr "Inserir ponto de junção no cabo"
+
+msgid "Nudge Cable Waypoints"
+msgstr "Mover pontos de dobra do cabo"
+
+msgid "Order Node View"
+msgstr "Organizar Visualização de Nós"
+
+msgid "Edit Note"
+msgstr "Editar nota"
+
+msgid "Set Properties for Many Layers"
+msgstr "Definir propriedades de várias camadas"
+
+msgid "Already at the Root group."
+msgstr "Já está no grupo raiz."
+
+msgid "Select nodes that accept a parent Peg first."
+msgstr "Selecione primeiro nós que aceitam um Peg pai."
+
+msgid "These nodes cannot be cloned."
+msgstr "Estes nós não podem ser clonados."
+
+msgid "Graph actions & Node View settings"
+msgstr "Ações do grafo e configurações da Visualização de Nós"
+
+msgid "Show / Hide Node Library categories panel"
+msgstr "Mostrar / ocultar painel de categorias da Biblioteca de Nós"
+
+msgid "Show all nodes (F; Shift+F fits selection; O centres on selection)"
+msgstr "Mostrar todos os nós (F; Shift+F ajusta à seleção; O centraliza na seleção)"
+
+msgid "Add Drawing layer (Vector/Bitmap, Extend Exposure, Parent Peg)"
+msgstr "Adicionar camada de desenho (Vetor/Bitmap, Estender exposição, Peg pai)"
+
+msgid "Group selected nodes with an internal Composite (Ctrl+Shift+G)"
+msgstr "Agrupar nós selecionados com um Composto interno (Ctrl+Shift+G)"
+
+msgid "Ungroup selected or current group (Ctrl+Shift+U)"
+msgstr "Desagrupar grupo selecionado ou atual (Ctrl+Shift+U)"
+
+msgid "Order Node View Up / Down with arc layout and spacing"
+msgstr "Organizar Visualização de Nós para cima / baixo com arco e espaçamento"
+
+msgid "Set properties across many selected nodes and layers at once"
+msgstr "Definir propriedades em vários nós e camadas selecionados de uma vez"
+
+msgid "Adjust node thumbnail size, resolution, and background"
+msgstr "Ajustar tamanho, resolução e fundo das miniaturas dos nós"
+
+msgid "Show a small picture in each Drawing node (or press T for selected nodes)"
+msgstr "Mostrar miniatura em cada nó de Desenho (ou pressione T para os selecionados)"
+

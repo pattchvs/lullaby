@@ -1638,6 +1638,7 @@ CanvasView::init_menus()
 		{"properties",          "document-properties", N_("Properties..."), "", sigc::mem_fun0(canvas_properties, &CanvasProperties::present) },
 		{"resize-canvas",       "",                    N_("Resize..."), "", sigc::mem_fun0(canvas_resize, &CanvasResize::present)},
 		{"add-keyframe-all",    "",                    N_("Add Keyframe"), "", [this]() { run_on_layers(_("Add Keyframe"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::key_all(canvas_interface(), layers, get_time()); }, _("The selected layers already have a keyframe at this frame.")); } },
+		{"add-keyframe-position", "",                  N_("Add Position Keyframe"), "", [this]() { run_on_layers(_("Add Position Keyframe"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::key_position(canvas_interface(), layers, get_time()); }, _("The selected layers already have a position keyframe at this frame.")); } },
 		{"seek-prev-layer-key", "",                    N_("Previous Keyframe of Selection"), "", [this]() { seek_layer_key(false); } },
 		{"seek-next-layer-key", "",                    N_("Next Keyframe of Selection"), "", [this]() { seek_layer_key(true); } },
 		{"reset-transform",     "",                    N_("Reset"), "", [this]() { run_on_layers(_("Reset"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::reset(canvas_interface(), layers, get_time(), synfigapp::LayerKeys::RESET_TRANSFORM); }); } },

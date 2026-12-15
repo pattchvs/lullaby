@@ -233,6 +233,94 @@ LayerKeys::key_all(etl::handle<CanvasInterface> ci, const LayerList& layers, con
 }
 
 bool
+LayerKeys::key_position(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time)
+{
+	if (!ci || layers.empty())
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Add Position Keyframe"));
+	bool done = false;
+
+	auto key_desc_only = [&](const ValueDesc& target) -> bool {
+		std::vector<ValueDesc> anims;
+		std::set<ValueNode*> seen;
+		collect_animated(target, anims, seen);
+		if (!anims.empty()) {
+			for (size_t i = 0; i < anims.size(); ++i) {
+				ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(anims[i].get_value_node());
+				if (!node || has_key_at(node, time))
+					continue;
+				Action::Handle action = make(ci, "WaypointAdd");
+				action->set_param("value_node", ValueNode::Handle(node));
+				action->set_param("time", time);
+				if (!perform(ci, action))
+					return false;
+				done = true;
+			}
+			return true;
+		}
+		if (target.is_value_node()) {
+			// Separate X/Y composite with static children
+			if (ValueNode_Composite::Handle sub = ValueNode_Composite::Handle::cast_dynamic(target.get_value_node())) {
+				for (int i = 0; i < sub->link_count(); ++i) {
+					ValueDesc child(LinkableValueNode::Handle(sub), i, target);
+					if (child.is_const()) {
+						Action::Handle action = make(ci, "ValueDescConnect");
+						action->set_param("dest", child);
+						action->set_param("src", ValueNode::Handle(ValueNode_Animated::create(child.get_value(time), time)));
+						if (!perform(ci, action))
+							return false;
+						done = true;
+					}
+				}
+				return true;
+			}
+		}
+		Action::Handle action = make(ci, "ValueDescConnect");
+		action->set_param("dest", target);
+		action->set_param("src", ValueNode::Handle(ValueNode_Animated::create(target.get_value(time), time)));
+		if (!perform(ci, action))
+			return false;
+		done = true;
+		return true;
+	};
+
+	for (const Layer::Handle& layer : layers) {
+		if (!layer)
+			continue;
+		if (has_param(layer, "transformation")) {
+			ValueDesc tr_desc(layer, "transformation");
+			if (!tr_desc.is_value_node()) {
+				Action::Handle conv = make(ci, "ValueDescConvert");
+				conv->set_param("value_desc", tr_desc);
+				conv->set_param("type", String("composite"));
+				conv->set_param("time", time);
+				if (!perform(ci, conv)) {
+					group.cancel();
+					return false;
+				}
+			}
+			tr_desc = ValueDesc(layer, "transformation");
+			ValueNode_Composite::Handle comp = ValueNode_Composite::Handle::cast_dynamic(tr_desc.get_value_node());
+			if (comp && comp->link_count() > 0) {
+				ValueDesc offset_desc(LinkableValueNode::Handle(comp), 0, tr_desc);
+				if (!key_desc_only(offset_desc)) {
+					group.cancel();
+					return false;
+				}
+			}
+		} else if (has_param(layer, "origin")) {
+			if (!key_desc_only(ValueDesc(layer, "origin"))) {
+				group.cancel();
+				return false;
+			}
+		}
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
 LayerKeys::reset(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, ResetMode mode)
 {
 	if (!ci || layers.empty())
