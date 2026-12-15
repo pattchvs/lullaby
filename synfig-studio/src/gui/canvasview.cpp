@@ -101,6 +101,7 @@
 #include <synfigapp/cameramanager.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/drawingguides.h>
+#include <synfigapp/importvectorizer.h>
 #include <synfigapp/librarymanager.h>
 #include <synfigapp/morphing.h>
 #include <synfigapp/particlesystem.h>
@@ -2655,6 +2656,110 @@ CanvasView::create_top_toolbar()
 		l_item->add(*lib_btn);
 		l_item->show();
 		top_toolbar->append(*l_item);
+	}
+
+	{ // T8.12: Import & Vectorize popover (Presets, .vof params, 6 Alignment Rules, Bitmap Density %, Distribute to Layers — GTK 4-safe)
+		Gtk::MenuButton *imp_btn = Gtk::manage(new Gtk::MenuButton());
+		imp_btn->set_label(_("Vectorize"));
+		imp_btn->set_relief(Gtk::RELIEF_NONE);
+		imp_btn->set_tooltip_text(_("Import & Vectorize (Presets B&W/Grey, Threshold, Gaps, Alignment Rules, Bitmap Resolution, Distribute to Layers)"));
+
+		Gtk::Popover *imp_pop = Gtk::manage(new Gtk::Popover(*imp_btn));
+		Gtk::Grid *ig = Gtk::manage(new Gtk::Grid());
+		ig->set_border_width(8);
+		ig->set_row_spacing(5);
+		ig->set_column_spacing(6);
+		int ir = 0;
+
+		Gtk::Label *i_hdr = Gtk::manage(new Gtk::Label());
+		i_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Import & Vectorize")).c_str()));
+		i_hdr->set_halign(Gtk::ALIGN_START);
+		ig->attach(*i_hdr, 0, ir++, 3, 1);
+
+		Gtk::ComboBoxText *i_preset = Gtk::manage(new Gtk::ComboBoxText());
+		i_preset->append(_("Black and White"));
+		i_preset->append(_("Grey"));
+		i_preset->append(_("Color"));
+		i_preset->set_active(0);
+
+		Gtk::ComboBoxText *i_align = Gtk::manage(new Gtk::ComboBoxText());
+		i_align->append(_("Fit"));
+		i_align->append(_("Pan"));
+		i_align->append(_("Project Resolution"));
+		i_align->append(_("Vertical Fit"));
+		i_align->append(_("Horizontal Fit"));
+		i_align->append(_("Actual Size"));
+		i_align->set_active(0);
+
+		Gtk::SpinButton *i_thresh  = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(0.50, 0.05, 0.95, 0.05, 0.1), 0.05, 2));
+		Gtk::SpinButton *i_gaps    = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(1, 0, 5, 1, 1), 1, 0));
+		Gtk::SpinButton *i_density = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(100, 25, 400, 25, 50), 1, 0));
+		Gtk::CheckButton *i_under  = Gtk::manage(new Gtk::CheckButton(_("Send Vectorized Art Below")));
+		Gtk::CheckButton *i_sym    = Gtk::manage(new Gtk::CheckButton(_("Create Symbol on Import")));
+		Gtk::Button *b_dist        = Gtk::manage(new Gtk::Button(_("Distribute to Layers")));
+
+		auto sync_imp_ui = [i_align, i_density, i_sym]() {
+			synfigapp::ImportVectorizer& iv = synfigapp::ImportVectorizer::instance();
+			i_align->set_active(static_cast<int>(iv.default_element_alignment()));
+			i_density->set_value(iv.bitmap_resolution().pixel_density_percent);
+			i_sym->set_active(iv.remembered_import_settings().create_symbol);
+		};
+		imp_pop->signal_show().connect(sync_imp_ui);
+
+		auto apply_imp_ui = [i_preset, i_align, i_thresh, i_gaps, i_density, i_under, i_sym]() {
+			synfigapp::ImportVectorizer& iv = synfigapp::ImportVectorizer::instance();
+			const int aidx = i_align->get_active_row_number();
+			if (aidx >= 0 && aidx <= 5)
+				iv.set_default_element_alignment(static_cast<synfigapp::ImportAlignmentRule>(aidx));
+			iv.bitmap_resolution().pixel_density_percent = i_density->get_value();
+			synfigapp::ImportSettings s = iv.remembered_import_settings();
+			s.alignment = iv.default_element_alignment();
+			s.create_symbol = i_sym->get_active();
+			const int pidx = i_preset->get_active_row_number();
+			s.vectorize_preset_name = (pidx == 1) ? "Grey" : (pidx == 2 ? "Color" : "Black and White");
+			iv.set_remembered_import_settings(s);
+			if (const synfigapp::VectorizePreset *cur = iv.find_preset(s.vectorize_preset_name)) {
+				synfigapp::VectorizePreset upd = *cur;
+				upd.threshold = i_thresh->get_value();
+				upd.close_gaps_px = i_gaps->get_value_as_int();
+				upd.expand_to_under_art = i_under->get_active();
+				iv.add_or_update_preset(upd);
+			}
+		};
+		i_preset->signal_changed().connect(apply_imp_ui);
+		i_align->signal_changed().connect(apply_imp_ui);
+		i_thresh->signal_value_changed().connect(apply_imp_ui);
+		i_gaps->signal_value_changed().connect(apply_imp_ui);
+		i_density->signal_value_changed().connect(apply_imp_ui);
+		i_under->signal_toggled().connect(apply_imp_ui);
+		i_sym->signal_toggled().connect(apply_imp_ui);
+		b_dist->signal_clicked().connect([this]() {
+			if (!canvas_interface() || !get_selection_manager()) return;
+			Layer::Handle sel = get_selection_manager()->get_selected_layer();
+			if (sel) synfigapp::ImportVectorizer::instance().distribute_to_layers(*canvas_interface(), sel);
+		});
+
+		ig->attach(*Gtk::manage(new Gtk::Label(_("Preset:"))), 0, ir, 1, 1);
+		ig->attach(*i_preset,  1, ir++, 2, 1);
+		ig->attach(*Gtk::manage(new Gtk::Label(_("Alignment:"))), 0, ir, 1, 1);
+		ig->attach(*i_align,   1, ir++, 2, 1);
+		ig->attach(*Gtk::manage(new Gtk::Label(_("Threshold / Gaps:"))), 0, ir, 1, 1);
+		ig->attach(*i_thresh,  1, ir, 1, 1); ig->attach(*i_gaps, 2, ir++, 1, 1);
+		ig->attach(*Gtk::manage(new Gtk::Label(_("Bitmap Density %:"))), 0, ir, 1, 1);
+		ig->attach(*i_density, 1, ir++, 2, 1);
+		ig->attach(*i_under,   0, ir++, 3, 1);
+		ig->attach(*i_sym,     0, ir++, 3, 1);
+		ig->attach(*b_dist,    0, ir++, 3, 1);
+
+		ig->show_all();
+		imp_pop->add(*ig);
+		imp_btn->set_popover(*imp_pop);
+		imp_btn->show();
+
+		Gtk::ToolItem *i_item = Gtk::manage(new Gtk::ToolItem());
+		i_item->add(*imp_btn);
+		i_item->show();
+		top_toolbar->append(*i_item);
 	}
 
 	if(App::enable_mainwin_toolbar)
