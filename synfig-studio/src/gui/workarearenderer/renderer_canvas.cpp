@@ -43,6 +43,7 @@
 #include <synfig/threadpool.h>
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
+#include <synfigapp/artlayers.h>
 
 #include <gui/app.h>
 #include <gui/canvasview.h>
@@ -538,6 +539,12 @@ Renderer_Canvas::enqueue_render_frame(
 	}
 
 	canvas->set_outline_grow(rend_desc.get_outline_grow());
+	Layer::Handle preview_selected_layer;
+	if (CanvasView::Handle cv = get_work_area()->get_canvas_view()) {
+		if (cv->get_selection_manager())
+			preview_selected_layer = cv->get_selection_manager()->get_selected_layer();
+	}
+	synfigapp::ArtLayers::ScopedPreviewGuard light_table_guard(canvas, preview_selected_layer);
 	rendering::Task::Handle task = canvas->build_rendering_task(context_params);
 
 	// add transformation task to flip result if needed

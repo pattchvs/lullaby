@@ -13263,3 +13263,94 @@ msgstr "Ignorado (condição do modo de pintura não atendida)"
 
 msgid "Filled %d bitmap pixel(s)"
 msgstr "%d pixel(s) de bitmap preenchido(s)"
+
+# T7.4 Light Table & Art Layer Manager
+msgid "Toggle Art Layer"
+msgstr "Alternar camada de arte"
+
+msgid "Clear Art Layer"
+msgstr "Esvaziar camada de arte"
+
+msgid "Clone Art Layer"
+msgstr "Clonar camada de arte"
+
+msgid "Merge Art Layers"
+msgstr "Fundir camadas de arte"
+
+msgid "Onion Skin, Light Table & Shift & Trace Settings"
+msgstr "Configurações de Onion Skin, Mesa de Luz e Shift & Trace"
+
+msgid "Light Table & Art Layer Preview"
+msgstr "Mesa de Luz e prévia de camadas de arte"
+
+msgid "Light Table (Dim Other Layers)"
+msgstr "Mesa de Luz (esmaecer outras camadas)"
+
+msgid "Character Breakdown Trace Mode"
+msgstr "Modo de traço para breakdown de personagem"
+
+msgid "Light Table Opacity:"
+msgstr "Opacidade da Mesa de Luz:"
+
+msgid "Art Layer Washout:"
+msgstr "Esmaecimento de camadas de arte:"
+
+msgid "Art Layer Preview:"
+msgstr "Prévia de camadas de arte:"
+
+msgid "Preview All Art Layers"
+msgstr "Ver todas as camadas de arte"
+
+msgid "Isolate Active Art Layer"
+msgstr "Isolar camada de arte ativa"
+
+msgid "Line Art + Colour Art"
+msgstr "Line Art + Colour Art"
+
+msgid "Active + Light Table"
+msgstr "Ativa + Mesa de Luz"
+
+msgid "Switch to Colour Art"
+msgstr "Ir para Colour Art"
+
+msgid "Switch to Line Art"
+msgstr "Ir para Line Art"
+
+msgid "Art Layers..."
+msgstr "Camadas de arte..."
+
+msgid "Art Layer Manager, Preview Mode, and Light Table"
+msgstr "Gerenciador de camadas de arte, modo de prévia e Mesa de Luz"
+
+msgid "Preview:"
+msgstr "Prévia:"
+
+msgid "Light Table"
+msgstr "Mesa de Luz"
+
+msgid "Dim non-selected layers to trace character breakdowns"
+msgstr "Esmaece camadas não selecionadas para traçar breakdowns de personagem"
+
+msgid "From Art:"
+msgstr "Da arte:"
+
+msgid "To Art:"
+msgstr "Para a arte:"
+
+msgid "Underlay"
+msgstr "Underlay"
+
+msgid "Color Art"
+msgstr "Color Art"
+
+msgid "Line Art"
+msgstr "Line Art"
+
+msgid "Overlay"
+msgstr "Overlay"
+
+msgid "Apply to All Exposures"
+msgstr "Aplicar a todas as exposições"
+
+msgid "Clear Source Art"
+msgstr "Esvaziar arte de origem"

@@ -97,6 +97,7 @@
 #endif
 #include <synfig/valuenodes/valuenode_animated.h>
 
+#include <synfigapp/artlayers.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/main.h>
 #include <synfigapp/inputdevice.h>
@@ -647,6 +648,19 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	work_area->signal_input_device_changed().connect(sigc::mem_fun(*this,&CanvasView::on_input_device_changed));
 	work_area->signal_meta_data_changed().connect(sigc::mem_fun(*this,&CanvasView::on_meta_data_changed));
 	work_area->signal_onion_skin_changed().connect(sigc::mem_fun(*this,&CanvasView::refresh_onion_skin_ui));
+	synfigapp::ArtLayers::signal_display_changed().connect(
+		sigc::track_obj([this]() {
+			if (work_area)
+				work_area->queue_render(true);
+		}, *this));
+	signal_layer_selection_changed_.connect(
+		sigc::track_obj([this]() {
+			if (!work_area)
+				return;
+			const synfigapp::ArtLayers::LightTableConfig& lt = synfigapp::ArtLayers::get_light_table_config();
+			if (lt.enabled || lt.breakdown_trace_mode || synfigapp::ArtLayers::get_preview_mode() != synfigapp::ArtLayers::PREVIEW_ALL)
+				work_area->queue_render(true);
+		}, *this));
 
 	canvas_interface()->signal_canvas_added().connect(
 		sigc::hide( sigc::mem_fun(*instance,&studio::Instance::refresh_canvas_tree)));
@@ -1285,7 +1299,7 @@ CanvasView::create_top_toolbar()
 		onion_options_button = Gtk::manage(new Gtk::MenuButton());
 		onion_options_button->set_image_from_icon_name("pan-down-symbolic", Gtk::ICON_SIZE_SMALL_TOOLBAR);
 		onion_options_button->set_relief(Gtk::RELIEF_NONE);
-		onion_options_button->set_tooltip_text(_("Onion Skin & Shift & Trace Settings"));
+		onion_options_button->set_tooltip_text(_("Onion Skin, Light Table & Shift & Trace Settings"));
 
 		onion_options_popover = Gtk::manage(new Gtk::Popover(*onion_options_button));
 		onion_options_popover->set_border_width(10);
@@ -1402,6 +1416,95 @@ CanvasView::create_top_toolbar()
 		note_lbl->set_markup(strprintf("<small><i>%s</i></small>", _("Temporary only — never alters saved file or final render.")));
 		note_lbl->set_halign(Gtk::ALIGN_START);
 		grid->attach(*note_lbl, 0, row++, 2, 1);
+
+		// T7.4: Light Table Transparency & Art Layer Preview (display-only)
+		Gtk::Separator *lt_sep = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+		grid->attach(*lt_sep, 0, row++, 2, 1);
+
+		Gtk::Label *lt_header = Gtk::manage(new Gtk::Label());
+		lt_header->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Light Table & Art Layer Preview")).c_str()));
+		lt_header->set_halign(Gtk::ALIGN_START);
+		grid->attach(*lt_header, 0, row++, 2, 1);
+
+		Gtk::CheckButton *lt_enable_check = Gtk::manage(new Gtk::CheckButton(_("Light Table (Dim Other Layers)")));
+		Gtk::CheckButton *lt_breakdown_check = Gtk::manage(new Gtk::CheckButton(_("Character Breakdown Trace Mode")));
+		Gtk::Label *lt_op_lbl = Gtk::manage(new Gtk::Label(_("Light Table Opacity:")));
+		lt_op_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::Scale *lt_op_scale = Gtk::manage(new Gtk::Scale(Gtk::ORIENTATION_HORIZONTAL));
+		lt_op_scale->set_range(0.05, 1.0);
+		lt_op_scale->set_increments(0.05, 0.10);
+		lt_op_scale->set_digits(2);
+		lt_op_scale->set_size_request(150, -1);
+
+		Gtk::Label *lt_art_op_lbl = Gtk::manage(new Gtk::Label(_("Art Layer Washout:")));
+		lt_art_op_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::Scale *lt_art_op_scale = Gtk::manage(new Gtk::Scale(Gtk::ORIENTATION_HORIZONTAL));
+		lt_art_op_scale->set_range(0.05, 1.0);
+		lt_art_op_scale->set_increments(0.05, 0.10);
+		lt_art_op_scale->set_digits(2);
+		lt_art_op_scale->set_size_request(150, -1);
+
+		Gtk::Label *lt_preview_lbl = Gtk::manage(new Gtk::Label(_("Art Layer Preview:")));
+		lt_preview_lbl->set_halign(Gtk::ALIGN_START);
+		Gtk::ComboBoxText *lt_preview_combo = Gtk::manage(new Gtk::ComboBoxText());
+		lt_preview_combo->append("0", _("Preview All Art Layers"));
+		lt_preview_combo->append("1", _("Isolate Active Art Layer"));
+		lt_preview_combo->append("2", _("Line Art + Colour Art"));
+		lt_preview_combo->append("3", _("Active + Light Table"));
+
+		Gtk::Box *art_quick_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		Gtk::Button *switch_color_btn = Gtk::manage(new Gtk::Button(_("Switch to Colour Art")));
+		Gtk::Button *switch_line_btn = Gtk::manage(new Gtk::Button(_("Switch to Line Art")));
+		art_quick_box->pack_start(*switch_color_btn, Gtk::PACK_EXPAND_WIDGET);
+		art_quick_box->pack_start(*switch_line_btn, Gtk::PACK_EXPAND_WIDGET);
+
+		auto sync_lt_ui = [this, lt_enable_check, lt_breakdown_check, lt_op_scale, lt_art_op_scale, lt_preview_combo]() {
+			const bool prev = updating_onion_popover_;
+			updating_onion_popover_ = true;
+			const synfigapp::ArtLayers::LightTableConfig& lt = synfigapp::ArtLayers::get_light_table_config();
+			lt_enable_check->set_active(lt.enabled);
+			lt_breakdown_check->set_active(lt.breakdown_trace_mode);
+			lt_op_scale->set_value(lt.other_layers_opacity);
+			lt_art_op_scale->set_value(lt.art_layer_opacity);
+			lt_preview_combo->set_active(static_cast<int>(synfigapp::ArtLayers::get_preview_mode()));
+			updating_onion_popover_ = prev;
+		};
+		auto apply_lt_ui = [this, lt_enable_check, lt_breakdown_check, lt_op_scale, lt_art_op_scale, lt_preview_combo]() {
+			if (updating_onion_popover_)
+				return;
+			synfigapp::ArtLayers::LightTableConfig lt = synfigapp::ArtLayers::get_light_table_config();
+			lt.enabled = lt_enable_check->get_active();
+			lt.breakdown_trace_mode = lt_breakdown_check->get_active();
+			lt.other_layers_opacity = static_cast<float>(lt_op_scale->get_value());
+			lt.art_layer_opacity = static_cast<float>(lt_art_op_scale->get_value());
+			synfigapp::ArtLayers::set_light_table_config(lt);
+			const int pm = std::max(0, lt_preview_combo->get_active_row_number());
+			synfigapp::ArtLayers::set_preview_mode(static_cast<synfigapp::ArtLayers::PreviewMode>(pm));
+		};
+
+		sync_lt_ui();
+		onion_options_popover->signal_show().connect(sync_lt_ui);
+		lt_enable_check->signal_toggled().connect(apply_lt_ui);
+		lt_breakdown_check->signal_toggled().connect(apply_lt_ui);
+		lt_op_scale->signal_value_changed().connect(apply_lt_ui);
+		lt_art_op_scale->signal_value_changed().connect(apply_lt_ui);
+		lt_preview_combo->signal_changed().connect(apply_lt_ui);
+		switch_color_btn->signal_clicked().connect([]() {
+			synfigapp::ArtLayers::switch_to(synfigapp::ArtLayers::COLOR_ART);
+		});
+		switch_line_btn->signal_clicked().connect([]() {
+			synfigapp::ArtLayers::switch_to(synfigapp::ArtLayers::LINE_ART);
+		});
+
+		grid->attach(*lt_enable_check, 0, row++, 2, 1);
+		grid->attach(*lt_breakdown_check, 0, row++, 2, 1);
+		grid->attach(*lt_op_lbl, 0, row, 1, 1);
+		grid->attach(*lt_op_scale, 1, row++, 1, 1);
+		grid->attach(*lt_art_op_lbl, 0, row, 1, 1);
+		grid->attach(*lt_art_op_scale, 1, row++, 1, 1);
+		grid->attach(*lt_preview_lbl, 0, row, 1, 1);
+		grid->attach(*lt_preview_combo, 1, row++, 1, 1);
+		grid->attach(*art_quick_box, 0, row++, 2, 1);
 
 		grid->show_all();
 		onion_options_popover->add(*grid);
