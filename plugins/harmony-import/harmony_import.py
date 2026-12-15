@@ -21,6 +21,10 @@ _STRUCTURAL_TYPES = frozenset({
     "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
     "GLOW", "SHADOW", "DROP_SHADOW", "TONE", "HIGHLIGHT",
     "COLOR_OVERRIDE", "COLOUR_OVERRIDE", "APPLY_PEG_TRANSFORMATION",
+    "WEIGHTEDDEFORM", "BONEMODULE", "GAMEBONE", "BENDYBONE", "ARTICULATION",
+    "KINEMATICOUTPUTMODULE", "DEFORMATIONROOT", "DEFORMATIONSWITCH",
+    "TRANSFORMATIONSWITCH", "DEFORMATIONCOMPOSITE", "FREEFORMDEFORMATION",
+    "ENVELOPEMODULE", "GLUE",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -973,6 +977,18 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             # The last Curve of a chain stands for the whole deformer.
             attrs["type"] = "deformer"
             attrs["layer"] = layer_desc_by_id[full_name]
+        elif mtype_u == "WEIGHTEDDEFORM":
+            attrs["type"] = "weighted_deform"
+        elif mtype_u in ("BONEMODULE", "GAMEBONE", "BENDYBONE"):
+            attrs["type"] = "bone_deformer"
+            if mtype_u == "GAMEBONE":
+                extra_params.append(("game_bone", "true"))
+        elif mtype_u == "KINEMATICOUTPUTMODULE":
+            attrs["type"] = "kinematic_output"
+        elif mtype_u in ("DEFORMATIONSWITCH", "TRANSFORMATIONSWITCH"):
+            attrs["type"] = "deformation_switch"
+        elif mtype_u == "GLUE":
+            attrs["type"] = "glue"
         elif mtype_u == "READ":
             attrs["type"] = "drawing"
             attrs["layer"] = layer_desc_by_id.get(full_name, mod["name"])

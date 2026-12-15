@@ -228,7 +228,14 @@ public:
 	//! Create a curve deformer for the drawing that is, or holds, `layer`. `points` are in scene space, as clicked
 	//! over the drawing. The rest and the pose start equal. It goes between the Peg and older deformers.
 	//! Returns the node ID, or an empty string when there is no drawing. Makes the Node Graph of `layer` active.
-	synfig::String add_deformer(const synfig::Layer::Handle& layer, const std::vector<synfig::Point>& points);
+	//! Create a deformer (Curve/Bone/Envelope/Game Bone/Free Form/Shape Aware) for the drawing that is, or holds, `layer`.
+	synfig::String add_deformer(
+		const synfig::Layer::Handle& layer,
+		const std::vector<synfig::Point>& points,
+		int deform_mode = 0,
+		bool create_group = false,
+		synfig::Real joint_radius = 0.5,
+		const std::vector<synfig::Vector>* custom_tangents = nullptr );
 
 	//! Put a Retime after the node that uses \a layer: after the image of a drawing, after the movement of a Peg or a deformer.
 	//! Returns the layer with its timing curve ("source_time"), the one that is there already when there is one, or null.
@@ -514,6 +521,18 @@ public:
 	bool cycle_transform_switch_port(const synfig::String& node_id);
 	//! Reset Quadmap 4 corners to the default [-2..2] square.
 	bool reset_quadmap_corners(const synfig::String& node_id);
+
+	// T6.8 Complete Deformers helpers
+	//! Insert a midpoint articulation into an existing deformer curve/bone chain (Alt+click).
+	bool add_bone_articulation(const synfig::Layer::Handle& deformer, int segment_index, synfig::Real t = 0.5);
+	//! Insert a Kinematic Output (or Point Kinematic Output) node wired from \a deformer_id (Node View or Timeline).
+	synfig::String insert_kinematic_output(const synfig::String& deformer_id, bool point_mode = false, synfig::Real curve_t = 1.0);
+	//! Insert a Kinematic Output directly from a deformer layer (used by Timeline Insert menu).
+	synfig::String insert_kinematic_output_for_layer(const synfig::Layer::Handle& deformer_layer, bool point_mode = false);
+	//! Show only the selected deformation chain (hiding other deformer layers) or show all chains.
+	bool set_deformer_chain_visibility(const synfig::String& selected_deformer_id, bool show_all);
+	//! Move a rest point with optional Curve Handle Modifier (offset_following shifts downstream points by delta).
+	bool move_rest_point_ex(const synfig::Layer::Handle& deformer, int index, const synfig::Point& point, bool offset_following);
 };
 
 } // namespace synfigapp

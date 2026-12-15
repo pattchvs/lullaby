@@ -978,3 +978,39 @@ def test_template_without_display_outputs_the_whole_character(tmp_path):
 """, encoding="utf-8")
     scene, _ = harmony_import.import_harmony_scene(tmp_path / "scene.xstage", decoder="")
     assert 'output="Rig/All"' in scene.find("Node Graph").param("graph_xml").get()
+
+
+def test_weighted_deform_and_bone_import_zero_warnings(tmp_path):
+    (tmp_path / "weighted.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0"><elements/><options/><scenes><scene name="Top" nbframes="1"><columns/>
+<rootgroup name="Top"><nodeslist>
+  <module type="PEG" name="Arm-P"/>
+  <module type="BONEMODULE" name="Bone1"/>
+  <module type="GAMEBONE" name="Bone2"/>
+  <module type="WEIGHTEDDEFORM" name="Arm_WD"/>
+  <module type="DEFORMATIONSWITCH" name="Arm_Switch"/>
+  <module type="KINEMATICOUTPUTMODULE" name="Hand_Kin"/>
+  <module type="GLUE" name="Elbow_Glue"/>
+  <module type="READ" name="Arm"/>
+  <module type="COMPOSITE" name="Comp"/>
+  <module type="DISPLAY" name="Display"/>
+</nodeslist><linkedlist>
+  <link out="Arm-P" in="Bone1" inport="0"/>
+  <link out="Arm-P" in="Bone2" inport="0"/>
+  <link out="Bone1" in="Arm_WD" inport="0"/>
+  <link out="Bone2" in="Arm_WD" inport="1"/>
+  <link out="Arm_WD" in="Arm_Switch" inport="0"/>
+  <link out="Arm_Switch" in="Arm" inport="0"/>
+  <link out="Bone1" in="Hand_Kin" inport="0"/>
+  <link out="Arm" in="Comp" inport="0"/>
+  <link out="Comp" in="Display" inport="0"/>
+</linkedlist></rootgroup></scene></scenes></project>
+""", encoding="utf-8")
+    scene, report = harmony_import.import_harmony_scene(tmp_path / "weighted.xstage", decoder="")
+    assert report.untranslated_nodes == []
+    gxml = scene.find("Node Graph").param("graph_xml").get()
+    assert 'type="weighted_deform"' in gxml
+    assert 'type="bone_deformer"' in gxml
+    assert 'type="kinematic_output"' in gxml
+    assert 'type="deformation_switch"' in gxml
+    assert 'type="glue"' in gxml

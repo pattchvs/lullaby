@@ -11842,3 +11842,186 @@ msgstr "Redefinir cantos do Quadmap"
 
 msgid "Switch Active Input Port (Next)"
 msgstr "Alternar porta de entrada ativa (Próxima)"
+
+msgid "Curve Deformer"
+msgstr "Deformador de curva"
+
+msgid "Envelope Deformer"
+msgstr "Deformador de envelope"
+
+msgid "Free Form Deformer"
+msgstr "Deformador de forma livre"
+
+msgid "Shape Aware Deformer"
+msgstr "Deformador sensível à forma (Shape Aware)"
+
+msgid "Bone Deformer"
+msgstr "Deformador de osso"
+
+msgid "Game Bone Deformer"
+msgstr "Deformador Game Bone"
+
+msgid "Weighted Deform"
+msgstr "Deformação ponderada (Weighted Deform)"
+
+msgid "Deformation Switch"
+msgstr "Chave de deformação"
+
+msgid "Kinematic Output"
+msgstr "Saída cinemática"
+
+msgid "Point Kinematic Output"
+msgstr "Saída cinemática por ponto"
+
+msgid "Glue"
+msgstr "Cola de articulação (Glue)"
+
+msgid "Deformer Mode"
+msgstr "Modo do deformador"
+
+msgid "Envelope"
+msgstr "Envelope"
+
+msgid "Game Bone"
+msgstr "Game Bone"
+
+msgid "Free Form"
+msgstr "Forma livre"
+
+msgid "Shape Aware"
+msgstr "Sensível à forma (Shape Aware)"
+
+msgid "Region of Influence"
+msgstr "Região de influência"
+
+msgid "Infinite"
+msgstr "Infinita"
+
+msgid "Elliptic"
+msgstr "Elíptica"
+
+msgid "Shaped / Fade"
+msgstr "Moldada / Suavizada"
+
+msgid "Longitudinal Influence"
+msgstr "Influência longitudinal"
+
+msgid "Influence Fade Radius"
+msgstr "Raio de suavização da influência"
+
+msgid "Deformation Quality"
+msgstr "Qualidade da deformação"
+
+msgid "Very High"
+msgstr "Muito alta"
+
+msgid "Extreme"
+msgstr "Extrema"
+
+msgid "Glue Joint Type"
+msgstr "Tipo de junta (Glue)"
+
+msgid "Glue Tension"
+msgstr "Tensão da cola (Glue)"
+
+msgid "Articulation Bias"
+msgstr "Viés da articulação (Bias)"
+
+msgid "Kinematic Mode"
+msgstr "Modo cinemático"
+
+msgid "Along Curve (t)"
+msgstr "Ao longo da curva (t)"
+
+msgid "Curve Position (0..1)"
+msgstr "Posição na curva (0..1)"
+
+msgid "Rest Point"
+msgstr "Ponto de repouso"
+
+msgid "Follow Rotation"
+msgstr "Seguir rotação"
+
+msgid "Follow Scale"
+msgstr "Seguir escala"
+
+msgid "Game Bone Mode"
+msgstr "Modo Game Bone"
+
+msgid "Rest Offset"
+msgstr "Deslocamento de repouso"
+
+msgid "Rest Length"
+msgstr "Comprimento de repouso"
+
+msgid "Rest Radius"
+msgstr "Raio de repouso"
+
+msgid "Deform Offset"
+msgstr "Deslocamento deformado"
+
+msgid "Deform Angle"
+msgstr "Ângulo deformado"
+
+msgid "Deform Length"
+msgstr "Comprimento deformado"
+
+msgid "Deform Radius"
+msgstr "Raio deformado"
+
+msgid "Influence Radius"
+msgstr "Raio de influência"
+
+msgid "Active Deformation Chain"
+msgstr "Cadeia de deformação ativa"
+
+msgid "Blend Weight"
+msgstr "Peso da mistura"
+
+msgid "Deformer Rigging Tool"
+msgstr "Ferramenta de rigging de deformadores"
+
+msgid "Create Group for New Rig"
+msgstr "Criar grupo para novo rig"
+
+msgid "Show All Manipulators"
+msgstr "Mostrar todos os manipuladores"
+
+msgid "Show All Regions of Influence"
+msgstr "Mostrar todas as regiões de influência"
+
+msgid "Lasso Multi-Point Selection"
+msgstr "Seleção múltipla por laço"
+
+msgid "Offset Following Points (Alt)"
+msgstr "Deslocar pontos seguintes (Alt)"
+
+msgid "Show Selected Chain Only"
+msgstr "Mostrar somente cadeia selecionada"
+
+msgid "Add Articulation (Alt+Click)"
+msgstr "Adicionar articulação (Alt+Clique)"
+
+msgid "Joint Radius:"
+msgstr "Raio da junta:"
+
+msgid "Insert Kinematic Output"
+msgstr "Inserir saída cinemática"
+
+msgid "Insert Point Kinematic Output"
+msgstr "Inserir saída cinemática por ponto"
+
+msgid "Show Selected Deformation Chain (Hide Others)"
+msgstr "Mostrar cadeia de deformação selecionada (Ocultar outras)"
+
+msgid "Show All Deformation Chains"
+msgstr "Mostrar todas as cadeias de deformação"
+
+msgid "Add Bone Articulation"
+msgstr "Adicionar articulação no osso"
+
+msgid "Add Deformer"
+msgstr "Adicionar deformador"
+
+msgid "Offset Following Deformer Points"
+msgstr "Deslocar pontos seguintes do deformador"

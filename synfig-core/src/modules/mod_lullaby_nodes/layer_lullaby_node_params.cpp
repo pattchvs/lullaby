@@ -186,6 +186,24 @@ Layer_LullabyNodeParams::Layer_LullabyNodeParams()
 	values["gravity"] = ValueBase(Real(0.0));
 	values["spring_length"] = ValueBase(Real(1.0));
 	values["lookback_frames"] = ValueBase(int(48));
+	// T6.8 Complete Deformers parameters
+	values["kinematic_mode"] = ValueBase(int(0)); // 0=Curve Parameter t, 1=Free Point
+	values["curve_t"] = ValueBase(Real(1.0));
+	values["follow_angle"] = ValueBase(true);
+	values["follow_scale"] = ValueBase(false);
+	values["rest_offset"] = ValueBase(Vector(0.0, 0.0));
+	values["rest_angle"] = ValueBase(Real(0.0));
+	values["rest_length"] = ValueBase(Real(1.0));
+	values["rest_radius"] = ValueBase(Real(0.5));
+	values["bone_length"] = ValueBase(Real(1.0));
+	values["bone_radius"] = ValueBase(Real(0.5));
+	values["bias"] = ValueBase(Real(0.5));
+	values["glue_mode"] = ValueBase(int(0));
+	values["glue_tension"] = ValueBase(Real(0.5));
+	values["influence_mode"] = ValueBase(int(0));
+	values["influence_radius"] = ValueBase(Real(1.5));
+	values["influence_fade"] = ValueBase(Real(0.5));
+	values["game_bone"] = ValueBase(false);
 	SET_INTERPOLATION_DEFAULTS();
 	SET_STATIC_DEFAULTS();
 }
@@ -267,8 +285,14 @@ Layer_LullabyNodeParams::get_param_vocab() const
 	const bool tx_switch = effect == "transform_switch";
 	const bool tx_gate = effect == "transform_gate";
 	const bool tx_spring = effect == "dynamic_spring";
+	const bool def_kin = effect == "kinematic_output";
+	const bool def_bone = effect == "bone_deformer";
+	const bool def_sw = effect == "deformation_switch";
+	const bool def_wd = effect == "weighted_deform";
+	const bool def_glue = effect == "glue";
 	const bool is_tx_node = tx_offset || tx_quake || tx_shake || tx_quad || tx_c1 || tx_c2 || tx_cm
-	                     || tx_limit || tx_switch || tx_gate || tx_spring;
+	                     || tx_limit || tx_switch || tx_gate || tx_spring
+	                     || def_kin || def_bone || def_sw || def_wd || def_glue;
 
 	Layer::Vocab ret(Layer::get_param_vocab());
 	ret.push_back(ParamDesc("effect")
@@ -652,6 +676,53 @@ Layer_LullabyNodeParams::get_param_vocab() const
 		ret.push_back(ParamDesc("spring_length").set_local_name(_("Spring Arm Length")).set_is_distance());
 		ret.push_back(ParamDesc("weight").set_local_name(_("Influence Weight")));
 		ret.push_back(ParamDesc("lookback_frames").set_local_name(_("Simulation Lookback (Frames)")));
+	}
+	if (def_kin) {
+		ret.push_back(ParamDesc("kinematic_mode")
+			.set_local_name(_("Kinematic Mode"))
+			.set_hint("enum")
+			.add_enum_value(0, "curve_t",    _("Along Curve (t)"))
+			.add_enum_value(1, "free_point", _("Point Kinematic Output"))
+		);
+		ret.push_back(ParamDesc("curve_t").set_local_name(_("Curve Position (0..1)")));
+		ret.push_back(ParamDesc("displacement").set_local_name(_("Rest Point")).set_is_distance());
+		ret.push_back(ParamDesc("follow_angle").set_local_name(_("Follow Rotation")));
+		ret.push_back(ParamDesc("follow_scale").set_local_name(_("Follow Scale")));
+	}
+	if (def_bone) {
+		ret.push_back(ParamDesc("game_bone").set_local_name(_("Game Bone Mode")));
+		ret.push_back(ParamDesc("rest_offset").set_local_name(_("Rest Offset")).set_is_distance());
+		ret.push_back(ParamDesc("rest_angle").set_local_name(_("Rest Angle")));
+		ret.push_back(ParamDesc("rest_length").set_local_name(_("Rest Length")).set_is_distance());
+		ret.push_back(ParamDesc("rest_radius").set_local_name(_("Rest Radius")).set_is_distance());
+		ret.push_back(ParamDesc("displacement").set_local_name(_("Deform Offset")).set_is_distance());
+		ret.push_back(ParamDesc("angle_deg").set_local_name(_("Deform Angle")));
+		ret.push_back(ParamDesc("bone_length").set_local_name(_("Deform Length")).set_is_distance());
+		ret.push_back(ParamDesc("bone_radius").set_local_name(_("Deform Radius")).set_is_distance());
+		ret.push_back(ParamDesc("bias").set_local_name(_("Bias")));
+		ret.push_back(ParamDesc("influence_mode")
+			.set_local_name(_("Region of Influence"))
+			.set_hint("enum")
+			.add_enum_value(0, "infinite", _("Infinite"))
+			.add_enum_value(1, "elliptic", _("Elliptic"))
+			.add_enum_value(2, "shaped",   _("Shaped / Fade"))
+		);
+		ret.push_back(ParamDesc("influence_radius").set_local_name(_("Influence Radius")).set_is_distance());
+		ret.push_back(ParamDesc("influence_fade").set_local_name(_("Influence Fade Radius")).set_is_distance());
+	}
+	if (def_sw)
+		ret.push_back(ParamDesc("active_port").set_local_name(_("Active Deformation Chain")));
+	if (def_wd)
+		ret.push_back(ParamDesc("weight").set_local_name(_("Blend Weight")));
+	if (def_glue) {
+		ret.push_back(ParamDesc("glue_mode")
+			.set_local_name(_("Glue Joint Type"))
+			.set_hint("enum")
+			.add_enum_value(0, "curve",  _("Curve"))
+			.add_enum_value(1, "line",   _("Line"))
+			.add_enum_value(2, "corner", _("Corner"))
+		);
+		ret.push_back(ParamDesc("glue_tension").set_local_name(_("Glue Tension")));
 	}
 	if (effect != "colour_card" && effect != "retime" && effect != "retime_transform"
 	 && effect != "loop" && effect != "loop_transform" && !visibility && !is_tx_node) {

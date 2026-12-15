@@ -2948,10 +2948,26 @@ private:
 				}
 			}
 
-			if (ntype == "deformer") {
-				Gtk::MenuItem* mi_attach = Gtk::manage(new Gtk::MenuItem(_("Attach Drawing to the Tip")));
-				mi_attach->signal_activate().connect([this, nid]() { select_new_node(model_.attach_drawing(nid)); });
-				active_menu_->append(*mi_attach);
+			if (ntype == "deformer" || ntype == "bone_deformer" || ntype == "weighted_deform" || ntype == "deformation_switch") {
+				if (ntype == "deformer") {
+					Gtk::MenuItem* mi_attach = Gtk::manage(new Gtk::MenuItem(_("Attach Drawing to the Tip")));
+					mi_attach->signal_activate().connect([this, nid]() { select_new_node(model_.attach_drawing(nid)); });
+					active_menu_->append(*mi_attach);
+				}
+				add_menu_item(_("Insert Kinematic Output"), [this, nid]() {
+					select_new_node(model_.insert_kinematic_output(nid, false, 1.0));
+				});
+				add_menu_item(_("Insert Point Kinematic Output"), [this, nid]() {
+					select_new_node(model_.insert_kinematic_output(nid, true, 0.5));
+				});
+				add_menu_item(_("Show Selected Deformation Chain (Hide Others)"), [this, nid]() {
+					if (model_.set_deformer_chain_visibility(nid, false))
+						refresh_scene();
+				});
+				add_menu_item(_("Show All Deformation Chains"), [this]() {
+					if (model_.set_deformer_chain_visibility(String(), true))
+						refresh_scene();
+				});
 			}
 			if (ntype == "camera") {
 				add_menu_item(_("Add Camera Quake"), [this]() { select_new_node(model_.add_camera_shake(false)); });

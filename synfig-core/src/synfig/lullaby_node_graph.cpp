@@ -327,7 +327,8 @@ LullabyNodeGraph::add_link(const LullabyGraphLink& raw_link)
 	if (link.kind == "transform") {
 		link.from_port = 0;
 		const bool multi_tx = (dst->type == "constraint_1pt" || dst->type == "constraint_2pt"
-		                    || dst->type == "constraint_multi" || dst->type == "transform_switch");
+		                    || dst->type == "constraint_multi" || dst->type == "transform_switch"
+		                    || dst->type == "deformation_switch" || dst->type == "weighted_deform");
 		if (multi_tx) {
 			if (link.to_port < 0) {
 				int max_port = -1;

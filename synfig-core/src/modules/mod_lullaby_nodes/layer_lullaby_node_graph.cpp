@@ -1491,7 +1491,9 @@ struct GraphEvalContext
 		return t == "offset" || t == "static_transform" || t == "quake" || t == "shake"
 		    || t == "quadmap" || t == "constraint_1pt" || t == "constraint_2pt"
 		    || t == "constraint_multi" || t == "transform_limit" || t == "transform_switch"
-		    || t == "transform_gate" || t == "dynamic_spring";
+		    || t == "transform_gate" || t == "dynamic_spring"
+		    || t == "kinematic_output" || t == "bone_deformer" || t == "deformation_switch"
+		    || t == "weighted_deform" || t == "glue";
 	}
 
 	NodeValues values_of(const LullabyGraphNode& node) const
@@ -1739,6 +1741,58 @@ struct GraphEvalContext
 				parent_m = tr.matrix;
 				parent_z = tr.z_depth;
 			}
+		} else if (values.enabled() && node->type == "deformation_switch") {
+			if (!tlinks.empty()) {
+				const int want_port = values.integer("active_port", 0);
+				String pick_from = tlinks.front().from;
+				for (size_t i = 0; i < tlinks.size(); ++i) {
+					if (tlinks[i].to_port == want_port) {
+						pick_from = tlinks[i].from;
+						break;
+					}
+				}
+				const TransformResult tr = eval_transform(pick_from);
+				parent_m = tr.matrix;
+				parent_z = tr.z_depth;
+			}
+		} else if (values.enabled() && node->type == "kinematic_output") {
+			if (!tlinks.empty()) {
+				const TransformResult base_tr = eval_transform(tlinks.front().from);
+				parent_m = base_tr.matrix;
+				parent_z = base_tr.z_depth;
+				std::vector<BLinePoint> rest;
+				const std::vector<CurveDeformation> deformations = find_deformations(node_id, &rest);
+				if (!deformations.empty()) {
+					const int kmode = values.integer("kinematic_mode", 0);
+					const bool follow_ang = values.flag("follow_angle", true);
+					const bool follow_sc = values.flag("follow_scale", false);
+					Point rest_pt(0.0, 0.0);
+					Vector rest_dir(1.0, 0.0);
+					bool has_rest = false;
+					if (kmode == 1) {
+						rest_pt = values.vec("displacement", Vector(0.0, 0.0));
+						rest_dir = Vector(1.0, 0.0);
+						has_rest = true;
+					} else {
+						const Real t = values.real("curve_t", 1.0);
+						has_rest = deformations.front().rest_at_t(t, rest_pt, rest_dir);
+						if (!has_rest && !rest.empty())
+							has_rest = CurveDeformation::find_tip(rest, rest_pt, rest_dir);
+					}
+					if (has_rest) {
+						const KinematicPose pose = CurveDeformation::eval_chain_kinematic(deformations, rest_pt, rest_dir);
+						if (pose.valid) {
+							const Angle turn = follow_ang ? (pose.direction.angle() - rest_dir.angle()) : Angle::zero();
+							const Real sc = follow_sc ? pose.scale : Real(1.0);
+							const Matrix km = Matrix().set_translate(pose.position)
+							                * Matrix().set_rotate(turn)
+							                * Matrix().set_scale(sc, sc)
+							                * Matrix().set_translate(-rest_pt);
+							parent_m = parent_m * km;
+						}
+					}
+				}
+			}
 		} else if (values.enabled() && node->type == "constraint_1pt") {
 			const Real w = std::max(Real(0.0), std::min(Real(1.0), values.real("weight", 1.0)));
 			const bool p_tr = values.flag("pass_translate", true);
@@ -1894,7 +1948,9 @@ struct GraphEvalContext
 			parent_m = parent_tr.matrix;
 			parent_z = parent_tr.z_depth;
 			// Drawings bend with a deformer. A Peg below it holds on to the end of the curve.
-			if (node->type == "peg" || node->type == "apply_peg" || node->type == "apply_image_transformation")
+			const LullabyGraphNode* parent_node = graph.find_node(tlinks.front().from);
+			if ((!parent_node || parent_node->type != "kinematic_output")
+			 && (node->type == "peg" || node->type == "apply_peg" || node->type == "apply_image_transformation"))
 				parent_m = parent_m*find_tip_matrix(node_id);
 		}
 
@@ -2070,24 +2126,112 @@ struct GraphEvalContext
 		return Matrix().set_translate(to)*Matrix().set_rotate(turn)*Matrix().set_translate(-from);
 	}
 
-	//! Curve deformers between a drawing and its Peg, the closest to the drawing first.
-	//! `closest_rest` gets the rest curve of the closest one, even when it does not bend anything.
+	//! Build a CurveDeformation from a `deformer` layer or `bone_deformer` node.
+	CurveDeformation build_single_deformation(
+		const LullabyGraphNode& node,
+		int override_glue_mode,
+		Real override_glue_tension,
+		std::vector<BLinePoint>* closest_rest ) const
+	{
+		if (node.type == "bone_deformer") {
+			const NodeValues vals = values_of(node);
+			if (!vals.enabled())
+				return CurveDeformation();
+			const Real rad = 3.14159265358979323846 / 180.0;
+			const Vector ro = vals.vec("rest_offset", Vector(0.0, 0.0));
+			const Real ra = vals.real("rest_angle", 0.0) * rad;
+			const Real rl = std::max(Real(0.05), vals.real("rest_length", 1.0));
+			const Real rrad = std::max(Real(0.05), vals.real("rest_radius", 0.5));
+			const Vector dof = vals.vec("displacement", ro);
+			const Real da = vals.real("angle_deg", vals.real("rest_angle", 0.0)) * rad;
+			const Real dl = std::max(Real(0.05), vals.real("bone_length", rl));
+			const Real drad = std::max(Real(0.05), vals.real("bone_radius", rrad));
+
+			std::vector<BLinePoint> rp(2), dp(2);
+			rp[0].set_vertex(ro);
+			rp[0].set_tangent(Vector(std::cos(ra) * rl, std::sin(ra) * rl));
+			rp[0].set_width(static_cast<float>(rrad));
+			rp[1].set_vertex(ro + Vector(std::cos(ra) * rl, std::sin(ra) * rl));
+			rp[1].set_tangent(Vector(std::cos(ra) * rl, std::sin(ra) * rl));
+			rp[1].set_width(static_cast<float>(rrad));
+
+			dp[0].set_vertex(dof);
+			dp[0].set_tangent(Vector(std::cos(da) * dl, std::sin(da) * dl));
+			dp[0].set_width(static_cast<float>(drad));
+			dp[1].set_vertex(dof + Vector(std::cos(da) * dl, std::sin(da) * dl));
+			dp[1].set_tangent(Vector(std::cos(da) * dl, std::sin(da) * dl));
+			dp[1].set_width(static_cast<float>(drad));
+
+			if (closest_rest && closest_rest->empty())
+				*closest_rest = rp;
+
+			DeformConfig cfg;
+			cfg.mode = vals.flag("game_bone", false) ? LULLABY_DEFORM_GAME_BONE : LULLABY_DEFORM_BONE;
+			cfg.bias = vals.real("bias", 0.5);
+			cfg.influence_mode = vals.integer("influence_mode", LULLABY_ROI_INFINITE);
+			cfg.influence_radius = vals.real("influence_radius", 1.5);
+			cfg.influence_fade = vals.real("influence_fade", 0.5);
+			cfg.glue_mode = override_glue_mode >= 0 ? override_glue_mode : LULLABY_GLUE_CURVE;
+			cfg.glue_tension = override_glue_tension >= 0.0 ? override_glue_tension : Real(0.5);
+			return CurveDeformation(rp, dp, cfg);
+		}
+
+		Layer::Handle layer = node.enabled ? find_layer(node) : Layer::Handle();
+		if (!layer || !layer->active())
+			return CurveDeformation();
+		const ValueBase rest = layer->get_param("rest_bline");
+		const ValueBase deformed = layer->get_param("deform_bline");
+		if (rest.get_type() != type_list || deformed.get_type() != type_list)
+			return CurveDeformation();
+		const std::vector<BLinePoint> rp = rest.get_list_of(BLinePoint());
+		const std::vector<BLinePoint> dp = deformed.get_list_of(BLinePoint());
+		if (closest_rest && closest_rest->empty())
+			*closest_rest = rp;
+
+		DeformConfig cfg;
+		auto get_i = [&](const char* k, int fb) -> int {
+			ValueBase vb = layer->get_param(k);
+			return vb.get_type() == type_integer ? vb.get(int()) : fb;
+		};
+		auto get_r = [&](const char* k, Real fb) -> Real {
+			ValueBase vb = layer->get_param(k);
+			return vb.get_type() == type_real ? vb.get(Real()) : fb;
+		};
+		cfg.mode = get_i("deform_mode", LULLABY_DEFORM_CURVE);
+		cfg.influence_mode = get_i("influence_mode", LULLABY_ROI_INFINITE);
+		cfg.influence_radius = get_r("width", 1.5);
+		cfg.influence_longitudinal = get_r("influence_longitudinal", 0.0);
+		cfg.influence_fade = get_r("influence_fade", 0.5);
+		cfg.quality = get_i("quality", 2);
+		cfg.glue_mode = override_glue_mode >= 0 ? override_glue_mode : get_i("glue_mode", LULLABY_GLUE_CURVE);
+		cfg.glue_tension = override_glue_tension >= 0.0 ? override_glue_tension : get_r("glue_tension", 0.5);
+		cfg.bias = get_r("bias", 0.5);
+		return CurveDeformation(rp, dp, cfg);
+	}
+
+	//! Deformers between a drawing and its Peg, the closest to the drawing first.
+	//! Supports Curve, Bone, Game Bone, Envelope, Free Form, Shape Aware,
+	//! Weighted Deform, Deformation Switch, Glue, and chained deformers in sequence.
 	std::vector<CurveDeformation> find_deformations(const String& drawing_id, std::vector<BLinePoint>* closest_rest = nullptr) const
 	{
 		std::vector<CurveDeformation> result;
 		std::set<String> visited;
 		String id = drawing_id;
+		int pending_glue_mode = -1;
+		Real pending_glue_tension = -1.0;
+
 		while (visited.insert(id).second) {
 			const auto tlinks = graph.incoming_links(id, "transform");
 			if (tlinks.empty())
 				break;
 			id = tlinks.front().from;
 			const LullabyGraphNode* node = graph.find_node(id);
-			if (node && (node->type == "retime_transform" || node->type == "loop_transform")) {
-				// The deformers above it bend as in the looped/retimed frame
+			if (!node)
+				break;
+
+			if (node->type == "retime_transform" || node->type == "loop_transform") {
 				std::vector<BLinePoint> rest;
 				std::vector<CurveDeformation> above;
-				// A loop of wires would come back here for ever
 				if (!transform_visiting.count(id)) {
 					auto run = [&](GraphEvalContext& other) {
 						other.transform_visiting.insert(id);
@@ -2107,18 +2251,66 @@ struct GraphEvalContext
 					*closest_rest = rest;
 				break;
 			}
-			if (!node || node->type != "deformer")
+
+			if (node->type == "glue") {
+				const NodeValues gv = values_of(*node);
+				if (gv.enabled()) {
+					pending_glue_mode = gv.integer("glue_mode", LULLABY_GLUE_CURVE);
+					pending_glue_tension = gv.real("glue_tension", 0.5);
+				}
+				continue;
+			}
+
+			if (node->type == "deformation_switch") {
+				const NodeValues sv = values_of(*node);
+				const auto slinks = graph.incoming_links(id, "transform");
+				if (slinks.empty())
+					break;
+				const int want = sv.enabled() ? sv.integer("active_port", 0) : 0;
+				String pick = slinks.front().from;
+				for (size_t i = 0; i < slinks.size(); ++i) {
+					if (slinks[i].to_port == want) {
+						pick = slinks[i].from;
+						break;
+					}
+				}
+				// Evaluate the selected chain directly (including the picked node itself if it's a deformer)
+				if (const LullabyGraphNode* pn = graph.find_node(pick)) {
+					if (pn->type == "deformer" || pn->type == "bone_deformer") {
+						CurveDeformation d = build_single_deformation(*pn, pending_glue_mode, pending_glue_tension, closest_rest);
+						if (d.is_active()) result.push_back(d);
+					}
+					const auto above = find_deformations(pick, closest_rest);
+					result.insert(result.end(), above.begin(), above.end());
+				}
 				break;
-			Layer::Handle layer = node->enabled ? find_layer(*node) : Layer::Handle();
-			if (!layer || !layer->active())
-				continue;
-			const ValueBase rest = layer->get_param("rest_bline");
-			const ValueBase deformed = layer->get_param("deform_bline");
-			if (rest.get_type() != type_list || deformed.get_type() != type_list)
-				continue;
-			if (closest_rest && closest_rest->empty())
-				*closest_rest = rest.get_list_of(BLinePoint());
-			CurveDeformation deformation(rest.get_list_of(BLinePoint()), deformed.get_list_of(BLinePoint()));
+			}
+
+			if (node->type == "weighted_deform") {
+				const auto wlinks = graph.incoming_links(id, "transform");
+				std::vector<CurveDeformation> weighted_sources;
+				for (size_t i = 0; i < wlinks.size(); ++i) {
+					const LullabyGraphNode* src_n = graph.find_node(wlinks[i].from);
+					if (!src_n) continue;
+					if (src_n->type == "deformer" || src_n->type == "bone_deformer") {
+						CurveDeformation d = build_single_deformation(*src_n, pending_glue_mode, pending_glue_tension, closest_rest);
+						if (d.is_active()) weighted_sources.push_back(d);
+					}
+					const auto sub = find_deformations(wlinks[i].from, closest_rest);
+					weighted_sources.insert(weighted_sources.end(), sub.begin(), sub.end());
+				}
+				CurveDeformation combined = CurveDeformation::make_weighted(weighted_sources);
+				if (combined.is_active())
+					result.push_back(combined);
+				break;
+			}
+
+			if (node->type != "deformer" && node->type != "bone_deformer")
+				break;
+
+			CurveDeformation deformation = build_single_deformation(*node, pending_glue_mode, pending_glue_tension, closest_rest);
+			pending_glue_mode = -1;
+			pending_glue_tension = -1.0;
 			if (deformation.is_active())
 				result.push_back(deformation);
 		}
