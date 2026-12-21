@@ -14119,3 +14119,124 @@ msgstr "_Janelas"
 
 msgid "Sound Wave"
 msgstr "Onda Sonora"
+
+# Harmony UI Phase 3 (Sidebars, Left Tools Rail, Right View Rail, View Menu)
+msgid "Animating Workspace"
+msgstr "Espaço de Animação"
+
+msgid "Brush Tool (Alt+B)"
+msgstr "Ferramenta Pincel (Alt+B)"
+
+msgid "Colour / Palettes View"
+msgstr "Visualização de Cor / Paletas"
+
+msgid "Compositing Workspace"
+msgstr "Espaço de Composição"
+
+msgid "Contour Editor (Alt+Q)"
+msgstr "Editor de Contorno (Alt+Q)"
+
+msgid "Coordinate & Control Points"
+msgstr "Coordenadas e Pontos de Controle"
+
+msgid "Curve Deformer Tool"
+msgstr "Ferramenta Deformador de Curva"
+
+msgid "Cutter Tool (Alt+T)"
+msgstr "Ferramenta Cortador (Alt+T)"
+
+msgid "Drawing Substitutions View"
+msgstr "Visualização de Substituições de Desenho"
+
+msgid "Dropper / Eyedropper (Alt+D)"
+msgstr "Conta-gotas (Alt+D)"
+
+msgid "Edit Gradient / Texture"
+msgstr "Editar Gradiente / Textura"
+
+msgid "Ellipse / Circle Tool (Alt+6)"
+msgstr "Ferramenta Elipse / Círculo (Alt+6)"
+
+msgid "Eraser Tool (Alt+E)"
+msgstr "Ferramenta Borracha (Alt+E)"
+
+msgid "Function / Value Graph View"
+msgstr "Visualização de Função / Gráfico de Valores"
+
+msgid "Hand-Drawn Workspace"
+msgstr "Espaço de Desenho Manual"
+
+msgid "Layer Properties / Parameters"
+msgstr "Propriedades da Camada / Parâmetros"
+
+msgid "Layers View"
+msgstr "Visualização de Camadas"
+
+msgid "Library View"
+msgstr "Visualização da Biblioteca"
+
+msgid "Mirror / Flip Tool"
+msgstr "Ferramenta Espelhar / Inverter"
+
+msgid "Model / Navigator View"
+msgstr "Visualização Modelo / Navegador"
+
+msgid "Node View & Node Library"
+msgstr "Visualização de Nós e Biblioteca de Nós"
+
+msgid "Paint Bucket (Alt+I)"
+msgstr "Balde de Tinta (Alt+I)"
+
+msgid "Pencil / Line Width Editor"
+msgstr "Editor de Espessura de Lápis / Linha"
+
+msgid "Pencil Tool (Alt+/)"
+msgstr "Ferramenta Lápis (Alt+/)"
+
+msgid "Polyline / Spline Tool"
+msgstr "Ferramenta Polilinha / Spline"
+
+msgid "Rectangle Tool (Alt+7)"
+msgstr "Ferramenta Retângulo (Alt+7)"
+
+msgid "Restore Default Harmony Workspace"
+msgstr "Restaurar Espaço Padrão do Harmony"
+
+msgid "Restore Harmony Default Workspace layout"
+msgstr "Restaurar layout padrão do Harmony"
+
+msgid "Rigging / Bone Tool"
+msgstr "Ferramenta de Rigging / Osso"
+
+msgid "Scripting Workspace"
+msgstr "Espaço de Scripts"
+
+msgid "Select / Transform (Alt+S)"
+msgstr "Selecionar / Transformar (Alt+S)"
+
+msgid "Sets / Groups View"
+msgstr "Visualização de Conjuntos / Grupos"
+
+msgid "Stage Controls, Grid, Guides & Handle Visibility"
+msgstr "Controles de Palco, Grade, Guias e Visibilidade de Alças"
+
+msgid "Text Tool (Alt+9)"
+msgstr "Ferramenta Texto (Alt+9)"
+
+msgid "Timeline View"
+msgstr "Visualização da Linha do Tempo"
+
+msgid "Tool Properties View"
+msgstr "Visualização de Propriedades da Ferramenta"
+
+msgid "Transform / Cutout Tool"
+msgstr "Ferramenta Transformar / Cutout"
+
+msgid "View Menu (Harmony Panel Actions & Workspaces)"
+msgstr "Menu da Visualização (Ações do Painel e Espaços do Harmony)"
+
+msgid "Xsheet View"
+msgstr "Visualização da Xsheet"
+
+msgid "Zoom Tool (Alt+Z)"
+msgstr "Ferramenta Zoom (Alt+Z)"

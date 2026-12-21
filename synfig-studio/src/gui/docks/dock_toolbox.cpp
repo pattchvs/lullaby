@@ -49,6 +49,7 @@
 #include <gui/harmony_icons.h>
 #include <gui/instance.h>
 #include <gui/localization.h>
+#include <gui/mainwindow.h>
 #include <gui/widgets/widget_defaults.h>
 
 #include <synfig/general.h>
@@ -256,13 +257,16 @@ Dock_Toolbox::update_tools()
 	const char* canvasview_state_name = canvas_view ? canvas_view->get_smach().get_state_name() : nullptr;
 	if (canvasview_state_name) {
 		set_active_state(canvasview_state_name);
+		MainWindow::sync_left_toolbar_state(canvasview_state_name);
 		auto radio_button = state_button_map[canvasview_state_name];
 		if (radio_button) {
 			if (!radio_button->get_active())
 				radio_button->set_active(true);
 		}
-	} else
+	} else {
 		set_active_state("none");
+		MainWindow::sync_left_toolbar_state("");
+	}
 
 	// Disable buttons if there isn't any open document instance
 	bool sensitive = instance && canvas_view;

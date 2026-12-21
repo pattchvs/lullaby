@@ -974,18 +974,18 @@ init_ui_manager()
 	menus_action_group->add( Gtk::Action::create("menu-duck-mask",       _("Show/Hide Handles")));
 	menus_action_group->add( Gtk::Action::create("menu-lowres-pixel",    _("Low-Res Pixel Size")));
 
-	menus_action_group->add( Gtk::Action::create("menu-canvas",          _("_Canvas")));
+	menus_action_group->add( Gtk::Action::create("menu-canvas",          _("_Scene")));
 	menus_action_group->add( Gtk::Action::create("menu-animation",       _("_Animation")));
 
-	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Layer")));
+	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Insert")));
 	menus_action_group->add( Gtk::Action::create("menu-value-types",     _("Value Types")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-in",         _("Ease In")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-out",        _("Ease Out")));
 	menus_action_group->add( Gtk::Action::create("menu-layer-new",       _("New Layer")));
-	menus_action_group->add( Gtk::Action::create("menu-toolbox",         _("Toolbox")));
-	menus_action_group->add( Gtk::Action::create("menu-plugins",         _("Plug-Ins")));
+	menus_action_group->add( Gtk::Action::create("menu-toolbox",         _("_Drawing")));
+	menus_action_group->add( Gtk::Action::create("menu-plugins",         _("_Scripts")));
 
-	menus_action_group->add( Gtk::Action::create("menu-window",          _("_Window")));
+	menus_action_group->add( Gtk::Action::create("menu-window",          _("_Windows")));
 
 	menus_action_group->add( Gtk::Action::create("menu-workspace",       _("Work_space")));
 
@@ -2041,6 +2041,11 @@ void App::init(const synfig::String& rootpath)
 			MainWindow::set_workspace_default();
 		if (!load_settings("workspace.layout"))
 			MainWindow::set_workspace_default();
+		// One-time migration: apply the Harmony Default Workspace layout for existing installs upgrading from legacy Synfig layout
+		if (_preferences.get_value("harmony_ui_layout_v3", "0") != "1") {
+			MainWindow::set_workspace_default();
+			_preferences.set_value("harmony_ui_layout_v3", "1");
+		}
 		// One-time migration: place Node View right next to Sets ("groups") in the bottom-right dockbook.
 		if (_preferences.get_value("node_view_docked_with_sets", "0") != "1"
 		 && dock_node_view && dock_layer_groups) {
@@ -2526,12 +2531,13 @@ App::apply_gtk_settings()
 	auto provider = Gtk::CssProvider::create();
 	auto screen   = Gdk::Screen::get_default();
 
-	// Brand colors; one provider, reloaded when the user switches between light and dark
+	// Brand colors; one provider, reloaded when the user switches between light and dark.
+	// Load at USER+1 so Harmony dark/light styles take precedence over synfig.css / synfig.mac.css on macOS.
 	static Glib::RefPtr<Gtk::CssProvider> colors;
 	if (theme_name.empty()) {
 		if (!colors) {
 			colors = Gtk::CssProvider::create();
-			Gtk::StyleContext::add_provider_for_screen(screen, colors, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+			Gtk::StyleContext::add_provider_for_screen(screen, colors, GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
 		}
 		try {
 			colors->load_from_path(ResourceHelper::get_css_path(App::use_dark_theme ? "lullaby-dark.css" : "lullaby-light.css"));

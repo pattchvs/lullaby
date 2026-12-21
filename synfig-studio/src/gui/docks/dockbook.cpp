@@ -48,6 +48,7 @@
 #include <gui/docks/dockmanager.h>
 #include <gui/docks/dockdroparea.h>
 #include <gui/localization.h>
+#include <gui/mainwindow.h>
 
 #endif
 
@@ -94,6 +95,41 @@ DockBook::DockBook():
 
 	dock_area = manage(new DockDropArea(this));
 	dock_area->hide();
+
+	// Harmony-style "≡" View Menu button at the top-left of every panel tab bar (GTK 4-safe Popover)
+	view_menu_btn_ = manage(new Gtk::MenuButton());
+	view_menu_btn_->set_label("≡");
+	view_menu_btn_->set_relief(Gtk::RELIEF_NONE);
+	view_menu_btn_->get_style_context()->add_class("harmony-view-menu-btn");
+	view_menu_btn_->set_tooltip_text(_("View Menu (Harmony Panel Actions & Workspaces)"));
+	view_menu_popover_ = manage(new Gtk::Popover(*view_menu_btn_));
+	view_menu_popover_->set_position(Gtk::POS_BOTTOM);
+	{
+		Gtk::Box *vbox = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		vbox->set_border_width(4);
+		auto add_vm_item = [&](const Glib::ustring& label, std::function<void()> cb) {
+			Gtk::Button *b = manage(new Gtk::Button(label));
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_halign(Gtk::ALIGN_FILL);
+			if (Gtk::Widget *child = b->get_child())
+				child->set_halign(Gtk::ALIGN_START);
+			b->signal_clicked().connect([this, cb]() {
+				view_menu_popover_->popdown();
+				cb();
+			});
+			vbox->pack_start(*b, false, false, 0);
+		};
+		add_vm_item(_("Restore Default Harmony Workspace"), []() { MainWindow::set_workspace_default(); });
+		add_vm_item(_("Hand-Drawn Workspace"),              []() { MainWindow::set_workspace_hand_drawn(); });
+		add_vm_item(_("Animating Workspace"),               []() { MainWindow::set_workspace_animating(); });
+		add_vm_item(_("Compositing Workspace"),             []() { MainWindow::set_workspace_compositing(); });
+		add_vm_item(_("Scripting Workspace"),               []() { MainWindow::set_workspace_scripting(); });
+		vbox->show_all();
+		view_menu_popover_->add(*vbox);
+	}
+	view_menu_btn_->set_popover(*view_menu_popover_);
+	view_menu_btn_->show();
+	set_action_widget(view_menu_btn_, Gtk::PACK_START);
 
 	// Harmony-style "+" Add View button at the right end of every panel tab bar (GTK 4-safe Popover)
 	action_box_ = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 1));

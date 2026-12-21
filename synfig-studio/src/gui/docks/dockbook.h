@@ -97,6 +97,8 @@ protected:
 protected:
 	DockDropArea *dock_area;
 	Gtk::Box *action_box_;
+	Gtk::MenuButton *view_menu_btn_;
+	Gtk::Popover *view_menu_popover_;
 	Gtk::MenuButton *add_view_btn_;
 	Gtk::Popover *add_view_popover_;
 }; // END of studio::DockBook

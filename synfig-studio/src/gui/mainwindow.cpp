@@ -36,8 +36,14 @@
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/label.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/separator.h>
+#include <gtkmm/togglebutton.h>
+#include <gui/harmony_icons.h>
+#include <gui/docks/dock_toolbox.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/stock.h>
 #include <gtkmm/textview.h>
@@ -72,6 +78,8 @@ using namespace studio;
 
 std::unique_ptr<studio::WorkspaceHandler> studio::MainWindow::workspaces = nullptr;
 static sigc::signal<void> signal_custom_workspaces_changed_;
+static std::map<std::string, Gtk::ToggleButton*> s_harmony_left_tool_btns;
+static bool s_harmony_left_syncing = false;
 
 /* === P R O C E D U R E S ================================================= */
 
@@ -152,15 +160,164 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			else if (id == "compositing") MainWindow::set_workspace_compositing();
 			else if (id == "scripting")   MainWindow::set_workspace_scripting();
 		});
-		ws_combo->set_margin_end(6);
+		ws_combo->set_margin_end(4);
 
+		auto ws_reset = manage(new Gtk::Button(_("Reset")));
+		ws_reset->set_relief(Gtk::RELIEF_NONE);
+		ws_reset->set_tooltip_text(_("Restore Harmony Default Workspace layout"));
+		ws_reset->signal_clicked().connect([ws_combo]() {
+			ws_combo->set_active_id("default");
+			MainWindow::set_workspace_default();
+		});
+		ws_reset->set_margin_end(6);
+
+		top_header->pack_end(*ws_reset, false, false, 0);
 		top_header->pack_end(*ws_combo, false, false, 0);
 		top_header->pack_end(*ws_label, false, false, 0);
 		top_header->show_all();
 		visible_vbox->pack_start(*top_header, false, false, 0);
 	}
 
-	visible_vbox->pack_end(*bin_, true, true, 0);
+	// Authentic Toon Boom Harmony shell:
+	// [Always-visible Left Tools Sidebar] | [Dockable Stage + Right Panels + Timeline] | [Always-visible Right Quick-View Sidebar]
+	auto main_hbox = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+
+	// 1. Far-Left Vertical Harmony Tools Sidebar (always visible, official Harmony top-to-bottom order)
+	{
+		s_harmony_left_tool_btns.clear();
+		auto left_scroll = manage(new Gtk::ScrolledWindow());
+		left_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+		left_scroll->get_style_context()->add_class("harmony-left-sidebar");
+		left_scroll->set_size_request(38, -1);
+
+		auto left_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		left_box->set_margin_top(4);
+		left_box->set_margin_bottom(4);
+		left_box->set_margin_start(3);
+		left_box->set_margin_end(3);
+
+		struct HarmonyToolDef { const char* id; const char* tip; bool sep_after; };
+		static const HarmonyToolDef kLeftTools[] = {
+			{ "normal",      N_("Select / Transform (Alt+S)"),       false },
+			{ "smooth_move", N_("Contour Editor (Alt+Q)"),           false },
+			{ "cutter",      N_("Cutter Tool (Alt+T)"),              true  },
+			{ "brush",       N_("Brush Tool (Alt+B)"),               false },
+			{ "draw",        N_("Pencil Tool (Alt+/)"),              false },
+			{ "eraser",      N_("Eraser Tool (Alt+E)"),              false },
+			{ "fill",        N_("Paint Bucket (Alt+I)"),             false },
+			{ "eyedrop",     N_("Dropper / Eyedropper (Alt+D)"),     false },
+			{ "gradient",    N_("Edit Gradient / Texture"),          false },
+			{ "text",        N_("Text Tool (Alt+9)"),                true  },
+			{ "bline",       N_("Polyline / Spline Tool"),           false },
+			{ "rectangle",   N_("Rectangle Tool (Alt+7)"),           false },
+			{ "circle",      N_("Ellipse / Circle Tool (Alt+6)"),    false },
+			{ "polygon",     N_("Polygon Tool"),                     false },
+			{ "star",        N_("Star Tool"),                        false },
+			{ "width",       N_("Pencil / Line Width Editor"),       false },
+			{ "sketch",      N_("Sketch Tool"),                      true  },
+			{ "lasso",       N_("Transform / Cutout Tool"),          false },
+			{ "pivot",       N_("Pivot Tool"),                       false },
+			{ "bone",        N_("Rigging / Bone Tool"),              false },
+			{ "deformer",    N_("Curve Deformer Tool"),              false },
+			{ "scale",       N_("Scale Tool"),                       false },
+			{ "rotate",      N_("Rotate Tool"),                      false },
+			{ "mirror",      N_("Mirror / Flip Tool"),               true  },
+			{ "zoom",        N_("Zoom Tool (Alt+Z)"),                false }
+		};
+
+		for (size_t i = 0; i < sizeof(kLeftTools) / sizeof(kLeftTools[0]); ++i) {
+			const std::string tool_id(kLeftTools[i].id);
+			auto btn = manage(new Gtk::ToggleButton());
+			btn->set_relief(Gtk::RELIEF_NONE);
+			btn->get_style_context()->add_class("harmony-sidebar-btn");
+			btn->set_tooltip_text(_(kLeftTools[i].tip));
+			if (Gtk::Image *img = HarmonyIcons::create_tool_icon_widget(tool_id, 20))
+				btn->set_image(*img);
+			btn->signal_toggled().connect([btn, tool_id]() {
+				if (s_harmony_left_syncing) return;
+				if (btn->get_active() && App::dock_toolbox) {
+					App::dock_toolbox->change_state(tool_id);
+				}
+			});
+			s_harmony_left_tool_btns[tool_id] = btn;
+			left_box->pack_start(*btn, false, false, 0);
+			if (kLeftTools[i].sep_after) {
+				auto sep = manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+				sep->set_margin_top(2);
+				sep->set_margin_bottom(2);
+				left_box->pack_start(*sep, false, false, 0);
+			}
+		}
+
+		left_scroll->add(*left_box);
+		left_scroll->show_all();
+		main_hbox->pack_start(*left_scroll, false, false, 0);
+	}
+
+	// 2. Center Dockable Workspace Area (Camera View + Right Side Panels + Bottom Timeline)
+	main_hbox->pack_start(*bin_, true, true, 0);
+
+	// 3. Far-Right Vertical Harmony Quick-View Sidebar (1-click access to every Harmony side panel)
+	{
+		auto right_scroll = manage(new Gtk::ScrolledWindow());
+		right_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+		right_scroll->get_style_context()->add_class("harmony-right-sidebar");
+		right_scroll->set_size_request(34, -1);
+
+		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		right_box->set_margin_top(4);
+		right_box->set_margin_bottom(4);
+		right_box->set_margin_start(2);
+		right_box->set_margin_end(2);
+
+		struct HarmonySideView { const char* id; const char* tip; bool sep_after; };
+		static const HarmonySideView kRightViews[] = {
+			{ "tool_options",   N_("Tool Properties View"),          false },
+			{ "pal_edit",       N_("Colour / Palettes View"),        false },
+			{ "children",       N_("Library View"),                  false },
+			{ "substitutions",  N_("Drawing Substitutions View"),    true  },
+			{ "node_view",      N_("Node View & Node Library"),      false },
+			{ "layers",         N_("Layers View"),                   false },
+			{ "params",         N_("Layer Properties / Parameters"), false },
+			{ "groups",         N_("Sets / Groups View"),            true  },
+			{ "timeline",       N_("Timeline View"),                 false },
+			{ "xsheet",         N_("Xsheet View"),                   false },
+			{ "value_graph",    N_("Function / Value Graph View"),   true  },
+			{ "coordinates",    N_("Coordinate & Control Points"),   false },
+			{ "navigator",      N_("Model / Navigator View"),        false },
+			{ "python_console", N_("Script Editor"),                 false }
+		};
+
+		for (size_t i = 0; i < sizeof(kRightViews) / sizeof(kRightViews[0]); ++i) {
+			const synfig::String view_id(kRightViews[i].id);
+			auto btn = manage(new Gtk::Button());
+			btn->set_relief(Gtk::RELIEF_NONE);
+			btn->get_style_context()->add_class("harmony-sidebar-btn");
+			btn->set_tooltip_text(_(kRightViews[i].tip));
+			if (Gtk::Image *img = HarmonyIcons::create_view_icon_widget(kRightViews[i].id, 18))
+				btn->set_image(*img);
+			btn->signal_clicked().connect([view_id]() {
+				if (!App::dock_manager) return;
+				try {
+					App::dock_manager->find_dockable(view_id).present();
+				} catch (...) {}
+			});
+			right_box->pack_start(*btn, false, false, 0);
+			if (kRightViews[i].sep_after) {
+				auto sep = manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+				sep->set_margin_top(2);
+				sep->set_margin_bottom(2);
+				right_box->pack_start(*sep, false, false, 0);
+			}
+		}
+
+		right_scroll->add(*right_box);
+		right_scroll->show_all();
+		main_hbox->pack_end(*right_scroll, false, false, 0);
+	}
+
+	main_hbox->show();
+	visible_vbox->pack_end(*main_hbox, true, true, 0);
 	visible_vbox->show();
 	if(!App::enable_mainwin_menubar && visible_menubar) visible_menubar->hide();
 
@@ -535,25 +692,35 @@ MainWindow::on_recent_files_changed()
 }
 
 void
+MainWindow::sync_left_toolbar_state(const std::string &state_name)
+{
+	s_harmony_left_syncing = true;
+	for (auto &kv : s_harmony_left_tool_btns) {
+		if (!kv.second) continue;
+		const bool active = (kv.first == state_name);
+		if (kv.second->get_active() != active)
+			kv.second->set_active(active);
+	}
+	s_harmony_left_syncing = false;
+}
+
+void
 MainWindow::set_workspace_default()
 {
-	// Harmony Default Workspace:
-	// Far-left slim Tools | Center Camera View | Right top: Tool Properties + Colour + Library | Right bottom: Node View + Sets + Layers
-	// Full-width bottom: Timeline (primary) + Xsheet + Function + Curves + Sound + Timetrack
+	// Harmony Default Workspace (Left Tools Sidebar & Right Quick-View Sidebar frame the window):
+	// Center Camera View (74%) | Right top: Tool Properties + Colour + Library + Substitutions | Right bottom: Node View + Sets + Layers + Params
+	// Full-width bottom: Timeline (primary) + Xsheet + Function + Curves + Sound + Keyframes
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
 		"[vert|%68y"
 			"|[hor|%74x"
-				"|[hor|%4x"
-					"|[book|toolbox]"
-					"|[mainnotebook]"
-				"]"
+				"|[mainnotebook]"
 				"|[vert|%48y"
-					"|[book|tool_options|pal_edit|canvases|substitutions|coordinates|navigator|info]"
-					"|[book|groups|node_view|layers|params|history]"
+					"|[book|tool_options|pal_edit|children|substitutions|coordinates|navigator|info|toolbox]"
+					"|[book|node_view|groups|layers|params|history|canvases]"
 				"]"
 			"]"
-			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|meta_data|children]"
+			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|meta_data|python_console]"
 		"]"
 	"]";
 
@@ -564,17 +731,14 @@ void
 MainWindow::set_workspace_hand_drawn()
 {
 	// Harmony Hand-Drawn Workspace:
-	// Slim Tools | Wide Camera View | Right: Colour + Tool Properties + Drawing Substitutions | Bottom: Timeline + Xsheet
+	// Wide Camera View (76%) | Right: Colour + Tool Properties + Drawing Substitutions + Xsheet | Bottom: Timeline + Sound Wave
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
 		"[vert|%72y"
 			"|[hor|%76x"
-				"|[hor|%4x"
-					"|[book|toolbox]"
-					"|[mainnotebook]"
-				"]"
+				"|[mainnotebook]"
 				"|[vert|%50y"
-					"|[book|pal_edit|tool_options|substitutions]"
+					"|[book|pal_edit|tool_options|substitutions|children|toolbox]"
 					"|[book|xsheet|layers|groups|node_view]"
 				"]"
 			"]"
@@ -589,21 +753,18 @@ void
 MainWindow::set_workspace_compositing()
 {
 	// Harmony Compositing Workspace:
-	// Slim Tools | Split Camera View + Large Node View | Right: Layer Properties (Params) + Layers | Bottom: Timeline
+	// Split Camera View + Large Node View | Right: Layer Properties (Params) + Layers | Bottom: Timeline
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%72y"
+		"[vert|%70y"
 			"|[hor|%78x"
-				"|[hor|%4x"
-					"|[book|toolbox]"
-					"|[hor|%52x|[mainnotebook]|[book|node_view|groups]]"
-				"]"
+				"|[hor|%50x|[mainnotebook]|[book|node_view|groups]]"
 				"|[vert|%50y"
-					"|[book|params|tool_options|pal_edit]"
+					"|[book|params|tool_options|pal_edit|children|toolbox]"
 					"|[book|layers|canvases|history|meta_data]"
 				"]"
 			"]"
-			"|[book|timeline|value_graph|curves|soundwave|timetrack]"
+			"|[book|timeline|value_graph|curves|xsheet|soundwave|timetrack]"
 		"]"
 	"]";
 
@@ -614,18 +775,15 @@ void
 MainWindow::set_workspace_animating()
 {
 	// Harmony Animating Workspace:
-	// Slim Tools | Large Camera View | Right: Tool Properties + Coordinates + Node View | Bottom: Wide Timeline + Function + Xsheet
+	// Large Camera View | Right: Tool Properties + Coordinates + Node View | Bottom: Wide Timeline + Function + Xsheet
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%64y"
-			"|[hor|%78x"
-				"|[hor|%4x"
-					"|[book|toolbox]"
-					"|[mainnotebook]"
-				"]"
+		"[vert|%62y"
+			"|[hor|%76x"
+				"|[mainnotebook]"
 				"|[vert|%45y"
-					"|[book|tool_options|coordinates|substitutions|pal_edit]"
-					"|[book|groups|node_view|layers|params]"
+					"|[book|tool_options|coordinates|substitutions|pal_edit|toolbox]"
+					"|[book|node_view|groups|layers|params]"
 				"]"
 			"]"
 			"|[book|timeline|value_graph|curves|xsheet|soundwave|timetrack|keyframes|breakdown]"
@@ -639,18 +797,15 @@ void
 MainWindow::set_workspace_scripting()
 {
 	// Harmony Scripting Workspace:
-	// Slim Tools | Camera View + Script Editor (Python Console) side by side | Right: Node View + Params | Bottom: Timeline
+	// Camera View + Script Editor (Python Console) side by side | Right: Node View + Params | Bottom: Timeline
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
 		"[vert|%72y"
 			"|[hor|%76x"
-				"|[hor|%4x"
-					"|[book|toolbox]"
-					"|[hor|%55x|[mainnotebook]|[book|python_console]]"
-				"]"
+				"|[hor|%55x|[mainnotebook]|[book|python_console]]"
 				"|[vert|%50y"
-					"|[book|groups|node_view|layers]"
-					"|[book|params|tool_options|meta_data]"
+					"|[book|node_view|groups|layers]"
+					"|[book|params|tool_options|meta_data|toolbox]"
 				"]"
 			"]"
 			"|[book|timeline|timetrack|xsheet|soundwave]"

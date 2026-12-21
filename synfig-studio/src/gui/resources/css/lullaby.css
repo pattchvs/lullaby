@@ -206,7 +206,8 @@ menubar > menuitem:hover {
 	color: #141414;
 }
 
-/* Harmony Phase 2: "+" Add View picker button on every panel tab bar */
+/* Harmony Phase 2 & 3: "≡" View Menu and "+" Add View buttons on every panel tab bar */
+.harmony-view-menu-btn,
 .harmony-add-view-btn {
 	min-width: 20px;
 	min-height: 20px;
@@ -220,10 +221,42 @@ menubar > menuitem:hover {
 	border-radius: 2px;
 }
 
+.harmony-view-menu-btn:hover, .harmony-view-menu-btn:checked,
 .harmony-add-view-btn:hover, .harmony-add-view-btn:checked {
 	background-color: @lullaby_control;
 	border-color: @lullaby_border;
 	color: @lullaby_text;
+}
+
+/* Harmony Phase 3: Always-visible Left Tools Sidebar & Right Quick-View Sidebar */
+.harmony-left-sidebar {
+	background-color: @lullaby_panel;
+	border-right: 1px solid @lullaby_border;
+}
+
+.harmony-right-sidebar {
+	background-color: @lullaby_panel;
+	border-left: 1px solid @lullaby_border;
+}
+
+.harmony-sidebar-btn {
+	min-width: 28px;
+	min-height: 28px;
+	padding: 2px;
+	margin: 0;
+	background-color: transparent;
+	border: 1px solid transparent;
+	border-radius: 3px;
+}
+
+.harmony-sidebar-btn:hover {
+	background-color: @lullaby_hover;
+	border-color: @lullaby_border;
+}
+
+.harmony-sidebar-btn:checked {
+	background-color: @lullaby_accent;
+	border-color: @lullaby_accent;
 }
 
 /* Harmony slim vertical Tools rail */

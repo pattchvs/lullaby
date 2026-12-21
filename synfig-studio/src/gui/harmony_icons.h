@@ -416,6 +416,177 @@ inline Gtk::Image* create_tool_icon_widget(const std::string& tool_name, int siz
 	return img;
 }
 
+//! Render a Harmony-style flat vector icon for Right Quick-View Sidebar panels.
+inline Glib::RefPtr<Gdk::Pixbuf> render_view_pixbuf(const std::string& view_id, int size = 18)
+{
+	Cairo::RefPtr<Cairo::ImageSurface> surf = Cairo::ImageSurface::create(Cairo::FORMAT_ARGB32, size, size);
+	Cairo::RefPtr<Cairo::Context> cr = Cairo::Context::create(surf);
+
+	const double s = double(size) / 24.0;
+	cr->scale(s, s);
+	cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+	cr->set_line_join(Cairo::LINE_JOIN_ROUND);
+
+	auto set_fg     = [&]() { cr->set_source_rgba(0.86, 0.86, 0.86, 0.95); };
+	auto set_dim    = [&]() { cr->set_source_rgba(0.62, 0.62, 0.62, 0.85); };
+	auto set_blue   = [&]() { cr->set_source_rgba(0.29, 0.56, 0.89, 1.00); }; // #4A90E2
+	auto set_orange = [&]() { cr->set_source_rgba(0.88, 0.54, 0.18, 1.00); }; // #E08A2E
+	auto set_green  = [&]() { cr->set_source_rgba(0.31, 0.79, 0.47, 1.00); }; // #4EC978
+	auto set_purple = [&]() { cr->set_source_rgba(0.62, 0.46, 0.86, 1.00); };
+
+	if (view_id == "tool_options") {
+		// Sliders icon (Tool Properties)
+		set_fg();
+		cr->set_line_width(1.7);
+		cr->move_to(4.0, 6.5);  cr->line_to(20.0, 6.5);
+		cr->move_to(4.0, 12.0); cr->line_to(20.0, 12.0);
+		cr->move_to(4.0, 17.5); cr->line_to(20.0, 17.5);
+		cr->stroke();
+		set_blue();
+		cr->arc(9.0, 6.5, 2.6, 0.0, 2.0 * M_PI);  cr->fill();
+		cr->arc(15.5, 12.0, 2.6, 0.0, 2.0 * M_PI); cr->fill();
+		cr->arc(11.0, 17.5, 2.6, 0.0, 2.0 * M_PI); cr->fill();
+	} else if (view_id == "pal_edit") {
+		// Colour swatches grid (Colour View)
+		set_orange(); cr->rectangle(4.0, 4.0, 7.0, 7.0); cr->fill();
+		set_blue();   cr->rectangle(13.0, 4.0, 7.0, 7.0); cr->fill();
+		set_green();  cr->rectangle(4.0, 13.0, 7.0, 7.0); cr->fill();
+		set_purple(); cr->rectangle(13.0, 13.0, 7.0, 7.0); cr->fill();
+	} else if (view_id == "children") {
+		// Library folder / asset stack
+		set_orange();
+		cr->move_to(3.5, 7.0); cr->line_to(9.5, 7.0); cr->line_to(11.5, 9.2);
+		cr->line_to(20.5, 9.2); cr->line_to(20.5, 19.0); cr->line_to(3.5, 19.0);
+		cr->close_path();
+		cr->set_line_width(1.7);
+		cr->stroke();
+		set_fg();
+		cr->rectangle(6.5, 12.0, 11.0, 4.2);
+		cr->fill();
+	} else if (view_id == "substitutions") {
+		// Drawing Substitutions (layered cels)
+		set_dim();
+		cr->set_line_width(1.6);
+		cr->rectangle(4.0, 4.5, 11.0, 11.0); cr->stroke();
+		set_blue();
+		cr->rectangle(9.0, 8.5, 11.0, 11.0); cr->fill_preserve();
+		set_fg();
+		cr->stroke();
+	} else if (view_id == "node_view") {
+		// Node View (connected nodes + composite)
+		set_dim();
+		cr->set_line_width(1.5);
+		cr->move_to(7.5, 8.0);  cr->line_to(12.0, 15.5);
+		cr->move_to(16.5, 8.0); cr->line_to(12.0, 15.5);
+		cr->stroke();
+		set_green(); cr->rectangle(3.5, 4.0, 8.0, 4.5); cr->fill();
+		set_blue();  cr->rectangle(12.5, 4.0, 8.0, 4.5); cr->fill();
+		set_fg();    cr->rectangle(7.0, 15.5, 10.0, 4.5); cr->fill();
+	} else if (view_id == "timeline") {
+		// Timeline (tracks + red playhead)
+		set_dim();
+		cr->rectangle(3.5, 7.0, 17.0, 3.2); cr->fill();
+		cr->rectangle(3.5, 12.0, 13.0, 3.2); cr->fill();
+		cr->rectangle(3.5, 17.0, 15.0, 3.2); cr->fill();
+		cr->set_source_rgb(0.85, 0.26, 0.26);
+		cr->rectangle(10.0, 3.0, 4.0, 3.5); cr->fill();
+		cr->set_line_width(1.6);
+		cr->move_to(12.0, 6.0); cr->line_to(12.0, 21.0); cr->stroke();
+	} else if (view_id == "xsheet") {
+		// Xsheet vertical columns grid
+		set_fg();
+		cr->set_line_width(1.4);
+		cr->rectangle(4.0, 4.0, 16.0, 16.0);
+		cr->move_to(9.3, 4.0);  cr->line_to(9.3, 20.0);
+		cr->move_to(14.7, 4.0); cr->line_to(14.7, 20.0);
+		cr->move_to(4.0, 9.0);  cr->line_to(20.0, 9.0);
+		cr->move_to(4.0, 14.5); cr->line_to(20.0, 14.5);
+		cr->stroke();
+	} else if (view_id == "layers") {
+		// Stacked layers diamonds
+		set_blue();
+		cr->move_to(12.0, 4.0); cr->line_to(20.5, 8.5); cr->line_to(12.0, 13.0); cr->line_to(3.5, 8.5); cr->close_path();
+		cr->fill();
+		set_fg();
+		cr->set_line_width(1.6);
+		cr->move_to(3.5, 12.5); cr->line_to(12.0, 17.0); cr->line_to(20.5, 12.5);
+		cr->move_to(3.5, 16.5); cr->line_to(12.0, 21.0); cr->line_to(20.5, 16.5);
+		cr->stroke();
+	} else if (view_id == "params") {
+		// Layer Properties (key/value list)
+		set_fg();
+		cr->set_line_width(1.7);
+		for (int i = 0; i < 4; ++i) {
+			const double y = 5.5 + i * 4.3;
+			cr->move_to(4.5, y);  cr->line_to(9.0, y);
+			cr->move_to(12.0, y); cr->line_to(19.5, y);
+		}
+		cr->stroke();
+	} else if (view_id == "groups") {
+		// Sets / Groups tag
+		set_purple();
+		cr->set_line_width(1.7);
+		cr->rectangle(4.0, 5.0, 7.0, 6.0);
+		cr->rectangle(13.0, 5.0, 7.0, 6.0);
+		cr->rectangle(8.5, 13.0, 7.0, 6.0);
+		cr->stroke();
+	} else if (view_id == "coordinates") {
+		// Coordinate XYZ axes
+		set_orange();
+		cr->set_line_width(1.8);
+		cr->move_to(6.0, 18.0); cr->line_to(19.5, 18.0); cr->stroke();
+		set_green();
+		cr->move_to(6.0, 18.0); cr->line_to(6.0, 4.5); cr->stroke();
+		set_blue();
+		cr->move_to(6.0, 18.0); cr->line_to(15.0, 9.0); cr->stroke();
+	} else if (view_id == "navigator") {
+		// Model / Navigator frame
+		set_fg();
+		cr->set_line_width(1.6);
+		cr->rectangle(3.5, 5.0, 17.0, 14.0); cr->stroke();
+		set_blue();
+		cr->rectangle(7.0, 8.0, 7.5, 6.5); cr->fill();
+	} else if (view_id == "value_graph") {
+		// Function / Value Graph Bezier curve
+		set_dim();
+		cr->set_line_width(1.2);
+		cr->move_to(4.0, 19.0); cr->line_to(20.0, 19.0);
+		cr->move_to(4.0, 4.5);  cr->line_to(4.0, 19.0);
+		cr->stroke();
+		set_green();
+		cr->set_line_width(2.0);
+		cr->move_to(4.5, 18.0);
+		cr->curve_to(10.0, 18.0, 11.0, 6.0, 19.5, 6.0);
+		cr->stroke();
+	} else if (view_id == "python_console") {
+		// Script Editor `>_`
+		set_blue();
+		cr->set_line_width(2.0);
+		cr->move_to(4.5, 7.5); cr->line_to(10.5, 12.0); cr->line_to(4.5, 16.5);
+		cr->stroke();
+		set_fg();
+		cr->move_to(12.5, 16.5); cr->line_to(19.5, 16.5);
+		cr->stroke();
+	} else {
+		set_fg();
+		cr->set_line_width(1.6);
+		cr->rectangle(5.0, 5.0, 14.0, 14.0);
+		cr->stroke();
+	}
+
+	surf->flush();
+	return Gdk::Pixbuf::create(surf, 0, 0, size, size);
+}
+
+inline Gtk::Image* create_view_icon_widget(const std::string& view_id, int size = 18)
+{
+	Glib::RefPtr<Gdk::Pixbuf> pb = render_view_pixbuf(view_id, size);
+	if (!pb) return nullptr;
+	Gtk::Image* img = Gtk::manage(new Gtk::Image(pb));
+	img->show();
+	return img;
+}
+
 } // namespace HarmonyIcons
 } // namespace studio
 
