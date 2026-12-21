@@ -65,9 +65,15 @@ public:
 
 	void apply_fps_to_profile() {
 #ifndef WITHOUT_MLT
-		const double clamped = std::max(1.0, std::min(240.0, fps));
-		const int num = static_cast<int>(std::round(clamped * 1000.0));
-		profile.set_frame_rate(num, 1000);
+		// MLT's per-frame audio buffer truncates at very low FPS (e.g. --fps 1 audio extraction);
+		// keep MLT's internal audio profile in [12, 240] fps and use exact integer ratios when possible.
+		const double clamped = (fps < 12.0) ? 24.0 : std::min(240.0, fps);
+		const double rounded = std::round(clamped);
+		if (std::fabs(clamped - rounded) < 1e-4) {
+			profile.set_frame_rate(static_cast<int>(rounded), 1);
+		} else {
+			profile.set_frame_rate(static_cast<int>(std::round(clamped * 1000.0)), 1000);
+		}
 #endif
 	}
 
@@ -215,7 +221,8 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 	const double prof_fps = std::max(1.0, internal->profile.fps());
 	int delay = (int)std::round(double(options.delay) * prof_fps);
 	int in_f = std::max(0, (int)std::round(double(options.crop_start) * prof_fps));
-	int out_f = (double(options.crop_end) >= 0.0)
+	const bool has_crop_end = (double(options.crop_end) >= 0.0);
+	int out_f = has_crop_end
 		? std::min(track->get_length() - 1, (int)std::round(double(options.crop_end) * prof_fps))
 		: (track->get_length() - 1);
 
@@ -227,7 +234,9 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 		delete track;
 		return;
 	}
-	track->set_in_and_out(in_f, out_f);
+	if (in_f > 0 || has_crop_end) {
+		track->set_in_and_out(in_f, has_crop_end ? out_f : -1);
+	}
 
 	// Volume & Fade In / Fade Out envelope
 	if (!approximate_equal(options.volume, Real(1))) {
