@@ -52,13 +52,16 @@ using namespace studio;
 /* === M E T H O D S ======================================================= */
 
 Dialog_ToolOptions::Dialog_ToolOptions():
-	Dockable("tool_options",_("Tool Options"),"about_icon"),
+	Dockable("tool_options",_("Tool Properties"),"about_icon"),
 	empty_label(_("This tool has no options"))
 {
+	get_style_context()->add_class("harmony-tool-properties");
 	add(sub_vbox_);
 
-	sub_vbox_.set_margin_end(10);
-	sub_vbox_.set_margin_bottom(10);
+	sub_vbox_.set_margin_start(6);
+	sub_vbox_.set_margin_end(6);
+	sub_vbox_.set_margin_top(4);
+	sub_vbox_.set_margin_bottom(6);
 	
 	set_widget(empty_label);
 	empty_label.show();
@@ -72,7 +75,7 @@ void
 Dialog_ToolOptions::clear()
 {
 	Dockable::clear();
-	set_local_name(_("Tool Options"));
+	set_local_name(_("Tool Properties"));
 	add(sub_vbox_);
 	set_widget(empty_label);
 	sub_vbox_.set_valign(Gtk::Align::ALIGN_CENTER);

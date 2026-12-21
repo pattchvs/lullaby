@@ -3662,18 +3662,18 @@ private:
 				cr->fill();
 			}
 
-			// Body fill
-			const double alpha_body = it.enabled ? 0.96 : 0.42;
+			// Body fill — authentic Toon Boom Harmony neutral dark grey (#303030)
+			const double alpha_body = it.enabled ? 0.97 : 0.42;
 			if (it.type == "note")
 				cr->set_source_rgba(ar * 0.92, ag * 0.88, ab * 0.76, alpha_body);
 			else if (it.type == "composite")
-				cr->set_source_rgba(ar * 0.42, ag * 0.48, ab * 0.56, alpha_body);
+				cr->set_source_rgba(ar * 0.44, ag * 0.50, ab * 0.56, alpha_body);
 			else if (!it.color.empty())
-				cr->set_source_rgba(0.10 + ar*0.35, 0.11 + ag*0.35, 0.13 + ab*0.35, alpha_body);
+				cr->set_source_rgba(0.11 + ar*0.34, 0.11 + ag*0.34, 0.11 + ab*0.34, alpha_body);
 			else if (is_sel)
-				cr->set_source_rgba(0.22, 0.25, 0.31, alpha_body);
+				cr->set_source_rgba(0.24, 0.29, 0.36, alpha_body);
 			else
-				cr->set_source_rgba(0.17, 0.19, 0.23, alpha_body);
+				cr->set_source_rgba(0.19, 0.19, 0.19, alpha_body);
 
 			if (it.type == "composite")
 				composite_trapezoid(cr, x, y, it.width, it.height);

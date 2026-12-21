@@ -1222,7 +1222,9 @@ CanvasView::create_top_toolbar()
 {
 	top_toolbar = manage(new Gtk::Toolbar());
 	top_toolbar->set_icon_size(Gtk::IconSize::from_name("synfig-small_icon_16x16"));
-	top_toolbar->set_toolbar_style(Gtk::TOOLBAR_BOTH_HORIZ);
+	top_toolbar->set_toolbar_style(Gtk::TOOLBAR_ICONS);
+	top_toolbar->set_show_arrow(true);
+	top_toolbar->get_style_context()->add_class("harmony-view-toolbar");
 
 	// File buttons
 	if (App::show_file_toolbar) {

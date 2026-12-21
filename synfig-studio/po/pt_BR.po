@@ -14085,3 +14085,37 @@ msgstr "Scripts"
 
 msgid "Switch Harmony-style workspace layout"
 msgstr "Alternar layout de espaço de trabalho estilo Harmony"
+
+# Harmony UI Phase 2 (1:1 Replica)
+msgid "Add View (Toon Boom Harmony View Picker)"
+msgstr "Adicionar Visualização (Seletor de Views do Harmony)"
+
+msgid "Colour"
+msgstr "Cor"
+
+msgid "Tool Properties"
+msgstr "Propriedades da Ferramenta"
+
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgid "Script Editor"
+msgstr "Editor de Scripts"
+
+msgid "_Scene"
+msgstr "_Cena"
+
+msgid "_Scene Settings..."
+msgstr "_Configurações da Cena..."
+
+msgid "_Drawing"
+msgstr "_Desenho"
+
+msgid "_Scripts"
+msgstr "_Scripts"
+
+msgid "_Windows"
+msgstr "_Janelas"
+
+msgid "Sound Wave"
+msgstr "Onda Sonora"

@@ -46,6 +46,7 @@
 #include <gui/app.h>
 #include <gui/canvasview.h>
 #include <gui/docks/dialog_tooloptions.h>
+#include <gui/harmony_icons.h>
 #include <gui/instance.h>
 #include <gui/localization.h>
 #include <gui/widgets/widget_defaults.h>
@@ -69,10 +70,11 @@ using namespace studio;
 
 
 Dock_Toolbox::Dock_Toolbox():
-	Dockable("toolbox",_("Toolbox"),"about_icon")
+	Dockable("toolbox",_("Tools"),"about_icon")
 {
 	set_use_scrolled(false);
 	set_size_request(-1,-1);
+	get_style_context()->add_class("harmony-toolbox");
 
 	tool_item_group = manage(new class Gtk::ToolItemGroup());
 	gtk_tool_item_group_set_label(tool_item_group->gobj(), nullptr);
@@ -96,7 +98,7 @@ Dock_Toolbox::Dock_Toolbox():
 	tool_box_paned = manage(new Gtk::Paned(Gtk::ORIENTATION_VERTICAL));
 	tool_box_paned->pack1(*scrolled_window, Gtk::PACK_EXPAND_WIDGET|Gtk::PACK_SHRINK, false);
 	tool_box_paned->pack2(*widget_defaults, Gtk::PACK_EXPAND_WIDGET|Gtk::PACK_SHRINK, false);
-	tool_box_paned->set_position(200);
+	tool_box_paned->set_position(520);
 	tool_box_paned->show_all();
 	add(*tool_box_paned);
 
@@ -205,6 +207,11 @@ Dock_Toolbox::add_state(const Smach::state_base *state)
 	Glib::RefPtr<Gtk::Action> related_action = App::get_state_manager()->get_action_group()->get_action("state-"+name);
 	tool_button->set_related_action(related_action);
 	related_action->property_tooltip() = "";
+
+	// Apply crisp Toon Boom Harmony-style flat vector icon to the Tools rail
+	if (Gtk::Image *harmony_img = HarmonyIcons::create_tool_icon_widget(name, 20)) {
+		tool_button->set_icon_widget(*harmony_img);
+	}
 
 	// Keeps updating the tooltip if user changes the shortcut at runtime
 	tool_button->property_has_tooltip() = true;

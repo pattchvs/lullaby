@@ -30,7 +30,10 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <gtkmm/box.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/notebook.h>
+#include <gtkmm/popover.h>
 #include <synfig/string.h>
 
 /* === M A C R O S ========================================================= */
@@ -93,6 +96,9 @@ protected:
 
 protected:
 	DockDropArea *dock_area;
+	Gtk::Box *action_box_;
+	Gtk::MenuButton *add_view_btn_;
+	Gtk::Popover *add_view_popover_;
 }; // END of studio::DockBook
 
 }; // END of namespace studio
