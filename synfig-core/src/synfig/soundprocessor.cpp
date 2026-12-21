@@ -1,9 +1,10 @@
 /* === S Y N F I G ========================================================= */
 /*!	\file synfig/soundprocessor.cpp
-**	\brief Template Header
+**	\brief Audio playback, synchronization & scrubbing engine (MLT-7 ready)
 **
 **	\legal
 **	......... ... 2014 Ivan Mahonin
+**	Copyright (c) 2026 Lullaby Contributors
 **
 **	This file is part of Synfig.
 **
@@ -23,8 +24,6 @@
 */
 /* ========================================================================= */
 
-/* === H E A D E R S ======================================================= */
-
 #ifdef USING_PCH
 #	include "pch.h"
 #else
@@ -32,6 +31,8 @@
 #	include <config.h>
 #endif
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 #ifndef WITHOUT_MLT
@@ -45,18 +46,11 @@
 
 using namespace synfig;
 
-/* === M A C R O S ========================================================= */
-
-/* === G L O B A L S ======================================================= */
-
-/* === P R O C E D U R E S ================================================= */
-
-/* === M E T H O D S ======================================================= */
-
 class SoundProcessor::Internal
 {
 public:
 	static bool initialized;
+	static String cached_consumer_name;
 	std::vector<PlayOptions> stack;
 #ifndef WITHOUT_MLT
 	static Mlt::Repository* repository;
@@ -64,27 +58,73 @@ public:
 	Mlt::Producer *last_track;
 	Mlt::Consumer *consumer;
 #endif
+	double fps;
 	bool playing;
+	bool has_sound_tracks;
 	Time position;
 
-	void clear() {
+	void apply_fps_to_profile() {
 #ifndef WITHOUT_MLT
-		if (last_track) { delete last_track; last_track = nullptr; }
-		if (consumer) { consumer->stop(); delete consumer; consumer = nullptr; }
-		stack.clear();
-		stack.push_back(PlayOptions());
+		const double clamped = std::max(1.0, std::min(240.0, fps));
+		const int num = static_cast<int>(std::round(clamped * 1000.0));
+		profile.set_frame_rate(num, 1000);
 #endif
 	}
 
+	void clear() {
+#ifndef WITHOUT_MLT
+		if (consumer) {
+			consumer->stop();
+			delete consumer;
+			consumer = nullptr;
+		}
+		if (last_track) {
+			delete last_track;
+			last_track = nullptr;
+		}
+		stack.clear();
+		stack.push_back(PlayOptions());
+#else
+		stack.clear();
+		stack.push_back(PlayOptions());
+#endif
+		playing = false;
+		has_sound_tracks = false;
+		position = Time(0.0);
+	}
+
+#ifndef WITHOUT_MLT
+	Mlt::Consumer* create_audio_consumer() {
+		// MLT-7 ships sdl2_audio / rtaudio (SDL 1.2 sdl_audio was removed in MLT-7)
+		static const char* const kCandidates[] = { "sdl2_audio", "rtaudio", "sdl_audio" };
+		for (size_t i = 0; i < sizeof(kCandidates) / sizeof(kCandidates[0]); ++i) {
+			Mlt::Consumer* c = new Mlt::Consumer(profile, kCandidates[i]);
+			if (c->is_valid()) {
+				cached_consumer_name = kCandidates[i];
+				c->set("real_time", 1);
+				c->set("buffer", 2);
+				return c;
+			}
+			delete c;
+		}
+		return nullptr;
+	}
+#endif
+
 	Internal():
 #ifndef WITHOUT_MLT
-		last_track(), consumer(),
+		last_track(nullptr), consumer(nullptr),
 #endif
-		playing(), position(0.0) { clear(); }
+		fps(24.0), playing(false), has_sound_tracks(false), position(0.0)
+	{
+		apply_fps_to_profile();
+		clear();
+	}
 	~Internal() { clear(); }
 };
 
 bool SoundProcessor::Internal::initialized = false;
+String SoundProcessor::Internal::cached_consumer_name;
 #ifndef WITHOUT_MLT
 Mlt::Repository* SoundProcessor::Internal::repository = nullptr;
 #endif
@@ -101,6 +141,43 @@ SoundProcessor::~SoundProcessor() { delete internal; }
 void SoundProcessor::clear()
 	{ internal->clear(); }
 
+void SoundProcessor::set_frame_rate(double fps)
+{
+	if (fps <= 0.0) return;
+	internal->fps = fps;
+	internal->apply_fps_to_profile();
+}
+
+double SoundProcessor::get_frame_rate() const
+{
+	return internal->fps;
+}
+
+bool SoundProcessor::has_audio() const
+{
+	return internal->has_sound_tracks;
+}
+
+String SoundProcessor::preferred_audio_consumer()
+{
+#ifndef WITHOUT_MLT
+	if (!Internal::cached_consumer_name.empty())
+		return Internal::cached_consumer_name;
+	if (!Internal::initialized)
+		return String();
+	Mlt::Profile prof;
+	static const char* const kCandidates[] = { "sdl2_audio", "rtaudio", "sdl_audio" };
+	for (size_t i = 0; i < sizeof(kCandidates) / sizeof(kCandidates[0]); ++i) {
+		Mlt::Consumer c(prof, kCandidates[i]);
+		if (c.is_valid()) {
+			Internal::cached_consumer_name = kCandidates[i];
+			return Internal::cached_consumer_name;
+		}
+	}
+#endif
+	return String();
+}
+
 void SoundProcessor::beginGroup(const PlayOptions &playOptions)
 {
 	internal->stack.push_back(PlayOptions(
@@ -110,11 +187,9 @@ void SoundProcessor::beginGroup(const PlayOptions &playOptions)
 
 void SoundProcessor::endGroup()
 {
-#ifndef WITHOUT_MLT
 	assert(internal->stack.size() > 1);
 	if (internal->stack.size() > 1)
 		internal->stack.pop_back();
-#endif
 }
 
 void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound)
@@ -122,8 +197,12 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 #ifndef WITHOUT_MLT
 	PlayOptions options(
 			internal->stack.back().delay + playOptions.delay,
-			internal->stack.back().volume * playOptions.volume );
-	if (options.volume <= 0.0) return;
+			internal->stack.back().volume * playOptions.volume,
+			playOptions.crop_start,
+			playOptions.crop_end,
+			playOptions.fade_in,
+			playOptions.fade_out );
+	if (options.volume <= 0.0 || sound.filename.empty()) return;
 
 	// Create track
 	Mlt::Producer *track = new Mlt::Producer(internal->profile, (String("avformat:") + sound.filename).c_str());
@@ -133,21 +212,48 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 		if (!track->get_producer() || track->get_length() <= 0) { delete track; return; }
 	}
 
-	int delay = (int)round(options.delay*internal->profile.fps());
-	if (-delay >= track->get_length()) { delete track; return; }
+	const double prof_fps = std::max(1.0, internal->profile.fps());
+	int delay = (int)std::round(double(options.delay) * prof_fps);
+	int in_f = std::max(0, (int)std::round(double(options.crop_start) * prof_fps));
+	int out_f = (double(options.crop_end) >= 0.0)
+		? std::min(track->get_length() - 1, (int)std::round(double(options.crop_end) * prof_fps))
+		: (track->get_length() - 1);
 
-	// set volume
+	if (delay < 0) {
+		in_f += -delay;
+		delay = 0;
+	}
+	if (in_f > out_f || in_f >= track->get_length()) {
+		delete track;
+		return;
+	}
+	track->set_in_and_out(in_f, out_f);
+
+	// Volume & Fade In / Fade Out envelope
 	if (!approximate_equal(options.volume, Real(1))) {
 		Mlt::Filter *filter = new Mlt::Filter(internal->profile, "volume");
-		filter->set("gain", options.volume);
+		filter->set("gain", double(options.volume));
 		track->attach(*filter);
 	}
+	if (double(options.fade_in) > 0.0) {
+		const int fin_frames = std::max(1, (int)std::round(double(options.fade_in) * prof_fps));
+		Mlt::Filter *fin = new Mlt::Filter(internal->profile, "volume");
+		fin->set("in", in_f);
+		fin->set("out", std::min(out_f, in_f + fin_frames));
+		fin->set("gain", 0.0);
+		fin->set("end", 1.0);
+		track->attach(*fin);
+	}
+	if (double(options.fade_out) > 0.0) {
+		const int fout_frames = std::max(1, (int)std::round(double(options.fade_out) * prof_fps));
+		Mlt::Filter *fout = new Mlt::Filter(internal->profile, "volume");
+		fout->set("in", std::max(in_f, out_f - fout_frames));
+		fout->set("out", out_f);
+		fout->set("gain", 1.0);
+		fout->set("end", 0.0);
+		track->attach(*fout);
+	}
 
-	// set delay
-	if (delay < 0) {
-		// cut
-		track->set_in_and_out(-delay, -1);
-	} else
 	if (delay > 0) {
 		Mlt::Playlist *playlist = new Mlt::Playlist(internal->profile);
 		playlist->blank(delay);
@@ -156,15 +262,14 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 		track = playlist;
 	}
 
-	if (!internal->last_track) {
+	internal->has_sound_tracks = true;
 
+	if (!internal->last_track) {
 		if (!infinite) {
 			internal->last_track = track;
 			return;
 		}
 
-		// create background infinite track,
-		// show (and track position) must go on even after all sounds finished
 		bool success = true;
 		Mlt::Producer *infinite_track = new Mlt::Producer(internal->profile, "tone");
 		if (success && !infinite_track->get_producer()) {
@@ -173,13 +278,10 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 		}
 		if (success && infinite_track->set("frequency", 1.0)) {
 			success = false;
-			error("SoundProcessor: cannot set frequency of the 'tone' MLT producer for fake infinite track");
 		}
 		if (success && infinite_track->set("level", -1000000.0)) {
 			success = false;
-			error("SoundProcessor: cannot mute the 'tone' MLT producer for fake infinite track");
 		}
-		
 		if (!infinite_track->get_producer()) {
 			delete infinite_track;
 			internal->last_track = track;
@@ -191,8 +293,7 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 	set_position(0.0);
 
 	// Combine tracks
-	Mlt::Tractor *tractor = new Mlt::Tractor();
-
+	Mlt::Tractor *tractor = new Mlt::Tractor(internal->profile);
 	Mlt::Multitrack *multitrack = tractor->multitrack();
 	multitrack->connect(*internal->last_track, 0);
 	multitrack->connect(*track, 1);
@@ -206,6 +307,9 @@ void SoundProcessor::addSound(const PlayOptions &playOptions, const Sound &sound
 
 	delete internal->last_track;
 	internal->last_track = tractor;
+#else
+	(void)playOptions;
+	(void)sound;
 #endif
 }
 
@@ -217,24 +321,27 @@ void SoundProcessor::set_infinite(bool value)
 Time SoundProcessor::get_position() const
 {
 #ifndef WITHOUT_MLT
-	return Time(!internal->last_track ? 0.0 :
-				(double)internal->last_track->position()/internal->profile.fps() );
+	if (!internal->last_track)
+		return internal->position;
+	return Time(double(internal->last_track->position()) / std::max(1.0, internal->profile.fps()));
 #else
-	return Time();
+	return internal->position;
 #endif
 }
 
 void SoundProcessor::set_position(Time value)
 {
+	internal->position = value;
 #ifndef WITHOUT_MLT
-	Time dt = value - get_position();
-	if (dt >= Time(-0.01) && dt <= Time(0.01))
-		return;
+	const double prof_fps = std::max(1.0, internal->profile.fps());
+	const int target_frame = std::max(0, (int)std::round(double(value) * prof_fps));
 	if (internal->last_track) {
-		bool restart = internal->playing && internal->consumer;
-		if (restart) set_playing(false);
-		internal->last_track->seek( (int)round(value*internal->profile.fps()) );
-		if (restart) set_playing(true);
+		if (std::abs(internal->last_track->position() - target_frame) < 1)
+			return;
+		// Glitch-free seek: seek track and purge consumer buffer without tearing down audio device
+		internal->last_track->seek(target_frame);
+		if (internal->playing && internal->consumer)
+			internal->consumer->purge();
 	}
 #endif
 }
@@ -250,9 +357,16 @@ void SoundProcessor::set_playing(bool value)
 	if (internal->playing) {
 		if (internal->last_track) {
 			internal->last_track->set_speed(1.0);
-			internal->consumer = new Mlt::Consumer(internal->profile, "sdl_audio");
-			internal->consumer->connect(*internal->last_track);
-			internal->consumer->start();
+			if (!internal->consumer) {
+				internal->consumer = internal->create_audio_consumer();
+				if (internal->consumer)
+					internal->consumer->connect(*internal->last_track);
+			}
+			if (internal->consumer) {
+				internal->consumer->start();
+			} else {
+				internal->playing = false;
+			}
 		}
 	} else {
 		if (internal->consumer) {
@@ -261,6 +375,22 @@ void SoundProcessor::set_playing(bool value)
 			internal->consumer = nullptr;
 		}
 	}
+#else
+	internal->playing = value;
+#endif
+}
+
+void SoundProcessor::scrub_slice(Time value, double /*duration_sec*/)
+{
+	internal->position = value;
+#ifndef WITHOUT_MLT
+	if (!internal->last_track || !internal->has_sound_tracks)
+		return;
+	const double prof_fps = std::max(1.0, internal->profile.fps());
+	const int target_frame = std::max(0, (int)std::round(double(value) * prof_fps));
+	internal->last_track->seek(target_frame);
+	if (internal->consumer)
+		internal->consumer->purge();
 #endif
 }
 
@@ -274,6 +404,8 @@ void SoundProcessor::do_export(String path)
 		internal->consumer->set("target", path.c_str());
 		internal->consumer->run();
 	}
+#else
+	(void)path;
 #endif
 }
 
@@ -281,7 +413,7 @@ bool SoundProcessor::subsys_init() {
 	if (!Internal::initialized) {
 #ifndef WITHOUT_MLT
 		Internal::repository = Mlt::Factory::init();
-		Internal::initialized = Internal::repository;
+		Internal::initialized = (Internal::repository != nullptr);
 #else
 		Internal::initialized = true;
 #endif
@@ -292,12 +424,7 @@ bool SoundProcessor::subsys_init() {
 bool SoundProcessor::subsys_stop()
 {
 #ifndef WITHOUT_MLT
-	// delete leads to crash on Ubuntu 16.04
-	//delete Internal::repository;
 	Mlt::Factory::close();
 #endif
 	return true;
 }
-
-
-/* === E N T R Y P O I N T ================================================= */

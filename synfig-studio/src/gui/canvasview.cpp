@@ -55,6 +55,7 @@
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/radioaction.h>
+#include <gtkmm/radiobutton.h>
 #include <gtkmm/scrollbar.h>
 #include <gtkmm/separatormenuitem.h>
 #include <gtkmm/stock.h>
@@ -1055,9 +1056,98 @@ CanvasView::create_time_bar()
 		controls->show();
 	}
 
+	// Harmony Camera View Bottom Control Bar (OpenGL/Render, Light Table, Onion, Grid, Mask, Reset View, Sound & Scrubbing)
+	Gtk::Box *cam_bar = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+	cam_bar->get_style_context()->add_class("harmony-camera-bar");
+	{
+		Gtk::ToggleButton *cb_render = Gtk::manage(new Gtk::ToggleButton(_("Render")));
+		cb_render->set_tooltip_text(_("Switch between OpenGL Fast Preview and Full Render View"));
+		cb_render->set_active(synfigapp::ViewControls::instance().render_mode() == synfigapp::RENDER_NORMAL);
+		cb_render->signal_toggled().connect([this, cb_render]() {
+			synfigapp::ViewControls::instance().set_render_mode(
+				cb_render->get_active() ? synfigapp::RENDER_NORMAL : synfigapp::RENDER_OPENGL_FAST);
+			if (work_area) work_area->queue_render();
+		});
+
+		Gtk::ToggleButton *cb_lt = Gtk::manage(new Gtk::ToggleButton(_("Light Table")));
+		cb_lt->set_tooltip_text(_("Toggle Light Table (dim non-active layers)"));
+		cb_lt->set_active(synfigapp::ArtLayers::get_light_table_config().enabled);
+		cb_lt->signal_toggled().connect([this, cb_lt]() {
+			synfigapp::ArtLayers::LightTableConfig lt = synfigapp::ArtLayers::get_light_table_config();
+			lt.enabled = cb_lt->get_active();
+			synfigapp::ArtLayers::set_light_table_config(lt);
+			if (work_area) work_area->queue_render();
+		});
+
+		Gtk::ToggleButton *cb_onion = Gtk::manage(new Gtk::ToggleButton(_("Onion")));
+		cb_onion->set_tooltip_text(_("Toggle Onion Skin in Camera View"));
+		cb_onion->set_active(work_area && work_area->get_onion_skin());
+		cb_onion->signal_toggled().connect([this, cb_onion]() {
+			if (work_area) {
+				work_area->set_onion_skin(cb_onion->get_active());
+				work_area->queue_draw();
+			}
+		});
+
+		Gtk::ToggleButton *cb_grid = Gtk::manage(new Gtk::ToggleButton(_("Grid")));
+		cb_grid->set_tooltip_text(_("Toggle Grid / Field Chart in Camera View"));
+		cb_grid->set_active(work_area && work_area->grid_status());
+		cb_grid->signal_toggled().connect([this, cb_grid]() {
+			if (work_area) {
+				if (work_area->grid_status() != cb_grid->get_active())
+					work_area->toggle_grid();
+				work_area->queue_draw();
+			}
+		});
+
+		Gtk::ToggleButton *cb_mask = Gtk::manage(new Gtk::ToggleButton(_("Mask")));
+		cb_mask->set_tooltip_text(_("Toggle Camera Frame Mask / Safe Area"));
+		cb_mask->set_active(synfigapp::ViewControls::instance().grid().show_safe_area);
+		cb_mask->signal_toggled().connect([this, cb_mask]() {
+			synfigapp::ViewControls::instance().grid().show_safe_area = cb_mask->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+			if (work_area) work_area->queue_draw();
+		});
+
+		Gtk::Button *cb_reset = Gtk::manage(new Gtk::Button(_("Reset View")));
+		cb_reset->set_tooltip_text(_("Reset Camera View pan, zoom and rotation (Shift+M)"));
+		cb_reset->signal_clicked().connect([this]() {
+			synfigapp::ViewControls::instance().transform().rotation_deg = 0.0;
+			synfigapp::ViewControls::instance().notify_changed();
+			if (work_area) work_area->zoom_fit();
+		});
+
+		Gtk::ToggleButton *cb_snd = Gtk::manage(new Gtk::ToggleButton(_("Sound")));
+		cb_snd->set_tooltip_text(_("Enable Sound in Playback (A/V sync)"));
+		cb_snd->set_active(synfigapp::SoundManager::instance().is_playback_sound_enabled());
+		cb_snd->signal_toggled().connect([this, cb_snd]() {
+			synfigapp::SoundManager::instance().set_playback_sound_enabled(cb_snd->get_active());
+			if (!cb_snd->get_active())
+				soundProcessor.set_playing(false);
+		});
+
+		Gtk::ToggleButton *cb_scrub = Gtk::manage(new Gtk::ToggleButton(_("Scrub")));
+		cb_scrub->set_tooltip_text(_("Enable Sound Scrubbing when dragging playhead"));
+		cb_scrub->set_active(synfigapp::SoundManager::instance().is_sound_scrubbing_enabled());
+		cb_scrub->signal_toggled().connect([cb_scrub]() {
+			synfigapp::SoundManager::instance().set_sound_scrubbing_enabled(cb_scrub->get_active());
+		});
+
+		cam_bar->pack_start(*cb_render, false, false, 0);
+		cam_bar->pack_start(*cb_lt,     false, false, 0);
+		cam_bar->pack_start(*cb_onion,  false, false, 0);
+		cam_bar->pack_start(*cb_grid,   false, false, 0);
+		cam_bar->pack_start(*cb_mask,   false, false, 0);
+		cam_bar->pack_start(*cb_reset,  false, false, 0);
+		cam_bar->pack_end(*cb_scrub,    false, false, 0);
+		cam_bar->pack_end(*cb_snd,      false, false, 0);
+		cam_bar->show_all();
+	}
+
 	timebar = Gtk::manage(new Gtk::Grid());
-	timebar->attach(*controls, 0, 0, 1, 1);
-	timebar->attach(*timetrack, 0, 1, 1, 1);
+	timebar->attach(*cam_bar,   0, 0, 1, 1);
+	timebar->attach(*controls,  0, 1, 1, 1);
+	timebar->attach(*timetrack, 0, 2, 1, 1);
 	timebar->set_hexpand();
 	timebar->show();
 
@@ -3038,6 +3128,59 @@ CanvasView::create_right_toolbar()
 	right_toolbar->set_icon_size(Gtk::IconSize::from_name("synfig-small_icon_16x16"));
 	right_toolbar->set_toolbar_style(Gtk::TOOLBAR_ICONS);
 	right_toolbar->set_property("orientation", Gtk::ORIENTATION_VERTICAL);
+	right_toolbar->get_style_context()->add_class("harmony-art-bar");
+
+	// Harmony iconic vertical Art Layer selector (O / L / C / U + All) right inside Camera View
+	{
+		Gtk::Box *art_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		art_box->set_margin_top(2);
+		art_box->set_margin_bottom(4);
+
+		Gtk::RadioButton::Group art_grp;
+		struct ArtBtnDef { const char* lbl; const char* tip; synfigapp::ArtLayers::Art art; };
+		const ArtBtnDef defs[4] = {
+			{ "O", N_("Overlay Art Layer"),  synfigapp::ArtLayers::OVERLAY },
+			{ "L", N_("Line Art Layer"),     synfigapp::ArtLayers::LINE_ART },
+			{ "C", N_("Colour Art Layer"),   synfigapp::ArtLayers::COLOR_ART },
+			{ "U", N_("Underlay Art Layer"), synfigapp::ArtLayers::UNDERLAY }
+		};
+		for (int i = 0; i < 4; ++i) {
+			Gtk::RadioButton *rb = Gtk::manage(new Gtk::RadioButton(art_grp, defs[i].lbl));
+			rb->set_mode(false); // draw as toggle button
+			rb->get_style_context()->add_class("harmony-art-btn");
+			rb->set_tooltip_text(_(defs[i].tip));
+			if (defs[i].art == synfigapp::ArtLayers::LINE_ART)
+				rb->set_active(true);
+			const synfigapp::ArtLayers::Art target_art = defs[i].art;
+			rb->signal_toggled().connect([this, rb, target_art]() {
+				if (rb->get_active()) {
+					synfigapp::ArtLayers::switch_to(target_art);
+					if (work_area) work_area->queue_render();
+				}
+			});
+			art_box->pack_start(*rb, false, false, 0);
+		}
+
+		Gtk::ToggleButton *b_prev_all = Gtk::manage(new Gtk::ToggleButton("👁"));
+		b_prev_all->get_style_context()->add_class("harmony-art-btn");
+		b_prev_all->set_tooltip_text(_("Preview All Art Layers (uncheck to isolate active Art Layer)"));
+		b_prev_all->set_active(true);
+		b_prev_all->signal_toggled().connect([this, b_prev_all]() {
+			synfigapp::ArtLayers::set_preview_mode(
+				b_prev_all->get_active()
+					? synfigapp::ArtLayers::PREVIEW_ALL
+					: synfigapp::ArtLayers::PREVIEW_ACTIVE_ONLY);
+			if (work_area) work_area->queue_render();
+		});
+		art_box->pack_start(*b_prev_all, false, false, 2);
+		art_box->show_all();
+
+		Gtk::ToolItem *art_item = Gtk::manage(new Gtk::ToolItem());
+		art_item->add(*art_box);
+		art_item->show();
+		right_toolbar->append(*art_item);
+		right_toolbar->append(*create_tool_separator());
+	}
 
 	{ // Show grid toggle button
 		show_grid = Gtk::manage(new Gtk::ToggleToolButton());
@@ -4057,8 +4200,20 @@ CanvasView::on_time_changed()
 		work_area->queue_draw();
 	}
 
-	if (!time_model()->almost_equal_to_current(soundProcessor.get_position(), Time(0.5)))
-		soundProcessor.set_position(time);
+	const double cur_fps = get_canvas() ? std::max(1.0, double(get_canvas()->rend_desc().get_frame_rate())) : 24.0;
+	const Time sync_tol(1.5 / cur_fps);
+	if (is_playing()) {
+		if (soundProcessor.has_audio() && !time_model()->almost_equal_to_current(soundProcessor.get_position(), sync_tol))
+			soundProcessor.set_position(time);
+	} else if (synfigapp::SoundManager::instance().is_sound_scrubbing_enabled()) {
+		// Harmony-style audio scrubbing on playhead drag / frame step
+		if (!soundProcessor.has_audio() && get_canvas()) {
+			soundProcessor.clear();
+			get_canvas()->fill_sound_processor(soundProcessor);
+		}
+		if (soundProcessor.has_audio())
+			soundProcessor.scrub_slice(time, 1.5 / cur_fps);
+	}
 
 	#ifdef WITH_JACK
 	if ( jack_enabled
@@ -4762,9 +4917,14 @@ CanvasView::play_async()
 	framedial->toggle_play_pause_button(is_playing());
 
 	soundProcessor.clear();
+	soundProcessor.set_frame_rate(fps > 0.f ? double(fps) : 24.0);
 	canvas_interface()->get_canvas()->fill_sound_processor(soundProcessor);
-	soundProcessor.set_position(playing_time);
-	soundProcessor.set_playing(true);
+	if (synfigapp::SoundManager::instance().is_playback_sound_enabled() && soundProcessor.has_audio()) {
+		soundProcessor.set_position(playing_time);
+		soundProcessor.set_playing(true);
+	} else {
+		soundProcessor.set_playing(false);
+	}
 
 	playing_connection = Glib::signal_timeout().connect(
 		sigc::bind_return( sigc::mem_fun(*this, &CanvasView::on_play_timeout), true ),
@@ -4809,12 +4969,26 @@ CanvasView::on_play_timeout()
 		time = synfig::clamp(time, lower, upper);
 		#endif
 	} else {
-		time = time_model()->round_time(playing_time + playing_timer());
+		// Harmony-style A/V master clock: lock video frame to active audio stream when playing with sound
+		const double wall_t = double(playing_time + playing_timer());
+		if (soundProcessor.get_playing() && soundProcessor.has_audio()) {
+			const double audio_t = double(soundProcessor.get_position());
+			if (audio_t >= double(lower) && std::fabs(audio_t - wall_t) < 0.25) {
+				time = time_model()->round_time(Time(audio_t));
+			} else {
+				time = time_model()->round_time(Time(wall_t));
+			}
+		} else {
+			time = time_model()->round_time(Time(wall_t));
+		}
+
 		if (repeat) {
 			if (time > upper) {
 				playing_time = lower;
 				playing_timer.pop_time();
 				time = time_model()->round_time(lower);
+				if (soundProcessor.get_playing() && soundProcessor.has_audio())
+					soundProcessor.set_position(lower);
 			}
 		} else
 		if (time >= upper) {

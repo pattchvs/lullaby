@@ -96,8 +96,10 @@ namespace studio {
 		const DockBook& main_dock_book() const { return *main_dock_book_; }
 
 		static void set_workspace_default();
+		static void set_workspace_hand_drawn();
 		static void set_workspace_compositing();
 		static void set_workspace_animating();
+		static void set_workspace_scripting();
 		static void set_workspace_from_template(const std::string &tpl);
 		static void set_workspace_from_name(const std::string &name);
 		static void load_custom_workspaces();

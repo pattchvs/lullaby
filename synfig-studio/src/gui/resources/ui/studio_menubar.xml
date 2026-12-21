@@ -609,12 +609,20 @@
 						    <attribute name="action">win.workspace-default</attribute>
 						</item>
 						<item>
-						    <attribute name="label" translatable="yes">_Compositing</attribute>
-						    <attribute name="action">win.workspace-compositing</attribute>
+						    <attribute name="label" translatable="yes">_Hand-Drawn</attribute>
+						    <attribute name="action">win.workspace-hand-drawn</attribute>
 						</item>
 						<item>
 						    <attribute name="label" translatable="yes">_Animating</attribute>
 						    <attribute name="action">win.workspace-animating</attribute>
+						</item>
+						<item>
+						    <attribute name="label" translatable="yes">_Compositing</attribute>
+						    <attribute name="action">win.workspace-compositing</attribute>
+						</item>
+						<item>
+						    <attribute name="label" translatable="yes">_Scripting</attribute>
+						    <attribute name="action">win.workspace-scripting</attribute>
 						</item>
 					</section>
 					<section id="menu-window-custom-workspaces">

@@ -3422,7 +3422,8 @@ private:
 		const int h = area_.get_allocated_height();
 
 		// Background
-		cr->set_source_rgb(0.106, 0.122, 0.149);
+		// Harmony neutral dark grey Node View backdrop (#242424)
+		cr->set_source_rgb(0.141, 0.141, 0.141);
 		cr->rectangle(0, 0, w, h);
 		cr->fill();
 

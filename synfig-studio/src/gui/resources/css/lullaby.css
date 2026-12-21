@@ -1,24 +1,30 @@
 /*
- * Brand colors over Adwaita, shared by lullaby-light.css and lullaby-dark.css,
- * which define the lullaby_* colors.
+ * Toon Boom Harmony-inspired shared stylesheet for Lullaby.
+ * Neutral greys keep color perception accurate while painting; crisp 1px borders,
+ * compact view tabs with blue active indicator, O/L/C/U Art Layer switches,
+ * Camera View bottom status bar, and compact Workspace header bar.
  */
-@define-color lullaby_blue #73A7B3;
-@define-color lullaby_pink #E596C4;
-@define-color lullaby_ink #1F3A42;
+@define-color lullaby_blue #4A90E2;
+@define-color lullaby_pink #D94343;
+@define-color lullaby_ink #FFFFFF;
 
-/* Names that Synfig's CSS and custom-drawn widgets look up */
+/* Standard GTK / Synfig named colors */
 @define-color theme_bg_color @lullaby_bg;
 @define-color theme_fg_color @lullaby_text;
-@define-color theme_base_color @lullaby_panel;
+@define-color theme_base_color @lullaby_base;
 @define-color theme_text_color @lullaby_text;
-@define-color theme_selected_bg_color @lullaby_blue;
-@define-color theme_selected_fg_color @lullaby_ink;
+@define-color theme_selected_bg_color @lullaby_accent;
+@define-color theme_selected_fg_color @lullaby_accent_fg;
 @define-color theme_unfocused_bg_color @lullaby_bg;
 @define-color theme_unfocused_fg_color @lullaby_text;
-@define-color theme_unfocused_base_color @lullaby_panel;
-@define-color theme_unfocused_selected_bg_color @lullaby_blue;
-@define-color theme_unfocused_selected_fg_color @lullaby_ink;
+@define-color theme_unfocused_base_color @lullaby_base;
+@define-color theme_unfocused_selected_bg_color @lullaby_accent;
+@define-color theme_unfocused_selected_fg_color @lullaby_accent_fg;
 @define-color borders @lullaby_border;
+
+* {
+	outline-color: alpha(@lullaby_accent, 0.7);
+}
 
 window, dialog, .background,
 notebook > stack:not(:only-child),
@@ -27,57 +33,92 @@ notebook > header, frame > border, paned, toolbar, menubar, statusbar {
 	color: @lullaby_text;
 }
 
-/* Adwaita draws the line as an image; the handle around it stays transparent */
+/* Crisp 1px Harmony-style pane dividers */
 paned > separator {
 	background-image: image(@lullaby_border);
+	min-width: 2px;
+	min-height: 2px;
 }
 
 notebook > header, frame > border, menubar, toolbar, separator {
 	border-color: @lullaby_border;
 }
 
-notebook > header tab {
-	color: @lullaby_dim;
+/* Harmony compact view tabs */
+notebook > header {
+	background-color: @lullaby_panel;
+	padding: 0;
 }
 
-notebook > header tab:checked {
+notebook > header tab {
+	color: @lullaby_dim;
+	background-color: @lullaby_panel;
+	padding: 3px 9px;
+	margin: 0;
+	border-right: 1px solid @lullaby_border;
+	border-radius: 0;
+	font-size: 92%;
+}
+
+notebook > header tab:hover {
+	background-color: @lullaby_control;
 	color: @lullaby_text;
 }
 
-notebook > header.top tab:checked { box-shadow: inset 0 -3px @lullaby_blue; }
-notebook > header.bottom tab:checked { box-shadow: inset 0 3px @lullaby_blue; }
-notebook > header.left tab:checked { box-shadow: inset -3px 0 @lullaby_blue; }
-notebook > header.right tab:checked { box-shadow: inset 3px 0 @lullaby_blue; }
+notebook > header tab:checked {
+	background-color: @lullaby_bg;
+	color: @lullaby_text;
+	font-weight: 600;
+}
 
+notebook > header.top tab:checked    { box-shadow: inset 0 2px @lullaby_accent; }
+notebook > header.bottom tab:checked { box-shadow: inset 0 -2px @lullaby_accent; }
+notebook > header.left tab:checked   { box-shadow: inset 2px 0 @lullaby_accent; }
+notebook > header.right tab:checked  { box-shadow: inset -2px 0 @lullaby_accent; }
+
+/* Views, lists, entries & spinbuttons */
 .view, treeview.view, iconview, textview text, list, entry, spinbutton:not(.vertical) {
-	background-color: @lullaby_panel;
+	background-color: @lullaby_base;
 	color: @lullaby_text;
 }
 
 entry, spinbutton:not(.vertical) {
 	border-color: @lullaby_border;
+	border-radius: 2px;
+	min-height: 22px;
+	padding: 1px 4px;
 }
 
 entry:focus, spinbutton:focus {
-	border-color: @lullaby_blue;
-	box-shadow: inset 0 0 0 1px @lullaby_blue;
+	border-color: @lullaby_accent;
+	box-shadow: inset 0 0 0 1px @lullaby_accent;
 }
 
 treeview.view header button {
-	background-color: @lullaby_bg;
+	background-color: @lullaby_panel;
 	background-image: none;
 	border-color: @lullaby_border;
 	color: @lullaby_dim;
+	padding: 2px 6px;
 }
 
+/* Flat, crisp Harmony-style controls */
 button:not(.flat):not(.color) {
 	background-color: @lullaby_control;
 	background-image: none;
-	border-color: @lullaby_border;
+	border: 1px solid @lullaby_border;
+	border-radius: 2px;
 	color: @lullaby_text;
 	box-shadow: none;
 	text-shadow: none;
 	-gtk-icon-shadow: none;
+	padding: 2px 7px;
+	min-height: 20px;
+}
+
+toolbar {
+	padding: 1px 3px;
+	border-bottom: 1px solid @lullaby_border;
 }
 
 toolbar button:not(:hover):not(:checked):not(:active),
@@ -92,23 +133,83 @@ button:not(.color):hover {
 }
 
 button:not(.color):checked, button:not(.color):active {
-	background-color: mix(@lullaby_bg, @lullaby_blue, 0.45);
+	background-color: @lullaby_accent;
+	border-color: @lullaby_accent;
 	background-image: none;
-	color: @lullaby_text;
+	color: @lullaby_accent_fg;
 }
 
 button:disabled, label:disabled, menuitem:disabled, entry:disabled {
-	color: alpha(@lullaby_text, 0.5);
+	color: alpha(@lullaby_text, 0.45);
 }
 
-menu, .menu, .context-menu, popover.background {
+/* Menubar & Harmony Top Workspace Switcher bar */
+menubar {
 	background-color: @lullaby_panel;
-	border-color: @lullaby_border;
-	color: @lullaby_text;
+	border-bottom: 1px solid @lullaby_border;
+	padding: 0 2px;
+}
+
+menubar > menuitem {
+	padding: 3px 8px;
 }
 
 menubar > menuitem:hover {
-	box-shadow: inset 0 -3px @lullaby_blue;
+	background-color: @lullaby_accent;
+	color: @lullaby_accent_fg;
+}
+
+.harmony-topbar {
+	background-color: @lullaby_panel;
+	border-bottom: 1px solid @lullaby_border;
+}
+
+.harmony-workspace-combo button {
+	min-height: 20px;
+	padding: 1px 8px;
+	font-size: 90%;
+}
+
+/* Harmony Camera View Bottom Control Bar */
+.harmony-camera-bar {
+	background-color: @lullaby_panel;
+	border-top: 1px solid @lullaby_border;
+	padding: 2px 6px;
+}
+
+.harmony-camera-bar button {
+	min-height: 20px;
+	min-width: 22px;
+	padding: 1px 6px;
+	font-size: 88%;
+}
+
+/* Harmony iconic vertical Art Layer buttons (O / L / C / U) */
+.harmony-art-bar {
+	background-color: @lullaby_panel;
+	border-left: 1px solid @lullaby_border;
+	padding: 3px 2px;
+}
+
+.harmony-art-btn {
+	min-width: 24px;
+	min-height: 24px;
+	padding: 0;
+	font-weight: 700;
+	font-size: 92%;
+	border-radius: 2px;
+}
+
+.harmony-art-btn:checked {
+	background-color: #E08A2E;
+	border-color: #E08A2E;
+	color: #141414;
+}
+
+/* Menus & Popovers */
+menu, .menu, .context-menu, popover.background {
+	background-color: @lullaby_panel;
+	border: 1px solid @lullaby_border;
 	color: @lullaby_text;
 }
 
@@ -116,59 +217,63 @@ menu menuitem:hover,
 .view:selected, .view:selected:focus, treeview.view:selected, treeview.view:selected:focus,
 iconview:selected, row:selected,
 textview text selection, entry selection, label selection, spinbutton selection {
-	background-color: @lullaby_blue;
-	color: @lullaby_ink;
+	background-color: @lullaby_accent;
+	color: @lullaby_accent_fg;
 }
 
 progressbar progress, scale highlight, switch:checked, levelbar block.filled {
-	background-color: @lullaby_pink;
+	background-color: @lullaby_accent;
 	background-image: none;
-	border-color: @lullaby_pink;
+	border-color: @lullaby_accent;
 }
 
 check:checked, radio:checked, check:indeterminate {
-	background-color: @lullaby_blue;
+	background-color: @lullaby_accent;
 	background-image: none;
-	border-color: @lullaby_blue;
-	color: @lullaby_ink;
+	border-color: @lullaby_accent;
+	color: @lullaby_accent_fg;
 }
 
-/* Inside lists GTK draws only the mark, without the filled box */
 treeview.view check, treeview.view radio {
 	color: @lullaby_text;
 }
 
 treeview.view check:checked, treeview.view radio:checked, treeview.view check:indeterminate {
 	background-color: transparent;
-	border-color: @lullaby_blue;
+	border-color: @lullaby_accent;
 	color: @lullaby_text;
 }
 
+/* Slim Harmony-style scrollbars */
 scrollbar, scrollbar trough {
-	background-color: @lullaby_bg;
+	background-color: @lullaby_panel;
 	border-color: @lullaby_border;
 }
 
 scrollbar slider {
-	background-color: mix(@lullaby_bg, @lullaby_text, 0.45);
+	background-color: #5A5A5A;
+	border-radius: 3px;
+	min-width: 7px;
+	min-height: 7px;
 }
 
 scrollbar slider:hover {
-	background-color: @lullaby_blue;
+	background-color: @lullaby_accent;
 }
 
 tooltip.background {
-	background-color: @lullaby_ink;
+	background-color: #1C1C1C;
+	border: 1px solid #4A4A4A;
 }
 
 tooltip * {
-	color: #FFF7EE;
+	color: #F0F0F0;
 }
 
 /* Short messages over the stage */
 .stage-notice {
-	background-color: @lullaby_blue;
-	border-radius: 6px;
+	background-color: @lullaby_accent;
+	border-radius: 4px;
 }
 .stage-notice > border { border: none; background: none; }
-.stage-notice label { color: @lullaby_ink; font-weight: bold; }
+.stage-notice label { color: @lullaby_accent_fg; font-weight: bold; }

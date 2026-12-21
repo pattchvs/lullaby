@@ -52,6 +52,7 @@
 #include <synfig/string.h>
 #include <synfig/surface.h>
 #include <synfig/target_scanline.h>
+#include <synfigapp/soundmanager.h>
 
 #endif
 
@@ -547,7 +548,8 @@ void studio::Widget_Preview::update()
 		}
 		#endif
 
-		if (fabs(soundProcessor.get_position() - time) > 0.5)
+		const double frame_tol = (preview && preview->get_global_fps() > 0.f) ? (1.5 / double(preview->get_global_fps())) : 0.06;
+		if (soundProcessor.has_audio() && fabs(soundProcessor.get_position() - time) > frame_tol)
 			soundProcessor.set_position(time);
 
 		//synfig::warning("Updating at %.3f s",time);
@@ -762,12 +764,16 @@ bool studio::Widget_Preview::play_update()
 			time = jack_time - jack_offset;
 #endif
 		}
-		else
+		else if (soundProcessor.get_playing() && soundProcessor.has_audio())
 		{
-			//time = soundProcessor.get_position();
+			// Lock preview video clock to active audio stream (Harmony-style A/V sync)
+			const double audio_t = double(soundProcessor.get_position());
+			if (audio_t >= adj_time_scrub->get_lower() && fabs(audio_t - time) < 0.25)
+				time = audio_t;
 		}
 
-		if (fabs(soundProcessor.get_position() - time) > 0.5)
+		const double sync_tol = (preview && preview->get_global_fps() > 0.f) ? (2.0 / double(preview->get_global_fps())) : 0.08;
+		if (soundProcessor.get_playing() && soundProcessor.has_audio() && fabs(soundProcessor.get_position() - time) > sync_tol)
 			soundProcessor.set_position(time);
 
 		//Looping conditions...
@@ -777,6 +783,8 @@ bool studio::Widget_Preview::play_update()
 			{
 				time = adj_time_scrub->get_lower();// + time-adj_time_scrub.get_upper();
 				currentindex = 0;
+				if (soundProcessor.get_playing() && soundProcessor.has_audio())
+					soundProcessor.set_position(time);
 			}else
 			{
 				time = adj_time_scrub->get_upper();
@@ -901,8 +909,12 @@ void studio::Widget_Preview::play()
 	if(preview)
 	{
 		if (!jack_enabled && get_position() == get_time_end()) seek(get_time_start());
-		soundProcessor.set_position(get_position());
-		soundProcessor.set_playing(true);
+		if (synfigapp::SoundManager::instance().is_playback_sound_enabled() && soundProcessor.has_audio()) {
+			soundProcessor.set_position(get_position());
+			soundProcessor.set_playing(true);
+		} else {
+			soundProcessor.set_playing(false);
+		}
 
 		//synfig::info("Playing at %lf",adj_time_scrub->get_value());
 		//audiotime = adj_time_scrub->get_value();

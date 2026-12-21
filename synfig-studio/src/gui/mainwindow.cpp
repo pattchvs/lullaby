@@ -35,6 +35,9 @@
 #include <gui/mainwindow.h>
 
 #include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/label.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/stock.h>
 #include <gtkmm/textview.h>
@@ -92,7 +95,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 {
 	register_custom_widget_types();
 
-	set_default_size(600, 400);
+	set_default_size(1440, 860);
 
 	main_dock_book_ = manage(new DockBook());
 	main_dock_book_->allow_empty = true;
@@ -124,7 +127,37 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		hidden_box->hide();
 
 		visible_vbox->add(*hidden_box);
-		visible_vbox->pack_start(*visible_menubar, false, false, 0);
+
+		// Harmony-style top bar: Menubar on the left + Workspace Switcher on the right
+		auto top_header = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		top_header->get_style_context()->add_class("harmony-topbar");
+		top_header->pack_start(*visible_menubar, true, true, 0);
+
+		auto ws_label = manage(new Gtk::Label(_("Workspace:")));
+		ws_label->set_margin_start(6);
+		auto ws_combo = manage(new Gtk::ComboBoxText());
+		ws_combo->get_style_context()->add_class("harmony-workspace-combo");
+		ws_combo->append("default",     _("Default"));
+		ws_combo->append("hand_drawn",  _("Hand-Drawn"));
+		ws_combo->append("animating",   _("Animating"));
+		ws_combo->append("compositing", _("Compositing"));
+		ws_combo->append("scripting",   _("Scripting"));
+		ws_combo->set_active_id("default");
+		ws_combo->set_tooltip_text(_("Switch Harmony-style workspace layout"));
+		ws_combo->signal_changed().connect([ws_combo]() {
+			const std::string id = ws_combo->get_active_id();
+			if (id == "default")          MainWindow::set_workspace_default();
+			else if (id == "hand_drawn")  MainWindow::set_workspace_hand_drawn();
+			else if (id == "animating")   MainWindow::set_workspace_animating();
+			else if (id == "compositing") MainWindow::set_workspace_compositing();
+			else if (id == "scripting")   MainWindow::set_workspace_scripting();
+		});
+		ws_combo->set_margin_end(6);
+
+		top_header->pack_end(*ws_combo, false, false, 0);
+		top_header->pack_end(*ws_label, false, false, 0);
+		top_header->show_all();
+		visible_vbox->pack_start(*top_header, false, false, 0);
 	}
 
 	visible_vbox->pack_end(*bin_, true, true, 0);
@@ -200,12 +233,18 @@ MainWindow::init_menus()
 	toggle_toolbar->set_active(App::enable_mainwin_toolbar);
 	action_group->add(toggle_toolbar, sigc::mem_fun(*this, &studio::MainWindow::toggle_show_toolbar));
 	
-	// pre defined workspace (window ui layout)
+	// pre defined workspace (Toon Boom Harmony-style layouts)
 	action_group->add( Gtk::Action::create("workspace-compositing", _("Compositing")),
 		sigc::ptr_fun(MainWindow::set_workspace_compositing)
 	);
 	action_group->add( Gtk::Action::create("workspace-animating", _("Animating")),
 		sigc::ptr_fun(MainWindow::set_workspace_animating)
+	);
+	action_group->add( Gtk::Action::create("workspace-hand-drawn", _("Hand-Drawn")),
+		sigc::ptr_fun(MainWindow::set_workspace_hand_drawn)
+	);
+	action_group->add( Gtk::Action::create("workspace-scripting", _("Scripting")),
+		sigc::ptr_fun(MainWindow::set_workspace_scripting)
 	);
 	action_group->add( Gtk::Action::create("workspace-default", _("Default")),
 		sigc::ptr_fun(MainWindow::set_workspace_default)
@@ -314,6 +353,8 @@ void MainWindow::add_custom_workspace_menu_item_handlers()
 	std::string ui_info_menu =
 			"<menu action='menu-window'>"
 			"	<menu action='menu-workspace'>"
+			"		<menuitem action='workspace-hand-drawn' />"
+			"		<menuitem action='workspace-scripting' />"
 			"	    <separator name='sep-window2'/>"
 			"		<menuitem action='save-workspace' />"
 			"		<menuitem action='edit-workspacelist' />"
@@ -496,26 +537,48 @@ MainWindow::on_recent_files_changed()
 void
 MainWindow::set_workspace_default()
 {
+	// Harmony Default Workspace:
+	// Far-left slim Tools | Center Camera View | Right top: Tool Properties + Colour + Library | Right bottom: Node View + Sets + Layers
+	// Full-width bottom: Timeline (primary) + Xsheet + Function + Curves + Sound + Timetrack
 	std::string tpl =
-	"[mainwindow|%0X|%0Y|%100x|%90y|"
-		"[hor|%75x"
-			"|[vert|%70y"
-				"|[hor|%10x"
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%68y"
+			"|[hor|%74x"
+				"|[hor|%4x"
 					"|[book|toolbox]"
 					"|[mainnotebook]"
 				"]"
-				"|[hor|%25x"
-					"|[book|params|keyframes|coordinates|breakdown]"
-					"|[book|timetrack|xsheet|timeline|value_graph|curves|children|meta_data|soundwave]"
+				"|[vert|%48y"
+					"|[book|tool_options|pal_edit|canvases|substitutions|coordinates|navigator|info]"
+					"|[book|groups|node_view|layers|params|history]"
 				"]"
 			"]"
-			"|[vert|%20y"
-				"|[book|canvases|pal_edit|navigator|info]"
-				"|[vert|%25y"
-					"|[book|tool_options|history]"
-										"|[book|layers|groups|node_view|substitutions]"
+			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|meta_data|children]"
+		"]"
+	"]";
+
+	set_workspace_from_template(tpl);
+}
+
+void
+MainWindow::set_workspace_hand_drawn()
+{
+	// Harmony Hand-Drawn Workspace:
+	// Slim Tools | Wide Camera View | Right: Colour + Tool Properties + Drawing Substitutions | Bottom: Timeline + Xsheet
+	std::string tpl =
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%72y"
+			"|[hor|%76x"
+				"|[hor|%4x"
+					"|[book|toolbox]"
+					"|[mainnotebook]"
+				"]"
+				"|[vert|%50y"
+					"|[book|pal_edit|tool_options|substitutions]"
+					"|[book|xsheet|layers|groups|node_view]"
 				"]"
 			"]"
+			"|[book|timeline|soundwave|value_graph|timetrack|params]"
 		"]"
 	"]";
 
@@ -525,14 +588,22 @@ MainWindow::set_workspace_default()
 void
 MainWindow::set_workspace_compositing()
 {
+	// Harmony Compositing Workspace:
+	// Slim Tools | Split Camera View + Large Node View | Right: Layer Properties (Params) + Layers | Bottom: Timeline
 	std::string tpl =
-	"[mainwindow|%0X|%0Y|%100x|%90y|"
-		"[hor|%1x"
-			"|[vert|%1y|[book|toolbox]|[book|tool_options]]"
-			"|[hor|%60x|[mainnotebook]"
-				"|[hor|%50x|[book|params]"
-					"|[vert|%30y|[book|history|groups|node_view]|[book|layers|canvases]]"
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%72y"
+			"|[hor|%78x"
+				"|[hor|%4x"
+					"|[book|toolbox]"
+					"|[hor|%52x|[mainnotebook]|[book|node_view|groups]]"
+				"]"
+				"|[vert|%50y"
+					"|[book|params|tool_options|pal_edit]"
+					"|[book|layers|canvases|history|meta_data]"
+				"]"
 			"]"
+			"|[book|timeline|value_graph|curves|soundwave|timetrack]"
 		"]"
 	"]";
 
@@ -542,16 +613,47 @@ MainWindow::set_workspace_compositing()
 void
 MainWindow::set_workspace_animating()
 {
+	// Harmony Animating Workspace:
+	// Slim Tools | Large Camera View | Right: Tool Properties + Coordinates + Node View | Bottom: Wide Timeline + Function + Xsheet
 	std::string tpl =
-	"[mainwindow|%0X|%0Y|%100x|%90y|"
-		"[hor|%70x"
-			"|[vert|%1y"
-				"|[hor|%1x|[book|toolbox]|[mainnotebook]]"
-				"|[hor|%25x|[book|params|children]|[book|timetrack|xsheet|timeline|value_graph|curves|soundwave|]]"
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%64y"
+			"|[hor|%78x"
+				"|[hor|%4x"
+					"|[book|toolbox]"
+					"|[mainnotebook]"
+				"]"
+				"|[vert|%45y"
+					"|[book|tool_options|coordinates|substitutions|pal_edit]"
+					"|[book|groups|node_view|layers|params]"
+				"]"
 			"]"
-			"|[vert|%30y"
-				"|[book|keyframes|coordinates|breakdown|substitutions|history|groups|node_view]|[book|layers|canvases]]"
+			"|[book|timeline|value_graph|curves|xsheet|soundwave|timetrack|keyframes|breakdown]"
+		"]"
+	"]";
+
+	set_workspace_from_template(tpl);
+}
+
+void
+MainWindow::set_workspace_scripting()
+{
+	// Harmony Scripting Workspace:
+	// Slim Tools | Camera View + Script Editor (Python Console) side by side | Right: Node View + Params | Bottom: Timeline
+	std::string tpl =
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%72y"
+			"|[hor|%76x"
+				"|[hor|%4x"
+					"|[book|toolbox]"
+					"|[hor|%55x|[mainnotebook]|[book|python_console]]"
+				"]"
+				"|[vert|%50y"
+					"|[book|groups|node_view|layers]"
+					"|[book|params|tool_options|meta_data]"
+				"]"
 			"]"
+			"|[book|timeline|timetrack|xsheet|soundwave]"
 		"]"
 	"]";
 
