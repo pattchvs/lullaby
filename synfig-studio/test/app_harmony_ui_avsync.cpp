@@ -242,17 +242,21 @@ int main(int argc, char** argv)
 		// Neutral Harmony light grey palette
 		CHECK(light_css.find("#DCDCDC") != String::npos);
 
-		// Harmony UI chrome classes (topbar, workspace switcher, camera bar, O/L/C/U art buttons, Phase 2)
+		// Harmony UI chrome classes (topbar, workspace switcher, camera bar, O/L/C/U art buttons, Phase 2 & 3 sidebars)
 		CHECK(main_css.find(".harmony-topbar") != String::npos);
 		CHECK(main_css.find(".harmony-workspace-combo") != String::npos);
 		CHECK(main_css.find(".harmony-camera-bar") != String::npos);
 		CHECK(main_css.find(".harmony-art-bar") != String::npos);
 		CHECK(main_css.find(".harmony-art-btn") != String::npos);
 		CHECK(main_css.find(".harmony-add-view-btn") != String::npos);
+		CHECK(main_css.find(".harmony-view-menu-btn") != String::npos);
+		CHECK(main_css.find(".harmony-left-sidebar") != String::npos);
+		CHECK(main_css.find(".harmony-right-sidebar") != String::npos);
+		CHECK(main_css.find(".harmony-sidebar-btn") != String::npos);
 		CHECK(main_css.find(".harmony-toolbox") != String::npos);
 		CHECK(main_css.find(".harmony-view-toolbar") != String::npos);
 
-		// Verify Harmony Phase 2 menubar & procedural vector icon header
+		// Verify Harmony Phase 2 & 3 menubar & procedural vector icon header
 		String menubar_xml, icons_hdr;
 		CHECK(read_text_file(SYNFIG_STUDIO_SOURCE_DIR "/src/gui/resources/ui/studio_menubar.xml", menubar_xml));
 		CHECK(read_text_file(SYNFIG_STUDIO_SOURCE_DIR "/src/gui/harmony_icons.h", icons_hdr));
@@ -262,6 +266,7 @@ int main(int argc, char** argv)
 		CHECK(menubar_xml.find(">_Scripts<") != String::npos);
 		CHECK(menubar_xml.find(">_Windows<") != String::npos);
 		CHECK(icons_hdr.find("render_tool_pixbuf") != String::npos);
+		CHECK(icons_hdr.find("render_view_pixbuf") != String::npos);
 	}
 
 	std::remove(tmp_wav.c_str());

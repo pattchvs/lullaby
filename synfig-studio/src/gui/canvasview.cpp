@@ -3184,6 +3184,13 @@ CanvasView::create_right_toolbar()
 		right_toolbar->append(*create_tool_separator());
 	}
 
+	// Keep legacy Synfig grid/guide/duck controls wired inside a compact Harmony "Handles" popover
+	// so the Camera View right rail stays pure Harmony (O / L / C / U / Preview All + Controls)
+	Gtk::Toolbar *legacy_controls_tb = Gtk::manage(new Gtk::Toolbar());
+	legacy_controls_tb->set_property("orientation", Gtk::ORIENTATION_HORIZONTAL);
+	legacy_controls_tb->set_icon_size(Gtk::IconSize::from_name("synfig-small_icon_16x16"));
+	legacy_controls_tb->set_toolbar_style(Gtk::TOOLBAR_ICONS);
+
 	{ // Show grid toggle button
 		show_grid = Gtk::manage(new Gtk::ToggleToolButton());
 		show_grid->set_active(work_area->grid_status());
@@ -3194,7 +3201,7 @@ CanvasView::create_right_toolbar()
 		show_grid->set_tooltip_text(_("Show Grid when enabled"));
 		show_grid->show();
 
-		right_toolbar->append(*show_grid);
+		legacy_controls_tb->append(*show_grid);
 	}
 
 	{ // Snap to grid toggle button
@@ -3207,7 +3214,7 @@ CanvasView::create_right_toolbar()
 		snap_grid->set_tooltip_text(_("Snap to Grid when enabled"));
 		snap_grid->show();
 
-		right_toolbar->append(*snap_grid);
+		legacy_controls_tb->append(*snap_grid);
 	}
 
 	{ // Show guide toggle button
@@ -3220,7 +3227,7 @@ CanvasView::create_right_toolbar()
 		show_guides->set_tooltip_text(_("Show Guides when enabled"));
 		show_guides->show();
 
-		right_toolbar->append(*show_guides);
+		legacy_controls_tb->append(*show_guides);
 	}
 
 	{ // Snap to guides toggle button
@@ -3233,11 +3240,10 @@ CanvasView::create_right_toolbar()
 		snap_guides->set_tooltip_text(_("Snap to Guides when enabled"));
 		snap_guides->show();
 
-		right_toolbar->append(*snap_guides);
+		legacy_controls_tb->append(*snap_guides);
 	}
 
-	// Separator
-	right_toolbar->append(*create_tool_separator());
+	legacy_controls_tb->append(*create_tool_separator());
 
 	// ToggleDuckDial widget
 	Duck::Type m = work_area->get_type_mask();
@@ -3254,7 +3260,26 @@ CanvasView::create_right_toolbar()
 		sigc::bind(sigc::mem_fun(*this, &CanvasView::toggle_duck_mask),Duck::TYPE_WIDTH));
 	toggleducksdial.signal_ducks_angle().connect(
 		sigc::bind(sigc::mem_fun(*this, &CanvasView::toggle_duck_mask),Duck::TYPE_ANGLE));
-	toggleducksdial.insert_to_toolbar(*right_toolbar);
+	toggleducksdial.insert_to_toolbar(*legacy_controls_tb);
+	legacy_controls_tb->show_all();
+
+	{
+		Gtk::MenuButton *handles_btn = Gtk::manage(new Gtk::MenuButton());
+		handles_btn->set_label("⚙");
+		handles_btn->set_relief(Gtk::RELIEF_NONE);
+		handles_btn->get_style_context()->add_class("harmony-art-btn");
+		handles_btn->set_tooltip_text(_("Stage Controls, Grid, Guides & Handle Visibility"));
+		Gtk::Popover *handles_pop = Gtk::manage(new Gtk::Popover(*handles_btn));
+		handles_pop->set_position(Gtk::POS_LEFT);
+		handles_pop->add(*legacy_controls_tb);
+		handles_btn->set_popover(*handles_pop);
+		handles_btn->show();
+
+		Gtk::ToolItem *handles_item = Gtk::manage(new Gtk::ToolItem());
+		handles_item->add(*handles_btn);
+		handles_item->show();
+		right_toolbar->append(*handles_item);
+	}
 
 	right_toolbar->show();
 

@@ -100,6 +100,7 @@ namespace studio {
 		static void set_workspace_compositing();
 		static void set_workspace_animating();
 		static void set_workspace_scripting();
+		static void sync_left_toolbar_state(const std::string &state_name);
 		static void set_workspace_from_template(const std::string &tpl);
 		static void set_workspace_from_name(const std::string &name);
 		static void load_custom_workspaces();
