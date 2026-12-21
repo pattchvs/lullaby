@@ -14009,3 +14009,79 @@ msgstr "Predefinição de Prévia:"
 
 msgid "Undo / Auto-Save:"
 msgstr "Desfazer / Autosalvamento:"
+
+# Harmony UI & A/V Timeline Sync
+msgid "Switch between OpenGL Fast Preview and Full Render View"
+msgstr "Alternar entre Pré-visualização Rápida OpenGL e Renderização Completa"
+
+msgid "Toggle Light Table (dim non-active layers)"
+msgstr "Alternar Mesa de Luz (esmaecer camadas inativas)"
+
+msgid "Onion"
+msgstr "Cebola"
+
+msgid "Toggle Onion Skin in Camera View"
+msgstr "Alternar Pele de Cebola na Visualização da Câmera"
+
+msgid "Toggle Grid / Field Chart in Camera View"
+msgstr "Alternar Grade / Carta de Campo na Visualização da Câmera"
+
+msgid "Toggle Camera Frame Mask / Safe Area"
+msgstr "Alternar Máscara da Câmera / Área Segura"
+
+msgid "Reset View"
+msgstr "Redefinir Vista"
+
+msgid "Reset Camera View pan, zoom and rotation (Shift+M)"
+msgstr "Redefinir deslocamento, zoom e rotação da Câmera (Shift+M)"
+
+msgid "Enable Sound in Playback (A/V sync)"
+msgstr "Ativar Som na Reprodução (sincronização A/V)"
+
+msgid "Scrub"
+msgstr "Esfregar"
+
+msgid "Enable Sound Scrubbing when dragging playhead"
+msgstr "Ativar Pré-escuta de Áudio ao arrastar a agulha"
+
+msgid "Overlay Art Layer"
+msgstr "Camada de Arte de Sobreposição (Overlay)"
+
+msgid "Line Art Layer"
+msgstr "Camada de Arte de Linha (Line Art)"
+
+msgid "Colour Art Layer"
+msgstr "Camada de Arte de Cor (Colour Art)"
+
+msgid "Underlay Art Layer"
+msgstr "Camada de Arte Inferior (Underlay)"
+
+msgid "Preview All Art Layers (uncheck to isolate active Art Layer)"
+msgstr "Visualizar Todas as Camadas de Arte (desmarque para isolar a ativa)"
+
+msgid "+ Key (F6)"
+msgstr "+ Chave (F6)"
+
+msgid "Add Keyframe on selected layers at current frame (F6)"
+msgstr "Adicionar Quadro-Chave nas camadas selecionadas no quadro atual (F6)"
+
+msgid "Centre (O)"
+msgstr "Centralizar (O)"
+
+msgid "Centre Timeline on selected layer (O)"
+msgstr "Centralizar Linha do Tempo na camada selecionada (O)"
+
+msgid "Enable Sound Scrubbing on Timeline"
+msgstr "Ativar Pré-escuta de Áudio na Linha do Tempo"
+
+msgid "Workspace:"
+msgstr "Espaço:"
+
+msgid "Hand-Drawn"
+msgstr "Desenho Manual"
+
+msgid "Scripting"
+msgstr "Scripts"
+
+msgid "Switch Harmony-style workspace layout"
+msgstr "Alternar layout de espaço de trabalho estilo Harmony"

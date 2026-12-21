@@ -1,9 +1,10 @@
 /* === S Y N F I G ========================================================= */
 /*!	\file synfig/soundprocessor.h
-**	\brief Template Header
+**	\brief Audio playback, synchronization & scrubbing engine (MLT-7 ready)
 **
 **	\legal
 **	......... ... 2014 Ivan Mahonin
+**	Copyright (c) 2026 Lullaby Contributors
 **
 **	This file is part of Synfig.
 **
@@ -23,27 +24,16 @@
 */
 /* ========================================================================= */
 
-/* === S T A R T =========================================================== */
-
 #ifndef __SYNFIG_SOUNDPROCESSOR_H
 #define __SYNFIG_SOUNDPROCESSOR_H
 
-/* === H E A D E R S ======================================================= */
-
-#include <map>
 #include <limits>
+#include <map>
 
 #include <synfig/handle.h>
-#include "time.h"
-#include "real.h"
 #include "filesystem.h"
-
-
-/* === M A C R O S ========================================================= */
-
-/* === T Y P E D E F S ===================================================== */
-
-/* === C L A S S E S & S T R U C T S ======================================= */
+#include "real.h"
+#include "time.h"
 
 namespace synfig
 {
@@ -55,8 +45,14 @@ public:
 	public:
 		Time delay;
 		Real volume;
-		PlayOptions(): delay(0.0), volume(1.0) { }
-		explicit PlayOptions(Time delay, Real volume): delay(delay), volume(volume) { }
+		Time crop_start;   //!< Optional trim in-point inside source audio (>= 0)
+		Time crop_end;     //!< Optional trim out-point inside source audio (< 0 = full length)
+		Time fade_in;      //!< Fade-in duration in seconds
+		Time fade_out;     //!< Fade-out duration in seconds
+
+		PlayOptions(): delay(0.0), volume(1.0), crop_start(0.0), crop_end(-1.0), fade_in(0.0), fade_out(0.0) { }
+		explicit PlayOptions(Time delay, Real volume, Time crop_start = Time(0.0), Time crop_end = Time(-1.0), Time fade_in = Time(0.0), Time fade_out = Time(0.0)):
+			delay(delay), volume(volume), crop_start(crop_start), crop_end(crop_end), fade_in(fade_in), fade_out(fade_out) { }
 	};
 
 	class Sound {
@@ -77,6 +73,13 @@ public:
 
 	void clear();
 
+	//! Align MLT profile frame rate to the scene frame rate (e.g. 24, 25, 30, 60 fps)
+	void set_frame_rate(double fps);
+	double get_frame_rate() const;
+
+	//! True if at least one audible sound track was added since last clear()
+	bool has_audio() const;
+
 	void beginGroup(const PlayOptions &playOptions);
 	void endGroup();
 
@@ -90,6 +93,12 @@ public:
 	bool get_playing() const;
 	void set_playing(bool value);
 
+	//! Play a brief audio snippet at `value` for Harmony-style audio scrubbing
+	void scrub_slice(Time value, double duration_sec = 0.06);
+
+	//! Name of active MLT audio consumer ("sdl2_audio", "rtaudio", "sdl_audio", or "")
+	static String preferred_audio_consumer();
+
 	void do_export(String path);
 
 	static bool subsys_init();
@@ -97,7 +106,5 @@ public:
 };
 
 }; /* end namespace synfig */
-
-/* -- E N D ----------------------------------------------------------------- */
 
 #endif

@@ -1,10 +1,14 @@
-/* Lullaby dark theme: the brand ink color, darkened. */
+/* Toon Boom Harmony-inspired Dark StyleSheet (neutral grey for accurate color work) */
 @import url("lullaby.css");
 
-@define-color lullaby_bg #1A3038;
-@define-color lullaby_panel #14262C;
-@define-color lullaby_control #24424B;
-@define-color lullaby_hover #2E525D;
-@define-color lullaby_border #0E1C21;
-@define-color lullaby_text #FFF7EE;
-@define-color lullaby_dim #B4C6CB;
+@define-color lullaby_bg #383838;
+@define-color lullaby_panel #2B2B2B;
+@define-color lullaby_base #232323;
+@define-color lullaby_control #484848;
+@define-color lullaby_hover #565656;
+@define-color lullaby_border #1C1C1C;
+@define-color lullaby_text #E4E4E4;
+@define-color lullaby_dim #9E9E9E;
+@define-color lullaby_accent #4A90E2;
+@define-color lullaby_accent_fg #FFFFFF;
+@define-color lullaby_playhead #D94343;

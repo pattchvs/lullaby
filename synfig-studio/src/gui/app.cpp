@@ -1180,7 +1180,9 @@ DEFINE_ACTION("amount-dec", _("Decrease Layer Amount"))
 // actions in Window menu
 DEFINE_ACTION("workspace-compositing", _("Compositing"))
 DEFINE_ACTION("workspace-default",     _("Default"))
+DEFINE_ACTION("workspace-hand-drawn",  _("Hand-Drawn"))
 DEFINE_ACTION("workspace-animating",   _("Animating"))
+DEFINE_ACTION("workspace-scripting",   _("Scripting"))
 DEFINE_ACTION("save-workspace",        _("Save workspace..."))
 DEFINE_ACTION("dialog-flipbook",       _("Preview Dialog"))
 DEFINE_ACTION("panel-toolbox",         _("Toolbox"))
@@ -1426,8 +1428,10 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "	<menu action='menu-window'>"
 "		<menu action='menu-workspace'>"
 "			<menuitem action='workspace-default' />"
-"			<menuitem action='workspace-compositing' />"
+"			<menuitem action='workspace-hand-drawn' />"
 "			<menuitem action='workspace-animating' />"
+"			<menuitem action='workspace-compositing' />"
+"			<menuitem action='workspace-scripting' />"
 "		</menu>"
 "		<separator />"
 "		<menuitem action='dialog-flipbook'/>"

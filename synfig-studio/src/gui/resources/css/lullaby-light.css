@@ -1,10 +1,14 @@
-/* Lullaby light theme. Colors from brand/BRAND.md. */
+/* Toon Boom Harmony-inspired Light StyleSheet (neutral light grey) */
 @import url("lullaby.css");
 
-@define-color lullaby_bg #FFF7EE;
-@define-color lullaby_panel #FFFFFF;
-@define-color lullaby_control #FFFFFF;
-@define-color lullaby_hover #F8ECDF;
-@define-color lullaby_border #E0D0BE;
-@define-color lullaby_text #1F3A42;
-@define-color lullaby_dim #4A5F66;
+@define-color lullaby_bg #DCDCDC;
+@define-color lullaby_panel #EAEAEA;
+@define-color lullaby_base #F5F5F5;
+@define-color lullaby_control #CFCFCF;
+@define-color lullaby_hover #C2C2C2;
+@define-color lullaby_border #B0B0B0;
+@define-color lullaby_text #1F1F1F;
+@define-color lullaby_dim #5A5A5A;
+@define-color lullaby_accent #3A7BD5;
+@define-color lullaby_accent_fg #FFFFFF;
+@define-color lullaby_playhead #D94343;

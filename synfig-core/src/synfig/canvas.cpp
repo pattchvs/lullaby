@@ -47,6 +47,7 @@
 #include "filesystemnative.h"
 #include "layer.h"
 #include "loadcanvas.h"
+#include "soundprocessor.h"
 
 #include "layers/layer_pastecanvas.h"
 #include "layers/layer_lullaby_drawing_clone.h"
@@ -1568,6 +1569,8 @@ Canvas::get_string()const
 void
 Canvas::fill_sound_processor(SoundProcessor &soundProcessor) const
 {
+	if (rend_desc().get_frame_rate() > 0.0f)
+		soundProcessor.set_frame_rate(double(rend_desc().get_frame_rate()));
 	for(IndependentContext c = begin(); *c; ++c)
 		if ((*c)->active())
 			(*c)->fill_sound_processor(soundProcessor);

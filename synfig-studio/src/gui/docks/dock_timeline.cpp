@@ -85,6 +85,7 @@
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/selectionmanager.h>
 #include <synfigapp/settings.h>
+#include <synfigapp/soundmanager.h>
 #include <synfigapp/xsheetmodel.h>
 
 #endif
@@ -101,7 +102,7 @@ const int kThumbW = 64, kThumbH = 42;
 const int kEdge = 5;              // pixels at each side of the end of an exposure
 const double kMinEdgeZoom = 8.0;  // pixels of a frame; under it the ends are too close to grab
 const size_t kMaxThumbs = 300;    // 4 bytes a pixel, so about 3 MB
-const char* const kDefaultColor = "#73A7B3";
+const char* const kDefaultColor = "#5A6572";
 
 const int kWaveRate = 100;            // peaks of a second of sound
 const int kMaxWaveSeconds = 3600;     // so one sound takes at most 360 kB
@@ -131,6 +132,24 @@ class Waveform
 public:
 	explicit Waveform(const String& filename)
 	{
+		// Native cross-platform WAV/AIFF/MP3 peak loader via SoundManager first (fast, no MLT lag)
+		std::vector<float> mono;
+		const synfigapp::AudioFileInfo ainfo = synfigapp::SoundManager::inspect_audio_file(filename, &mono);
+		if (ainfo.valid && !mono.empty() && ainfo.duration_sec > 0.0) {
+			const double sr = double(mono.size()) / ainfo.duration_sec;
+			const size_t n_buckets = std::min<size_t>(kMaxWaveSeconds * kWaveRate,
+				static_cast<size_t>(std::ceil(ainfo.duration_sec * kWaveRate)) + 1);
+			peaks_.assign(n_buckets, 0);
+			for (size_t i = 0; i < mono.size(); ++i) {
+				const size_t place = static_cast<size_t>((double(i) / sr) * kWaveRate);
+				if (place < peaks_.size()) {
+					const int v = std::min(255, static_cast<int>(std::fabs(mono[i]) * 255.0));
+					if (v > peaks_[place]) peaks_[place] = static_cast<unsigned char>(v);
+					if (v > loudest_) loudest_ = v;
+				}
+			}
+			return;
+		}
 #ifndef WITHOUT_MLT
 		const std::string name = Glib::filename_from_utf8(filename);
 		if (open("avformat:" + name) || open("vorbis:" + name))
@@ -390,22 +409,54 @@ class TimelinePanel : public Gtk::Box
 		return false;
 	}
 
-	void draw_wave(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& color, double width)
+	void draw_wave(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& /*color*/, double width)
 	{
-		const auto found = waves_.find(sound_file(row.layer));
+		const String sfile = sound_file(row.layer);
+		const auto found = waves_.find(sfile);
 		if (found == waves_.end())
 			return;
+		const double fps = std::max(1.0, double(ci().get_canvas()->rend_desc().get_frame_rate()));
 		const double delay = row.layer->get_param("delay").get(Time());
-		const double second = 1.0/(zoom_*ci().get_canvas()->rend_desc().get_frame_rate()); // of a pixel
+		const double second = 1.0/(zoom_*fps); // of a pixel
 		const double start = double(model_.time_of_frame(model_.first_frame())) + (hadj_->get_value() - names_w_)*second - delay;
-		set_color(cr, color, 0.8);
-		for (int x = names_w_; x < width; ++x) {
-			const double peak = found->second->peak(start + x*second, start + (x + 1)*second);
-			const double size = peak*(h - 4.0);
-			if (size > 0.0)
-				cr->rectangle(x, y + (h - size)*0.5, 1.0, size);
-		}
+
+		// Harmony-style sound track backdrop & mint-green waveform
+		cr->set_source_rgba(0.16, 0.25, 0.20, 0.55);
+		cr->rectangle(names_w_, y + 1.0, width - names_w_, h - 2.0);
 		cr->fill();
+
+		const synfigapp::SoundManager& sm = synfigapp::SoundManager::instance();
+		if (sm.has_display_flag(synfigapp::SOUND_DISPLAY_WAVEFORM) && sm.show_waveforms_in_timeline()) {
+			cr->set_source_rgba(0.31, 0.79, 0.47, 0.90); // Harmony mint-green waveform
+			for (int x = names_w_; x < width; ++x) {
+				const double peak = found->second->peak(start + x*second, start + (x + 1)*second);
+				const double size = peak*(h - 4.0);
+				if (size > 0.0)
+					cr->rectangle(x, y + (h - size)*0.5, 1.0, size);
+			}
+			cr->fill();
+		}
+
+		// Overlay Lip-Sync mouth shapes (A..G, X) on sound track when present
+		if (sm.has_display_flag(synfigapp::SOUND_DISPLAY_MOUTH_SHAPES) && zoom_ >= 10.0) {
+			const synfigapp::SoundClip* match = nullptr;
+			const std::vector<synfigapp::SoundClip>& clips = sm.clips();
+			for (size_t i = 0; i < clips.size(); ++i) {
+				if (clips[i].sound_layer == row.layer || clips[i].filepath == sfile) {
+					match = &clips[i];
+					break;
+				}
+			}
+			if (match && !match->lipsync_map.empty()) {
+				cr->set_source_rgba(0.98, 0.94, 0.70, 0.95);
+				for (int f = frame_at(names_w_); f <= frame_at(width); ++f) {
+					std::map<int, synfigapp::MouthShape>::const_iterator mit = match->lipsync_map.find(f);
+					if (mit != match->lipsync_map.end()) {
+						draw_text(cr, synfigapp::SoundManager::mouth_shape_name(mit->second), x_of(f) + 1.0, y, zoom_ - 1.0, h);
+					}
+				}
+			}
+		}
 	}
 
 	void add_rows(const Canvas::Handle& canvas, int depth, const std::map<Layer::Handle, int>& columns, const std::set<Layer::Handle>& around)
@@ -691,10 +742,16 @@ class TimelinePanel : public Gtk::Box
 			const Row& row = rows_[i];
 			const int h = height_of(row);
 			if (y + h > kHeaderH && (row.column < 0 || row.column < model_.column_count())) {
+				// Harmony alternating row shading
+				if (i % 2 == 1) {
+					cr->set_source_rgba(1.0, 1.0, 1.0, 0.025);
+					cr->rectangle(0, y, width, h);
+					cr->fill();
+				}
 				const String color_name = color_of(row);
 				const Gdk::RGBA color(color_name.empty() ? kDefaultColor : color_name);
 				if (std::find(selected.begin(), selected.end(), row.layer) != selected.end()) {
-					set_color(cr, Gdk::RGBA(kDefaultColor), 0.25);
+					cr->set_source_rgba(0.29, 0.56, 0.89, 0.28); // Harmony blue row highlight
 					cr->rectangle(0, y, width, h);
 					cr->fill();
 				}
@@ -769,17 +826,27 @@ class TimelinePanel : public Gtk::Box
 		}
 		cr->restore();
 
-		// Header and current frame
+		// Header and current frame — Harmony classic red playhead (#D94343)
 		cr->save();
 		cr->rectangle(names_w_, 0, width - names_w_, height);
 		cr->clip();
+		cr->set_source_rgba(0.20, 0.20, 0.20, 0.92);
+		cr->rectangle(names_w_, 0, width - names_w_, kHeaderH);
+		cr->fill();
 		const int now = frame_now();
-		cr->set_source_rgba(0xE5/255.0, 0x96/255.0, 0xC4/255.0, 0.25);
-		cr->rectangle(x_of(now), kHeaderH, zoom_, height - kHeaderH);
+		const double px = x_of(now);
+		cr->set_source_rgba(0.85, 0.26, 0.26, 0.18);
+		cr->rectangle(px, kHeaderH, std::max(2.0, zoom_), height - kHeaderH);
 		cr->fill();
-		cr->set_source_rgb(0xE5/255.0, 0x96/255.0, 0xC4/255.0);
-		cr->rectangle(x_of(now), 0, std::max(2.0, zoom_), kHeaderH);
+		// Crisp red playhead head & vertical needle
+		cr->set_source_rgb(0.85, 0.26, 0.26);
+		cr->rectangle(px, 0, std::max(6.0, zoom_), kHeaderH - 4.0);
 		cr->fill();
+		cr->set_line_width(1.5);
+		cr->move_to(std::floor(px + std::max(2.0, zoom_) * 0.5) + 0.5, kHeaderH - 4.0);
+		cr->line_to(std::floor(px + std::max(2.0, zoom_) * 0.5) + 0.5, height);
+		cr->stroke();
+		cr->set_line_width(1.0);
 		for (int frame = frame_at(names_w_); frame <= frame_at(width); ++frame) {
 			const double x = std::floor(x_of(frame)) + 0.5;
 			const bool major = frame%step == 0;
@@ -1426,7 +1493,35 @@ public:
 		show_.set_popover(show_popover_);
 		toolbar_.set_margin_start(4);
 		toolbar_.set_margin_top(2);
-		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ &open_all_, &close_all_, &all_thumbs_, &show_, &unused_ })
+
+		// Harmony Timeline quick-action buttons (+ Key, Centre on Selection, Sound & Scrubbing)
+		Gtk::Button* b_add_kf = Gtk::manage(new Gtk::Button(_("+ Key (F6)")));
+		b_add_kf->set_tooltip_text(_("Add Keyframe on selected layers at current frame (F6)"));
+		b_add_kf->signal_clicked().connect([this]() {
+			const std::vector<Layer::Handle> sel = selected_layers();
+			if (!sel.empty()) {
+				LayerKeys::key_all(canvas_view_->canvas_interface(), sel, canvas_view_->get_time());
+				queue_refresh(false);
+			}
+		});
+		Gtk::Button* b_center = Gtk::manage(new Gtk::Button(_("Centre (O)")));
+		b_center->set_tooltip_text(_("Centre Timeline on selected layer (O)"));
+		b_center->signal_clicked().connect([this]() { center_on_selection(); });
+
+		Gtk::ToggleButton* b_snd_play = Gtk::manage(new Gtk::ToggleButton(_("Sound")));
+		b_snd_play->set_tooltip_text(_("Enable Sound in Playback"));
+		b_snd_play->set_active(synfigapp::SoundManager::instance().is_playback_sound_enabled());
+		b_snd_play->signal_toggled().connect([b_snd_play]() {
+			synfigapp::SoundManager::instance().set_playback_sound_enabled(b_snd_play->get_active());
+		});
+		Gtk::ToggleButton* b_snd_scrub = Gtk::manage(new Gtk::ToggleButton(_("Scrub")));
+		b_snd_scrub->set_tooltip_text(_("Enable Sound Scrubbing on Timeline"));
+		b_snd_scrub->set_active(synfigapp::SoundManager::instance().is_sound_scrubbing_enabled());
+		b_snd_scrub->signal_toggled().connect([b_snd_scrub]() {
+			synfigapp::SoundManager::instance().set_sound_scrubbing_enabled(b_snd_scrub->get_active());
+		});
+
+		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ b_add_kf, b_center, b_snd_play, b_snd_scrub, &open_all_, &close_all_, &all_thumbs_, &show_, &unused_ })
 			toolbar_.pack_start(*widget, Gtk::PACK_SHRINK);
 		pack_start(toolbar_, Gtk::PACK_SHRINK);
 
