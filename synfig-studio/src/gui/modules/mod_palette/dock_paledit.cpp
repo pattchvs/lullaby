@@ -136,7 +136,7 @@ public:
 /* === M E T H O D S ======================================================= */
 
 Dock_PalEdit::Dock_PalEdit():
-	Dockable("pal_edit",_("Palette Editor"),"palette_icon"),
+	Dockable("pal_edit",_("Colour"),"palette_icon"),
 	//palette_settings(new PaletteSettings(this,"colors")),
 	table(2,2,false)
 {
@@ -146,8 +146,9 @@ Dock_PalEdit::Dock_PalEdit():
 	}
 	instance = this;
 	
-	// Make Palette Editor toolbar buttons small for space efficiency
+	// Make Colour View toolbar buttons compact like Toon Boom Harmony
 	get_style_context()->add_class("synfigstudio-efficient-workspace");
+	get_style_context()->add_class("harmony-colour-view");
 
 	action_group=Gtk::ActionGroup::create("action_group_pal_edit");
 	action_group->add(Gtk::Action::create_with_icon_name(

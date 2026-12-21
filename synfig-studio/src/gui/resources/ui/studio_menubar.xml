@@ -375,9 +375,9 @@
                 </section>
 		</submenu>
 		<submenu>
-			<attribute name="label" translatable="yes">_Canvas</attribute>
+			<attribute name="label" translatable="yes">_Scene</attribute>
 				<item>
-					<attribute name="label" translatable="yes">_Properties...</attribute>
+					<attribute name="label" translatable="yes">_Scene Settings...</attribute>
 					<attribute name="action">doc.properties</attribute>
 					<attribute name="accel">F8</attribute>
 					<attribute name="icon">document-properties</attribute>
@@ -387,9 +387,9 @@
 					<attribute name="action">doc.resize-canvas</attribute>
 				</item>
 		</submenu>
-<!-- toolbox -->
+<!-- Drawing / Tools menu -->
 		<submenu id="menu-tools">
-			<attribute name="label" translatable="yes">_Toolbox</attribute>
+			<attribute name="label" translatable="yes">_Drawing</attribute>
                 <item>
                     <attribute name="label" translatable="yes">_Transform Tool</attribute>
                     <attribute name="action">app.state-normal</attribute>
@@ -529,9 +529,9 @@
                     <attribute name="accel">Z</attribute>
                 </item>
 		</submenu>
-<!-- Layers menu -->
+<!-- Insert menu -->
 		<submenu id="menu-layer">
-            <attribute name="label" translatable="yes">_Layer</attribute>
+            <attribute name="label" translatable="yes">_Insert</attribute>
                 <section>
                     <submenu>
                         <attribute name="label" translatable="yes">_New Layer</attribute>
@@ -596,10 +596,10 @@
                 </section>
 		</submenu>
 		<submenu id="menu-plugins">
-			<attribute name="label" translatable="yes">_Plug-Ins</attribute>
+			<attribute name="label" translatable="yes">_Scripts</attribute>
 		</submenu>
 		<submenu id="menu-window">
-			<attribute name="label" translatable="yes">_Window</attribute>
+			<attribute name="label" translatable="yes">_Windows</attribute>
 			<section>
 				<submenu>
 					<attribute name="label" translatable="yes">_Workspace</attribute>

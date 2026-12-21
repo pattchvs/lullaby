@@ -35,8 +35,10 @@
 
 #include "docks/dockbook.h"
 
+#include <gtkmm/button.h>
 #include <gtkmm/imagemenuitem.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/scrolledwindow.h>
 #include <gtkmm/window.h>
 
 #include <gui/app.h>
@@ -92,7 +94,76 @@ DockBook::DockBook():
 
 	dock_area = manage(new DockDropArea(this));
 	dock_area->hide();
-	set_action_widget(dock_area, Gtk::PACK_END);
+
+	// Harmony-style "+" Add View button at the right end of every panel tab bar (GTK 4-safe Popover)
+	action_box_ = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 1));
+	add_view_btn_ = manage(new Gtk::MenuButton());
+	add_view_btn_->set_label("+");
+	add_view_btn_->set_relief(Gtk::RELIEF_NONE);
+	add_view_btn_->get_style_context()->add_class("harmony-add-view-btn");
+	add_view_btn_->set_tooltip_text(_("Add View (Toon Boom Harmony View Picker)"));
+
+	add_view_popover_ = manage(new Gtk::Popover(*add_view_btn_));
+	add_view_popover_->set_position(Gtk::POS_BOTTOM);
+	{
+		Gtk::ScrolledWindow *sw = manage(new Gtk::ScrolledWindow());
+		sw->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+		sw->set_min_content_height(260);
+		sw->set_min_content_width(170);
+		Gtk::Box *vbox = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 1));
+		vbox->set_border_width(4);
+
+		struct ViewDef { const char* id; const char* label; };
+		static const ViewDef kViews[] = {
+			{ "timeline",       N_("Timeline") },
+			{ "xsheet",         N_("Xsheet") },
+			{ "node_view",      N_("Node View") },
+			{ "pal_edit",       N_("Colour") },
+			{ "tool_options",   N_("Tool Properties") },
+			{ "children",       N_("Library") },
+			{ "toolbox",        N_("Tools") },
+			{ "layers",         N_("Layers") },
+			{ "groups",         N_("Sets") },
+			{ "params",         N_("Parameters") },
+			{ "value_graph",    N_("Value Graph") },
+			{ "curves",         N_("Curves") },
+			{ "soundwave",      N_("Sound Wave") },
+			{ "navigator",      N_("Navigator") },
+			{ "keyframes",      N_("Keyframes") },
+			{ "history",        N_("History") },
+			{ "info",           N_("Info") },
+			{ "python_console", N_("Script Editor") }
+		};
+		for (size_t i = 0; i < sizeof(kViews) / sizeof(kViews[0]); ++i) {
+			const synfig::String view_id(kViews[i].id);
+			Gtk::Button *item = manage(new Gtk::Button(_(kViews[i].label)));
+			item->set_relief(Gtk::RELIEF_NONE);
+			item->set_halign(Gtk::ALIGN_FILL);
+			if (Gtk::Widget *child = item->get_child())
+				child->set_halign(Gtk::ALIGN_START);
+			item->signal_clicked().connect([this, view_id]() {
+				add_view_popover_->popdown();
+				if (!App::dock_manager) return;
+				try {
+					Dockable& d = App::dock_manager->find_dockable(view_id);
+					if (d.get_parent() != this)
+						this->add(d);
+					d.present();
+				} catch (...) {}
+			});
+			vbox->pack_start(*item, false, false, 0);
+		}
+		sw->add(*vbox);
+		sw->show_all();
+		add_view_popover_->add(*sw);
+	}
+	add_view_btn_->set_popover(*add_view_popover_);
+	add_view_btn_->show();
+
+	action_box_->pack_start(*dock_area, false, false, 0);
+	action_box_->pack_start(*add_view_btn_, false, false, 0);
+	action_box_->show();
+	set_action_widget(action_box_, Gtk::PACK_END);
 }
 
 DockBook::~DockBook()

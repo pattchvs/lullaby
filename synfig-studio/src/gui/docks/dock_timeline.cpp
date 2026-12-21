@@ -707,20 +707,38 @@ class TimelinePanel : public Gtk::Box
 			for (const TimePoint& point : param.second->get_times())
 				frames.insert(model_.frame_of_time(point.get_time()));
 		}
-		const double size = row.column >= 0 ? 2.5 : 4.0;
-		const double center = row.column >= 0 ? y + h - 5.0 : y + h*0.5;
-		set_color(cr, text, row.column >= 0 ? 0.7 : 0.9);
+		if (frames.empty())
+			return;
+		const double size = row.column >= 0 ? 2.8 : 3.8;
+		const double center = row.column >= 0 ? y + h - 5.5 : y + h*0.5;
+
+		// Harmony motion-keyframe connecting line between consecutive keyframes
+		if (frames.size() >= 2) {
+			const double x_first = std::max(double(names_w_), x_of(*frames.begin()) + zoom_*0.5);
+			const double x_last  = std::min(width, x_of(*frames.rbegin()) + zoom_*0.5);
+			if (x_last > x_first) {
+				cr->set_source_rgba(0.10, 0.10, 0.10, 0.72);
+				cr->set_line_width(1.6);
+				cr->move_to(x_first, center);
+				cr->line_to(x_last, center);
+				cr->stroke();
+				cr->set_line_width(1.0);
+			}
+		}
+
+		// Classic Harmony black-centered keyframe markers with crisp light outline
 		for (int frame : frames) {
 			const double x = x_of(frame) + zoom_*0.5;
 			if (x < names_w_ - size || x > width + size)
 				continue;
-			cr->move_to(x - size, center);
-			cr->line_to(x, center - size);
-			cr->line_to(x + size, center);
-			cr->line_to(x, center + size);
-			cr->close_path();
+			cr->arc(x, center, size, 0.0, 2.0 * M_PI);
+			cr->set_source_rgba(0.08, 0.08, 0.08, 0.95);
+			cr->fill_preserve();
+			set_color(cr, text, row.column >= 0 ? 0.75 : 0.90);
+			cr->set_line_width(0.9);
+			cr->stroke();
 		}
-		cr->fill();
+		cr->set_line_width(1.0);
 	}
 
 	bool on_area_draw(const Cairo::RefPtr<Cairo::Context>& cr)
@@ -786,13 +804,28 @@ class TimelinePanel : public Gtk::Box
 					}
 					cr->fill();
 				}
-				// A dot that turns the layer on and off
-				cr->arc(x + 20.0, y + h*0.5, 3.5, 0.0, 2.0*M_PI);
-				if (row.layer->active())
-					cr->fill();
-				else
+				// Harmony Eyeball visibility toggle
+				{
+					const double ex = x + 20.0;
+					const double cy = y + h*0.5;
+					const bool vis = row.layer->active();
+					set_color(cr, text, vis ? 0.88 : 0.28);
+					cr->set_line_width(1.15);
+					cr->move_to(ex - 5.0, cy);
+					cr->curve_to(ex - 2.2, cy - 3.6, ex + 2.2, cy - 3.6, ex + 5.0, cy);
+					cr->curve_to(ex + 2.2, cy + 3.6, ex - 2.2, cy + 3.6, ex - 5.0, cy);
 					cr->stroke();
-				// Lock toggle (padlock) right beside the visibility dot
+					if (vis) {
+						cr->arc(ex, cy, 1.8, 0.0, 2.0*M_PI);
+						cr->fill();
+					} else {
+						cr->move_to(ex - 4.2, cy + 3.2);
+						cr->line_to(ex + 4.2, cy - 3.2);
+						cr->stroke();
+					}
+					cr->set_line_width(1.0);
+				}
+				// Lock toggle (padlock) right beside the eyeball
 				{
 					const bool locked = LayerKeys::is_effectively_locked(row.layer);
 					const double lx = x + 31.0;
@@ -812,8 +845,36 @@ class TimelinePanel : public Gtk::Box
 					else
 						cr->stroke();
 				}
+				// Harmony layer-type color badge pill (P=Peg, D=Drawing, S=Sound, C=Camera, E=Effect)
+				{
+					const String lname = row.layer->get_name();
+					char badge = 'L';
+					double br = 0.42, bg = 0.48, bb = 0.56;
+					if (lname == "sound") {
+						badge = 'S'; br = 0.24; bg = 0.72; bb = 0.44;
+					} else if (row.column >= 0 || lname == "switch" || lname == "lullaby_drawing_clone") {
+						badge = 'D'; br = 0.29; bg = 0.56; bb = 0.89;
+					} else if (lname == "lullaby_camera") {
+						badge = 'C'; br = 0.88; bg = 0.54; bb = 0.18;
+					} else if (row.is_group || lname == "group" || lname == "paste_canvas") {
+						badge = 'P'; br = 0.48; bg = 0.36; bb = 0.76;
+					} else if (lname.find("blur") != String::npos || lname.find("filter") != String::npos || lname.find("deform") != String::npos || lname.find("color") != String::npos) {
+						badge = 'E'; br = 0.24; bg = 0.66; bb = 0.68;
+					}
+					const double bx = x + 42.0;
+					const double by = y + (h - 13.0) * 0.5;
+					cr->set_source_rgba(br, bg, bb, alpha * 0.92);
+					cr->rectangle(bx, by, 13.0, 13.0);
+					cr->fill();
+					cr->set_source_rgba(0.96, 0.96, 0.96, alpha);
+					cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+					cr->set_font_size(8.5);
+					char bstr[2] = { badge, 0 };
+					cr->move_to(bx + 3.2, by + 10.0);
+					cr->show_text(bstr);
+				}
 				set_color(cr, text, alpha);
-				draw_text(cr, row.layer->get_non_empty_description(), x + 42.0, y, names_w_ - 46.0 - x - 42.0, h);
+				draw_text(cr, row.layer->get_non_empty_description(), x + 59.0, y, names_w_ - 46.0 - x - 59.0, h);
 				const ValueBase amount = row.layer->get_param("amount");
 				if (amount.get_type() == type_real)
 					draw_text(cr, strprintf("%d%%", int(std::round(amount.get(Real())*100.0))), names_w_ - 44.0, y, 40.0, h, true);
@@ -826,13 +887,35 @@ class TimelinePanel : public Gtk::Box
 		}
 		cr->restore();
 
-		// Header and current frame — Harmony classic red playhead (#D94343)
+		// Header and current frame — Harmony classic red playhead (#D94343) + red scene end bracket
+		cr->save();
+		cr->set_source_rgba(0.20, 0.20, 0.20, 0.96);
+		cr->rectangle(0, 0, names_w_, kHeaderH);
+		cr->fill();
+		set_color(cr, text, 0.75);
+		draw_text(cr, _("Layers"), 8.0, 0.0, names_w_ - 16.0, kHeaderH);
+		cr->restore();
+
 		cr->save();
 		cr->rectangle(names_w_, 0, width - names_w_, height);
 		cr->clip();
 		cr->set_source_rgba(0.20, 0.20, 0.20, 0.92);
 		cr->rectangle(names_w_, 0, width - names_w_, kHeaderH);
 		cr->fill();
+		// Harmony red end-of-scene stop bracket on ruler
+		{
+			const double end_x = std::floor(x_of(model_.last_frame() + 1)) + 0.5;
+			if (end_x >= names_w_ && end_x <= width) {
+				cr->set_source_rgb(0.85, 0.26, 0.26);
+				cr->set_line_width(2.0);
+				cr->move_to(end_x - 5.0, 2.0);
+				cr->line_to(end_x, 2.0);
+				cr->line_to(end_x, kHeaderH - 2.0);
+				cr->line_to(end_x - 5.0, kHeaderH - 2.0);
+				cr->stroke();
+				cr->set_line_width(1.0);
+			}
+		}
 		const int now = frame_now();
 		const double px = x_of(now);
 		cr->set_source_rgba(0.85, 0.26, 0.26, 0.18);
