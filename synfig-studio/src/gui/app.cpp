@@ -1849,6 +1849,9 @@ void App::init(const synfig::String& rootpath)
 		studio_init_cb.task(_("Loading Basic Settings..."));
 
 		load_settings("pref.use_dark_theme");
+		load_settings("pref.harmony_dark_theme_v1");
+		if (_preferences.get_value("harmony_dark_theme_v1", "0") != "1")
+			App::use_dark_theme = true;
 
 		App::apply_gtk_settings();
 
@@ -2041,6 +2044,13 @@ void App::init(const synfig::String& rootpath)
 			MainWindow::set_workspace_default();
 		if (!load_settings("workspace.layout"))
 			MainWindow::set_workspace_default();
+		// One-time migration: enforce Harmony Dark Mode after full settings load for existing installs
+		if (_preferences.get_value("harmony_dark_theme_v1", "0") != "1") {
+			App::use_dark_theme = true;
+			_preferences.set_value("use_dark_theme", "1");
+			_preferences.set_value("harmony_dark_theme_v1", "1");
+			App::apply_gtk_settings();
+		}
 		// One-time migration: apply the Harmony Default Workspace layout for existing installs upgrading from legacy Synfig layout
 		if (_preferences.get_value("harmony_ui_layout_v3", "0") != "1") {
 			MainWindow::set_workspace_default();

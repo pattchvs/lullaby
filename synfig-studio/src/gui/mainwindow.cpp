@@ -43,6 +43,7 @@
 #include <gtkmm/separator.h>
 #include <gtkmm/togglebutton.h>
 #include <gui/harmony_icons.h>
+#include <gui/statemanager.h>
 #include <gui/docks/dock_toolbox.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/stock.h>
@@ -169,8 +170,21 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			ws_combo->set_active_id("default");
 			MainWindow::set_workspace_default();
 		});
-		ws_reset->set_margin_end(6);
+		ws_reset->set_margin_end(4);
 
+		auto theme_btn = manage(new Gtk::ToggleButton(App::use_dark_theme ? _("Dark") : _("Light")));
+		theme_btn->set_relief(Gtk::RELIEF_NONE);
+		theme_btn->set_active(App::use_dark_theme);
+		theme_btn->set_tooltip_text(_("Toggle Harmony Dark / Light Theme"));
+		theme_btn->signal_toggled().connect([theme_btn]() {
+			App::use_dark_theme = theme_btn->get_active();
+			theme_btn->set_label(App::use_dark_theme ? _("Dark") : _("Light"));
+			synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
+			App::apply_gtk_settings();
+		});
+		theme_btn->set_margin_end(6);
+
+		top_header->pack_end(*theme_btn, false, false, 0);
 		top_header->pack_end(*ws_reset, false, false, 0);
 		top_header->pack_end(*ws_combo, false, false, 0);
 		top_header->pack_end(*ws_label, false, false, 0);
@@ -235,7 +249,25 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 				btn->set_image(*img);
 			btn->signal_toggled().connect([btn, tool_id]() {
 				if (s_harmony_left_syncing) return;
-				if (btn->get_active() && App::dock_toolbox) {
+				if (!btn->get_active()) {
+					// Keep active tool highlighted like a radio group when clicking the already-active button
+					studio::CanvasView::Handle cv(studio::App::get_selected_canvas_view());
+					const char *cur = cv ? cv->get_smach().get_state_name() : nullptr;
+					if (cur && tool_id == cur) {
+						s_harmony_left_syncing = true;
+						btn->set_active(true);
+						s_harmony_left_syncing = false;
+					}
+					return;
+				}
+				if (auto sm = App::get_state_manager()) {
+					if (auto act = sm->get_action_group()->get_action("set-state-" + tool_id)) {
+						act->activate();
+						MainWindow::sync_left_toolbar_state(tool_id);
+						return;
+					}
+				}
+				if (App::dock_toolbox) {
 					App::dock_toolbox->change_state(tool_id);
 				}
 			});

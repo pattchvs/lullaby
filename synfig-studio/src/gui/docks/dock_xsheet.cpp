@@ -1974,7 +1974,7 @@ protected:
 	bool on_scroll_event(GdkEventScroll* ev) override
 	{
 		if (is_primary_accel(ev->state)) {
-			const double delta = ev->direction == GDK_SCROLL_SMOOTH ? ev->delta_y
+			const double delta = ev->direction == GDK_SCROLL_SMOOTH ? smooth_scroll_steps(ev->delta_y)
 				: ev->direction == GDK_SCROLL_DOWN ? 1.0 : ev->direction == GDK_SCROLL_UP ? -1.0 : 0.0;
 			zoom_scroll_ += delta; // a trackpad sends many small steps
 			if (std::fabs(zoom_scroll_) >= 1.0) {

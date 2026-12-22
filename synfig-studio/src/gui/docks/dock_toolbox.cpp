@@ -162,6 +162,13 @@ Dock_Toolbox::change_state(const synfig::String& statename, bool force)
 			return;
 		}
 
+		if (auto sm = App::get_state_manager()) {
+			if (auto act = sm->get_action_group()->get_action("set-state-" + statename)) {
+				act->activate();
+				return;
+			}
+		}
+
 		if(state_button_map.count(statename))
 		{
 			state_button_map[statename]->activate();
@@ -176,19 +183,30 @@ Dock_Toolbox::change_state(const synfig::String& statename, bool force)
 void
 Dock_Toolbox::change_state_(const Smach::state_base *state)
 {
-
+	static bool s_in_change_state = false;
+	if (s_in_change_state) return;
+	s_in_change_state = true;
 	try
 	{
 		studio::CanvasView::Handle canvas_view(studio::App::get_selected_canvas_view());
-		if(canvas_view)
-				canvas_view->get_smach().enter(state);
-		else
+		if(canvas_view) {
+			canvas_view->get_smach().enter(state);
+			if (state) {
+				set_active_state(state->get_name());
+				MainWindow::sync_left_toolbar_state(state->get_name());
+				if (state_button_map.count(state->get_name()) && state_button_map[state->get_name()]) {
+					state_button_map[state->get_name()]->set_active(true);
+				}
+			}
+		} else
 			refresh();
 	}
 	catch(...)
 	{
+		s_in_change_state = false;
 		throw;
 	}
+	s_in_change_state = false;
 }
 
 

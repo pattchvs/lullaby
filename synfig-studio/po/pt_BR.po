@@ -14240,3 +14240,6 @@ msgstr "Visualização da Xsheet"
 
 msgid "Zoom Tool (Alt+Z)"
 msgstr "Ferramenta Zoom (Alt+Z)"
+
+msgid "Toggle Harmony Dark / Light Theme"
+msgstr "Alternar Tema Escuro / Claro do Harmony"
