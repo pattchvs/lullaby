@@ -49,6 +49,7 @@
 #include <gtkmm/colorchooserdialog.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/drawingarea.h>
+#include <gtkmm/gesturezoom.h>
 #include <gtkmm/grid.h>
 #include <gtkmm/label.h>
 #include <gtkmm/menu.h>
@@ -67,6 +68,8 @@
 #include <gui/dialogs/dialog_frames.h>
 #include <gui/layerthumbnail.h>
 #include <gui/localization.h>
+#include <gui/macos_pinch.h>
+#include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
 
 #ifndef WITHOUT_MLT
@@ -263,6 +266,8 @@ class TimelinePanel : public Gtk::Box
 	Gtk::Popover show_popover_;
 	Gtk::Box show_box_;
 	Gtk::DrawingArea area_;
+	Glib::RefPtr<Gtk::GestureZoom> zoom_gesture_;
+	double pinch_start_zoom_ = 12.0;
 	Gtk::Grid grid_;
 	Glib::RefPtr<Gtk::Adjustment> hadj_, vadj_;
 	Gtk::Scrollbar hscroll_, vscroll_;
@@ -1112,22 +1117,51 @@ class TimelinePanel : public Gtk::Box
 
 	bool on_area_scroll(GdkEventScroll* event)
 	{
+#ifdef __APPLE__
+		const bool zoom_mod = (event->state & (GDK_CONTROL_MASK | GDK_META_MASK | GDK_MOD2_MASK)) != 0;
+#else
+		const bool zoom_mod = (event->state & GDK_CONTROL_MASK) != 0;
+#endif
+		auto clamp_adj = [](const Glib::RefPtr<Gtk::Adjustment>& adj, double v) {
+			const double lo = adj->get_lower();
+			const double hi = std::max(lo, adj->get_upper() - adj->get_page_size());
+			adj->set_value(std::max(lo, std::min(hi, v)));
+		};
+
+		if (event->direction == GDK_SCROLL_SMOOTH) {
+			double dx = event->delta_x;
+			double dy = event->delta_y;
+			if (std::fabs(dx) < 1e-6 && std::fabs(dy) < 1e-6)
+				return true;
+			if (zoom_mod) {
+				const double steps = std::max(-3.0, std::min(3.0, smooth_scroll_steps(std::fabs(dy) >= 1e-6 ? dy : dx)));
+				set_zoom(zoom_ * std::pow(1.15, -steps), std::max<double>(names_w_, event->x));
+				return true;
+			}
+			if (event->state & GDK_SHIFT_MASK)
+				std::swap(dx, dy);
+			// Silky 1:1 Cocoa pixel scroll on macOS (identical feel to Camera View & Xsheet)
+			clamp_adj(hadj_, hadj_->get_value() + smooth_scroll_pixels(dx, 48.0));
+			clamp_adj(vadj_, vadj_->get_value() + smooth_scroll_pixels(dy, kRowH * 2.0));
+			return true;
+		}
+
 		double dx = 0.0, dy = 0.0;
 		switch (event->direction) {
-		case GDK_SCROLL_UP: dy = -1.0; break;
-		case GDK_SCROLL_DOWN: dy = 1.0; break;
-		case GDK_SCROLL_LEFT: dx = -1.0; break;
-		case GDK_SCROLL_RIGHT: dx = 1.0; break;
-		default: dx = event->delta_x; dy = event->delta_y; break;
+		case GDK_SCROLL_UP:    dy = -1.0; break;
+		case GDK_SCROLL_DOWN:  dy =  1.0; break;
+		case GDK_SCROLL_LEFT:  dx = -1.0; break;
+		case GDK_SCROLL_RIGHT: dx =  1.0; break;
+		default: return false;
 		}
-		if (event->state & GDK_CONTROL_MASK) {
-			set_zoom(zoom_*std::pow(1.15, -dy), std::max<double>(names_w_, event->x));
+		if (zoom_mod) {
+			set_zoom(zoom_ * std::pow(1.15, -dy), std::max<double>(names_w_, event->x));
 			return true;
 		}
 		if (event->state & GDK_SHIFT_MASK)
 			std::swap(dx, dy);
-		hadj_->set_value(hadj_->get_value() + dx*48.0);
-		vadj_->set_value(vadj_->get_value() + dy*kRowH*2.0);
+		clamp_adj(hadj_, hadj_->get_value() + dx * 48.0);
+		clamp_adj(vadj_, vadj_->get_value() + dy * kRowH * 2.0);
 		return true;
 	}
 
@@ -1618,6 +1652,23 @@ public:
 		area_.signal_motion_notify_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_motion));
 		area_.signal_key_press_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_key), false);
 		area_.signal_scroll_event().connect(sigc::mem_fun(*this, &TimelinePanel::on_area_scroll));
+		zoom_gesture_ = Gtk::GestureZoom::create(area_);
+		zoom_gesture_->set_propagation_phase(Gtk::PHASE_BUBBLE);
+		zoom_gesture_->signal_begin().connect([this](GdkEventSequence*) {
+			pinch_start_zoom_ = zoom_;
+		});
+		zoom_gesture_->signal_scale_changed().connect([this](double scale) {
+			if (scale <= 0.0 || !std::isfinite(scale))
+				return;
+			double cx = area_.get_allocated_width() * 0.5, cy = 0.0;
+			zoom_gesture_->get_bounding_box_center(cx, cy);
+			set_zoom(pinch_start_zoom_ * scale, std::max<double>(names_w_, cx));
+		});
+#ifdef __APPLE__
+		register_macos_pinch_target(&area_, [this](double factor, double sx, double /*sy*/) {
+			set_zoom(zoom_ * factor, std::max<double>(names_w_, sx));
+		});
+#endif
 		area_.signal_size_allocate().connect([this](Gtk::Allocation&) { update_scroll(); });
 		auto scrolled = [this]() { area_.queue_draw(); queue_thumbs(); };
 		hadj_->signal_value_changed().connect(scrolled);
@@ -1662,6 +1713,9 @@ public:
 
 	~TimelinePanel() override
 	{
+#ifdef __APPLE__
+		unregister_macos_pinch_target(&area_);
+#endif
 		conn_refresh_.disconnect();
 		conn_thumbs_.disconnect();
 		conn_waves_.disconnect();
