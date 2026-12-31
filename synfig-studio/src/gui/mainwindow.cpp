@@ -188,6 +188,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		close->signal_clicked().connect([this]() { hide_side_panel(); });
 		head->pack_end(*close, false, false, 0);
 		panel->pack_start(*head, false, false, 0);
+		side_head_ = head;
 
 		side_book_ = manage(new DockBook());
 		side_book_->allow_empty = true;
@@ -1031,6 +1032,14 @@ MainWindow::show_side_panel(Dockable& dockable)
 	if (dockable.get_parent() != side_book_)
 		side_book_->add(dockable);
 	dockable.show();
+	// The Xsheet is a wide panel with a head of its own
+	const bool wide = dockable.get_name() == "xsheet";
+	side_head_->set_visible(!wide);
+	side_panel_->set_size_request(wide ? (get_width() >= 1700 ? 612 : 470) : 264, -1);
+	if (wide) side_panel_->get_style_context()->add_class("largo");
+	else side_panel_->get_style_context()->remove_class("largo");
+	// Another panel in place of the Xsheet: it goes back to the mesa
+	if (!wide && mesa_) mesa_->on_side_panel_hidden();
 	side_book_->set_current_page(side_book_->page_num(dockable));
 	side_title_->set_text(dockable.get_local_name());
 	side_panel_->show();
@@ -1042,6 +1051,7 @@ MainWindow::hide_side_panel()
 {
 	side_panel_->hide();
 	sync_rail_buttons();
+	if (mesa_) mesa_->on_side_panel_hidden();
 }
 
 bool

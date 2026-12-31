@@ -16,6 +16,8 @@
 
 #include <gui/mesa.h>
 
+#include <gtkmm/paned.h>
+
 #include <cmath>
 
 #include <glibmm/main.h>
@@ -491,10 +493,58 @@ Mesa::show_view(const std::string& dock)
 	if (!App::dock_manager) return;
 	try {
 		Dockable& d = App::dock_manager->find_dockable(dock);
-		DockBook* book = dynamic_cast<DockBook*>(content_);
-		if (book && d.get_parent() != book)
-			book->add(d); // the time views live in the mesa
-		d.present();
+		if (dock == "xsheet" && App::main_window) {
+			// The Xsheet stands beside the stage, and the stage takes the height
+			App::main_window->show_side_panel(d);
+			set_collapsed(true);
+		} else {
+			if (App::main_window && App::main_window->side_panel_shows("xsheet")) {
+				// Back to the mesa: the Xsheet returns to its book, behind the others
+				App::main_window->hide_side_panel();
+			}
+			set_collapsed(false);
+			DockBook* book = dynamic_cast<DockBook*>(content_);
+			if (book && d.get_parent() != book)
+				book->add(d); // the time views live in the mesa
+			if (book) book->set_current_page(book->page_num(d));
+			d.present();
+		}
+	} catch (...) {}
+	sync_view_tabs();
+}
+
+void
+Mesa::set_collapsed(bool collapsed)
+{
+	if (collapsed == collapsed_ || !content_) return;
+	collapsed_ = collapsed;
+	Gtk::Paned* paned = dynamic_cast<Gtk::Paned*>(get_parent());
+	if (collapsed) {
+		if (paned) saved_position_ = paned->get_position();
+		content_->hide();
+		if (paned) {
+			int minimum = 0, natural = 0;
+			get_preferred_height(minimum, natural);
+			paned->set_position(std::max(0, paned->get_allocated_height() - minimum));
+		}
+	} else {
+		content_->show();
+		if (paned && saved_position_ > 0) paned->set_position(saved_position_);
+	}
+}
+
+void
+Mesa::on_side_panel_hidden()
+{
+	if (!collapsed_) return;
+	set_collapsed(false);
+	DockBook* book = dynamic_cast<DockBook*>(content_);
+	try {
+		Dockable& xsheet = App::dock_manager->find_dockable("xsheet");
+		if (book && xsheet.get_parent() != book) {
+			book->add(xsheet);
+			book->set_current_page(0);
+		}
 	} catch (...) {}
 	sync_view_tabs();
 }
@@ -503,7 +553,9 @@ void
 Mesa::sync_view_tabs()
 {
 	std::string current;
-	if (DockBook* book = dynamic_cast<DockBook*>(content_))
+	if (collapsed_)
+		current = "xsheet";
+	else if (DockBook* book = dynamic_cast<DockBook*>(content_))
 		if (Dockable* d = dynamic_cast<Dockable*>(book->get_nth_page(book->get_current_page())))
 			current = d->get_name();
 	syncing_ = true;

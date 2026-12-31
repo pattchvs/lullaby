@@ -65,6 +65,7 @@ namespace studio {
 		Mesa *mesa_;
 		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
 		Gtk::Box *side_panel_;
+		Gtk::Widget *side_head_;
 		Gtk::Label *side_title_;
 		DockBook *side_book_;
 		std::map<std::string, Gtk::Widget*> rail_buttons_;

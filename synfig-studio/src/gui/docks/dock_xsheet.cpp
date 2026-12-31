@@ -39,6 +39,8 @@
 #include <cmath>
 #include <string>
 #include <climits>
+#include <clocale>
+#include <map>
 #include <memory>
 #include <set>
 #include <vector>
@@ -64,6 +66,7 @@
 #include <gtkmm/liststore.h>
 #include <gtkmm/menu.h>
 #include <gtkmm/menuitem.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/overlay.h>
 #include <gtkmm/printoperation.h>
 #include <gtkmm/scrollbar.h>
@@ -79,7 +82,9 @@
 #	include <Mlt.h>
 #endif
 #include <gui/canvasview.h>
+#include <gui/layerthumbnail.h>
 #include <gui/localization.h>
+#include <gui/lullaby_icons.h>
 #include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
 #include <synfig/canvasfilenaming.h>
@@ -99,10 +104,10 @@ using namespace studio;
 
 namespace {
 
-constexpr int HEADER_H = 28;
-constexpr int FRAME_COL_W = 54;
-constexpr int COL_W = 96;
-constexpr int ROW_H = 22;
+constexpr int HEADER_H = 140;   // group bands and the column cards
+constexpr int FRAME_COL_W = 52;
+constexpr int COL_W = 62;
+constexpr int ROW_H = 20;
 constexpr int HANDLE_SIZE = 7;
 constexpr int PAD_W = 11; // strip at the left of the selection, to drag the cells
 
@@ -246,6 +251,7 @@ public:
 	sigc::signal<void> signal_selection_changed;
 	sigc::signal<void> signal_clear_filter;
 	sigc::signal<void> signal_kinds_changed;
+	sigc::signal<void> signal_filter_request;
 
 	XsheetGridWidget(XsheetModel& model, etl::loose_handle<CanvasView> canvas_view):
 		model_(model),
@@ -267,7 +273,8 @@ public:
 	{
 		set_size(
 			synfigapp::Main::settings().get_value("xsheet.zoom", 100),
-			synfigapp::Main::settings().get_value("xsheet.column_width", COL_W) );
+			synfigapp::Main::settings().get_value("xsheet.column_width", COL_W) == 96 ? COL_W
+				: synfigapp::Main::settings().get_value("xsheet.column_width", COL_W) );
 		set_can_focus(true);
 		set_hexpand(true);
 		set_vexpand(true);
@@ -299,6 +306,15 @@ public:
 		inline_entry_.signal_activate().connect(sigc::mem_fun(*this, &XsheetGridWidget::commit_inline_edit));
 		inline_entry_.signal_key_press_event().connect(sigc::mem_fun(*this, &XsheetGridWidget::on_inline_key_press), false);
 		inline_entry_.signal_focus_out_event().connect(sigc::mem_fun(*this, &XsheetGridWidget::on_inline_focus_out));
+		// The column of the selected layer is wider
+		if (canvas_view_)
+			selection_conn_ = canvas_view_->signal_layer_selection_changed().connect([this]() { update_adjustments(); queue_draw(); });
+	}
+
+	~XsheetGridWidget() override
+	{
+		thumbs_conn_.disconnect();
+		selection_conn_.disconnect();
 	}
 
 	Gtk::Entry& inline_entry() { return inline_entry_; }
@@ -732,7 +748,7 @@ public:
 	}
 
 	//! Bars of a sound, one for each visible frame.
-	void draw_sound(const Cairo::RefPtr<Cairo::Context>& cr, const XsheetColumn& column, int x, int row0, int row1)
+	void draw_sound(const Cairo::RefPtr<Cairo::Context>& cr, const XsheetColumn& column, int x, int col_w, int row0, int row1)
 	{
 		const Canvas::Handle canvas = model_.get_canvas_interface()->get_canvas();
 		String filename = CanvasFileNaming::make_full_filename(canvas->get_file_name(), column.source->get_param("filename").get(String()));
@@ -748,17 +764,34 @@ public:
 			found = loudness_.insert(std::make_pair(filename, load_loudness(filename))).first;
 		const std::vector<float>& peaks = found->second;
 		const Time delay = column.source->get_param("delay").get(Time());
-		for (int r = row0; r <= row1; ++r) {
+		// A smooth shape, mirrored about the middle of the column
+		std::vector<std::pair<double, double> > half; // y, half width
+		for (int r = std::max(0, row0 - 1); r <= row1 + 1; ++r) {
 			const double from = double(model_.time_of_frame(model_.first_frame() + r) - delay)*25.0;
 			const double to = from + 25.0/model_.fps();
 			float peak = 0.0f;
 			for (int i = int(std::floor(from)); i < to; ++i)
 				if (i >= 0 && i < int(peaks.size()))
 					peak = std::max(peak, peaks[i]);
-			const double w = std::max(1.0, peak*(col_w_ - 8.0));
-			cr->rectangle(x + (col_w_ - w)*0.5, HEADER_H + r * row_h_ - vadj_->get_value() + 0.5, w, row_h_ - 1.0);
+			const double y = HEADER_H + row_y(r) - vadj_->get_value() + row_height(r)*0.5;
+			half.emplace_back(y, std::max(2.5, peak*(col_w - 8.0)*0.5));
 		}
-		cr->set_source_rgba(0x73 / 255.0, 0xA7 / 255.0, 0xB3 / 255.0, 0.8);
+		if (half.size() < 2)
+			return;
+		const double mid = x + col_w*0.5;
+		cr->move_to(mid + half[0].second, half[0].first);
+		for (size_t i = 1; i < half.size(); ++i) {
+			const double ym = (half[i - 1].first + half[i].first)*0.5;
+			cr->curve_to(mid + half[i - 1].second, ym, mid + half[i].second, ym, mid + half[i].second, half[i].first);
+		}
+		for (size_t i = half.size() - 1; i > 0; --i) {
+			const double ym = (half[i - 1].first + half[i].first)*0.5;
+			cr->curve_to(mid - half[i].second, ym, mid - half[i - 1].second, ym, mid - half[i - 1].second, half[i - 1].first);
+		}
+		cr->close_path();
+		Gdk::RGBA azul("#73A7B3");
+		get_style_context()->lookup_color("lb_azul", azul);
+		cr->set_source_rgba(azul.get_red(), azul.get_green(), azul.get_blue(), 1.0);
 		cr->fill();
 	}
 
@@ -1033,6 +1066,7 @@ public:
 			}
 		}
 		add(context_menu_, _("Show All Columns"), !model_.get_hidden().empty(), [this]() { model_.set_hidden(std::set<String>()); sync_after_model_refresh(); });
+		add(context_menu_, _("Filter Columns..."), true, [this]() { signal_filter_request.emit(); });
 		separator();
 		{
 			auto* item = Gtk::manage(new Gtk::MenuItem(_("View")));
@@ -1123,9 +1157,9 @@ public:
 		int vc0 = 0, vc1 = 0, f0 = model_.first_frame(), f1 = model_.first_frame();
 		if (has_selection())
 			get_selection_bounds(vc0, vc1, f0, f1);
-		const int x = FRAME_COL_W + vc0 * col_w_ - static_cast<int>(hadj_->get_value());
-		const int y = HEADER_H + (f0 - model_.first_frame()) * row_h_ - static_cast<int>(vadj_->get_value());
-		return Gdk::Rectangle(std::max(FRAME_COL_W, x), std::max(HEADER_H, y), col_w_, row_h_);
+		const int x = FRAME_COL_W + col_x(vc0) - static_cast<int>(hadj_->get_value());
+		const int y = HEADER_H + row_y(f0 - model_.first_frame()) - static_cast<int>(vadj_->get_value());
+		return Gdk::Rectangle(std::max(FRAME_COL_W, x), std::max(HEADER_H, y), col_width(vc0), row_height(f0 - model_.first_frame()));
 	}
 
 	void open_paste_special()
@@ -1329,12 +1363,12 @@ public:
 
 		const int sx = static_cast<int>(hadj_->get_value());
 		const int sy = static_cast<int>(vadj_->get_value());
-		const int cell_x = FRAME_COL_W + vcol * col_w_ - sx;
-		const int cell_y = HEADER_H + (frame - model_.first_frame()) * row_h_ - sy;
+		const int cell_x = FRAME_COL_W + col_x(vcol) - sx;
+		const int cell_y = HEADER_H + row_y(frame - model_.first_frame()) - sy;
 
 		inline_entry_.set_margin_start(std::max(FRAME_COL_W, cell_x + 1));
 		inline_entry_.set_margin_top(std::max(HEADER_H, cell_y + 1));
-		inline_entry_.set_size_request(col_w_ - 2, row_h_ - 2);
+		inline_entry_.set_size_request(col_width(vcol) - 2, row_height(frame - model_.first_frame()) - 2);
 
 		if (replace_existing) {
 			inline_entry_.set_text(initial_text);
@@ -1367,30 +1401,155 @@ protected:
 		update_adjustments();
 	}
 
+	// Geometry (Pérola): columns have their own widths, wider when their layer is
+	// selected, and the row of the current frame is taller than the others.
+	int col_x(int vc) const { return col_x_.empty() ? 0 : col_x_[clamp_val(vc, 0, int(col_x_.size()) - 1)]; }
+	int col_width(int vc) const { return col_x(vc + 1) - col_x(vc); }
+	int content_width() const { return col_x_.empty() ? 0 : col_x_.back(); }
+	//! Column at a point of the content (no scroll): -1 before the first, the count after the last
+	int col_at(double content_x) const
+	{
+		if (content_x < 0) return -1;
+		for (int vc = 0; vc + 1 < int(col_x_.size()); ++vc)
+			if (content_x < col_x_[vc + 1]) return vc;
+		return int(visible_cols_.size());
+	}
+	int cur_frame() const
+	{
+		return (canvas_view_ && canvas_view_->time_model())
+			? model_.frame_of_time(canvas_view_->time_model()->get_time()) : model_.first_frame();
+	}
+	int cur_row() const { return cur_frame() - model_.first_frame(); }
+	int extra_h() const { return 12*zoom_/100; }
+	int row_y(int r) const { const int c = cur_row(); return r*row_h_ + (c >= 0 && r > c ? extra_h() : 0); }
+	int row_height(int r) const { return r == cur_row() ? row_h_ + extra_h() : row_h_; }
+	int row_at(double content_y) const
+	{
+		const int c = cur_row();
+		if (content_y < 0) return int(std::floor(content_y/row_h_));
+		const double top = double(c)*row_h_;
+		if (c < 0 || content_y < top) return int(content_y/row_h_);
+		if (content_y < top + row_h_ + extra_h()) return c;
+		return int((content_y - extra_h())/row_h_);
+	}
+	int content_height() const { return model_.frame_count()*row_h_ + extra_h(); }
+
+	//! Lip sync columns: drawings named with one or two letters
+	static bool is_mouth(const XsheetColumn& column)
+	{
+		if (column.kind != XsheetColumn::DRAWING || column.available_drawings.empty())
+			return false;
+		// mouth shapes are letters: A, B, C... X; numbered drawings are not mouths
+		for (const String& name : column.available_drawings)
+			if (name.empty() || name.size() > 2 || !std::isalpha(static_cast<unsigned char>(name[0]))) return false;
+		return true;
+	}
+
+	//! How a value reads in the design: a true minus, and degrees on angles
+	static String value_text(const XsheetColumn& column, String text)
+	{
+		if (!column.function)
+			return text;
+		if (!text.empty() && text[0] == '-')
+			text = "\xe2\x88\x92" + text.substr(1); // U+2212
+		if (column.function->get_type() == type_angle && text.find("\xc2\xb0") == String::npos)
+			text += "\xc2\xb0";
+		return text;
+	}
+
+	Layer::Handle layer_of(const XsheetColumn& column) const { return column.layer ? column.layer : column.source; }
+
+	void layout_columns()
+	{
+		std::set<Layer::Handle> selected;
+		if (canvas_view_ && canvas_view_->get_selection_manager())
+			for (const Layer::Handle& layer : canvas_view_->get_selection_manager()->get_selected_layers())
+				selected.insert(layer);
+		col_x_.assign(1, 0);
+		for (int model_col : visible_cols_) {
+			const XsheetColumn& column = model_.columns()[model_col];
+			int w = column_width_;
+			if (column.kind == XsheetColumn::SOUND || column.kind == XsheetColumn::ANNOTATION || is_mouth(column))
+				w = 50;
+			else if (column.kind == XsheetColumn::FUNCTION)
+				w = 66;
+			const Layer::Handle layer = layer_of(column);
+			if (layer && selected.count(layer))
+				w = std::max(w, 84);
+			col_x_.push_back(col_x_.back() + std::max(20, w*zoom_/100));
+		}
+	}
+
+	//! Small picture of a column's layer, for its header card (made lazily, a few at a time)
+	Cairo::RefPtr<Cairo::ImageSurface> header_thumb(const Layer::Handle& layer)
+	{
+		const auto found = thumbs_.find(layer->get_guid());
+		if (found != thumbs_.end())
+			return found->second;
+		if (!thumbs_conn_.connected())
+			thumbs_conn_ = Glib::signal_timeout().connect([this]() {
+				if (!get_mapped() || (canvas_view_ && canvas_view_->is_playing()))
+					return false;
+				for (int model_col : visible_cols_) {
+					const Layer::Handle layer = layer_of(model_.columns()[model_col]);
+					if (!layer || model_.columns()[model_col].kind == XsheetColumn::SOUND || thumbs_.count(layer->get_guid()))
+						continue;
+					if (thumbs_.size() > 300)
+						thumbs_.clear();
+					thumbs_[layer->get_guid()] = render_layer_thumbnail(layer, 72, 72);
+					queue_draw();
+					return true;
+				}
+				return false;
+			}, 30, Glib::PRIORITY_LOW);
+		return Cairo::RefPtr<Cairo::ImageSurface>();
+	}
+
+	static void rounded(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double w, double h, double r_top, double r_bottom)
+	{
+		r_top = std::min(r_top, std::min(w, h)*0.5);
+		r_bottom = std::min(r_bottom, std::min(w, h)*0.5);
+		cr->begin_new_sub_path();
+		cr->arc(x + w - r_top, y + r_top, r_top, -PI*0.5, 0.0);
+		cr->arc(x + w - r_bottom, y + h - r_bottom, r_bottom, 0.0, PI*0.5);
+		cr->arc(x + r_bottom, y + h - r_bottom, r_bottom, PI*0.5, PI);
+		cr->arc(x + r_top, y + r_top, r_top, PI, PI*1.5);
+		cr->close_path();
+	}
+
+	//! Colour of a column: its own, or one of the design's track colours by place
+	static Gdk::RGBA column_color(const XsheetColumn& column, int index)
+	{
+		static const char* const kColors[] = { "#F4A9A8", "#F7CE72", "#7FB6DC", "#F0B035", "#D09A75", "#9BD3AE", "#B9A3E3" };
+		if (!column.color.empty()) return Gdk::RGBA(column.color);
+		return Gdk::RGBA(kColors[index % (sizeof(kColors)/sizeof(kColors[0]))]);
+	}
+
 	bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr) override
 	{
 		const int w = get_allocated_width();
 		const int h = get_allocated_height();
 		if (w <= 0 || h <= 0)
 			return true;
+		layout_columns();
 
 		auto style = get_style_context();
-		const Gdk::RGBA bg = style->get_background_color(Gtk::STATE_FLAG_NORMAL);
-		const Gdk::RGBA fg = style->get_color(Gtk::STATE_FLAG_NORMAL);
-		const bool dark = (bg.get_red() * 0.299 + bg.get_green() * 0.587 + bg.get_blue() * 0.114) < 0.5;
+		Gdk::RGBA mesa("#172B32"), faixa("#0F1E23"), controle("#29454E"), texto("#FFF7EE"), texto2("#C2D2D6"),
+			azul("#73A7B3"), sobre_azul("#10242A"), azul_tom("#2F5E6B"), rosa("#E596C4"), rosa_tom("#5B3350"), sobre_rosa_tom("#FFE1F0");
+		style->lookup_color("lb_mesa", mesa);
+		style->lookup_color("lb_faixa", faixa);
+		style->lookup_color("lb_controle", controle);
+		style->lookup_color("lb_texto", texto);
+		style->lookup_color("lb_texto_2", texto2);
+		style->lookup_color("lb_azul", azul);
+		style->lookup_color("lb_sobre_azul", sobre_azul);
+		style->lookup_color("lb_azul_tom", azul_tom);
+		style->lookup_color("lb_rosa", rosa);
+		style->lookup_color("lb_rosa_tom", rosa_tom);
+		style->lookup_color("lb_sobre_rosa_tom", sobre_rosa_tom);
+		auto set = [&cr](const Gdk::RGBA& c, double a = 1.0) { cr->set_source_rgba(c.get_red(), c.get_green(), c.get_blue(), c.get_alpha()*a); };
 
-		// Theme-aware surface colors + Lullaby brand accents (#73A7B3 blue, #E596C4 pink).
-		const double bg_r = bg.get_red(), bg_g = bg.get_green(), bg_b = bg.get_blue();
-		const double fg_r = fg.get_red(), fg_g = fg.get_green(), fg_b = fg.get_blue();
-		const double alt_delta = dark ? 0.035 : -0.035;
-		const double hdr_delta = dark ? -0.05 : -0.08;
-		const double grid_alpha = dark ? 0.14 : 0.16;
-		const double beat_alpha = dark ? 0.30 : 0.32;
-
-		const double blue_r = 0x73 / 255.0, blue_g = 0xA7 / 255.0, blue_b = 0xB3 / 255.0;
-		const double pink_r = 0xE5 / 255.0, pink_g = 0x96 / 255.0, pink_b = 0xC4 / 255.0;
-
-		cr->set_source_rgb(bg_r, bg_g, bg_b);
+		set(mesa);
 		cr->paint();
 
 		if (visible_cols_.empty()) {
@@ -1402,7 +1561,7 @@ protected:
 			layout->set_width(std::max(120, w - 32) * PANGO_SCALE);
 			int tw = 0, th = 0;
 			layout->get_pixel_size(tw, th);
-			cr->set_source_rgba(fg_r, fg_g, fg_b, 0.65);
+			set(texto2);
 			cr->move_to((w - tw) * 0.5, std::max(24.0, (h - th) * 0.42));
 			layout->show_in_cairo_context(cr);
 			return true;
@@ -1413,188 +1572,191 @@ protected:
 		const int first_f = model_.first_frame();
 		const int total_rows = model_.frame_count();
 		const int total_cols = static_cast<int>(visible_cols_.size());
+		const int cur_frame_ = cur_frame();
+		const int cur_r = cur_frame_ - first_f;
+		const int fps = std::max(1, int(std::round(model_.fps())));
+		const int beat = std::max(1, int(std::round(fps/4.0)));
 
-		const int cur_frame = (canvas_view_ && canvas_view_->time_model())
-			? model_.frame_of_time(canvas_view_->time_model()->get_time())
-			: first_f;
+		const int row_start = clamp_val(row_at(sy), 0, std::max(0, total_rows - 1));
+		const int row_end = clamp_val(row_at(sy + std::max(0, h - HEADER_H)) + 1, 0, total_rows - 1);
+		const int col_start = clamp_val(col_at(sx), 0, total_cols - 1);
+		const int col_end = clamp_val(col_at(sx + std::max(0, w - FRAME_COL_W)), 0, total_cols - 1);
+		auto X = [&](int vc) { return FRAME_COL_W + col_x(vc) - sx; };
+		auto Y = [&](int r) { return HEADER_H + row_y(r) - sy; };
 
-		const int row_start = std::max(0, sy / row_h_);
-		const int row_end = std::min(total_rows - 1, (sy + std::max(0, h - HEADER_H)) / row_h_ + 1);
-		const int col_start = std::max(0, sx / col_w_);
-		const int col_end = std::min(total_cols - 1, (sx + std::max(0, w - FRAME_COL_W)) / col_w_ + 1);
-
-		Pango::FontDescription font = style->get_font(Gtk::STATE_FLAG_NORMAL);
-		const Pango::FontDescription normal_font = font;
-		if (zoom_ != 100) {
-			if (font.get_size_is_absolute())
-				font.set_absolute_size(font.get_size()*zoom_/100.0);
-			else
-				font.set_size(font.get_size()*zoom_/100);
-		}
-		Pango::FontDescription header_font = normal_font;
-		header_font.set_weight(Pango::WEIGHT_BOLD);
-		Pango::FontDescription bold_font = font;
-		bold_font.set_weight(Pango::WEIGHT_BOLD);
-
-		auto draw_text = [&](const String& text, double x, double y, double max_w, bool bold, bool centered, double alpha) {
+		const Pango::FontDescription base_font = style->get_font(Gtk::STATE_FLAG_NORMAL);
+		auto font_px = [&](double px, Pango::Weight weight, const char* family = nullptr) {
+			Pango::FontDescription f = base_font;
+			if (family) f.set_family(family);
+			f.set_absolute_size(px*PANGO_SCALE);
+			f.set_weight(weight);
+			return f;
+		};
+		const double z = zoom_/100.0;
+		auto text_in = [&](const String& text, double x, double y, double width, double height, const Pango::FontDescription& font,
+		                   const Gdk::RGBA& color, Pango::Alignment align = Pango::ALIGN_CENTER) {
 			auto layout = create_pango_layout(text);
-			layout->set_font_description(bold ? bold_font : font);
+			layout->set_font_description(font);
 			layout->set_ellipsize(Pango::ELLIPSIZE_END);
-			layout->set_width(std::max(8, static_cast<int>(max_w)) * PANGO_SCALE);
-			layout->set_alignment(centered ? Pango::ALIGN_CENTER : Pango::ALIGN_LEFT);
+			layout->set_width(std::max(4, int(width))*PANGO_SCALE);
+			layout->set_alignment(align);
 			int tw = 0, th = 0;
 			layout->get_pixel_size(tw, th);
-			cr->set_source_rgba(fg_r, fg_g, fg_b, alpha);
-			cr->move_to(x, y + (row_h_ - th) * 0.5);
+			set(color);
+			cr->move_to(x, y + (height - th)*0.5);
 			layout->show_in_cairo_context(cr);
 		};
+		const Pango::FontDescription cell_font = font_px(12*z, Pango::WEIGHT_NORMAL);
+		const Pango::FontDescription pill_font = font_px(12*z, Pango::WEIGHT_BOLD);
 
-		// 1. Scrollable data cells area
+		// 1. Cells
 		cr->save();
 		cr->rectangle(FRAME_COL_W, HEADER_H, std::max(0, w - FRAME_COL_W), std::max(0, h - HEADER_H));
 		cr->clip();
+		set(faixa);
+		cr->paint();
+		const int content_bottom = std::min(h, HEADER_H + content_height() - sy);
 
-		const int content_right = FRAME_COL_W + total_cols * col_w_ - sx;
-		const int content_bottom = HEADER_H + total_rows * row_h_ - sy;
+		std::set<Layer::Handle> selected_layers;
+		if (canvas_view_ && canvas_view_->get_selection_manager())
+			for (const Layer::Handle& layer : canvas_view_->get_selection_manager()->get_selected_layers())
+				selected_layers.insert(layer);
 
-		// Row backgrounds (alternating bands + 4-frame beat tint + current frame playhead row)
-		for (int r = row_start; r <= row_end; ++r) {
-			const int frame = first_f + r;
-			const int y = HEADER_H + r * row_h_ - sy;
-			if (frame == cur_frame) {
-				cr->set_source_rgba(pink_r, pink_g, pink_b, dark ? 0.22 : 0.26);
-				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), row_h_);
-				cr->fill();
-			} else if ((r / 4) % 2 == 1) {
-				cr->set_source_rgb(
-					clamp_val(bg_r + alt_delta, 0.0, 1.0),
-					clamp_val(bg_g + alt_delta, 0.0, 1.0),
-					clamp_val(bg_b + alt_delta, 0.0, 1.0));
-				cr->rectangle(FRAME_COL_W, y, std::max(0, content_right - FRAME_COL_W), row_h_);
+		for (int vc = col_start; vc <= col_end; ++vc) {
+			const XsheetColumn& column = model_.columns()[visible_cols_[vc]];
+			const Layer::Handle layer = layer_of(column);
+			if (layer && selected_layers.count(layer)) {
+				set(azul_tom);
+				cr->rectangle(X(vc) + 1, HEADER_H, col_width(vc) - 2, content_bottom - HEADER_H);
 				cr->fill();
 			}
-		}
-
-		// Color of the columns
-		for (int vc = col_start; vc <= col_end; ++vc) {
-			const Gdk::RGBA color(model_.columns()[visible_cols_[vc]].color);
-			if (model_.columns()[visible_cols_[vc]].color.empty())
-				continue;
-			cr->set_source_rgba(color.get_red(), color.get_green(), color.get_blue(), 0.22);
-			cr->rectangle(FRAME_COL_W + vc * col_w_ - sx, HEADER_H, col_w_, std::max(0, std::min(h, content_bottom) - HEADER_H));
-			cr->fill();
 		}
 
 		// Selection fill
 		if (has_selection()) {
 			int vc0, vc1, f0, f1;
 			get_selection_bounds(vc0, vc1, f0, f1);
-			const int sel_x = FRAME_COL_W + vc0 * col_w_ - sx;
-			const int sel_y = HEADER_H + (f0 - first_f) * row_h_ - sy;
-			const int sel_w = (vc1 - vc0 + 1) * col_w_;
-			const int sel_h = (f1 - f0 + 1) * row_h_;
-			cr->set_source_rgba(blue_r, blue_g, blue_b, dark ? 0.26 : 0.22);
-			cr->rectangle(sel_x, sel_y, sel_w, sel_h);
+			set(azul, 0.22);
+			cr->rectangle(X(vc0), Y(f0 - first_f), col_x(vc1 + 1) - col_x(vc0), row_y(f1 - first_f + 1) - row_y(f0 - first_f));
 			cr->fill();
 		}
 
-		// Grid lines
-		cr->set_line_width(1.0);
-		for (int c = col_start; c <= col_end + 1 && c <= total_cols; ++c) {
-			const double x = FRAME_COL_W + c * col_w_ - sx + 0.5;
-			cr->set_source_rgba(fg_r, fg_g, fg_b, grid_alpha);
-			cr->move_to(x, HEADER_H);
-			cr->line_to(x, std::min(h, content_bottom));
-			cr->stroke();
-		}
-		for (int r = row_start; r <= row_end + 1 && r <= total_rows; ++r) {
-			const double y = HEADER_H + r * row_h_ - sy + 0.5;
-			const bool is_beat = (r % 4 == 0);
-			cr->set_source_rgba(fg_r, fg_g, fg_b, is_beat ? beat_alpha : grid_alpha);
-			cr->move_to(FRAME_COL_W, y);
-			cr->line_to(std::min(w, content_right), y);
-			cr->stroke();
-		}
-
-		// Cell contents (keys vs Harmony hold exposure lines)
 		for (int vc = col_start; vc <= col_end; ++vc) {
 			const int model_col = visible_cols_[vc];
-			const int cell_x = FRAME_COL_W + vc * col_w_ - sx;
-			const bool is_text = !model_.columns()[model_col].layer;
-			if (model_.columns()[model_col].kind == XsheetColumn::SOUND) {
-				draw_sound(cr, model_.columns()[model_col], cell_x, row_start, row_end);
+			const XsheetColumn& column = model_.columns()[model_col];
+			const int cx = X(vc), cw = col_width(vc);
+			if (column.kind == XsheetColumn::SOUND) {
+				draw_sound(cr, column, cx, cw, row_start, row_end);
 				continue;
 			}
-			for (int r = row_start; r <= row_end; ++r) {
-				const int frame = first_f + r;
-				const int cell_y = HEADER_H + r * row_h_ - sy;
-				const XsheetCell cell = model_.cell_at(model_col, frame);
-
-				if (cell.is_key) {
-					// Left accent bar indicating an explicit exposure key
-					cr->set_source_rgba(blue_r, blue_g, blue_b, 0.90);
-					cr->rectangle(cell_x + 1, cell_y + 2, 3, row_h_ - 4);
-					cr->fill();
-
-					if (cell.drawing.empty()) {
-						draw_text(empty_x_ ? "X" : "—", cell_x + 6, cell_y, col_w_ - 10, false, true, 0.45);
-					} else {
-						draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, true, false, 0.96);
-					}
-				} else if (cell.drawing.empty()) {
-					if (empty_x_ && !is_text)
-						draw_text("X", cell_x + 6, cell_y, col_w_ - 10, false, true, 0.30);
-				} else if (held_value_ || is_text) {
-					draw_text(cell.drawing, cell_x + 8, cell_y, col_w_ - 12, false, false, 0.50);
-				} else {
-					// Classic Harmony vertical hold line
-					const double mid_x = cell_x + col_w_ * 0.5 + 0.5;
-					cr->set_source_rgba(fg_r, fg_g, fg_b, 0.34);
-					cr->set_line_width(1.5);
-					cr->move_to(mid_x, cell_y + 1);
-					cr->line_to(mid_x, cell_y + row_h_ - 1);
-					cr->stroke();
+			if (column.function) {
+				// A line in the layer's colour, value pills on the keys and half moons on the eases
+				const double mid = cx + cw*0.5;
+				const Gdk::RGBA color = column_color(column, vc);
+				std::vector<int> keys;
+				for (const Waypoint& waypoint : column.function->waypoint_list())
+					keys.push_back(model_.frame_of_time(waypoint.get_time()) - first_f);
+				const int top_r = keys.empty() ? 0 : std::max(0, *std::min_element(keys.begin(), keys.end()));
+				set(color);
+				cr->rectangle(mid - 1.5, Y(top_r) + 10*z, 3, content_bottom - (Y(top_r) + 10*z));
+				cr->fill();
+				std::vector<double> moons;
+				for (const Waypoint& waypoint : column.function->waypoint_list()) {
+					const int r = model_.frame_of_time(waypoint.get_time()) - first_f;
+					if (waypoint.get_before() == INTERPOLATION_HALT) moons.push_back(r - beat);
+					if (waypoint.get_after() == INTERPOLATION_HALT) moons.push_back(r + beat);
 				}
+				std::sort(moons.begin(), moons.end());
+				// two moons close together (a short segment) meet halfway
+				std::vector<double> merged;
+				for (double r : moons)
+					if (!merged.empty() && r - merged.back() < beat*0.5) merged.back() = std::ceil((merged.back() + r)*0.5);
+					else merged.push_back(r);
+				for (double r : merged) {
+					if (r < 0 || r >= total_rows) continue;
+					const double cy = Y(int(r)) + row_height(int(r))*0.5;
+					set(texto);
+					cr->move_to(mid, cy - 7*z);
+					cr->arc_negative(mid, cy, 7*z, -PI*0.5, PI*0.5);
+					cr->close_path();
+					cr->fill();
+				}
+				for (int r : keys) {
+					if (r < row_start - 1 || r > row_end + 1 || r == cur_r) continue;
+					const double pw = std::min(52.0*z, cw - 6.0), ph = 20*z, py = Y(r) + (row_height(r) - ph)*0.5;
+					set(texto);
+					rounded(cr, mid - pw*0.5, py, pw, ph, ph*0.5, ph*0.5);
+					cr->fill();
+					text_in(value_text(column, model_.cell_at(model_col, first_f + r).drawing), mid - pw*0.5, py, pw, ph, pill_font, sobre_azul);
+				}
+				continue;
+			}
+			// Exposures: one rounded block for each run of the same drawing
+			int r = row_start;
+			while (r <= row_end) {
+				const XsheetCell cell = model_.cell_at(model_col, first_f + r);
+				int run0 = r;
+				if (r == row_start)
+					while (run0 > 0) {
+						const XsheetCell before = model_.cell_at(model_col, first_f + run0 - 1);
+						if (before.drawing != cell.drawing || model_.cell_at(model_col, first_f + run0).is_key) break;
+						--run0;
+					}
+				int run1 = r;
+				while (run1 + 1 < total_rows) {
+					const XsheetCell next = model_.cell_at(model_col, first_f + run1 + 1);
+					if (next.is_key || next.drawing != cell.drawing) break;
+					++run1;
+					if (run1 > row_end + 400) break; // long holds: enough to fill the view
+				}
+				const bool empty = cell.drawing.empty();
+				if (!empty || (empty_x_ && column.layer)) {
+					const double by = Y(run0) + 1, bh = Y(run1) + row_height(run1) - Y(run0) - 2;
+					if (!empty) {
+						set(controle);
+						rounded(cr, cx + 2, by, cw - 4, bh, 8*z, 8*z);
+						cr->fill();
+					}
+					const double ty = std::max<double>(by, HEADER_H);
+					if (ty + 18*z <= by + bh)
+						text_in(empty ? "X" : cell.drawing, cx + 2, ty, cw - 4, 18*z, cell_font, empty ? texto2 : texto);
+				}
+				r = run1 + 1;
 			}
 		}
 
-		// Selection border + bottom-right drag-to-extend handle
+		// Selection border and the handle to extend the hold
 		if (has_selection()) {
 			int vc0, vc1, f0, f1;
 			get_selection_bounds(vc0, vc1, f0, f1);
-			const double sel_x = FRAME_COL_W + vc0 * col_w_ - sx + 0.5;
-			const double sel_y = HEADER_H + (f0 - first_f) * row_h_ - sy + 0.5;
-			const double sel_w = (vc1 - vc0 + 1) * col_w_ - 1.0;
-			const double sel_h = (f1 - f0 + 1) * row_h_ - 1.0;
-
-			cr->set_source_rgb(blue_r, blue_g, blue_b);
+			const double sel_x = X(vc0) + 1.0;
+			const double sel_y = Y(f0 - first_f) + 1.0;
+			const double sel_w = col_x(vc1 + 1) - col_x(vc0) - 2.0;
+			const double sel_h = row_y(f1 - first_f + 1) - row_y(f0 - first_f) - 2.0;
+			set(azul);
 			cr->set_line_width(2.0);
-			cr->rectangle(sel_x, sel_y, sel_w, sel_h);
+			rounded(cr, sel_x, sel_y, sel_w, sel_h, 8*z, 8*z);
 			cr->stroke();
-
-			// Bottom-right corner hold-extend handle
 			const double hx = sel_x + sel_w - HANDLE_SIZE + 2.0;
 			const double hy = sel_y + sel_h - HANDLE_SIZE + 2.0;
-			cr->set_source_rgb(blue_r, blue_g, blue_b);
-			cr->rectangle(hx, hy, HANDLE_SIZE, HANDLE_SIZE);
+			cr->arc(hx + HANDLE_SIZE*0.5, hy + HANDLE_SIZE*0.5, HANDLE_SIZE*0.7, 0, 2*PI);
 			cr->fill();
 
-			// Dotted strip to drag the cells
 			if (gestural_drag_) {
-				cr->set_source_rgba(blue_r, blue_g, blue_b, 0.55);
+				set(azul, 0.55);
 				cr->rectangle(sel_x, sel_y, PAD_W, sel_h);
 				cr->fill();
-				cr->set_source_rgb(0x1F / 255.0, 0x3A / 255.0, 0x42 / 255.0);
+				set(sobre_azul);
 				for (double y = sel_y + 5.0; y < sel_y + sel_h - 3.0; y += 4.0)
 					for (double x = sel_x + 3.0; x < sel_x + PAD_W - 2.0; x += 4.0)
 						cr->rectangle(x, y, 1.5, 1.5);
 				cr->fill();
 			}
 			if (dragging_cells_) {
-				cr->set_source_rgb(pink_r, pink_g, pink_b);
+				set(rosa);
 				cr->set_line_width(2.0);
-				const double top = HEADER_H + (drop_frame_ - first_f) * row_h_ - sy + 0.5;
-				const double left = FRAME_COL_W + drop_vcol_ * col_w_ - sx + 0.5;
+				const double top = Y(drop_frame_ - first_f) + 0.5;
+				const double left = X(drop_vcol_) + 0.5;
 				if (drop_insert_) {
 					cr->move_to(left, top);
 					cr->line_to(left + sel_w, top);
@@ -1603,15 +1765,13 @@ protected:
 				}
 				cr->stroke();
 			}
-
-			// Live drag-to-extend-hold preview box
 			if (dragging_hold_ && hold_drag_to_frame_ > f1) {
-				const double ext_y = HEADER_H + (f1 + 1 - first_f) * row_h_ - sy + 0.5;
-				const double ext_h = (hold_drag_to_frame_ - f1) * row_h_ - 1.0;
-				cr->set_source_rgba(pink_r, pink_g, pink_b, 0.22);
+				const double ext_y = Y(f1 + 1 - first_f) + 0.5;
+				const double ext_h = row_y(hold_drag_to_frame_ - first_f + 1) - row_y(f1 + 1 - first_f) - 1.0;
+				set(rosa, 0.22);
 				cr->rectangle(sel_x, ext_y, sel_w, ext_h);
 				cr->fill();
-				cr->set_source_rgb(pink_r, pink_g, pink_b);
+				set(rosa);
 				cr->set_line_width(1.5);
 				std::vector<double> dashes = {4.0, 3.0};
 				cr->set_dash(dashes, 0.0);
@@ -1622,130 +1782,185 @@ protected:
 		}
 		cr->restore();
 
-		// 2. Frozen left Frame column
-		if (zoom_ > 100) { // this column keeps its width
-			font = normal_font;
-			bold_font = header_font;
-		}
+		// 2. Frame column, the play range and the seconds
 		cr->save();
-		cr->rectangle(0, HEADER_H, FRAME_COL_W, std::max(0, h - HEADER_H));
+		cr->rectangle(0, HEADER_H, w, std::max(0, h - HEADER_H));
 		cr->clip();
-
-		const double hdr_r = clamp_val(bg_r + hdr_delta, 0.0, 1.0);
-		const double hdr_g = clamp_val(bg_g + hdr_delta, 0.0, 1.0);
-		const double hdr_b = clamp_val(bg_b + hdr_delta, 0.0, 1.0);
-		cr->set_source_rgb(hdr_r, hdr_g, hdr_b);
-		cr->rectangle(0, HEADER_H, FRAME_COL_W, std::max(0, h - HEADER_H));
+		set(faixa);
+		cr->rectangle(0, HEADER_H, FRAME_COL_W, h - HEADER_H);
 		cr->fill();
-
+		const Pango::FontDescription num_font = font_px(12, Pango::WEIGHT_MEDIUM), beat_font = font_px(12, Pango::WEIGHT_BOLD);
 		for (int r = row_start; r <= row_end; ++r) {
 			const int frame = first_f + r;
-			const int y = HEADER_H + r * row_h_ - sy;
-			if (frame == cur_frame) {
-				cr->set_source_rgba(pink_r, pink_g, pink_b, 0.85);
-				cr->rectangle(2, y + 2, FRAME_COL_W - 4, row_h_ - 4);
+			if (r == cur_r) continue;
+			const bool on_beat = frame % beat == 0;
+			text_in(frame_text(frame), 10, Y(r), 32, row_height(r), on_beat ? beat_font : num_font, on_beat ? texto : texto2, Pango::ALIGN_RIGHT);
+			if (frame % fps == 0 && r > 0) {
+				set(azul);
+				cr->rectangle(0, Y(r) - 1, w, 2);
 				cr->fill();
-				// Dark ink text over Lullaby pink for crisp readability
-				auto layout = create_pango_layout(frame_text(frame));
-				layout->set_font_description(bold_font);
-				layout->set_width((FRAME_COL_W - 8) * PANGO_SCALE);
-				layout->set_alignment(Pango::ALIGN_RIGHT);
-				int tw = 0, th = 0;
-				layout->get_pixel_size(tw, th);
-				cr->set_source_rgb(0x1F / 255.0, 0x3A / 255.0, 0x42 / 255.0);
-				cr->move_to(4, y + (row_h_ - th) * 0.5);
-				layout->show_in_cairo_context(cr);
-			} else {
-				const bool is_beat = (r % 4 == 0);
-				draw_text(frame_text(frame), 4, y, FRAME_COL_W - 10, is_beat, true, is_beat ? 0.90 : 0.62);
 			}
-			cr->set_source_rgba(fg_r, fg_g, fg_b, (r % 4 == 0) ? beat_alpha : grid_alpha);
-			cr->set_line_width(1.0);
-			cr->move_to(0, y + 0.5);
-			cr->line_to(FRAME_COL_W, y + 0.5);
-			cr->stroke();
+		}
+		if (canvas_view_ && canvas_view_->time_model() && canvas_view_->time_model()->get_play_bounds_enabled()) {
+			const etl::handle<TimeModel> tm = canvas_view_->time_model();
+			const int r0 = model_.frame_of_time(tm->get_play_bounds_lower()) - first_f;
+			const int r1 = model_.frame_of_time(tm->get_play_bounds_upper()) - first_f;
+			if (r1 >= r0) {
+				set(azul);
+				rounded(cr, 0, Y(r0), 6, Y(r1) + row_height(r1) - Y(r0), 3, 3);
+				cr->fill();
+			}
+		}
+		// The current frame: a pink band with the frame and what each column shows
+		if (cur_r >= row_start && cur_r <= row_end) {
+			const double y = Y(cur_r), bh = row_height(cur_r);
+			set(rosa);
+			cr->rectangle(0, y, w, bh);
+			cr->fill();
+			Gdk::RGBA ink("#10242A");
+			style->lookup_color("lb_sobre_rosa", ink);
+			text_in(frame_text(cur_frame_), 6, y, 40, bh, font_px(25*std::min(1.0, z + 0.2), Pango::WEIGHT_SEMIBOLD, "Fredoka"), ink);
+			cr->save();
+			cr->rectangle(FRAME_COL_W, y, w - FRAME_COL_W, bh);
+			cr->clip();
+			const Pango::FontDescription band_font = font_px(15*z, Pango::WEIGHT_BOLD);
+			for (int vc = col_start; vc <= col_end; ++vc) {
+				const int model_col = visible_cols_[vc];
+				if (model_.columns()[model_col].kind == XsheetColumn::SOUND) continue;
+				String value = value_text(model_.columns()[model_col], model_.cell_at(model_col, cur_frame_).drawing);
+				if (value.empty() && empty_x_ && model_.columns()[model_col].layer) value = "X";
+				text_in(value, X(vc), y, col_width(vc), bh, band_font, ink);
+			}
+			cr->restore();
 		}
 		cr->restore();
 
-		// 3. Frozen top Column Headers
+		// 3. Header: group bands and a card for each column
 		cr->save();
-		cr->rectangle(FRAME_COL_W, 0, std::max(0, w - FRAME_COL_W), HEADER_H);
+		cr->rectangle(0, 0, w, HEADER_H);
 		cr->clip();
-		cr->set_source_rgb(hdr_r, hdr_g, hdr_b);
-		cr->rectangle(FRAME_COL_W, 0, std::max(0, w - FRAME_COL_W), HEADER_H);
-		cr->fill();
-
+		set(mesa);
+		cr->paint();
+		text_in(_("Frame"), 6, HEADER_H - 22, FRAME_COL_W + 4, 16, font_px(12, Pango::WEIGHT_NORMAL), texto2, Pango::ALIGN_LEFT);
+		cr->rectangle(FRAME_COL_W, 0, w - FRAME_COL_W, HEADER_H);
+		cr->clip();
+		{
+			// Bands over the columns of the same group
+			int vc = col_start;
+			while (vc <= col_end) {
+				const Layer::Handle layer = layer_of(model_.columns()[visible_cols_[vc]]);
+				const Layer::Handle group = layer ? Layer::Handle(layer->get_parent_paste_canvas_layer()) : Layer::Handle();
+				int last = vc;
+				if (group)
+					while (last + 1 < total_cols) {
+						const Layer::Handle next = layer_of(model_.columns()[visible_cols_[last + 1]]);
+						if (!next || Layer::Handle(next->get_parent_paste_canvas_layer()) != group) break;
+						++last;
+					}
+				if (group) {
+					const double bx = X(vc) + 1, bw = col_x(last + 1) - col_x(vc) - 2;
+					set(rosa_tom);
+					rounded(cr, bx, 0, bw, 24, 12, 12);
+					cr->fill();
+					text_in(group->get_non_empty_description(), bx + 8, 0, bw - 16, 24, font_px(13, Pango::WEIGHT_NORMAL), sobre_rosa_tom);
+				}
+				vc = last + 1;
+			}
+		}
 		const std::vector<int> synced = model_.synced_columns(active_model_column());
 		for (int vc = col_start; vc <= col_end; ++vc) {
-			const int x = FRAME_COL_W + vc * col_w_ - sx;
 			const int model_col = visible_cols_[vc];
-			const bool is_active_col = has_selection() && vc >= std::min(anchor_vcol_, cursor_vcol_) && vc <= std::max(anchor_vcol_, cursor_vcol_);
-			if (is_active_col) {
-				cr->set_source_rgba(blue_r, blue_g, blue_b, 0.25);
-				cr->rectangle(x, 0, col_w_, HEADER_H);
-				cr->fill();
+			const XsheetColumn& column = model_.columns()[model_col];
+			const Layer::Handle layer = layer_of(column);
+			const bool sel = layer && selected_layers.count(layer);
+			const double x = X(vc) + 1, cw = col_width(vc) - 2, top = 26, ch = HEADER_H - 26;
+			set(sel ? azul : controle);
+			rounded(cr, x, top, cw, ch, sel ? 20 : 14, 0);
+			cr->fill();
+			const Gdk::RGBA fg = sel ? sobre_azul : texto;
+			// picture: the layer on a light tile, or an icon for sounds, notes and mouths
+			const double ix = x + (cw - 36)*0.5, iy = top + 8;
+			const char* icon = column.kind == XsheetColumn::SOUND ? "sound"
+				: column.kind == XsheetColumn::ANNOTATION ? "tool-text" : is_mouth(column) ? "mouth" : nullptr;
+			if (icon) {
+				cr->save();
+				cr->translate(ix + 6, iy + 6);
+				lullaby_icons::draw_line_icon(cr, icon, 24, fg);
+				cr->restore();
+			} else if (layer) {
+				cr->save();
+				rounded(cr, ix, iy, 36, 36, 12, 12);
+				cr->set_source_rgb(0xE6/255.0, 0xEA/255.0, 0xE8/255.0);
+				cr->fill_preserve();
+				cr->clip();
+				const Cairo::RefPtr<Cairo::ImageSurface> img = header_thumb(layer);
+				if (img && img->get_width() > 0) {
+					const double s = 36.0/std::max(img->get_width(), img->get_height());
+					cr->translate(ix, iy);
+					cr->scale(s, s);
+					cr->set_source(img, 0, 0);
+					cr->paint();
+				}
+				cr->restore();
 			}
-			if (!model_.columns()[model_col].color.empty()) {
-				const Gdk::RGBA color(model_.columns()[model_col].color);
-				cr->set_source_rgb(color.get_red(), color.get_green(), color.get_blue());
-				cr->rectangle(x, 0, col_w_, 4);
-				cr->fill();
+			// name, in up to two lines
+			{
+				String name = column.name;
+				if (column.function && column.source)
+					name = column.source->get_non_empty_description();
+				auto layout = create_pango_layout(name);
+				layout->set_font_description(font_px(12, Pango::WEIGHT_BOLD));
+				layout->set_width(int(std::max(8.0, cw - 6))*PANGO_SCALE);
+				layout->set_wrap(Pango::WRAP_WORD_CHAR);
+				layout->set_height(-2);
+				layout->set_ellipsize(Pango::ELLIPSIZE_END);
+				layout->set_alignment(Pango::ALIGN_CENTER);
+				layout->set_spacing(0);
+				int tw = 0, th = 0;
+				layout->get_pixel_size(tw, th);
+				set(fg);
+				cr->move_to(x + 3, top + 50 + (30 - th)*0.5);
+				layout->show_in_cairo_context(cr);
 			}
-			// Chain on the columns synced with the selected one
-			const bool linked = std::find(synced.begin(), synced.end(), model_col) != synced.end();
-			if (linked) {
-				cr->set_source_rgb(pink_r, pink_g, pink_b);
+			// eye and depth
+			{
+				String depth;
+				if (layer && layer->get_param("z_depth").get_type() == type_real) {
+					depth = strprintf("%.1f", layer->get_param("z_depth").get(Real()));
+					const char* dp = localeconv()->decimal_point;
+					if (dp && *dp == ',') for (char& c : depth) if (c == '.') c = ',';
+				}
+				const Pango::FontDescription small = font_px(12, Pango::WEIGHT_NORMAL);
+				auto layout = create_pango_layout(depth);
+				layout->set_font_description(small);
+				int tw = 0, th = 0;
+				layout->get_pixel_size(tw, th);
+				const double total = 16 + (depth.empty() ? 0 : 4 + tw);
+				const double ex = x + (cw - total)*0.5, ey = top + ch - 14;
+				Gdk::RGBA eye = fg;
+				if (layer && !layer->active()) eye.set_alpha(0.4);
+				cr->save();
+				cr->translate(ex, ey - 8);
+				lullaby_icons::draw_line_icon(cr, "eye", 16, eye);
+				cr->restore();
+				if (!depth.empty()) {
+					set(fg);
+					cr->move_to(ex + 20, ey - th*0.5);
+					layout->show_in_cairo_context(cr);
+				}
+			}
+			// chain on the columns synced with the selected one
+			if (std::find(synced.begin(), synced.end(), model_col) != synced.end()) {
+				set(rosa);
 				cr->set_line_width(1.5);
 				for (double ring : { 7.0, 12.0 }) {
 					cr->begin_new_sub_path();
-					cr->arc(x + ring, HEADER_H * 0.5 + 1.0, 3.2, 0.0, 2.0 * PI);
+					cr->arc(x + ring, top + 10, 3.2, 0.0, 2.0*PI);
 				}
 				cr->stroke();
 			}
-			const int text_left = linked ? 17 : 5;
-			auto layout = create_pango_layout(model_.columns()[model_col].name);
-			layout->set_font_description(header_font);
-			layout->set_ellipsize(Pango::ELLIPSIZE_END);
-			layout->set_width(std::max(8, col_w_ - text_left - 5) * PANGO_SCALE);
-			layout->set_alignment(Pango::ALIGN_CENTER);
-			int tw = 0, th = 0;
-			layout->get_pixel_size(tw, th);
-			cr->set_source_rgba(fg_r, fg_g, fg_b, 0.92);
-			cr->move_to(x + text_left, (HEADER_H - th) * 0.5);
-			layout->show_in_cairo_context(cr);
-
-			cr->set_source_rgba(fg_r, fg_g, fg_b, beat_alpha);
-			cr->set_line_width(1.0);
-			cr->move_to(x + col_w_ + 0.5, 0);
-			cr->line_to(x + col_w_ + 0.5, HEADER_H);
-			cr->stroke();
 		}
 		cr->restore();
-
-		// 4. Top-left corner ("Frame") + crisp header borders
-		cr->set_source_rgb(hdr_r, hdr_g, hdr_b);
-		cr->rectangle(0, 0, FRAME_COL_W, HEADER_H);
-		cr->fill();
-		{
-			auto layout = create_pango_layout(_("Frame"));
-			layout->set_font_description(header_font);
-			layout->set_width((FRAME_COL_W - 6) * PANGO_SCALE);
-			layout->set_alignment(Pango::ALIGN_CENTER);
-			int tw = 0, th = 0;
-			layout->get_pixel_size(tw, th);
-			cr->set_source_rgba(fg_r, fg_g, fg_b, 0.85);
-			cr->move_to(3, (HEADER_H - th) * 0.5);
-			layout->show_in_cairo_context(cr);
-		}
-
-		cr->set_source_rgba(fg_r, fg_g, fg_b, 0.35);
-		cr->set_line_width(1.0);
-		cr->move_to(0, HEADER_H + 0.5);
-		cr->line_to(w, HEADER_H + 0.5);
-		cr->move_to(FRAME_COL_W + 0.5, 0);
-		cr->line_to(FRAME_COL_W + 0.5, h);
-		cr->stroke();
-
 		return true;
 	}
 
@@ -1765,7 +1980,7 @@ protected:
 
 		// Click on top column header -> select Switch Group layer in Canvas!
 		if (y < HEADER_H && x >= FRAME_COL_W) {
-			const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / col_w_);
+			const int vcol = col_at(x - FRAME_COL_W + sx);
 			if (vcol >= 0 && vcol < static_cast<int>(visible_cols_.size())) {
 				const int mcol = visible_cols_[vcol];
 				const bool in_selection = has_selection() && vcol >= std::min(anchor_vcol_, cursor_vcol_) && vcol <= std::max(anchor_vcol_, cursor_vcol_);
@@ -1796,7 +2011,7 @@ protected:
 
 		// Click on Frame column -> scrub canvas playhead to that frame!
 		if (x < FRAME_COL_W && y >= HEADER_H) {
-			const int row = static_cast<int>((y - HEADER_H + sy) / row_h_);
+			const int row = row_at(y - HEADER_H + sy);
 			const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			scrub_to_frame(frame);
 			return true;
@@ -1805,8 +2020,8 @@ protected:
 		if (x < FRAME_COL_W || y < HEADER_H)
 			return true;
 
-		const int vcol = static_cast<int>((x - FRAME_COL_W + sx) / col_w_);
-		const int row = static_cast<int>((y - HEADER_H + sy) / row_h_);
+		const int vcol = col_at(x - FRAME_COL_W + sx);
+		const int row = row_at(y - HEADER_H + sy);
 		if (vcol < 0 || vcol >= static_cast<int>(visible_cols_.size()))
 			return true;
 		const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
@@ -1878,7 +2093,7 @@ protected:
 		const int sy = static_cast<int>(vadj_->get_value());
 
 		if (dragging_hold_) {
-			const int row = static_cast<int>((ev->y - HEADER_H + sy) / row_h_);
+			const int row = row_at(ev->y - HEADER_H + sy);
 			hold_drag_to_frame_ = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			queue_draw();
 			return true;
@@ -1891,10 +2106,10 @@ protected:
 
 		if (dragging_select_) {
 			const int vcol = clamp_val(
-				static_cast<int>((ev->x - FRAME_COL_W + sx) / col_w_),
+				col_at(ev->x - FRAME_COL_W + sx),
 				0,
 				static_cast<int>(visible_cols_.size()) - 1);
-			const int row = static_cast<int>((ev->y - HEADER_H + sy) / row_h_);
+			const int row = row_at(ev->y - HEADER_H + sy);
 			const int frame = clamp_val(model_.first_frame() + row, model_.first_frame(), model_.last_frame());
 			if (vcol != cursor_vcol_ || frame != cursor_frame_) {
 				cursor_vcol_ = vcol;
@@ -2155,11 +2370,15 @@ private:
 	double zoom_scroll_ = 0.0;
 	int column_width_ = COL_W;
 	int col_w_ = COL_W, row_h_ = ROW_H; // with the zoom
+	std::vector<int> col_x_;              //!< left of each visible column, and the right of the last
+	std::map<GUID, Cairo::RefPtr<Cairo::ImageSurface> > thumbs_;
+	sigc::connection thumbs_conn_, selection_conn_;
 	bool empty_x_ = synfigapp::Main::settings().get_value("xsheet.empty_x", false);
 	bool feet_ = synfigapp::Main::settings().get_value("xsheet.feet", false);
 	bool held_value_ = synfigapp::Main::settings().get_value("xsheet.held_value", false);
 	int kinds_ = synfigapp::Main::settings().get_value("xsheet.kinds",
-		1 << XsheetColumn::DRAWING | 1 << XsheetColumn::BITMAP | 1 << XsheetColumn::ANNOTATION);
+		1 << XsheetColumn::DRAWING | 1 << XsheetColumn::BITMAP | 1 << XsheetColumn::ANNOTATION
+		| 1 << XsheetColumn::SOUND | 1 << XsheetColumn::FUNCTION); // Pérola: speech and the selected layer's functions too
 	bool new_in_front_ = synfigapp::Main::settings().get_value("xsheet.new_in_front_of_selected", false);
 	std::map<String, std::vector<float> > loudness_; // by file
 	bool gestural_drag_ = synfigapp::Main::settings().get_value("xsheet.gestural_drag", true);
@@ -2238,8 +2457,9 @@ private:
 	{
 		const int w = std::max(1, get_allocated_width() - FRAME_COL_W);
 		const int h = std::max(1, get_allocated_height() - HEADER_H);
-		const int content_w = std::max(w, static_cast<int>(visible_cols_.size()) * col_w_);
-		const int content_h = std::max(h, model_.frame_count() * row_h_);
+		layout_columns();
+		const int content_w = std::max(w, content_width());
+		const int content_h = std::max(h, content_height());
 
 		hadj_->configure(
 			clamp_val(hadj_->get_value(), 0.0, static_cast<double>(std::max(0, content_w - w))),
@@ -2260,10 +2480,10 @@ private:
 	{
 		const int view_w = std::max(1, get_allocated_width() - FRAME_COL_W);
 		const int view_h = std::max(1, get_allocated_height() - HEADER_H);
-		const int x0 = vcol * col_w_;
-		const int x1 = x0 + col_w_;
-		const int y0 = (frame - model_.first_frame()) * row_h_;
-		const int y1 = y0 + row_h_;
+		const int x0 = col_x(vcol);
+		const int x1 = col_x(vcol + 1);
+		const int y0 = row_y(frame - model_.first_frame());
+		const int y1 = y0 + row_height(frame - model_.first_frame());
 
 		if (x0 < hadj_->get_value())
 			hadj_->set_value(x0);
@@ -2299,8 +2519,8 @@ private:
 		get_selection_bounds(vc0, vc1, f0, f1);
 		const int sx = static_cast<int>(hadj_->get_value());
 		const int sy = static_cast<int>(vadj_->get_value());
-		const double hx = FRAME_COL_W + (vc1 + 1) * col_w_ - sx - HANDLE_SIZE;
-		const double hy = HEADER_H + (f1 - model_.first_frame() + 1) * row_h_ - sy - HANDLE_SIZE;
+		const double hx = FRAME_COL_W + col_x(vc1 + 1) - sx - HANDLE_SIZE;
+		const double hy = HEADER_H + row_y(f1 - model_.first_frame() + 1) - sy - HANDLE_SIZE;
 		return x >= hx - 3 && x <= hx + HANDLE_SIZE + 4 && y >= hy - 3 && y <= hy + HANDLE_SIZE + 4;
 	}
 
@@ -2310,18 +2530,18 @@ private:
 			return false;
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
-		const double left = FRAME_COL_W + vc0 * col_w_ - hadj_->get_value();
+		const double left = FRAME_COL_W + col_x(vc0) - hadj_->get_value();
 		const double top = HEADER_H - vadj_->get_value();
 		return x >= std::max<double>(left, FRAME_COL_W) && x < left + PAD_W && y >= HEADER_H
-			&& y >= top + (f0 - model_.first_frame()) * row_h_ && y < top + (f1 + 1 - model_.first_frame()) * row_h_;
+			&& y >= top + row_y(f0 - model_.first_frame()) && y < top + row_y(f1 + 1 - model_.first_frame());
 	}
 
 	void update_drop(double x, double y, guint state)
 	{
 		int vc0, vc1, f0, f1;
 		get_selection_bounds(vc0, vc1, f0, f1);
-		const int vcol = int(std::floor((x - FRAME_COL_W + hadj_->get_value()) / col_w_));
-		const int frame = model_.first_frame() + int(std::floor((y - HEADER_H + vadj_->get_value()) / row_h_));
+		const int vcol = col_at(x - FRAME_COL_W + hadj_->get_value());
+		const int frame = model_.first_frame() + row_at(y - HEADER_H + vadj_->get_value());
 		drop_vcol_ = clamp_val(vc0 + vcol - grab_vcol_, 0, int(visible_cols_.size()) - 1);
 		drop_frame_ = clamp_val(f0 + frame - grab_frame_, model_.first_frame(), model_.last_frame());
 		drop_insert_ = insert_mode_ != ((state & Gdk::SHIFT_MASK) != 0);
@@ -2501,6 +2721,10 @@ private:
 				item->signal_toggled().connect([item, set]() { set(item->get_active()); });
 				menu.append(*item);
 			};
+			add_option(_("Insert Mode (Insert)"), insert_mode_, [this](bool x) {
+				insert_mode_ = x;
+				signal_selection_changed.emit();
+			});
 			add_option(_("Drag Cells"), gestural_drag_, [this](bool x) {
 				gestural_drag_ = x;
 				synfigapp::Main::settings().set_value("xsheet.gestural_drag", x);
@@ -2616,6 +2840,57 @@ public:
 		toolbar_.pack_start(btn_paste_, Gtk::PACK_SHRINK);
 		pack_start(toolbar_, Gtk::PACK_SHRINK);
 
+		// Pérola: a title with the hold, clear and new column; the rest of the
+		// classic toolbar is on the right-click menus of the cells and the columns
+		if (!App::enable_mainwin_toolbar) {
+			toolbar_.set_no_show_all(true);
+			toolbar_.remove(filter_entry_);
+			head_.get_style_context()->add_class("lb-xsheet-cabeca");
+			head_.set_size_request(-1, 60);
+			auto title = Gtk::manage(new Gtk::Label(_("Xsheet")));
+			title->get_style_context()->add_class("lb-xsheet-titulo");
+			title->set_halign(Gtk::ALIGN_START);
+			head_.pack_start(*title, true, true, 0);
+			auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+			group->get_style_context()->add_class("lb-grupo");
+			hold_button_.get_style_context()->add_class("lb");
+			hold_button_.get_style_context()->add_class("primeiro");
+			hold_button_.set_tooltip_text(_("Frames of each drawing that you type"));
+			hold_button_.set_menu(hold_menu_);
+			for (int i = 0; i <= 6; ++i) {
+				auto item = Gtk::manage(new Gtk::MenuItem(i == 0 ? _("Hold: auto") : strprintf(_("Hold: %d"), i)));
+				item->signal_activate().connect([this, i]() { hold_combo_.set_active(i); });
+				hold_menu_.append(*item);
+			}
+			hold_menu_.show_all();
+			hold_combo_.signal_changed().connect([this]() { sync_hold_label(); });
+			sync_hold_label();
+			auto clear = Gtk::manage(new Gtk::Button(_("Clear")));
+			clear->get_style_context()->add_class("lb");
+			clear->get_style_context()->add_class("ultimo");
+			clear->set_tooltip_text(_("Clear selected exposure key(s) (Delete)"));
+			clear->signal_clicked().connect([this]() { grid_widget_.clear_selection(); });
+			group->pack_start(hold_button_, false, false, 0);
+			group->pack_start(*clear, false, false, 0);
+			auto add = Gtk::manage(new Gtk::Button(_("New Column")));
+			add->get_style_context()->add_class("lb");
+			add->get_style_context()->add_class("pilula");
+			add->set_tooltip_text(_("Add a column of drawings"));
+			add->signal_clicked().connect([this]() { grid_widget_.ask_add_column(false); });
+			for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ group, add })
+				widget->set_valign(Gtk::ALIGN_CENTER);
+			head_.pack_end(*add, false, false, 0);
+			head_.pack_end(*group, false, false, 0);
+			pack_start(head_, Gtk::PACK_SHRINK);
+			// the filter shows on request, from the columns' menu
+			filter_row_.set_no_show_all(true);
+			filter_row_.pack_start(filter_entry_, true, true, 0);
+			filter_entry_.show();
+			filter_entry_.signal_stop_search().connect([this]() { filter_entry_.set_text(""); filter_row_.hide(); });
+			pack_start(filter_row_, Gtk::PACK_SHRINK);
+			grid_widget_.signal_filter_request.connect([this]() { filter_row_.show(); filter_entry_.grab_focus(); });
+		}
+
 		// Grid + Overlay for inline entry + Scrollbars
 		overlay_.add(grid_widget_);
 		overlay_.add_overlay(grid_widget_.inline_entry());
@@ -2657,6 +2932,10 @@ private:
 	XsheetModel model_;
 
 	Gtk::Box toolbar_;
+	Gtk::Box head_ { Gtk::ORIENTATION_HORIZONTAL, 6 };
+	Gtk::Box filter_row_ { Gtk::ORIENTATION_HORIZONTAL, 0 };
+	Gtk::MenuButton hold_button_;
+	Gtk::Menu hold_menu_;
 	Gtk::SearchEntry filter_entry_;
 	Gtk::ComboBoxText drawing_combo_;
 	Gtk::Button btn_columns_;
@@ -2718,6 +2997,12 @@ private:
 					schedule_refresh(true);
 			}));
 		}
+	}
+
+	void sync_hold_label()
+	{
+		const int hold = std::max(0, hold_combo_.get_active_row_number());
+		hold_button_.set_label(hold == 0 ? _("Hold auto") : strprintf(_("Hold %d"), hold));
 	}
 
 	void update_functions()

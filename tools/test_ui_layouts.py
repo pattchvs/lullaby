@@ -98,3 +98,19 @@ def test_timeline_draws_the_perola_tracks():
                 "Collapse All", "Thumbnails", "Unused Drawings..."):
         assert '_("%s")' % cmd in tl, cmd
     assert '_("Opacity...")' in tl
+
+
+def test_xsheet_is_drawn_like_the_perola_screen():
+    xs = (GUI / "docks" / "dock_xsheet.cpp").read_text(encoding="utf-8")
+    # cards in the header, a taller row for the current frame, columns of their own widths
+    assert "constexpr int HEADER_H = 140;" in xs
+    assert "int row_at(double content_y) const" in xs and "int col_at(double content_x) const" in xs
+    assert "static bool is_mouth(const XsheetColumn& column)" in xs
+    # the design's head: hold, clear and new column; the filter and insert mode move to menus
+    for text in ('_("New Column")', '_("Filter Columns...")', '_("Insert Mode (Insert)")'):
+        assert text in xs, text
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    # the Xsheet stands beside the stage and the mesa keeps only its two rows
+    assert 'dock == "xsheet"' in mesa and "set_collapsed(true)" in mesa
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert 'dockable.get_name() == "xsheet"' in main

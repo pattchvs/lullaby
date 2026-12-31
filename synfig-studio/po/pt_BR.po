@@ -14713,3 +14713,21 @@ msgstr "Scrub do som"
 
 msgid "Show %s"
 msgstr "Mostrar %s"
+
+msgid "New Column"
+msgstr "Nova coluna"
+
+msgid "Hold auto"
+msgstr "Segurar auto"
+
+msgid "Hold %d"
+msgstr "Segurar %d"
+
+msgid "Add a column of drawings"
+msgstr "Adicionar uma coluna de desenhos"
+
+msgid "Filter Columns..."
+msgstr "Filtrar colunas..."
+
+msgid "Insert Mode (Insert)"
+msgstr "Modo de inserção (Insert)"
