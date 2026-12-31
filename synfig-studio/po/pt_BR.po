@@ -13780,7 +13780,7 @@ msgid "Expand Symbol"
 msgstr "Expandir Símbolo"
 
 msgid "Edit Symbol"
-msgstr "Editar Símbolo"
+msgstr "Editar símbolo"
 
 msgid "Leave Symbol"
 msgstr "Sair do Símbolo"
@@ -13822,7 +13822,7 @@ msgid "View:"
 msgstr "Vista:"
 
 msgid "Create Symbol"
-msgstr "Criar Símbolo"
+msgstr "Criar símbolo"
 
 msgid "Instantiate Symbol"
 msgstr "Instanciar Símbolo"
@@ -14424,3 +14424,61 @@ msgstr "Atalhos de teclado…"
 
 msgid "Auto-save, missing files, preferences and shortcuts"
 msgstr "Salvamento automático, arquivos faltando, preferências e atalhos"
+
+msgid "Symbols"
+msgstr "Símbolos"
+
+msgid "Make Symbol from Selection"
+msgstr "Criar símbolo da seleção"
+
+msgid "Move the selected layers into a new symbol and put one copy of it in their place"
+msgstr "Move as camadas selecionadas para um novo símbolo e põe uma cópia dele no lugar"
+
+msgid "New Empty Symbol"
+msgstr "Novo símbolo vazio"
+
+msgid "Add Another Copy"
+msgstr "Adicionar outra cópia"
+
+msgid "Add a copy of the selected symbol that stays linked to it"
+msgstr "Adiciona uma cópia do símbolo selecionado, ligada a ele"
+
+msgid "Open the selected symbol in its own tab; changes show in every copy"
+msgstr "Abre o símbolo selecionado numa aba própria; as mudanças aparecem em todas as cópias"
+
+msgid "Turn into Plain Group"
+msgstr "Transformar em grupo comum"
+
+msgid "Replace the selected copy with an ordinary group that can be changed on its own"
+msgstr "Troca a cópia selecionada por um grupo comum, que pode ser mudado sozinho"
+
+msgid "Remove Unused Symbols"
+msgstr "Remover símbolos sem uso"
+
+msgid "Select a copy of a symbol to edit, copy or ungroup it."
+msgstr "Selecione uma cópia de um símbolo para editar, copiar ou desagrupar."
+
+msgid "Symbol"
+msgstr "Símbolo"
+
+msgid "Empty symbol added. Use Edit Symbol to draw in it."
+msgstr "Símbolo vazio adicionado. Use Editar símbolo para desenhar nele."
+
+msgid "Could not create the symbol."
+msgstr "Não foi possível criar o símbolo."
+
+msgid "Select the layers to turn into a symbol."
+msgstr "Selecione as camadas que vão virar símbolo."
+
+msgid "Symbol created."
+msgstr "Símbolo criado."
+
+#, c-format
+msgid "Removed %d unused symbols."
+msgstr "%d símbolos sem uso removidos."
+
+msgid "No unused symbols."
+msgstr "Nenhum símbolo sem uso."
+
+msgid "Symbols: drawings stored once and reused in many places"
+msgstr "Símbolos: desenhos guardados uma vez e usados em vários lugares"

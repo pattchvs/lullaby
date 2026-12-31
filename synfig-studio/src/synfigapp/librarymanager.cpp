@@ -32,7 +32,9 @@
 #include <dirent.h>
 #endif
 
+#include <set>
 #include <synfig/context.h>
+#include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/filesystemnative.h>
 #include <synfig/loadcanvas.h>
 #include <synfig/rendering/renderer.h>
@@ -486,16 +488,52 @@ LibraryManager::create_empty_symbol_in_library(const Canvas::Handle& root_canvas
 	return sym.id;
 }
 
+// An id for an exported canvas: letters, digits and '_' only, unique in the scene.
+static String
+unique_symbol_id(const Canvas::Handle& root, const String& name)
+{
+	String base;
+	for (char c : name)
+		base += (std::isalnum(static_cast<unsigned char>(c)) || c == '_') ? c : '_';
+	if (base.empty() || std::isdigit(static_cast<unsigned char>(base[0])))
+		base = "symbol_" + base;
+	auto taken = [&root](const String& id) {
+		for (const Canvas::Handle& child : root->children())
+			if (child && child->get_id() == id) return true;
+		return false;
+	};
+	String id = base;
+	for (int n = 2; taken(id); ++n)
+		id = base + "_" + std::to_string(n);
+	return id;
+}
+
 Layer::Handle
 LibraryManager::create_empty_symbol(CanvasInterface& ci, const String& name, String* out_symbol_id)
 {
 	Canvas::Handle canvas = ci.get_canvas();
 	if (!canvas || !ci.get_instance()) return Layer::Handle();
 
-	const String sid = create_empty_symbol_in_library(canvas, name);
-	if (sid.empty()) return Layer::Handle();
-	if (out_symbol_id) *out_symbol_id = sid;
-	return instantiate_symbol(ci, sid, name);
+	Action::PassiveGrouper group(ci.get_instance().get(), _("Create Symbol"));
+	Layer::Handle grp = ci.layer_create("group", canvas);
+	if (!grp) return Layer::Handle();
+	grp->set_description(name);
+	if (!ci.layer_add_action(grp)) return Layer::Handle();
+
+	Action::Handle exp = Action::create("ValueDescExport");
+	if (!exp) return Layer::Handle();
+	exp->set_param("canvas", canvas);
+	exp->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+	exp->set_param("value_desc", ValueDesc(grp, "canvas"));
+	exp->set_param("name", unique_symbol_id(canvas->get_root(), name));
+	if (!exp->is_ready() || !ci.get_instance()->perform_action(exp))
+		return Layer::Handle();
+
+	SymbolDef* sym = find_symbol_for_layer(grp);
+	if (!sym) return Layer::Handle();
+	sym->name = name.empty() ? sym->id : name;
+	if (out_symbol_id) *out_symbol_id = sym->id;
+	return grp;
 }
 
 Layer::Handle
@@ -506,25 +544,51 @@ LibraryManager::create_symbol_from_layers(
 	String* out_symbol_id)
 {
 	Canvas::Handle canvas = ci.get_canvas();
-	if (!canvas || !ci.get_instance()) return Layer::Handle();
+	if (!canvas || !ci.get_instance() || layers.empty() || !layers[0] || !layers[0]->get_canvas())
+		return Layer::Handle();
 
+	// Group the layers, then store the group's content once in the file (export its
+	// canvas). Both are ordinary actions, so the whole step undoes and redoes cleanly.
 	Action::PassiveGrouper group(ci.get_instance().get(), _("Create Symbol"));
+	const Canvas::Handle parent = layers[0]->get_canvas();
+	const std::set<Layer::Handle> before(parent->begin(), parent->end());
 
-	const String sid = create_empty_symbol_in_library(canvas, name);
-	SymbolDef* sym = find_symbol(sid);
-	if (!sym || !sym->canvas) return Layer::Handle();
+	Action::Handle enc = Action::create("LayerEncapsulate");
+	if (!enc) return Layer::Handle();
+	enc->set_param("canvas", parent);
+	enc->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+	for (const Layer::Handle& l : layers)
+		if (l && l->get_canvas() == parent)
+			enc->set_param("layer", l);
+	enc->set_param("description", name);
+	if (!enc->is_ready() || !ci.get_instance()->perform_action(enc))
+		return Layer::Handle();
 
-	// Clone selected layers into the symbol's exported child canvas and remove originals from stage
-	for (size_t i = 0; i < layers.size(); ++i) {
-		if (!layers[i]) continue;
-		Layer::Handle cloned = layers[i]->clone(sym->canvas);
-		if (cloned)
-			sym->canvas->push_back(cloned);
-		remove_layer_action(ci, layers[i]);
-	}
+	Layer::Handle grp;
+	for (Canvas::const_iterator it = parent->begin(); it != parent->end(); ++it)
+		if (!before.count(*it)) { grp = *it; break; }
+	if (!grp) return Layer::Handle();
 
-	if (out_symbol_id) *out_symbol_id = sid;
-	return instantiate_symbol(ci, sid, name);
+	const String id = unique_symbol_id(canvas->get_root(), name);
+	Action::Handle exp = Action::create("ValueDescExport");
+	if (!exp) return Layer::Handle();
+	exp->set_param("canvas", canvas);
+	exp->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+	exp->set_param("value_desc", ValueDesc(grp, "canvas"));
+	exp->set_param("name", id);
+	if (!exp->is_ready() || !ci.get_instance()->perform_action(exp))
+		return Layer::Handle();
+
+	Canvas::Handle sub = symbol_canvas_of(grp);
+	if (!sub) return Layer::Handle();
+	SymbolDef sym;
+	sym.id = sub->get_id();
+	sym.name = name.empty() ? sym.id : name;
+	sym.canvas = sub;
+	sym.instances.push_back(Layer::LooseHandle(grp));
+	symbols_.push_back(sym);
+	if (out_symbol_id) *out_symbol_id = sym.id;
+	return grp;
 }
 
 Layer::Handle
@@ -667,7 +731,74 @@ LibraryManager::find_symbol_for_layer(const Layer::Handle& layer)
 	for (size_t i = 0; i < symbols_.size(); ++i)
 		if (symbols_[i].canvas == sub)
 			return &symbols_[i];
+	// A symbol saved in the file (an exported canvas) is known again after reopening it.
+	if (Canvas::Handle exported = symbol_canvas_of(layer)) {
+		SymbolDef sym;
+		sym.id = exported->get_id();
+		sym.name = exported->get_name().empty() ? exported->get_id() : exported->get_name();
+		sym.canvas = exported;
+		sym.instances.push_back(Layer::LooseHandle(layer));
+		symbols_.push_back(sym);
+		return &symbols_.back();
+	}
 	return nullptr;
+}
+
+Canvas::Handle
+LibraryManager::symbol_canvas_of(const Layer::Handle& layer)
+{
+	Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(layer);
+	if (!pc) return Canvas::Handle();
+	Canvas::Handle sub = pc->get_sub_canvas();
+	if (!sub || sub->is_inline() || sub->is_root() || !layer->get_canvas())
+		return Canvas::Handle();
+	// Only canvases of this scene, not other files the scene imports.
+	if (sub->get_root() != layer->get_canvas()->get_root())
+		return Canvas::Handle();
+	return sub;
+}
+
+static void
+collect_used_canvases(const Canvas::Handle& canvas, std::set<Canvas::Handle>& used)
+{
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+		if (!pc) continue;
+		Canvas::Handle sub = pc->get_sub_canvas();
+		if (!sub) continue;
+		if (sub->is_inline())
+			collect_used_canvases(sub, used);
+		else if (used.insert(sub).second)
+			collect_used_canvases(sub, used);
+	}
+}
+
+int
+LibraryManager::remove_unused_symbol_canvases(CanvasInterface& ci)
+{
+	Canvas::Handle root = ci.get_canvas() ? Canvas::Handle(ci.get_canvas()->get_root()) : Canvas::Handle();
+	if (!root || !ci.get_instance()) return 0;
+	std::set<Canvas::Handle> used;
+	collect_used_canvases(root, used);
+	std::vector<Canvas::Handle> unused;
+	for (const Canvas::Handle& child : root->children())
+		if (child && !used.count(child))
+			unused.push_back(child);
+	if (unused.empty()) return 0;
+
+	Action::PassiveGrouper group(ci.get_instance().get(), _("Remove Unused Symbols"));
+	int removed = 0;
+	for (const Canvas::Handle& child : unused) {
+		Action::Handle action = Action::create("CanvasRemove");
+		if (!action) break;
+		action->set_param("canvas", child);
+		action->set_param("canvas_interface", etl::loose_handle<CanvasInterface>(&ci));
+		if (action->is_ready() && ci.get_instance()->perform_action(action))
+			++removed;
+		symbols_.erase(std::remove_if(symbols_.begin(), symbols_.end(),
+			[&child](const SymbolDef& s) { return s.canvas == child; }), symbols_.end());
+	}
+	return removed;
 }
 
 bool

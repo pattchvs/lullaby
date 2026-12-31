@@ -23,6 +23,7 @@
 #include <synfig/layer.h>
 #include <synfig/main.h>
 
+#include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
 #include <synfigapp/librarymanager.h>
@@ -242,6 +243,57 @@ int main(int argc, char* argv[])
 	// Close Library
 	CHECK(lm.close_library(lib_id));
 	CHECK(lm.catalogs().empty());
+
+	// Symbols stored in the file: undoable, known again without the in-memory list,
+	// and unused ones really leave the scene.
+	{
+		Canvas::Handle sc = Canvas::create();
+		sc->rend_desc().set_w(64);
+		sc->rend_desc().set_h(64);
+		etl::handle<synfigapp::Instance> inst = synfigapp::Instance::create(sc, FileSystem::Handle());
+		etl::handle<synfigapp::CanvasInterface> sci = inst->find_canvas_interface(sc);
+		Layer::Handle a = sci->layer_create("circle", sc);
+		sci->layer_add_action(a);
+		Layer::Handle b = sci->layer_create("circle", sc);
+		sci->layer_add_action(b);
+		std::vector<Layer::Handle> ab{a, b};
+		String sid;
+		Layer::Handle copy1 = lm.create_symbol_from_layers(*sci, ab, "Tree 1", &sid);
+		CHECK(bool(copy1));
+		CHECK(sc->size() == 1 && sc->children().size() == 1);
+		CHECK(sid == "Tree_1");
+		Canvas::Handle sym_canvas = LibraryManager::symbol_canvas_of(copy1);
+		CHECK(bool(sym_canvas) && sym_canvas->size() == 2);
+
+		// Undo brings the two circles back and takes the symbol out of the file; redo restores it.
+		CHECK(inst->undo());
+		CHECK(sc->size() == 2 && sc->children().empty());
+		CHECK(inst->redo());
+		CHECK(sc->size() == 1 && sc->children().size() == 1);
+
+		// After reopening, the list of symbols is empty: the group is still known as a symbol.
+		lm.clear_all();
+		Layer::Handle again = *sc->begin();
+		CHECK(lm.find_symbol_for_layer(again) != nullptr);
+		Layer::Handle copy2 = lm.duplicate_selected_symbol(*sci, again, false);
+		CHECK(bool(copy2) && LibraryManager::symbol_canvas_of(copy2) == LibraryManager::symbol_canvas_of(again));
+
+		// An empty symbol nobody uses any more is removed from the file, undoably.
+		Layer::Handle empty = lm.create_empty_symbol(*sci, "Spare");
+		CHECK(bool(empty) && sc->children().size() == 2);
+		{
+			synfigapp::Action::Handle rm = synfigapp::Action::create("LayerRemove");
+			rm->set_param("canvas", sc);
+			rm->set_param("canvas_interface", sci);
+			rm->set_param("layer", empty);
+			CHECK(inst->perform_action(rm));
+		}
+		CHECK(lm.remove_unused_symbol_canvases(*sci) == 1);
+		CHECK(sc->children().size() == 1);
+		CHECK(lm.remove_unused_symbol_canvases(*sci) == 0);
+		CHECK(inst->undo());
+		CHECK(sc->children().size() == 2);
+	}
 
 	std::remove((lib_dir + "/hero_rig_v2.sif").c_str());
 	std::remove(dummy_wav.c_str());
