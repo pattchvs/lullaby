@@ -1481,6 +1481,7 @@ CanvasView::build_stage_overlays()
 		stage.add_overlay(*row);
 		if (App::main_window)
 			App::main_window->signal_wide_panel().connect(sigc::track_obj([bottom_left, camera_sub, row](bool wide) {
+				if (App::main_window && App::main_window->get_drawing_focus()) return;
 				if (bottom_left) bottom_left->set_visible(!wide);
 				if (camera_sub) camera_sub->set_visible(!wide);
 				row->set_visible(wide);

@@ -54,6 +54,7 @@
 #include <gui/resourcehelper.h>
 #include <gui/lullaby_icons.h>
 #include <gui/mesa.h>
+#include <gui/palettecolumn.h>
 #include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
 #include <synfigapp/exportpresets.h>
@@ -120,6 +121,7 @@ sync_mode_buttons(const std::string& mode)
 	// bring their own panels
 	if (s_rail) s_rail->set_visible(mode == "animation");
 	if (mode != "animation" && App::main_window) App::main_window->hide_side_panel();
+	if (App::main_window) App::main_window->set_drawing_focus(mode == "drawing");
 }
 
 /* === P R O C E D U R E S ================================================= */
@@ -215,10 +217,16 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		stage_row_->pack_start(*side_panel_, false, false, 0);
 		lullaby_icons::round_corners(*side_panel_, 28);
 	}
+	// Drawing mode (screen 06): the colours of the palette beside the stage
+	palette_column_ = manage(new PaletteColumn());
+	palette_column_->set_no_show_all(true);
+	stage_row_->pack_end(*palette_column_, false, false, 0);
 	stage_row_->show();
 
 	mesa_ = manage(new Mesa());
 	mesa_->show();
+	mesa_->signal_show_all().connect([this]() { leave_drawing_focus(); });
+	App::signal_canvas_view_focus().connect(sigc::hide(sigc::mem_fun(*this, &MainWindow::apply_drawing_focus_to_stage)));
 
 	class Bin : public Gtk::Bin {
 	public:
@@ -439,6 +447,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			Glib::signal_idle().connect_once([apply_width, width]() { apply_width(width); });
 		});
 		visible_vbox->pack_start(*top_header, false, false, 0);
+		top_bar_ = top_header;
 	}
 
 	// Authentic Toon Boom Harmony shell:
@@ -771,6 +780,20 @@ MainWindow::on_key_press_event(GdkEventKey* key_event)
 	// Function keys go to the shortcuts first: GtkPaned binds F6 and F8 to
 	// focus cycling and would eat Add Keyframe (F6) and Properties (F8)
 	const bool function_key = key_event->keyval >= GDK_KEY_F1 && key_event->keyval <= GDK_KEY_F12;
+	// Tab: Drawing mode with only the stage, the colours and the drawing bar, and back
+	const guint mods = key_event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SHIFT_MASK | GDK_SUPER_MASK);
+	if (key_event->keyval == GDK_KEY_Tab && !mods
+	 && !(widget && (dynamic_cast<Gtk::Editable*>(widget) || dynamic_cast<Gtk::TextView*>(widget)))) {
+		if (widget && dynamic_cast<Gtk::DrawingArea*>(widget)
+		 && gtk_window_propagate_key_event(GTK_WINDOW(this->gobj()), key_event))
+			return true; // the Xsheet moves between its cells with Tab
+		if (drawing_focus_) leave_drawing_focus();
+		else {
+			mode_before_drawing_ = synfigapp::Main::settings().get_value("pref.workspace_mode", "animation");
+			set_workspace_hand_drawn();
+		}
+		return true;
+	}
 	if (widget && !function_key && (dynamic_cast<Gtk::Editable*>(widget) || dynamic_cast<Gtk::TextView*>(widget) || dynamic_cast<Gtk::DrawingArea*>(widget))) {
 		bool handled = gtk_window_propagate_key_event(GTK_WINDOW(this->gobj()), key_event);
 		if (handled)
@@ -948,24 +971,51 @@ MainWindow::set_workspace_default()
 void
 MainWindow::set_workspace_hand_drawn()
 {
-	sync_mode_buttons("drawing");
-	// Harmony Hand-Drawn Workspace:
-	// Wide Camera View (76%) | Right: Colour + Tool Properties + Drawing Substitutions + Xsheet | Bottom: Timeline + Sound Wave
+	// Pérola Drawing screen ("drawing in focus"): the stage and the colours on top, the
+	// drawing bar of the mesa below; the time views wait in the mesa for the other modes
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%72y"
-			"|[hor|%76x"
-				"|[mainnotebook]"
-				"|[vert|%50y"
-					"|[book|pal_edit|tool_options|substitutions|children|toolbox]"
-					"|[book|xsheet|layers|groups|node_view]"
-				"]"
-			"]"
-			"|[book|timeline|soundwave|value_graph|timetrack|params]"
+		"[vert|%90y"
+			"|[mainnotebook]"
+			"|[mesa|[book|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 
 	set_workspace_from_template(tpl);
+	sync_mode_buttons("drawing");
+}
+
+void
+MainWindow::set_drawing_focus(bool on)
+{
+	if (on == drawing_focus_) return;
+	drawing_focus_ = on;
+	if (on) hide_side_panel();
+	if (top_bar_) top_bar_->set_visible(!on);
+	if (palette_column_) palette_column_->set_visible(on);
+	if (mesa_) mesa_->set_drawing(on);
+	apply_drawing_focus_to_stage();
+	// The stage cards come back for a stage without the Xsheet beside it
+	if (!on) signal_wide_panel_.emit(false);
+}
+
+void
+MainWindow::apply_drawing_focus_to_stage()
+{
+	for (const auto& instance : App::instance_list)
+		for (const auto& view : instance->canvas_view_list())
+			if (view && view->get_work_area()) view->get_work_area()->set_focus_mode(drawing_focus_);
+}
+
+void
+MainWindow::leave_drawing_focus()
+{
+	const std::string mode = mode_before_drawing_.empty() || mode_before_drawing_ == "drawing"
+		? std::string("animation") : mode_before_drawing_;
+	if (mode == "rig") set_workspace_rig();
+	else if (mode == "compositing") set_workspace_compositing();
+	else if (mode == "sound") set_workspace_sound();
+	else set_workspace_default();
 }
 
 void
@@ -1040,6 +1090,8 @@ MainWindow::set_workspace_scripting()
 void
 MainWindow::show_side_panel(Dockable& dockable)
 {
+	// Drawing mode keeps the stage alone: tools present their options panel on every start
+	if (drawing_focus_) return;
 	if (dockable.get_parent() != side_book_)
 		side_book_->add(dockable);
 	dockable.show();

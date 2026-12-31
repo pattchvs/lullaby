@@ -1622,6 +1622,12 @@ StateBrush_Context::event_mouse_down_handler(const Smach::event& x)
 	}
 
 	selected_brush_config.apply(action->stroke.brush());
+	// Opacity of the drawing bar (Pérola Drawing screen) scales the brush's own
+	{
+		const double opacity = std::max(0.0, std::min(1.0, synfigapp::Main::settings().get_value("brush.opacity", 1.0)));
+		if (opacity < 1.0)
+			action->stroke.brush().set_base_value(BRUSH_OPAQUE, selected_brush_config.settings[BRUSH_OPAQUE].base * opacity);
+	}
 	Color color = synfigapp::Main::get_outline_color();
 	Real epsilon = 0.00000001;
 	Real r(color.get_r()), g(color.get_g()), b(color.get_b());
