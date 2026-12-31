@@ -47,6 +47,15 @@
 #include <gui/docks/dock_nodeprops.h>
 #include <synfig/gradient.h>
 #include <gui/docks/dock_cameraprops.h>
+#include <gui/docks/dock_soundprops.h>
+#include <gui/lullaby_slider.h>
+#include <gui/sound_recorder.h>
+#include <glibmm/fileutils.h>
+#include <glibmm/miscutils.h>
+#include <gtkmm/filechoosernative.h>
+#include <gtkmm/popover.h>
+#include <synfig/keyframe.h>
+#include <synfigapp/soundmanager.h>
 #include <synfig/valuenodes/valuenode_bone.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
@@ -225,6 +234,7 @@ Mesa::build_tools_row()
 		else if (id != "select" && id != "transform" && id != "pivot") drawing_tools_.push_back(btn);
 	}
 	row->pack_start(*tools_row_, false, false, 0);
+	build_sound_tools(*row);
 
 	// Options of the current tool, then "More options" (the Tool Options panel)
 	auto right = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
@@ -450,7 +460,9 @@ Mesa::build_tools_row()
 		quality_box_->set_no_show_all(true);
 		right->pack_start(*quality_box_, false, false, 0);
 	}
+	build_sound_fields(*right);
 	auto more = Gtk::manage(new Gtk::Button());
+	more_button_ = more;
 	lowered_.push_back(more);
 	more->set_relief(Gtk::RELIEF_NONE);
 	more->set_focus_on_click(false);
@@ -728,6 +740,13 @@ void
 Mesa::update_option_groups()
 {
 	const bool skeleton = active_tool_ == "skeleton";
+	if (sound_box_) sound_box_->set_visible(sound_);
+	if (more_button_) more_button_->set_visible(!sound_);
+	if (sound_) {
+		for (Gtk::Widget* w : { (Gtk::Widget*)options_box_, (Gtk::Widget*)bone_box_, (Gtk::Widget*)mirror_group_, (Gtk::Widget*)quality_box_ })
+			if (w) w->set_visible(false);
+		return;
+	}
 	if (quality_box_) quality_box_->set_visible(compositing_);
 	if (compositing_) {
 		if (options_box_) options_box_->set_visible(false);
@@ -783,6 +802,299 @@ Mesa::set_bone_influence(double percent)
 		cv->canvas_interface()->change_value(
 			synfigapp::ValueDesc(synfig::LinkableValueNode::Handle(bone), bone->get_link_index_from_name(name)),
 			synfig::ValueBase(width));
+}
+
+namespace {
+//! The sound the sound tools work on, and a frame of the scene for a time
+synfig::Layer::Handle chosen_sound() { return Dock_SoundProps::scene_sound(App::get_selected_canvas_view()); }
+}
+
+Mesa::~Mesa()
+{
+	sound_poll_.disconnect();
+}
+
+void
+Mesa::build_sound_tools(Gtk::Box& row)
+{
+	// Screen 11: Select, Cut, Trim, Volume, Fade, Marker, Record
+	sound_tools_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	struct SoundTool { const char* id; const char* label; const char* icon; const char* tip; };
+	const SoundTool tools[] = {
+		{ "select",  N_("Select"),  "tool-select",  N_("Select") },
+		{ "cut",     N_("Cut here"), "tool-cut",     N_("Cut the sound in two at the playhead") },
+		{ "trim",    N_("Trim"),    "tool-trim",    N_("End the sound at the playhead") },
+		{ "volume",  N_("Volume"),  "tool-volume",  N_("Volume of the sound") },
+		{ "fade",    N_("Fade in/out"), "tool-fade",    N_("Fade the sound in and out") },
+		{ "marker",  N_("Marker"),  "tool-marker",  N_("Put a marker at the playhead") },
+		{ "record",  N_("Record"),  "tool-record",  N_("Record a speech line from the microphone, from the playhead") },
+	};
+	for (const SoundTool& t : tools) {
+		const std::string id = t.id;
+		Gtk::Button* btn = id == "select" ? Gtk::manage(new Gtk::ToggleButton()) : Gtk::manage(new Gtk::Button());
+		btn->set_relief(Gtk::RELIEF_NONE);
+		btn->set_focus_on_click(false);
+		btn->set_valign(Gtk::ALIGN_CENTER);
+		add_class(*btn, "lb-ferramenta");
+		const std::string key = id == "select" ? key_label("<Actions>/mainwindow/set-tool-select") : std::string();
+		btn->set_tooltip_text(key.empty() ? Glib::ustring(_(t.tip)) : Glib::ustring(_(t.tip)) + " (" + key + ")");
+		auto overlay = Gtk::manage(new Gtk::Overlay());
+		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		col->set_valign(Gtk::ALIGN_CENTER);
+		col->pack_start(*lullaby_icons::make_icon(t.icon, 22), false, false, 0);
+		auto name = Gtk::manage(new Gtk::Label(_(t.label)));
+		add_class(*name, "lb-ferramenta-nome");
+		col->pack_start(*name, false, false, 0);
+		overlay->add(*col);
+		auto keyl = Gtk::manage(new Gtk::Label(key));
+		add_class(*keyl, "lb-ferramenta-tecla");
+		keyl->set_halign(Gtk::ALIGN_END);
+		keyl->set_valign(Gtk::ALIGN_START);
+		overlay->add_overlay(*keyl);
+		overlay->set_overlay_pass_through(*keyl, true);
+		btn->add(*overlay);
+		if (id == "record") record_label_ = name;
+		if (auto toggle = dynamic_cast<Gtk::ToggleButton*>(btn)) {
+			toggle->set_active(true);
+			toggle->signal_toggled().connect([this, toggle]() {
+				if (syncing_) return;
+				syncing_ = true; toggle->set_active(true); syncing_ = false;
+				select_tool("select");
+			});
+		} else {
+			btn->signal_clicked().connect([this, id, btn]() { sound_tool(id, btn); });
+		}
+		sound_tools_->pack_start(*btn, false, false, 0);
+		if (id == "record") record_button_ = btn;
+	}
+	sound_tools_->show_all();
+	sound_tools_->set_no_show_all(true);
+	sound_tools_->hide();
+	row.pack_start(*sound_tools_, false, false, 0);
+}
+
+void
+Mesa::build_sound_fields(Gtk::Box& right)
+{
+	// Start and length of the chosen sound, then Import Sound
+	sound_box_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 14));
+	sound_box_->set_valign(Gtk::ALIGN_END);
+	auto fields = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+	auto field = [this, fields](const char* label, Gtk::Entry*& entry) {
+		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		auto l = Gtk::manage(new Gtk::Label(_(label)));
+		l->set_halign(Gtk::ALIGN_START);
+		add_class(*l, "lb-mesa-campo-nome");
+		entry = Gtk::manage(new Gtk::Entry());
+		add_class(*entry, "lb-mesa-campo");
+		add_class(*entry, "lb-mesa-campo-som");
+		entry->set_width_chars(1);
+		entry->set_size_request(96, 40);
+		col->pack_start(*l, false, false, 0);
+		col->pack_start(*entry, false, false, 0);
+		fields->pack_start(*col, false, false, 0);
+	};
+	field(N_("Start"), sound_start_);
+	field(N_("Sound length"), sound_length_);
+	auto parse = [](const Glib::ustring& text, double& out) {
+		// "2,0 s" or "2.0": the number, with either decimal mark
+		std::string t;
+		for (char c : text.raw()) { if (c == ',') c = '.'; if ((c >= '0' && c <= '9') || c == '.' || c == '-') t += c; }
+		if (t.empty()) return false;
+		double v = 0, scale = 1; bool frac = false, neg = false;
+		for (char c : t) {
+			if (c == '-') { neg = true; continue; }
+			if (c == '.') { frac = true; continue; }
+			if (frac) { scale /= 10; v += (c - '0')*scale; } else v = v*10 + (c - '0');
+		}
+		out = neg ? -v : v;
+		return true;
+	};
+	sound_start_->signal_activate().connect([this, parse]() {
+		double frame = 0;
+		etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+		synfig::Layer::Handle l = chosen_sound();
+		if (!cv || !l || !parse(sound_start_->get_text(), frame)) { sync_sound_fields(); return; }
+		// Move the sound: its start and the waypoints of its volume
+		const double fps = std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
+		Dock_SoundProps::Shape s = Dock_SoundProps::read_shape(l);
+		const double shift = std::round(frame)/fps - s.from;
+		etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
+		synfigapp::Action::PassiveGrouper group(ci->get_instance().get(), _("Move Sound"));
+		const synfig::ValueBase d = l->get_param("delay");
+		const double delay = d.get_type() == synfig::type_time ? double(d.get(synfig::Time())) : 0.0;
+		ci->change_value(synfigapp::ValueDesc(l, "delay"), synfig::ValueBase(synfig::Time(delay + shift)), false);
+		s.from += shift; s.to += shift;
+		Dock_SoundProps::set_shape(cv, l, s);
+		sync_sound_fields();
+	});
+	sound_length_->signal_activate().connect([this, parse]() {
+		double seconds = 0;
+		etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+		synfig::Layer::Handle l = chosen_sound();
+		if (!cv || !l || !parse(sound_length_->get_text(), seconds) || seconds <= 0) { sync_sound_fields(); return; }
+		Dock_SoundProps::Shape s = Dock_SoundProps::read_shape(l);
+		synfigapp::Action::PassiveGrouper group(cv->canvas_interface()->get_instance().get(), _("Trim Sound"));
+		s.to = s.from + seconds;
+		Dock_SoundProps::set_shape(cv, l, s);
+		sync_sound_fields();
+	});
+	sound_box_->pack_start(*fields, false, false, 0);
+	auto import = Gtk::manage(new Gtk::Button());
+	import->set_relief(Gtk::RELIEF_NONE);
+	import->set_focus_on_click(false);
+	add_class(*import, "lb-mesa-importar");
+	{
+		auto in = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		in->pack_start(*lullaby_icons::make_icon("plus", 18), false, false, 0);
+		in->pack_start(*Gtk::manage(new Gtk::Label(_("Import Sound"))), false, false, 0);
+		import->add(*in);
+	}
+	import->signal_clicked().connect(sigc::mem_fun(*this, &Mesa::import_sound));
+	sound_box_->pack_start(*import, false, false, 0);
+	sound_box_->show_all_children();
+	sound_box_->set_no_show_all(true);
+	sound_box_->hide();
+	right.pack_start(*sound_box_, false, false, 0);
+}
+
+void
+Mesa::sync_sound_fields()
+{
+	if (!sound_start_ || !sound_length_ || sound_start_->has_focus() || sound_length_->has_focus()) return;
+	synfig::Layer::Handle l = chosen_sound();
+	if (!l) { sound_start_->set_text(""); sound_length_->set_text(""); return; }
+	const double fps = std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
+	const Dock_SoundProps::Shape s = Dock_SoundProps::read_shape(l);
+	sound_start_->set_text(std::to_string(int(std::round(s.from*fps))));
+	sound_length_->set_text(lullaby::design_number(s.to - s.from, 1) + " s");
+}
+
+void
+Mesa::set_sound(bool on)
+{
+	if (on == sound_) return;
+	sound_ = on;
+	tools_row_->set_visible(!on);
+	sound_tools_->set_visible(on);
+	update_option_groups();
+	sound_poll_.disconnect();
+	if (on) {
+		sync_sound_fields();
+		// The fields follow the chosen sound while the Sound screen is open
+		sound_poll_ = Glib::signal_timeout().connect([this]() { sync_sound_fields(); return true; }, 500);
+	}
+}
+
+void
+Mesa::sound_tool(const std::string& id, Gtk::Button* btn)
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv) return;
+	synfig::Layer::Handle l = chosen_sound();
+	const synfig::Time now = cv->get_time();
+	if (id == "cut" && l) Dock_SoundProps::split(cv, l, now);
+	else if (id == "trim" && l) Dock_SoundProps::trim_end(cv, l, now);
+	else if (id == "fade" && l) {
+		// On and off: a gentle 0,3 s each way
+		Dock_SoundProps::Shape s = Dock_SoundProps::read_shape(l);
+		const bool off = s.fade_in > 0.05 || s.fade_out > 0.05;
+		s.fade_in = s.fade_out = off ? 0.0 : 0.3;
+		synfigapp::Action::PassiveGrouper group(cv->canvas_interface()->get_instance().get(), _("Fade Sound"));
+		Dock_SoundProps::set_shape(cv, l, s);
+	} else if (id == "volume" && l) {
+		auto pop = Gtk::manage(new Gtk::Popover(*btn));
+		auto row = Gtk::manage(new lullaby::SliderRow(_("Volume"), 0, 1,
+			[](double v) { return lullaby::design_number(v*100, 0) + "%"; }));
+		row->set_size_request(320, -1);
+		row->set_border_width(12);
+		row->set_value(std::min(1.0, Dock_SoundProps::read_shape(l).volume));
+		synfig::Layer::LooseHandle weak = l;
+		auto group = std::make_shared<std::unique_ptr<synfigapp::Action::PassiveGrouper>>();
+		row->signal_changed().connect([cv, weak, group](double v, bool done) {
+			synfig::Layer::Handle layer(weak);
+			if (!layer) return;
+			if (!*group) group->reset(new synfigapp::Action::PassiveGrouper(cv->canvas_interface()->get_instance().get(), _("Change Sound")));
+			Dock_SoundProps::Shape s = Dock_SoundProps::read_shape(layer);
+			s.volume = v;
+			Dock_SoundProps::set_shape(cv, layer, s);
+			if (done) group->reset();
+		});
+		pop->add(*row);
+		pop->show_all_children();
+		pop->signal_closed().connect([pop]() { Glib::signal_idle().connect_once([pop]() { delete pop; }); });
+		pop->popup();
+	} else if (id == "marker") {
+		// A marker is a named keyframe: it shows on the ruler and the Xsheet
+		synfig::Keyframe key(now);
+		key.set_description(_("Marker"));
+		if (synfigapp::Action::Handle a = synfigapp::Action::create("KeyframeAdd")) {
+			a->set_param("canvas", cv->get_canvas());
+			a->set_param("canvas_interface", cv->canvas_interface());
+			a->set_param("keyframe", key);
+			cv->canvas_interface()->get_instance()->perform_action(a);
+		}
+	} else if (id == "record") record();
+	sync_sound_fields();
+}
+
+void
+Mesa::record()
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv) return;
+	if (!recorder_) recorder_.reset(new SoundRecorder());
+	if (recorder_->recording()) {
+		recorder_->stop([this](bool ok) {
+			if (record_label_) record_label_->set_text(_("Record"));
+			if (record_button_) record_button_->get_style_context()->remove_class("gravando");
+			etl::loose_handle<CanvasView> view = App::get_selected_canvas_view();
+			if (!ok || !view) return;
+			const double fps = std::max(1.0, double(view->get_canvas()->rend_desc().get_frame_rate()));
+			synfigapp::SoundManager::instance().import_sound_layer(*view->canvas_interface(), recorder_->file(),
+				record_frame_, -1, fps);
+		});
+		return;
+	}
+	// Next to the scene, or in Lullaby's folder for a scene not saved yet
+	std::string folder = Glib::path_get_dirname(cv->get_canvas()->get_file_name());
+	if (folder.empty() || folder == "." || !Glib::file_test(folder, Glib::FILE_TEST_IS_DIR))
+		folder = synfigapp::Main::get_user_app_directory().u8string();
+	std::string file;
+	for (int n = 1; n < 1000; ++n) {
+		file = Glib::build_filename(folder, synfig::strprintf("gravacao-%d.wav", n));
+		if (!Glib::file_test(file, Glib::FILE_TEST_EXISTS)) break;
+	}
+	std::string error;
+	record_frame_ = int(std::round(cv->get_time()*cv->get_canvas()->rend_desc().get_frame_rate()));
+	if (!recorder_->start(file, error)) {
+		App::dialog_message_1b("WARNING", _("Could not record"), error, _("Close"));
+		return;
+	}
+	if (record_label_) record_label_->set_text(_("Stop"));
+	if (record_button_) record_button_->get_style_context()->add_class("gravando");
+}
+
+void
+Mesa::import_sound()
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv) return;
+	auto chooser = Gtk::FileChooserNative::create(_("Import Sound"), Gtk::FILE_CHOOSER_ACTION_OPEN, _("Import"), _("Cancel"));
+	auto filter = Gtk::FileFilter::create();
+	filter->set_name(_("Sound files"));
+	for (const char* ext : { "*.wav", "*.ogg", "*.mp3", "*.aif", "*.aiff", "*.flac" }) filter->add_pattern(ext);
+	chooser->add_filter(filter);
+	chooser->set_modal(true);
+	if (Gtk::Window* top = dynamic_cast<Gtk::Window*>(get_toplevel())) chooser->set_transient_for(*top);
+	chooser->signal_response().connect([chooser, cv](int response) {
+		if (response != Gtk::RESPONSE_ACCEPT || !cv) return;
+		const double fps = std::max(1.0, double(cv->get_canvas()->rend_desc().get_frame_rate()));
+		const int frame = int(std::round(cv->get_time()*fps));
+		synfigapp::SoundManager::instance().import_sound_layer(*cv->canvas_interface(), chooser->get_filename(), frame, -1, fps);
+	});
+	chooser->show();
+	import_chooser_ = chooser;
 }
 
 void

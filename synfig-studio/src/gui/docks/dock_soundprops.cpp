@@ -146,11 +146,25 @@ Dock_SoundProps::scene_sound(etl::loose_handle<CanvasView> cv)
 	return find_sound(cv->get_canvas());
 }
 
+double
+Dock_SoundProps::sound_length(const Layer::Handle& l)
+{
+	if (!l || !l->get_canvas()) return 0;
+	double length = synfigapp::SoundManager::inspect_audio_file(sound_path(l)).duration_sec;
+	if (length > 0) return length;
+	const ValueBase d = l->get_param("delay");
+	const double start = d.get_type() == type_time ? double(d.get(Time())) : 0.0;
+	return std::max(1.0, double(l->get_canvas()->rend_desc().get_time_end()) - start);
+}
+
 Dock_SoundProps::Shape
 Dock_SoundProps::read_shape(const Layer::Handle& l)
 {
 	Shape s;
 	if (!l) return s;
+	const ValueBase d = l->get_param("delay");
+	s.from = d.get_type() == type_time ? double(d.get(Time())) : 0.0;
+	s.to = s.from + sound_length(l);
 	s.volume = l->get_param("volume").get(Real());
 	if (ValueNode_Animated::Handle anim = animated(l, "volume")) {
 		std::vector<std::pair<Time, Real>> p;
@@ -160,10 +174,111 @@ Dock_SoundProps::read_shape(const Layer::Handle& l)
 		s.volume = 0;
 		for (const auto& q : p) s.volume = std::max(s.volume, double(q.second));
 		const size_t n = p.size();
-		if (n >= 2 && p[0].second <= 1e-6 && p[1].second > 1e-6) s.fade_in = p[1].first - p[0].first;
-		if (n >= 2 && p[n-1].second <= 1e-6 && p[n-2].second > 1e-6) s.fade_out = p[n-1].first - p[n-2].first;
+		if (n >= 2 && p[0].second <= 1e-6 && p[1].second > 1e-6) { s.fade_in = p[1].first - p[0].first; s.from = p[0].first; }
+		if (n >= 2 && p[n-1].second <= 1e-6 && p[n-2].second > 1e-6) { s.fade_out = p[n-1].first - p[n-2].first; s.to = p[n-1].first; }
 	}
 	return s;
+}
+
+void
+Dock_SoundProps::set_shape(etl::loose_handle<CanvasView> cv, const Layer::Handle& l, Shape s)
+{
+	if (!cv || !l) return;
+	etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
+	const synfigapp::ValueDesc desc(l, "volume");
+	const double fps = std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
+	const ValueBase d = l->get_param("delay");
+	const double start = d.get_type() == type_time ? double(d.get(Time())) : 0.0, end = start + sound_length(l);
+	const double frame = 1.0 / fps;
+	s.from = std::max(start, std::min(s.from, end - frame));
+	s.to = std::max(s.from + frame, std::min(s.to, end));
+	const bool cut_start = s.from > start + frame * 0.5, cut_end = s.to < end - frame * 0.5;
+	const double span = s.to - s.from;
+	s.fade_in = std::max(0.0, std::min(s.fade_in, span / 2));
+	s.fade_out = std::max(0.0, std::min(s.fade_out, span / 2));
+	// A cut edge rises or falls in a frame, so the sound does not click
+	if (cut_start && s.fade_in < frame) s.fade_in = frame;
+	if (cut_end && s.fade_out < frame) s.fade_out = frame;
+	if (s.fade_in <= 1e-6 && s.fade_out <= 1e-6) {
+		// The whole sound at one volume, as Synfig writes it
+		if (animated(l, "volume"))
+			if (synfigapp::Action::Handle a = synfigapp::Action::create("ValueDescDisconnect")) {
+				a->set_param("canvas", l->get_canvas());
+				a->set_param("canvas_interface", ci);
+				a->set_param("value_desc", desc);
+				ci->get_instance()->perform_action(a);
+			}
+		ci->change_value(desc, ValueBase(Real(s.volume)), false);
+		return;
+	}
+	// Silence, a rise, the volume, a fall, silence: on the sound's own time
+	ValueNode_Animated::Handle anim = ValueNode_Animated::create(type_real);
+	double last = -1e9;
+	auto add = [&](double t, double v) {
+		t = std::round(t * fps) / fps;
+		if (t <= last + 1e-9) t = last + frame;
+		Waypoint& w = *anim->new_waypoint(Time(t), ValueBase(Real(v)));
+		w.set_before(INTERPOLATION_LINEAR);
+		w.set_after(INTERPOLATION_LINEAR);
+		last = t;
+	};
+	if (s.fade_in > 1e-6) { add(s.from, 0); add(s.from + s.fade_in, s.volume); } else add(s.from, s.volume);
+	if (s.fade_out > 1e-6) { add(s.to - s.fade_out, s.volume); add(s.to, 0); } else add(s.to, s.volume);
+	if (synfigapp::Action::Handle a = synfigapp::Action::create("ValueDescConnect")) {
+		a->set_param("canvas", l->get_canvas());
+		a->set_param("canvas_interface", ci);
+		a->set_param("dest", desc);
+		a->set_param("src", ValueNode::Handle(anim));
+		ci->get_instance()->perform_action(a);
+	}
+}
+
+Layer::Handle
+Dock_SoundProps::split(etl::loose_handle<CanvasView> cv, const Layer::Handle& l, Time at)
+{
+	if (!cv || !l) return Layer::Handle();
+	const double t = Dock_Mouths::local_time(l, at);
+	const Shape s = read_shape(l);
+	const double frame = 1.0 / std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
+	if (t <= s.from + frame || t >= s.to - frame) return Layer::Handle();
+	etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
+	synfigapp::Action::PassiveGrouper group(ci->get_instance().get(), _("Cut Sound"));
+	// The second half: the same file, heard from the cut on
+	Layer::Handle second = ci->add_layer_to("sound", l->get_canvas(), std::max(0, l->get_depth()));
+	if (!second) return Layer::Handle();
+	ci->change_value(synfigapp::ValueDesc(second, "filename"), l->get_param("filename"), false);
+	ci->change_value(synfigapp::ValueDesc(second, "delay"), l->get_param("delay"), false);
+	if (synfigapp::Action::Handle a = synfigapp::Action::create("LayerSetDesc")) {
+		a->set_param("canvas", l->get_canvas());
+		a->set_param("canvas_interface", ci);
+		a->set_param("layer", second);
+		a->set_param("new_description", synfig::String(l->get_non_empty_description() + " 2"));
+		ci->get_instance()->perform_action(a);
+	}
+	Shape first = s, rest = s;
+	first.to = t;
+	first.fade_out = 0;
+	rest.from = t;
+	rest.fade_in = 0;
+	set_shape(cv, l, first);
+	set_shape(cv, second, rest);
+	return second;
+}
+
+bool
+Dock_SoundProps::trim_end(etl::loose_handle<CanvasView> cv, const Layer::Handle& l, Time at)
+{
+	if (!cv || !l) return false;
+	const double t = Dock_Mouths::local_time(l, at);
+	Shape s = read_shape(l);
+	const double frame = 1.0 / std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
+	if (t <= s.from + frame || t >= s.to - frame * 0.5) return false;
+	etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
+	synfigapp::Action::PassiveGrouper group(ci->get_instance().get(), _("Trim Sound"));
+	s.to = t;
+	s.fade_out = std::min(s.fade_out, (s.to - s.from) / 2);
+	set_shape(cv, l, s);
+	return true;
 }
 
 std::vector<std::pair<double, String>>
@@ -412,44 +527,12 @@ Dock_SoundProps::apply_shape(Shape s, bool done)
 	etl::loose_handle<CanvasView> cv = get_canvas_view();
 	Layer::Handle l(sound_);
 	if (!cv || !l) return;
-	etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
-	if (!group_) group_.reset(new synfigapp::Action::PassiveGrouper(ci->get_instance().get(), _("Change Sound")));
-	const synfigapp::ValueDesc desc(l, "volume");
-	if (s.fade_in <= 1e-6 && s.fade_out <= 1e-6) {
-		// No fade: a single volume, as Synfig writes it
-		if (animated(l, "volume"))
-			if (synfigapp::Action::Handle a = synfigapp::Action::create("ValueDescDisconnect")) {
-				a->set_param("canvas", l->get_canvas());
-				a->set_param("canvas_interface", ci);
-				a->set_param("value_desc", desc);
-				ci->get_instance()->perform_action(a);
-			}
-		ci->change_value(desc, ValueBase(Real(s.volume)), false);
-	} else {
-		// Silence, a rise, the volume, a fall, silence: on the sound's own time
-		const double fps = std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
-		const double start = l->get_param("delay").get(Time());
-		double length = synfigapp::SoundManager::inspect_audio_file(sound_path(l)).duration_sec;
-		if (!(length > 0)) length = std::max(1.0, double(l->get_canvas()->rend_desc().get_time_end()) - start);
-		const double end = start + length;
-		s.fade_in = std::min(s.fade_in, length / 2);
-		s.fade_out = std::min(s.fade_out, length / 2);
-		ValueNode_Animated::Handle anim = ValueNode_Animated::create(type_real);
-		auto add = [&anim, fps](double t, double v) {
-			Waypoint& w = *anim->new_waypoint(Time(std::round(t * fps) / fps), ValueBase(Real(v)));
-			w.set_before(INTERPOLATION_LINEAR);
-			w.set_after(INTERPOLATION_LINEAR);
-		};
-		if (s.fade_in > 1e-6) { add(start, 0); add(start + s.fade_in, s.volume); } else add(start, s.volume);
-		if (s.fade_out > 1e-6) { add(end - s.fade_out, s.volume); add(end, 0); } else add(end, s.volume);
-		if (synfigapp::Action::Handle a = synfigapp::Action::create("ValueDescConnect")) {
-			a->set_param("canvas", l->get_canvas());
-			a->set_param("canvas_interface", ci);
-			a->set_param("dest", desc);
-			a->set_param("src", ValueNode::Handle(anim));
-			ci->get_instance()->perform_action(a);
-		}
-	}
+	if (!group_) group_.reset(new synfigapp::Action::PassiveGrouper(cv->canvas_interface()->get_instance().get(), _("Change Sound")));
+	// The sliders change the volume and the fades; where it starts and stops stays
+	const Shape now = read_shape(l);
+	s.from = now.from;
+	s.to = now.to;
+	set_shape(cv, l, s);
 	if (done) { group_.reset(); queue_refresh(); }
 }
 

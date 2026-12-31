@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <functional>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -69,7 +70,11 @@
 #include <gui/dialogs/dialog_frames.h>
 #include <gui/layerthumbnail.h>
 #include <gui/localization.h>
+#include <gui/docks/dock_mouths.h>
+#include <gui/docks/dock_soundprops.h>
 #include <gui/lullaby_icons.h>
+#include <gui/lullaby_render.h>
+#include <gui/mainwindow.h>
 #include <gui/macos_pinch.h>
 #include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
@@ -203,6 +208,9 @@ public:
 #endif
 	}
 
+	//! Seconds read so far: the whole file once it is read
+	double seconds() const { return peaks_.size()/double(kWaveRate); }
+
 	//! The loudest point between two times in seconds; 1 is the loudest of the file
 	double peak(double from, double to) const
 	{
@@ -232,6 +240,8 @@ class TimelinePanel : public Gtk::Box
 		bool is_group;
 		bool is_open;
 		int column; //!< in the model, or -1
+		int kind = 0; //!< Sound screen: 1 the speech, 2 its mouths, 3 another sound
+		std::vector<Layer::Handle> parts; //!< the sound layers of one track: a sound cut in pieces
 	};
 
 	struct Thumb {
@@ -291,6 +301,7 @@ class TimelinePanel : public Gtk::Box
 
 	sigc::connection conn_refresh_, conn_thumbs_, conn_waves_, conn_layer_thumbs_;
 	std::vector<sigc::connection> connections_;
+	bool sound_mode_ = false;
 
 	CanvasInterface& ci() const { return *canvas_view_->canvas_interface(); }
 	int frame_now() const { return model_.frame_of_time(ci().get_time()); }
@@ -300,6 +311,9 @@ class TimelinePanel : public Gtk::Box
 	bool is_selected(const Row& row) const { return selected_cache_.count(row.layer) > 0; }
 	int height_of(const Row& row) const
 	{
+		if (row.kind == 1) return wide() ? 104 : 78;
+		if (row.kind == 2) return wide() ? 74 : 56;
+		if (row.kind == 3) return wide() ? 44 : 34;
 		if (has_thumbs(row)) return kThumbRowH;
 		if (is_selected(row)) return wide() ? 60 : kSelRowH;
 		return wide() ? 36 : kRowH;
@@ -385,6 +399,7 @@ class TimelinePanel : public Gtk::Box
 				l = Layer::Handle(l->get_parent_paste_canvas_layer());
 		}
 		rows_.clear();
+		if (sound_mode_) add_sound_rows(); else
 		add_rows(ci().get_canvas(), 0, columns, around);
 		if (drag_end_ < 0)
 			edge_ = Edge();
@@ -524,6 +539,331 @@ class TimelinePanel : public Gtk::Box
 			if (row.is_open)
 				add_rows(group->get_sub_canvas(), depth + 1, columns, around);
 		}
+	}
+
+	//! Sound screen (11): the speech, its mouths, then the other sounds of the scene
+	void add_sound_rows()
+	{
+		const Layer::Handle speech = Dock_SoundProps::scene_sound(canvas_view_);
+		const Layer::Handle sw = Dock_Mouths::lip_sync_switch(canvas_view_);
+		// The pieces of one sound (same file, same group) are one track
+		typedef std::pair<std::pair<Canvas*, String>, std::vector<Layer::Handle>> Track;
+		std::vector<Track> tracks;
+		std::function<void(const Canvas::Handle&, int)> walk = [&](const Canvas::Handle& c, int depth) {
+			if (!c || depth > 12) return;
+			for (Canvas::const_iterator it = c->begin(); it != c->end(); ++it) {
+				if ((*it)->get_name() == "sound") {
+					const std::pair<Canvas*, String> key((*it)->get_canvas().get(), (*it)->get_param("filename").get(String()));
+					auto found = std::find_if(tracks.begin(), tracks.end(), [&key](const Track& t) { return t.first == key; });
+					if (found == tracks.end()) tracks.push_back({ key, { *it } }); else found->second.push_back(*it);
+					continue;
+				}
+				const Layer_PasteCanvas::Handle g = Layer_PasteCanvas::Handle::cast_dynamic(*it);
+				if (g && g->get_sub_canvas() && g->get_sub_canvas()->is_inline()) walk(g->get_sub_canvas(), depth + 1);
+			}
+		};
+		walk(ci().get_canvas(), 0);
+		auto push = [this](const std::vector<Layer::Handle>& parts, const Layer::Handle& l, int kind) {
+			Row r;
+			r.layer = l; r.depth = 0; r.is_group = false; r.is_open = false; r.column = -1; r.kind = kind; r.parts = parts;
+			if (r.parts.empty()) r.parts.push_back(l);
+			rows_.push_back(r);
+		};
+		auto has = [](const std::vector<Layer::Handle>& v, const Layer::Handle& l) { return std::find(v.begin(), v.end(), l) != v.end(); };
+		for (const auto& t : tracks) if (speech && has(t.second, speech)) push(t.second, speech, 1);
+		if (sw) push({}, sw, 2);
+		for (const auto& t : tracks) if (!(speech && has(t.second, speech))) push(t.second, t.second.front(), 3);
+	}
+
+	//! Scene time of a time inside the groups around a layer
+	static double scene_time(const Layer::Handle& layer, double t)
+	{
+		for (Layer::Handle up = layer ? Layer::Handle(layer->get_parent_paste_canvas_layer()) : Layer::Handle(); up;
+		     up = Layer::Handle(up->get_parent_paste_canvas_layer())) {
+			const ValueBase d = up->get_param("time_dilation"), o = up->get_param("time_offset");
+			const double dilation = d.get_type() == type_real ? double(d.get(Real())) : 1.0;
+			const double offset = o.get_type() == type_time ? double(o.get(Time())) : 0.0;
+			t = (t - offset) / (dilation == 0 ? 1.0 : dilation);
+		}
+		return t;
+	}
+
+	struct SoundColors { Gdk::RGBA text, text2, azul, sobre_azul, azul_tom, rosa, controle; };
+	std::map<Layer*, Cairo::RefPtr<Cairo::ImageSurface>> mouth_thumbs_; //!< at most 32
+
+	double sound_x(double seconds) const
+	{
+		const double fps = std::max(1.0, double(ci().get_canvas()->rend_desc().get_frame_rate()));
+		return x_of(model_.first_frame()) + zoom_*0.5 + (seconds*fps - model_.first_frame())*zoom_;
+	}
+
+	static bool heard(const Row& row)
+	{
+		for (const Layer::Handle& l : row.parts) if (l->active()) return true;
+		return false;
+	}
+
+	bool is_solo(const Row& row) const
+	{
+		if (!heard(row)) return false;
+		bool others = false;
+		for (const Row& r : rows_)
+			if ((r.kind == 1 || r.kind == 3) && r.layer != row.layer) { if (heard(r)) return false; others = true; }
+		return others;
+	}
+
+	//! M and S of a sound row: their centres
+	void sound_buttons(int h, double y, double& mx, double& sx, double& cy) const
+	{
+		const double r = wide() ? 16.0 : 13.0;
+		sx = names_w_ - 14.0 - r;
+		mx = sx - 2*r - 8.0;
+		cy = y + h*0.5;
+	}
+
+	void draw_sound_row(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, int index, double y, int h, double width, const SoundColors& c)
+	{
+		const double fps = std::max(1.0, double(ci().get_canvas()->rend_desc().get_frame_rate()));
+		const int now = frame_now();
+		static const char* palette[] = { "#EE9A8D", "#7FB6DC", "#E8C173" };
+		int nth = 0;
+		for (int i = 0; i < index; ++i) if (rows_[i].kind == 3) ++nth;
+		const Gdk::RGBA tint(palette[nth % 3]);
+		const double alpha = heard(row) ? 1.0 : 0.4;
+
+		// Track: each piece of the sound where it is heard, its loudness as bars
+		cr->save();
+		cr->rectangle(names_w_, y, width - names_w_, h);
+		cr->clip();
+		struct Piece { double from, to, delay; const Waveform* wave; bool on; };
+		std::vector<Piece> pieces;
+		if (row.kind != 2)
+			for (const Layer::Handle& l : row.parts) {
+				const auto wave = waves_.find(sound_file(l));
+				const Dock_SoundProps::Shape shape = Dock_SoundProps::read_shape(l);
+				const ValueBase dv = l->get_param("delay");
+				const double delay = scene_time(l, dv.get_type() == type_time ? double(dv.get(Time())) : 0.0);
+				pieces.push_back({ scene_time(l, shape.from), scene_time(l, shape.to), delay,
+					wave != waves_.end() ? wave->second.get() : nullptr, l->active() });
+			}
+		auto blocks = [&](const Gdk::RGBA& color, double a) {
+			for (const Piece& p : pieces) {
+				rounded_rect(cr, sound_x(p.from) + 1.5, y + 3, std::max(4.0, sound_x(p.to) - sound_x(p.from) - 3.0), h - 6, 18, 18);
+				set_color(cr, color, a*(p.on ? 1.0 : 0.4));
+				cr->fill();
+			}
+		};
+		auto bars = [&](const Gdk::RGBA& color, double cy, double half) {
+			cr->set_line_width(3.0);
+			cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+			const double second = 1.0/(zoom_*fps);
+			for (const Piece& p : pieces) {
+				if (!p.wave) continue;
+				set_color(cr, color, p.on ? 1.0 : 0.4);
+				const double x0 = std::max<double>(names_w_, sound_x(p.from)), x1 = std::min(width, sound_x(p.to));
+				for (double x = x0 + 8.0; x < x1 - 4.0; x += 5.0) {
+					const double t = p.from + (x - sound_x(p.from))*second - p.delay; // seconds of the file
+					const double size = std::max(1.2, p.wave->peak(t - 2.5*second, t + 2.5*second)*half);
+					cr->move_to(x, cy - size);
+					cr->line_to(x, cy + size);
+				}
+				cr->stroke();
+			}
+		};
+		if (row.kind == 1) {
+			set_color(cr, c.azul_tom, 1.0);
+			cr->paint();
+			Gdk::RGBA block = c.azul_tom;
+			block.set_red(block.get_red()*0.7 + c.azul.get_red()*0.3);
+			block.set_green(block.get_green()*0.7 + c.azul.get_green()*0.3);
+			block.set_blue(block.get_blue()*0.7 + c.azul.get_blue()*0.3);
+			blocks(block, 1.0);
+			bars(c.text, y + h*0.5, (h - 24)*0.5);
+		} else if (row.kind == 3) {
+			blocks(tint, 0.16);
+			bars(tint, y + h*0.5, (h - 8)*0.5);
+		} else {
+			// The mouths, one card for each stretch
+			auto found = row.layer->dynamic_param_list().find("layer_name");
+			ValueNode_Animated::Handle anim = found == row.layer->dynamic_param_list().end() ? ValueNode_Animated::Handle()
+				: ValueNode_Animated::Handle::cast_dynamic(ValueNode::Handle(found->second));
+			std::vector<std::pair<int, String>> stretches;
+			if (anim)
+				for (const Waypoint& w : anim->waypoint_list())
+					stretches.push_back({ int(std::round(scene_time(row.layer, w.get_time())*fps)), w.get_value(w.get_time()).get(String()) });
+			std::sort(stretches.begin(), stretches.end());
+			std::map<String, Layer::Handle> by_name;
+			for (const Layer::Handle& m : Dock_Mouths::mouths(row.layer))
+				by_name[m->get_description().empty() ? m->get_local_name() : m->get_description()] = m;
+			for (size_t i = 0; i < stretches.size(); ++i) {
+				const int f0 = stretches[i].first, f1 = i + 1 < stretches.size() ? stretches[i + 1].first : model_.last_frame() + 1;
+				const double x = x_of(f0) + 2, w = (f1 - f0)*zoom_ - 4;
+				if (w < 2 || x > width || x + w < names_w_) continue;
+				const bool on = now >= f0 && now < f1;
+				rounded_rect(cr, x, y + 5, w, h - 10, 16, 16);
+				set_color(cr, on ? c.rosa : c.controle, alpha);
+				cr->fill();
+				const Gdk::RGBA fg = on ? c.sobre_azul : c.text;
+				const double label_h = 16, pic_h = std::max(0.0, std::min(38.0, h - 10 - label_h - 8));
+				const double pic_w = std::min(w - 8, 52.0);
+				const double top = y + 5 + (h - 10 - pic_h - label_h - 2)*0.5;
+				auto m = by_name.find(stretches[i].second);
+				if (pic_w > 12 && pic_h > 12 && m != by_name.end()) {
+					Cairo::RefPtr<Cairo::ImageSurface>& img = mouth_thumbs_[m->second.get()];
+					if (!img && mouth_thumbs_.size() <= 32) {
+						Canvas::Handle canvas = ci().get_canvas();
+						CanvasBase single;
+						single.push_back(m->second);
+						single.push_back(Layer::Handle());
+						ContextParams params;
+						Rect b = Context(single.begin(), params).get_full_bounding_rect();
+						const RendDesc& rd = canvas->rend_desc();
+						Rect frame(rd.get_tl(), rd.get_br());
+						if (!b.is_valid() || b.area() > 1e12) b = frame;
+						b &= frame;
+						if (b.is_valid() && b.area() > 1e-9) {
+							const double side = std::max(b.maxx - b.minx, b.maxy - b.miny)*1.2;
+							const Point cc((b.minx + b.maxx)/2, (b.miny + b.maxy)/2);
+							img = ::lullaby::render_layers(canvas, { m->second }, ci().get_time(),
+								Rect(cc[0] - side*0.69, cc[1] - side*0.5, cc[0] + side*0.69, cc[1] + side*0.5), 58, 42);
+						}
+					}
+					cr->save();
+					rounded_rect(cr, x + (w - pic_w)*0.5, top, pic_w, pic_h, 10, 10);
+					cr->set_source_rgba(0xE6/255.0, 0xEA/255.0, 0xE8/255.0, alpha);
+					cr->fill_preserve();
+					cr->clip();
+					if (img) {
+						const double sc = std::max(pic_w/img->get_width(), pic_h/img->get_height());
+						cr->translate(x + w*0.5 - img->get_width()*sc*0.5, top + pic_h*0.5 - img->get_height()*sc*0.5);
+						cr->scale(sc, sc);
+						cr->set_source(img, 0, 0);
+						cr->paint_with_alpha(alpha);
+					}
+					cr->restore();
+				}
+				Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(stretches[i].second);
+				Pango::FontDescription font = layout->get_context()->get_font_description();
+				font.set_weight(Pango::WEIGHT_BOLD);
+				font.set_absolute_size(12*Pango::SCALE);
+				layout->set_font_description(font);
+				layout->set_width(int(std::max(4.0, w - 4)*Pango::SCALE));
+				layout->set_ellipsize(Pango::ELLIPSIZE_END);
+				layout->set_alignment(Pango::ALIGN_CENTER);
+				int tw, th;
+				layout->get_pixel_size(tw, th);
+				set_color(cr, fg, alpha);
+				cr->move_to(x + 2, pic_h > 12 ? top + pic_h + 2 : y + (h - th)*0.5);
+				layout->show_in_cairo_context(cr);
+			}
+		}
+		cr->restore();
+
+		// Name: the speech on a blue pill with a microphone; the others plain
+		const bool speech = row.kind == 1;
+		if (speech) {
+			set_color(cr, c.azul, 1.0);
+			rounded_rect(cr, 8.0, y, names_w_ - 8.0, h, 30.0, 0.0);
+			cr->fill();
+		}
+		const Gdk::RGBA fg = speech ? c.sobre_azul : c.text;
+		const String name = row.kind == 2 ? String(_("Mouths")) : row.layer->get_non_empty_description();
+		String icon = "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 1 1 5 0M19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 1 1 5 0";
+		if (speech) icon = "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4";
+		else if (row.kind == 2) icon = "M4 10c3-3 6-3 8-1c2-2 5-2 8 1c-2 6-14 6-16 0zM4 10h16";
+		else {
+			String low = name;
+			for (char& ch : low) ch = char(std::tolower((unsigned char)ch));
+			if (low.find("passo") != String::npos || low.find("step") != String::npos) icon = "M4 5h6v9h5c3 0 5 2 5 5H4z";
+			else if (low.find("chuva") != String::npos || low.find("rain") != String::npos || low.find("agua") != String::npos
+			         || low.find("Ã¡gua") != String::npos || low.find("water") != String::npos) icon = "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z";
+		}
+		const double cy = y + h*0.5, size = speech ? 26.0 : 22.0, ix = speech ? 28.0 : 18.0;
+		cr->save();
+		cr->translate(ix, cy - size*0.5);
+		cr->scale(size/24.0, size/24.0);
+		lullaby_icons::append_svg_path(cr, icon);
+		set_color(cr, fg, alpha);
+		cr->set_line_width(1.9);
+		cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+		cr->set_line_join(Cairo::LINE_JOIN_ROUND);
+		cr->stroke();
+		cr->restore();
+		double mx = 0, sx = 0, by = 0;
+		sound_buttons(h, y, mx, sx, by);
+		const double name_x = ix + size + 12.0, name_w = (row.kind == 2 ? names_w_ - 14.0 : mx - 22.0) - name_x;
+		{
+			Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(name);
+			Pango::FontDescription font = layout->get_context()->get_font_description();
+			font.set_weight(speech ? Pango::WEIGHT_BOLD : Pango::WEIGHT_SEMIBOLD);
+			font.set_absolute_size((speech && wide() ? 17 : 14)*Pango::SCALE);
+			layout->set_font_description(font);
+			layout->set_width(int(std::max(10.0, name_w)*Pango::SCALE));
+			layout->set_ellipsize(Pango::ELLIPSIZE_END);
+			int tw, th;
+			layout->get_pixel_size(tw, th);
+			set_color(cr, fg, alpha);
+			cr->move_to(name_x, cy - th*0.5);
+			layout->show_in_cairo_context(cr);
+		}
+		if (row.kind == 2) return;
+		const double r = wide() ? 16.0 : 13.0;
+		auto button = [&](double bx, const char* letter, bool on) {
+			cr->arc(bx, by, r, 0, 2*M_PI);
+			if (on) set_color(cr, c.sobre_azul, 1.0);
+			else set_color(cr, speech ? c.azul : c.controle, 1.0);
+			cr->fill();
+			if (!on && speech) {
+				cr->arc(bx, by, r - 1.0, 0, 2*M_PI);
+				set_color(cr, c.sobre_azul, 1.0);
+				cr->set_line_width(2.0);
+				cr->stroke();
+			}
+			Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(letter);
+			Pango::FontDescription font = layout->get_context()->get_font_description();
+			font.set_weight(Pango::WEIGHT_BOLD);
+			font.set_absolute_size(14*Pango::SCALE);
+			layout->set_font_description(font);
+			int tw, th;
+			layout->get_pixel_size(tw, th);
+			set_color(cr, on ? c.text : (speech ? c.sobre_azul : c.text), 1.0);
+			cr->move_to(bx - tw*0.5, by - th*0.5);
+			layout->show_in_cairo_context(cr);
+		};
+		button(mx, "M", !heard(row));
+		button(sx, "S", is_solo(row));
+	}
+
+	//! M mutes a sound (turns its layer off); S plays it alone (turns the other sounds off)
+	bool press_sound_button(const Row& row, double x, double y, double top)
+	{
+		if (row.kind != 1 && row.kind != 3) return false;
+		double mx = 0, sx = 0, cy = 0;
+		sound_buttons(height_of(row), top, mx, sx, cy);
+		const double r = wide() ? 16.0 : 13.0;
+		const bool on_m = std::hypot(x - mx, y - cy) <= r + 2, on_s = std::hypot(x - sx, y - cy) <= r + 2;
+		if (!on_m && !on_s) return false;
+		etl::loose_handle<synfigapp::CanvasInterface> iface = canvas_view_->canvas_interface();
+		synfigapp::Action::PassiveGrouper group(iface->get_instance().get(), on_m ? _("Mute Sound") : _("Solo Sound"));
+		auto set_active = [&](const Layer::Handle& l, bool active) {
+			if (l->active() == active) return;
+			synfigapp::Action::Handle a = synfigapp::Action::create("LayerActivate");
+			if (!a) return;
+			a->set_param("canvas", l->get_canvas());
+			a->set_param("canvas_interface", iface);
+			a->set_param("layer", l);
+			a->set_param("new_status", active);
+			iface->get_instance()->perform_action(a);
+		};
+		if (on_m) { const bool on = !heard(row); for (const Layer::Handle& l : row.parts) set_active(l, on); }
+		else {
+			const bool solo = is_solo(row);
+			for (const Row& r2 : rows_)
+				if (r2.kind == 1 || r2.kind == 3)
+					for (const Layer::Handle& l : r2.parts) set_active(l, solo ? true : r2.layer == row.layer);
+		}
+		area_.queue_draw();
+		return true;
 	}
 
 	void update_scroll()
@@ -978,6 +1318,8 @@ class TimelinePanel : public Gtk::Box
 		style->lookup_color("lb_rosa", rosa);
 		style->lookup_color("lb_mesa", mesa);
 		style->lookup_color("lb_faixa", faixa);
+		SoundColors sound_colors { text, text2, azul, sobre_azul, azul_tom, rosa, Gdk::RGBA("#29454E") };
+		style->lookup_color("lb_controle", sound_colors.controle);
 		// names on the mesa, tracks on the darker band
 		set_color(cr, mesa, 1.0);
 		cr->paint();
@@ -994,6 +1336,11 @@ class TimelinePanel : public Gtk::Box
 			const Row& row = rows_[i];
 			const int h = height_of(row);
 			if (y + h > head && (row.column < 0 || row.column < model_.column_count())) {
+				if (row.kind) {
+					draw_sound_row(cr, row, i, y, h, width, sound_colors);
+					y += h;
+					continue;
+				}
 				const bool sel = is_selected(row);
 				const Gdk::RGBA color = row_color(row, i);
 				const double alpha = row.layer->active() ? 1.0 : 0.4;
@@ -1111,8 +1458,8 @@ class TimelinePanel : public Gtk::Box
 			cr->move_to(x - tw*align, cy - th*0.5);
 			layout->show_in_cairo_context(cr);
 		};
-		label(_("Layers"), 16.0, head*0.5, 13, text2, 0.0);
-		label("Z", names_w_ - 16.0, head*0.5, 13, text2, 1.0);
+		label(sound_mode_ ? _("Tracks") : _("Layers"), sound_mode_ ? 18.0 : 16.0, head*0.5, 13, text2, 0.0);
+		if (!sound_mode_) label("Z", names_w_ - 16.0, head*0.5, 13, text2, 1.0);
 
 		cr->save();
 		cr->rectangle(names_w_, 0, width - names_w_, height);
@@ -1206,6 +1553,12 @@ class TimelinePanel : public Gtk::Box
 		if (event->y < header_h() && event->button == 3) {
 			show_header_menu(event);
 			return true;
+		}
+		if (sound_mode_ && event->button == 1 && event->x < names_w_ && event->y >= header_h()) {
+			double top = 0;
+			const int index = row_at(event->y, &top);
+			if (index >= 0 && press_sound_button(rows_[index], event->x, event->y, top))
+				return true;
 		}
 		if (event->y < header_h()) {
 			scrubbing_ = event->button == 1 && event->x > names_w_;
@@ -1958,7 +2311,19 @@ public:
 		auto full = [this]() { queue_refresh(true); };
 		auto redraw = [this]() { queue_refresh(false); };
 		connections_.push_back(canvas_view_->time_model()->signal_time_changed().connect([this]() { area_.queue_draw(); }));
-		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect([this]() { sync_selected(); }));
+		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect([this]() {
+			sync_selected();
+			if (sound_mode_) queue_refresh(true); // the speech and its mouths follow the selection
+		}));
+		// Sound screen (11): the sound tracks only
+		if (App::main_window) {
+			sound_mode_ = App::main_window->mode_ == "sound";
+			connections_.push_back(App::main_window->signal_mode_changed().connect([this](const std::string& mode) {
+				if ((mode == "sound") == sound_mode_) return;
+				sound_mode_ = mode == "sound";
+				queue_refresh(true);
+			}));
+		}
 		connections_.push_back(interface->signal_layer_inserted().connect(sigc::hide(sigc::hide(full))));
 		connections_.push_back(interface->signal_layer_removed().connect(sigc::hide(full)));
 		connections_.push_back(interface->signal_layer_moved().connect(sigc::hide(sigc::hide(sigc::hide(full)))));

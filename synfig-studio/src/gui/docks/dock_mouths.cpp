@@ -85,8 +85,9 @@ Dock_Mouths::local_time(const Layer::Handle& layer, Time t)
 	     up = up->get_parent_paste_canvas_layer())
 		chain.push_back(up);
 	for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
-		const Real dilation = (*it)->get_param("time_dilation").get(Real());
-		const Time offset = (*it)->get_param("time_offset").get(Time());
+		const ValueBase d = (*it)->get_param("time_dilation"), o = (*it)->get_param("time_offset");
+		const Real dilation = d.get_type() == type_real ? d.get(Real()) : Real(1);
+		const Time offset = o.get_type() == type_time ? o.get(Time()) : Time(0);
 		t = t * (dilation == 0 ? 1.0 : dilation) + offset;
 	}
 	return t;

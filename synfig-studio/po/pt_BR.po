@@ -15094,3 +15094,78 @@ msgstr "As bocas da troca têm nomes que o Rhubarb não conhece (A a H e X, ou R
 
 msgid "%1 mouths placed."
 msgstr "%1 bocas colocadas."
+
+msgid "Tracks"
+msgstr "Trilhas"
+
+msgid "Mute Sound"
+msgstr "Silenciar som"
+
+msgid "Solo Sound"
+msgstr "Ouvir só este som"
+
+msgid "Trim"
+msgstr "Aparar"
+
+msgid "Marker"
+msgstr "Marcador"
+
+msgid "Record"
+msgstr "Gravar"
+
+msgid "Cut the sound in two at the playhead"
+msgstr "Corta o som em dois na agulha"
+
+msgid "End the sound at the playhead"
+msgstr "Termina o som na agulha"
+
+msgid "Volume of the sound"
+msgstr "Volume do som"
+
+msgid "Fade the sound in and out"
+msgstr "Faz o som entrar e sair aos poucos"
+
+msgid "Put a marker at the playhead"
+msgstr "Põe um marcador na agulha"
+
+msgid "Record a speech line from the microphone, from the playhead"
+msgstr "Grava uma fala do microfone, a partir da agulha"
+
+msgid "Start"
+msgstr "Início"
+
+msgid "Import Sound"
+msgstr "Importar som"
+
+msgid "Move Sound"
+msgstr "Mover som"
+
+msgid "Trim Sound"
+msgstr "Aparar som"
+
+msgid "Cut Sound"
+msgstr "Cortar som"
+
+msgid "Fade Sound"
+msgstr "Fade no som"
+
+msgid "Could not record"
+msgstr "Não foi possível gravar"
+
+msgid "FFmpeg was not found: install it, or put it beside Lullaby, to record sound."
+msgstr "O FFmpeg não foi encontrado: instale-o, ou coloque-o ao lado do Lullaby, para gravar som."
+
+msgid "No microphone was found."
+msgstr "Nenhum microfone foi encontrado."
+
+msgid "Sound files"
+msgstr "Arquivos de som"
+
+msgid "Cut here"
+msgstr "Cortar"
+
+msgid "Fade in/out"
+msgstr "Fade"
+
+msgid "Sound length"
+msgstr "Duração"

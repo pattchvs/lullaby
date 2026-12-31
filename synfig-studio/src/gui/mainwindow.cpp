@@ -127,6 +127,7 @@ sync_mode_buttons(const std::string& mode)
 	if (App::main_window) App::main_window->set_drawing_focus(mode == "drawing");
 	if (App::main_window) App::main_window->mesa().set_rig(mode == "rig");
 	if (App::main_window) App::main_window->mesa().set_compositing(mode == "compositing");
+	if (App::main_window) App::main_window->mesa().set_sound(mode == "sound");
 }
 
 /* === P R O C E D U R E S ================================================= */
