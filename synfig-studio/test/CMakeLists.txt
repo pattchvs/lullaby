@@ -150,6 +150,7 @@ add_executable(test_app_exportpresets app_exportpresets.cpp)
 target_link_libraries(test_app_exportpresets PRIVATE synfigapp libsynfig)
 target_include_directories(test_app_exportpresets PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME test_app_exportpresets COMMAND test_app_exportpresets)
+set_tests_properties(test_app_exportpresets PROPERTIES TIMEOUT 300)
 
 add_executable(test_app_breakdown app_breakdown.cpp)
 target_link_libraries(test_app_breakdown PRIVATE synfigapp libsynfig)
