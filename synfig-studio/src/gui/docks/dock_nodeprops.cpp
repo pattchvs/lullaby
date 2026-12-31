@@ -41,6 +41,8 @@
 #include <gui/workarea.h>
 #include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/transformation.h>
+#include <synfig/valuenodes/valuenode_composite.h>
+#include <synfig/valuenodes/valuenode_range.h>
 #include <synfig/valuenodes/valuenode_bone.h>
 #include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
@@ -104,6 +106,44 @@ bool get_transformation(const Layer::Handle& layer, Transformation& t, Time time
 	return true;
 }
 
+//! The rotation limit of a layer: its transformation is a composite whose angle is a Range
+struct RotationLimit {
+	ValueNode_Composite::Handle composite;
+	ValueNode_Range::Handle range;
+	bool on() const { return bool(range); }
+};
+
+RotationLimit read_limit(const Layer::Handle& layer)
+{
+	RotationLimit r;
+	if (!layer || !layer->get_param_list().count("transformation")) return r;
+	synfigapp::ValueDesc vd(layer, "transformation");
+	if (!vd.is_value_node()) return r;
+	r.composite = ValueNode_Composite::Handle::cast_dynamic(vd.get_value_node());
+	if (r.composite) {
+		const int angle = r.composite->get_link_index_from_name("angle");
+		if (angle >= 0) r.range = ValueNode_Range::Handle::cast_dynamic(r.composite->get_link(angle));
+	}
+	return r;
+}
+
+double link_degrees(const LinkableValueNode::Handle& node, const char* name, Time t)
+{
+	return Angle::deg((*node->get_link(name))(t).get(Angle())).get();
+}
+
+bool convert(etl::loose_handle<CanvasView> cv, const synfigapp::ValueDesc& vd, const char* type)
+{
+	synfigapp::Action::Handle action = synfigapp::Action::create("ValueDescConvert");
+	if (!action) return false;
+	action->set_param("canvas", cv->get_canvas());
+	action->set_param("canvas_interface", cv->canvas_interface());
+	action->set_param("value_desc", vd);
+	action->set_param("type", String(type));
+	action->set_param("time", cv->get_time());
+	return action->is_ready() && cv->canvas_interface()->get_instance()->perform_action(action);
+}
+
 } // namespace
 
 Dock_NodeProps::Dock_NodeProps():
@@ -158,8 +198,30 @@ Dock_NodeProps::Dock_NodeProps():
 		etl::loose_handle<synfigapp::CanvasInterface> ci = get_canvas_interface();
 		Transformation t;
 		if (!ci || !get_transformation(layer, t, time_of())) return;
+		const Transformation old = t;
 		edit(t);
-		ci->change_value(synfigapp::ValueDesc(layer, "transformation"), ValueBase(t));
+		RotationLimit limit = read_limit(layer);
+		if (!limit.composite) {
+			ci->change_value(synfigapp::ValueDesc(layer, "transformation"), ValueBase(t));
+			return;
+		}
+		// A composite: change only the parts that moved; a limited angle moves its Range's link
+		auto part = [&](const char* name, const ValueBase& v) {
+			const int i = limit.composite->get_link_index_from_name(name);
+			if (i >= 0) ci->change_value(synfigapp::ValueDesc(LinkableValueNode::Handle(limit.composite), i), v);
+		};
+		if (old.offset != t.offset) part("offset", ValueBase(t.offset));
+		if (old.scale != t.scale) part("scale", ValueBase(t.scale));
+		if (old.angle != t.angle) {
+			if (limit.on()) {
+				const double lo = link_degrees(limit.range, "min", time_of()), hi = link_degrees(limit.range, "max", time_of());
+				const double v = std::max(lo, std::min(hi, double(Angle::deg(t.angle).get())));
+				ci->change_value(synfigapp::ValueDesc(LinkableValueNode::Handle(limit.range),
+					limit.range->get_link_index_from_name("link")), ValueBase(Angle(Angle::deg(v))));
+			} else {
+				part("angle", ValueBase(t.angle));
+			}
+		}
 	};
 	struct Def { const char* label; int digits; const char* unit;
 		std::function<bool(const Layer::Handle&, double&)> get; std::function<void(const Layer::Handle&, double)> set; };
@@ -201,13 +263,89 @@ Dock_NodeProps::Dock_NodeProps():
 			Layer::Handle l = layer();
 			double v;
 			if (l && read_number(fields_[index].entry->get_text(), v)) fields_[index].set(l, v);
+			// Show what the node took (a limit may have stopped it), also in this field
+			force_ = true;
 			refresh();
+			force_ = false;
 		};
 		e->signal_activate().connect(commit);
 		e->signal_focus_out_event().connect([commit](GdkEventFocus*) { commit(); return false; });
 	}
 	fields_box_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0));
 	fields_box_->pack_start(*grid, false, false, 0);
+
+	// Rotation limit (screen 05): the smallest turn, a gauge of the current one, the largest
+	{
+		auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+		row->set_margin_top(14);
+		auto head = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		auto l = Gtk::manage(new Gtk::Label(_("Rotation limit")));
+		l->set_halign(Gtk::ALIGN_START);
+		add_class(*l, "lb-props-rotulo");
+		head->pack_start(*l, false, false, 0);
+		limit_off_ = Gtk::manage(new Gtk::Button(_("Remove")));
+		limit_off_->set_relief(Gtk::RELIEF_NONE);
+		limit_off_->set_tooltip_text(_("Let this node turn freely again"));
+		add_class(*limit_off_, "lb-props-limite-tirar");
+		limit_off_->signal_clicked().connect([this]() { Glib::signal_idle().connect_once([this]() { remove_limit(); }); });
+		head->pack_end(*limit_off_, false, false, 0);
+		row->pack_start(*head, false, false, 0);
+
+		auto line = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 14));
+		line->set_size_request(-1, 48);
+		auto end = [this](Gtk::Entry*& e, bool is_min) {
+			e = Gtk::manage(new Gtk::Entry());
+			add_class(*e, "lb-props-limite");
+			e->set_width_chars(5);
+			e->set_alignment(is_min ? 0.0 : 1.0);
+			e->set_has_frame(false);
+			e->set_tooltip_text(is_min ? _("The smallest turn of this node") : _("The largest turn of this node"));
+			auto commit = [this, e, is_min]() {
+				if (syncing_) return;
+				double v;
+				if (read_number(e->get_text(), v)) set_limit_end(is_min, v);
+				force_ = true;
+				refresh();
+				force_ = false;
+			};
+			e->signal_activate().connect(commit);
+			e->signal_focus_out_event().connect([commit](GdkEventFocus*) { commit(); return false; });
+		};
+		end(limit_min_, true);
+		end(limit_max_, false);
+		limit_gauge_ = Gtk::manage(new Gtk::DrawingArea());
+		limit_gauge_->set_size_request(-1, 36);
+		limit_gauge_->set_valign(Gtk::ALIGN_CENTER);
+		limit_gauge_->signal_draw().connect([this](const Cairo::RefPtr<Cairo::Context>& cr) {
+			const double w = limit_gauge_->get_allocated_width(), y = 0.5*limit_gauge_->get_allocated_height() - 8;
+			auto pill = [&cr](double x, double y, double w, double h, double rl, double rr) {
+				cr->begin_new_sub_path();
+				cr->arc(x + w - rr, y + rr, rr, -M_PI/2, 0); cr->arc(x + w - rr, y + h - rr, rr, 0, M_PI/2);
+				cr->arc(x + rl, y + h - rl, rl, M_PI/2, M_PI); cr->arc(x + rl, y + rl, rl, M_PI, 3*M_PI/2);
+				cr->close_path();
+			};
+			pill(0, y, w, 16, 8, 8);
+			Gdk::Cairo::set_source_rgba(cr, lullaby_icons::theme_color(*limit_gauge_, "lb_controle", "#29454E"));
+			cr->fill();
+			if (limit_fraction_ < 0) return true;
+			const double f = std::max(0.0, std::min(1.0, limit_fraction_));
+			if (f*w > 11) {
+				pill(0, y, f*w - 3, 16, 8, 3);
+				Gdk::Cairo::set_source_rgba(cr, lullaby_icons::theme_color(*limit_gauge_, "lb_azul", "#73A7B3"));
+				cr->fill();
+			}
+			const double mx = std::max(0.0, std::min(w - 6, f*w));
+			pill(mx, y - 10, 6, 36, 3, 3);
+			Gdk::Cairo::set_source_rgba(cr, lullaby_icons::theme_color(*limit_gauge_, "lb_texto", "#FFF7EE"));
+			cr->fill();
+			return true;
+		});
+		line->pack_start(*limit_min_, false, false, 0);
+		line->pack_start(*limit_gauge_, true, true, 0);
+		line->pack_start(*limit_max_, false, false, 0);
+		row->pack_start(*line, false, false, 0);
+		fields_box_->pack_start(*row, false, false, 0);
+	}
 	box_.pack_start(*fields_box_, false, false, 0);
 
 	// New Bone | Link Drawing | Reset Pose
@@ -304,8 +442,30 @@ Dock_NodeProps::refresh()
 		double v = 0;
 		const bool ok = f.get(l, v);
 		f.entry->set_sensitive(ok);
-		if (!f.entry->has_focus())
+		if (force_ || !f.entry->has_focus())
 			f.entry->set_text(ok ? shown_number(v, f.digits, f.unit) : "\xe2\x80\x94");
+	}
+	{
+		RotationLimit limit = read_limit(l);
+		const bool can = l->get_param_list().count("transformation") > 0;
+		const Time t = get_canvas_view() ? get_canvas_view()->get_time() : Time(0);
+		limit_min_->set_sensitive(can);
+		limit_max_->set_sensitive(can);
+		limit_off_->set_visible(limit.on());
+		limit_fraction_ = -1;
+		if (limit.on()) {
+			const double lo = link_degrees(limit.range, "min", t), hi = link_degrees(limit.range, "max", t);
+			const double now = Angle::deg((*limit.range)(t).get(Angle())).get();
+			if (force_ || !limit_min_->has_focus()) limit_min_->set_text(shown_number(lo, 0, "\xc2\xb0"));
+			if (force_ || !limit_max_->has_focus()) limit_max_->set_text(shown_number(hi, 0, "\xc2\xb0"));
+			limit_fraction_ = hi > lo ? (now - lo)/(hi - lo) : 0.5;
+		} else {
+			if (force_ || !limit_min_->has_focus()) limit_min_->set_text("");
+			if (force_ || !limit_max_->has_focus()) limit_max_->set_text("");
+			limit_min_->set_placeholder_text(_("Min"));
+			limit_max_->set_placeholder_text(_("Max"));
+		}
+		limit_gauge_->queue_draw();
 	}
 	syncing_ = false;
 	etl::loose_handle<CanvasView> cv = get_canvas_view();
@@ -351,5 +511,67 @@ Dock_NodeProps::reset_pose()
 	Layer::Handle l = layer();
 	if (!cv || !l || !l->get_param_list().count("transformation")) return;
 	cv->canvas_interface()->change_value(synfigapp::ValueDesc(l, "transformation"), ValueBase(Transformation()));
+	refresh();
+}
+
+void
+Dock_NodeProps::set_limit_end(bool is_min, double degrees)
+{
+	etl::loose_handle<CanvasView> cv = get_canvas_view();
+	Layer::Handle l = layer();
+	if (!cv || !l || !l->get_param_list().count("transformation")) return;
+	const Time t = cv->get_time();
+	Transformation now;
+	if (!get_transformation(l, now, t)) return;
+	RotationLimit limit = read_limit(l);
+	double lo, hi;
+	if (limit.on()) {
+		lo = link_degrees(limit.range, "min", t);
+		hi = link_degrees(limit.range, "max", t);
+	} else {
+		// A new limit: a quarter turn each way from where the node is
+		const double a = Angle::deg(now.angle).get();
+		lo = a - 90;
+		hi = a + 90;
+	}
+	(is_min ? lo : hi) = degrees;
+	if (lo > hi) std::swap(lo, hi);
+
+	synfigapp::Action::PassiveGrouper group(cv->canvas_interface()->get_instance().get(), _("Set Rotation Limit"));
+	if (!limit.composite) {
+		convert(cv, synfigapp::ValueDesc(l, "transformation"), "composite");
+		limit = read_limit(l);
+		if (!limit.composite) return;
+	}
+	if (!limit.on()) {
+		convert(cv, synfigapp::ValueDesc(LinkableValueNode::Handle(limit.composite),
+			limit.composite->get_link_index_from_name("angle")), "range");
+		limit = read_limit(l);
+		if (!limit.on()) return;
+	}
+	auto set = [&](const char* name, double v) {
+		cv->canvas_interface()->change_value(synfigapp::ValueDesc(LinkableValueNode::Handle(limit.range),
+			limit.range->get_link_index_from_name(name)), ValueBase(Angle(Angle::deg(v))));
+	};
+	set("min", lo);
+	set("max", hi);
+}
+
+void
+Dock_NodeProps::remove_limit()
+{
+	etl::loose_handle<CanvasView> cv = get_canvas_view();
+	Layer::Handle l = layer();
+	RotationLimit limit = read_limit(l);
+	if (!cv || !limit.on()) return;
+	// The angle keeps the turn it has now, without the limit
+	synfigapp::Action::Handle action = synfigapp::Action::create("ValueDescDisconnect");
+	if (!action) return;
+	action->set_param("canvas", cv->get_canvas());
+	action->set_param("canvas_interface", cv->canvas_interface());
+	action->set_param("value_desc", synfigapp::ValueDesc(LinkableValueNode::Handle(limit.composite),
+		limit.composite->get_link_index_from_name("angle")));
+	action->set_param("time", cv->get_time());
+	if (action->is_ready()) cv->canvas_interface()->get_instance()->perform_action(action);
 	refresh();
 }

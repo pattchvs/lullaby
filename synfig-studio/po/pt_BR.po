@@ -14849,3 +14849,24 @@ msgstr "Grupo, %d nós"
 
 msgid "Scene"
 msgstr "Cena"
+
+msgid "Rotation limit"
+msgstr "Limite de rotação"
+
+msgid "Let this node turn freely again"
+msgstr "Deixar este nó girar livre de novo"
+
+msgid "The smallest turn of this node"
+msgstr "O menor giro deste nó"
+
+msgid "The largest turn of this node"
+msgstr "O maior giro deste nó"
+
+msgid "Min"
+msgstr "Mín"
+
+msgid "Max"
+msgstr "Máx"
+
+msgid "Set Rotation Limit"
+msgstr "Mudar limite de rotação"

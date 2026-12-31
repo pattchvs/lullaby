@@ -175,3 +175,12 @@ def test_rig_screen_has_nodes_stage_and_node_properties():
     for text in ("static bool perola_nodes()", "bool draw_perola(", "void build_perola_head()",
                  '_("Filter nodes")', '_("Make nodes from the layers")', '_("Group, %d nodes")'):
         assert text in nodes, text
+
+
+def test_rotation_limit_uses_synfig_range_node():
+    props = (GUI / "docks" / "dock_nodeprops.cpp").read_text(encoding="utf-8")
+    # the limit is Synfig's own Range node on the angle of a composite transformation,
+    # so scenes with limits still open in Synfig 1.4
+    assert 'convert(cv, synfigapp::ValueDesc(l, "transformation"), "composite")' in props
+    assert '"angle")), "range")' in props
+    assert '_("Rotation limit")' in props and '"ValueDescDisconnect"' in props
