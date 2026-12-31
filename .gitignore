@@ -277,3 +277,6 @@ CMakeLists.txt.user
 !bench/scenes/**
 __pycache__/
 .pytest_cache/
+
+# Rhubarb, fetched by packaging/fetch-rhubarb.py for the packages
+plugins/lipsync-audio/bin/

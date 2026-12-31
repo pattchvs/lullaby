@@ -13,15 +13,17 @@ and builds one group containing:
 - **Plugins → Lip Sync from Audio…**: adds the lip sync group directly into the open scene using its FPS and current frame.
 - **File → Open** (`.wav` or `.ogg`): imports the audio file into a new scene.
 
-## Installing Rhubarb Lip Sync
+## Rhubarb Lip Sync
 
-Download the release for your system from https://github.com/DanielSWolf/rhubarb-lip-sync/releases and do one of:
+The Lullaby packages for Windows, Linux and macOS carry Rhubarb 1.14.0 in `plugins/lipsync-audio/bin/<os>/`:
+lip sync works without installing anything. `packaging/fetch-rhubarb.py <os>` puts it there before a build.
+On macOS, Rhubarb is an Intel program: Apple Silicon runs it through Rosetta 2, which macOS offers to install
+the first time.
 
-1. Put the extracted `rhubarb` (or `rhubarb.exe`) and its `res/` folder on your `PATH`.
-2. Set the `LULLABY_RHUBARB` environment variable to the executable path.
-3. Extract the release folder into `plugins/lipsync-audio/bin/linux/`, `bin/windows/` or `bin/macos/` (or into your Lullaby config folder under `tools/`).
-
-Use the **phonetic** recognizer for Portuguese and other non-English languages, or **pocketSphinx** for English.
+The packages keep only the files of the **phonetic** recognizer, which works for Portuguese and any other
+language. The **pocketSphinx** recognizer (English only) also needs `res/sphinx/en-us.lm.bin`: to use it,
+download the full release from https://github.com/DanielSWolf/rhubarb-lip-sync/releases and either put
+`rhubarb` (or `rhubarb.exe`) with its `res/` folder on your `PATH`, or set `LULLABY_RHUBARB` to the executable.
 
 ## Optional mouth mapping file
 
