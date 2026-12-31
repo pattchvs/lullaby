@@ -48,6 +48,8 @@
 
 /* === C L A S S E S & S T R U C T S ======================================= */
 
+namespace Gtk { class Stack; }
+
 namespace studio {
 	class Dockable;
 	class DockBook;
@@ -63,12 +65,17 @@ namespace studio {
 		//! where "[mainnotebook]" is written, so the bottom panels span the whole width.
 		Gtk::Box *stage_row_;
 		class ExportPanel* export_panel_ = nullptr;
+		class WelcomeScreen* welcome_ = nullptr;
+		Gtk::Stack* root_stack_ = nullptr;
+		void update_welcome();
 		//! Bottom section: tools, transport and the time views ("[mesa|...]" in layouts)
 		Mesa *mesa_;
 		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
 		Gtk::Box *side_panel_;
 		Gtk::Widget *side_head_;
 		Gtk::Label *side_title_;
+		sigc::connection side_title_connection_; //!< follows the name of the panel shown, e.g. the tool
+		void follow_side_title(Dockable& dockable);
 		DockBook *side_book_;
 		std::map<std::string, Gtk::Widget*> rail_buttons_;
 		std::vector<Gtk::Widget*> rail_pills_, rail_btns_;
@@ -138,6 +145,10 @@ namespace studio {
 		//! The Export panel (screen 07) on the right, from the top bar's Export
 		void show_export_panel(bool show);
 		bool export_open() const;
+		//! The welcome screen (01) in place of the work area
+		void show_welcome(bool show);
+		//! Opens a screen (a mode, the Xsheet, Export) or a theme, from What's New
+		void go_to(const std::string& where);
 		//! Drawing mode: only the stage, the colours and the drawing bar (Tab toggles it)
 		void set_drawing_focus(bool on);
 		bool get_drawing_focus() const { return drawing_focus_; }

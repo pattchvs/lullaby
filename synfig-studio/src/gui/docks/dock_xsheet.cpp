@@ -341,6 +341,16 @@ public:
 
 	void on_canvas_time_changed()
 	{
+		// Follow the playhead, also while playing: once it leaves the rows in view,
+		// turn the page so it shows near the top again
+		if (canvas_view_ && get_allocated_height() > HEADER_H) {
+			const int r = model_.frame_of_time(canvas_view_->time_model()->get_time()) - model_.first_frame();
+			const int view_h = get_allocated_height() - HEADER_H;
+			const int y0 = row_y(r), y1 = y0 + row_height(r);
+			if (y0 < vadj_->get_value() || y1 > vadj_->get_value() + view_h)
+				vadj_->set_value(clamp_val(double(y0 - 2 * row_h_), vadj_->get_lower(),
+					std::max(vadj_->get_lower(), vadj_->get_upper() - vadj_->get_page_size())));
+		}
 		queue_draw();
 	}
 

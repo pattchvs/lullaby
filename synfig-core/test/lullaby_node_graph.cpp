@@ -40,6 +40,7 @@
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/software/surfacesw.h>
 #include <synfig/savecanvas.h>
+#include <synfig/string_helper.h>
 #include <synfig/surface.h>
 #include <synfig/transformation.h>
 #include <synfig/valuenodes/valuenode_animated.h>
@@ -735,6 +736,69 @@ int test_auto_patch_keeps_each_drawing_depth()
 	return 0;
 }
 
+int test_auto_layout_keeps_cards_apart_and_backdrops_around_their_nodes()
+{
+	// A rig in miniature: a root peg, a peg for each of 30 drawings, one composite, a display
+	LullabyNodeGraph g;
+	auto add = [&](const String& id, const String& type, Real x) {
+		LullabyGraphNode n;
+		n.id = id; n.type = type; n.name = id; n.x = x; n.y = 0;
+		g.add_node(n);
+	};
+	add("Root-P", "peg", -50);
+	add("Comp", "composite", 0);
+	add("Display", "display", 0);
+	const int count = 30;
+	for (int i = 0; i < count; ++i) {
+		add(strprintf("P%d", i), "peg", i * 10.0);
+		add(strprintf("D%d", i), "drawing", i * 10.0 + 5);
+		g.add_link({ "Root-P", 0, strprintf("P%d", i), 0, "transform" });
+		g.add_link({ strprintf("P%d", i), 0, strprintf("D%d", i), 0, "transform" });
+		g.add_link({ strprintf("D%d", i), 0, "Comp", i, "image" });
+	}
+	g.add_link({ "Comp", 0, "Display", 0, "image" });
+	LullabyGraphBackdrop bd; // holds P0 to P4 and their drawings
+	bd.x = -1; bd.y = -1; bd.w = 47; bd.h = 2;
+	g.backdrops.push_back(bd);
+
+	LullabyNodeGraph::LayoutSizes sizes;
+	sizes.size = [](const LullabyGraphNode& n, Real& across, Real& along) {
+		across = n.type == "drawing" ? 100 : 60;
+		along = n.type == "drawing" ? 50 : 20;
+	};
+	LullabyNodeGraph again = g;
+	g.auto_layout("", false, sizes);
+	again.auto_layout("", false, sizes);
+	CHECK(g.to_xml() == again.to_xml()); // the same graph always gets the same places
+
+	for (size_t i = 0; i < g.nodes.size(); ++i)
+		for (size_t j = i + 1; j < g.nodes.size(); ++j) {
+			const LullabyGraphNode& a = g.nodes[i];
+			const LullabyGraphNode& b = g.nodes[j];
+			Real aw, ah, bw, bh;
+			sizes.size(a, aw, ah); sizes.size(b, bw, bh);
+			const bool apart = std::fabs(a.x - b.x) >= (aw + bw) / 2 + sizes.gap_across - 1e-6
+			                || std::fabs(a.y - b.y) >= (ah + bh) / 2 + sizes.gap_along - 1e-6;
+			CHECK(apart);
+		}
+	// The flow goes one way, and each peg sits right before its drawing
+	const Real root = g.find_node("Root-P")->y, comp = g.find_node("Comp")->y;
+	for (int i = 0; i < count; ++i) {
+		const LullabyGraphNode* peg = g.find_node(strprintf("P%d", i));
+		const LullabyGraphNode* drawing = g.find_node(strprintf("D%d", i));
+		CHECK(root < peg->y && peg->y < drawing->y && drawing->y < comp);
+	}
+	CHECK(comp < g.find_node("Display")->y);
+	// The backdrop is fitted around what it held
+	const LullabyGraphBackdrop& b = g.backdrops[0];
+	for (int i = 0; i < 5; ++i)
+		for (const String& id : { strprintf("P%d", i), strprintf("D%d", i) }) {
+			const LullabyGraphNode* n = g.find_node(id);
+			CHECK(n->x > b.x && n->x < b.x + b.w && n->y > b.y && n->y < b.y + b.h);
+		}
+	return 0;
+}
+
 } // anonymous namespace
 
 int main(int /*argc*/, const char* argv[])
@@ -757,6 +821,8 @@ int main(int /*argc*/, const char* argv[])
 	if (test_nested_mirrored_peg_transform_order_and_autopatch() != 0)
 		return 1;
 	if (test_preview_sprite_cache_invalidation_rotated_cutter_and_lazy_set_time() != 0)
+		return 1;
+	if (test_auto_layout_keeps_cards_apart_and_backdrops_around_their_nodes() != 0)
 		return 1;
 
 	std::cout << "test_lullaby_node_graph: ALL PASSED" << std::endl;

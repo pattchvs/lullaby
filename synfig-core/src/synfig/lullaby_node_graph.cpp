@@ -862,7 +862,7 @@ LullabyNodeGraph::update_ports(const LullabyNodeGraph& old)
 }
 
 void
-LullabyNodeGraph::auto_layout(const String& scope_group, bool all_groups)
+LullabyNodeGraph::auto_layout(const String& scope_group, bool all_groups, const LayoutSizes& sizes)
 {
 	std::vector<size_t> scoped;
 	std::unordered_map<String, size_t> id_to_scoped_idx;
@@ -876,96 +876,199 @@ LullabyNodeGraph::auto_layout(const String& scope_group, bool all_groups)
 		return;
 
 	const size_t ncount = scoped.size();
-	std::vector< std::vector<size_t> > adj(ncount);
-	std::vector<int> indeg(ncount, 0);
-
+	std::vector< std::vector<size_t> > adj(ncount), rev(ncount);
 	for (size_t i = 0; i < links.size(); ++i) {
 		const auto it_from = id_to_scoped_idx.find(links[i].from);
 		const auto it_to = id_to_scoped_idx.find(links[i].to);
-		if (it_from == id_to_scoped_idx.end() || it_to == id_to_scoped_idx.end())
-			continue;
-		if (it_from->second == it_to->second)
+		if (it_from == id_to_scoped_idx.end() || it_to == id_to_scoped_idx.end() || it_from->second == it_to->second)
 			continue;
 		adj[it_from->second].push_back(it_to->second);
-		indeg[it_to->second] += 1;
+		rev[it_to->second].push_back(it_from->second);
 	}
 
-	// Longest-path topological layering (top-to-bottom: Pegs -> Drawings -> Effects -> Composite -> Display)
+	// The room each node takes, and which nodes each backdrop of the group holds now
+	std::vector<Real> across(ncount, 112.0), along(ncount, 36.0);
+	if (sizes.size)
+		for (size_t u = 0; u < ncount; ++u)
+			sizes.size(nodes[scoped[u]], across[u], along[u]);
+	std::vector< std::vector<size_t> > held(backdrops.size());
+	for (size_t k = 0; k < backdrops.size(); ++k) {
+		const LullabyGraphBackdrop& bd = backdrops[k];
+		if (!all_groups && bd.group != scope_group)
+			continue;
+		for (size_t u = 0; u < ncount; ++u) {
+			const LullabyGraphNode& n = nodes[scoped[u]];
+			if (n.group == bd.group && n.x >= bd.x && n.x <= bd.x + bd.w && n.y >= bd.y && n.y <= bd.y + bd.h)
+				held[k].push_back(u);
+		}
+	}
+
+	// Topological order (nodes left in a cycle go last, in file order)
+	std::vector<size_t> order;
+	{
+		std::vector<int> indeg(ncount, 0);
+		for (size_t u = 0; u < ncount; ++u)
+			indeg[u] = int(rev[u].size());
+		for (size_t u = 0; u < ncount; ++u)
+			if (indeg[u] == 0)
+				order.push_back(u);
+		for (size_t head = 0; head < order.size(); ++head)
+			for (size_t v : adj[order[head]])
+				if (--indeg[v] == 0)
+					order.push_back(v);
+		std::vector<bool> placed(ncount, false);
+		for (size_t u : order)
+			placed[u] = true;
+		for (size_t u = 0; u < ncount; ++u)
+			if (!placed[u])
+				order.push_back(u);
+	}
+
+	// Layers: longest path from the sources, then each node moves next to its nearest
+	// consumer, so a peg sits beside its drawing instead of in the first column
 	std::vector<int> layer(ncount, 0);
-	std::vector<size_t> q;
-	for (size_t i = 0; i < ncount; ++i) {
-		if (indeg[i] == 0)
-			q.push_back(i);
+	for (size_t u : order)
+		for (size_t v : adj[u])
+			layer[v] = std::max(layer[v], layer[u] + 1);
+	for (size_t i = order.size(); i-- > 0; ) {
+		const size_t u = order[i];
+		int nearest = -1;
+		for (size_t v : adj[u])
+			if (layer[v] > layer[u] && (nearest < 0 || layer[v] < nearest))
+				nearest = layer[v];
+		if (nearest > 0)
+			layer[u] = std::max(layer[u], nearest - 1);
 	}
-	size_t head = 0;
-	while (head < q.size()) {
-		const size_t u = q[head++];
-		for (size_t k = 0; k < adj[u].size(); ++k) {
-			const size_t v = adj[u][k];
-			if (layer[v] < layer[u] + 1)
-				layer[v] = layer[u] + 1;
-			if (--indeg[v] == 0)
-				q.push_back(v);
-		}
-	}
-
 	int max_layer = 0;
-	for (size_t i = 0; i < ncount; ++i) {
-		if (layer[i] > max_layer)
-			max_layer = layer[i];
-	}
-
-	std::vector< std::vector<size_t> > rows(static_cast<size_t>(max_layer + 1));
-	for (size_t i = 0; i < ncount; ++i)
-		rows[static_cast<size_t>(layer[i])].push_back(i);
-
-	// 2-pass barycenter horizontal ordering to minimize cable crossings
-	std::vector<double> order_x(ncount, 0.0);
-	for (size_t r = 0; r < rows.size(); ++r) {
-		for (size_t c = 0; c < rows[r].size(); ++c)
-			order_x[rows[r][c]] = static_cast<double>(c);
-	}
-	std::vector< std::vector<size_t> > rev_adj(ncount);
 	for (size_t u = 0; u < ncount; ++u)
-		for (size_t k = 0; k < adj[u].size(); ++k)
-			rev_adj[adj[u][k]].push_back(u);
+		max_layer = std::max(max_layer, layer[u]);
+	std::vector< std::vector<size_t> > rows(size_t(max_layer + 1));
+	for (size_t u : order)
+		rows[size_t(layer[u])].push_back(u);
 
-	for (int pass = 0; pass < 2; ++pass) {
-		for (size_t r = 1; r < rows.size(); ++r) {
-			std::vector< std::pair<double, size_t> > scored;
-			for (size_t c = 0; c < rows[r].size(); ++c) {
-				const size_t u = rows[r][c];
-				double sum = 0.0;
-				if (!rev_adj[u].empty()) {
-					for (size_t k = 0; k < rev_adj[u].size(); ++k)
-						sum += order_x[rev_adj[u][k]];
-					sum /= static_cast<double>(rev_adj[u].size());
-				} else {
-					sum = order_x[u];
-				}
-				scored.push_back(std::make_pair(sum, u));
-			}
-			std::stable_sort(scored.begin(), scored.end(),
-				[](const std::pair<double, size_t>& a, const std::pair<double, size_t>& b) {
-					return a.first < b.first;
-				});
-			for (size_t c = 0; c < scored.size(); ++c) {
-				rows[r][c] = scored[c].second;
-				order_x[scored[c].second] = static_cast<double>(c);
-			}
+	// Order inside the layers: barycenter sweeps both ways, then swaps of neighbours
+	// while a swap removes crossings
+	std::vector<double> pos(ncount, 0.0);
+	auto renumber = [&](const std::vector<size_t>& row) {
+		for (size_t k = 0; k < row.size(); ++k)
+			pos[row[k]] = double(k);
+	};
+	for (const auto& row : rows)
+		renumber(row);
+	auto sweep = [&](size_t r, const std::vector< std::vector<size_t> >& nb) {
+		std::vector< std::pair<double, size_t> > keyed;
+		for (size_t u : rows[r]) {
+			double sum = 0.0;
+			int count = 0;
+			for (size_t v : nb[u])
+				if (layer[v] != layer[u]) { sum += pos[v]; ++count; }
+			keyed.push_back(std::make_pair(count ? sum / count : pos[u], u));
+		}
+		std::stable_sort(keyed.begin(), keyed.end(),
+			[](const std::pair<double, size_t>& a, const std::pair<double, size_t>& b) { return a.first < b.first; });
+		for (size_t k = 0; k < keyed.size(); ++k)
+			rows[r][k] = keyed[k].second;
+		renumber(rows[r]);
+	};
+	auto crossings = [&](size_t u, size_t v) { // wires of u and v that cross while u is above v
+		int count = 0;
+		for (const auto* nb : { &rev, &adj })
+			for (size_t a : (*nb)[u])
+				for (size_t b : (*nb)[v])
+					if (layer[a] == layer[b] && pos[a] > pos[b])
+						++count;
+		return count;
+	};
+	for (int pass = 0; pass < 8; ++pass) {
+		for (size_t r = 1; r < rows.size(); ++r)
+			sweep(r, rev);
+		for (size_t r = rows.size() - 1; r-- > 0; )
+			sweep(r, adj);
+		for (bool improved = true; improved; ) {
+			improved = false;
+			for (auto& row : rows)
+				for (size_t k = 0; k + 1 < row.size(); ++k)
+					if (crossings(row[k], row[k + 1]) > crossings(row[k + 1], row[k])) {
+						std::swap(row[k], row[k + 1]);
+						std::swap(pos[row[k]], pos[row[k + 1]]);
+						improved = true;
+					}
 		}
 	}
 
-	const Real kSpacingX = 148.0;
-	const Real kSpacingY = 66.0;
-	for (size_t r = 0; r < rows.size(); ++r) {
-		const size_t count = rows[r].size();
-		const Real start_x = -0.5 * static_cast<Real>(count > 0 ? count - 1 : 0) * kSpacingX;
-		for (size_t c = 0; c < count; ++c) {
-			LullabyGraphNode& node = nodes[scoped[rows[r][c]]];
-			node.x = start_x + static_cast<Real>(c) * kSpacingX;
-			node.y = static_cast<Real>(r) * kSpacingY;
+	// Across: each node goes where its neighbours are, as far as the gaps allow
+	std::vector<Real> x(ncount, 0.0);
+	for (const auto& row : rows) {
+		Real acc = 0.0;
+		for (size_t u : row) { x[u] = acc + across[u] / 2; acc += across[u] + sizes.gap_across; }
+		for (size_t u : row) x[u] -= acc / 2;
+	}
+	auto push_down = [&](const std::vector<size_t>& row) {
+		for (size_t k = 1; k < row.size(); ++k) {
+			const Real least = x[row[k - 1]] + (across[row[k - 1]] + across[row[k]]) / 2 + sizes.gap_across;
+			if (x[row[k]] < least) x[row[k]] = least;
 		}
+	};
+	auto push_up = [&](const std::vector<size_t>& row) {
+		for (size_t k = row.size() - 1; k-- > 0; ) {
+			const Real most = x[row[k + 1]] - (across[row[k]] + across[row[k + 1]]) / 2 - sizes.gap_across;
+			if (x[row[k]] > most) x[row[k]] = most;
+		}
+	};
+	for (int pass = 0; pass < 12; ++pass) {
+		const bool forward = pass % 2 == 0;
+		for (size_t i = 0; i + 1 < rows.size(); ++i) {
+			const std::vector<size_t>& row = rows[forward ? i + 1 : rows.size() - 2 - i];
+			const auto& nb = forward ? rev : adj;
+			std::vector<Real> want(row.size());
+			for (size_t k = 0; k < row.size(); ++k) {
+				const size_t u = row[k];
+				Real sum = 0.0;
+				int count = 0;
+				for (size_t v : nb[u]) { sum += x[v]; ++count; }
+				if (!count)
+					for (const auto* other : { &adj, &rev })
+						for (size_t v : (*other)[u]) { sum += x[v]; ++count; }
+				want[k] = count ? sum / count : x[u];
+			}
+			// Pack from both ends and meet halfway, so the row stays near where it wants to be
+			for (size_t k = 0; k < row.size(); ++k) x[row[k]] = want[k];
+			push_down(row);
+			std::vector<Real> down(row.size());
+			for (size_t k = 0; k < row.size(); ++k) { down[k] = x[row[k]]; x[row[k]] = want[k]; }
+			push_up(row);
+			for (size_t k = 0; k < row.size(); ++k) x[row[k]] = (down[k] + x[row[k]]) / 2;
+			push_down(row);
+		}
+	}
+
+	// Along: each layer as deep as its longest node, with room for the wires
+	Real y = 0.0;
+	for (const auto& row : rows) {
+		Real depth = 0.0;
+		for (size_t u : row) depth = std::max(depth, along[u]);
+		for (size_t u : row) {
+			nodes[scoped[u]].x = x[u];
+			nodes[scoped[u]].y = y + depth / 2;
+		}
+		y += depth + sizes.gap_along;
+	}
+
+	// Backdrops hug the nodes they held
+	for (size_t k = 0; k < backdrops.size(); ++k) {
+		if (held[k].empty())
+			continue;
+		Real x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+		for (size_t i = 0; i < held[k].size(); ++i) {
+			const size_t u = held[k][i];
+			const LullabyGraphNode& n = nodes[scoped[u]];
+			const Real a = n.x - across[u] / 2 - sizes.gap_across / 2, b = n.x + across[u] / 2 + sizes.gap_across / 2;
+			const Real c = n.y - along[u] / 2 - sizes.gap_along / 2, d = n.y + along[u] / 2 + sizes.gap_along / 2;
+			if (i == 0) { x0 = a; x1 = b; y0 = c; y1 = d; }
+			else { x0 = std::min(x0, a); x1 = std::max(x1, b); y0 = std::min(y0, c); y1 = std::max(y1, d); }
+		}
+		backdrops[k].x = x0; backdrops[k].y = y0;
+		backdrops[k].w = x1 - x0; backdrops[k].h = y1 - y0;
 	}
 }
 

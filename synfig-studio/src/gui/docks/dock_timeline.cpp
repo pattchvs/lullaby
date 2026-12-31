@@ -2177,11 +2177,13 @@ public:
 		vadj_(Gtk::Adjustment::create(0, 0, 1)),
 		hscroll_(hadj_, Gtk::ORIENTATION_HORIZONTAL),
 		vscroll_(vadj_, Gtk::ORIENTATION_VERTICAL),
-		opacity_popover_(area_),
 		opacity_spin_(Gtk::Adjustment::create(100, 0, 100, 1, 10, 0)),
 		paste_special_popover_(area_),
 		cycle_popover_(area_)
 	{
+		// gtkmm 3.24's Popover(relative_to) leaves the C++ side without its own reference, so it
+		// dangles once the widget leaves the window: relate it after construction instead
+		opacity_popover_.set_relative_to(area_);
 		open_all_.set_label(_("Expand All"));
 		open_all_.signal_clicked().connect([this]() { set_open(Layer::Handle(), true, true); });
 		close_all_.set_label(_("Collapse All"));

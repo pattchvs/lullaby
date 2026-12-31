@@ -45,6 +45,7 @@
 #include <gui/trees/layerparamtreestore.h>
 #include <gui/widgets/widget_curves.h>
 
+#include <synfigapp/layerkeys.h>
 #include <synfigapp/main.h>
 #include <synfigapp/settings.h>
 
@@ -260,11 +261,39 @@ Dock_Curves::edit_shown(SelectionEdit edit)
 	last_widget_curves_->refresh();
 }
 
+// "Origin", or "Angle" for a part of a converted value: the layer name comes before it
+static std::string
+curve_name(const synfigapp::ValueDesc& value_desc)
+{
+	if (value_desc.parent_is_layer())
+		return value_desc.get_layer()->get_param_local_name(value_desc.get_param_name());
+	if (value_desc.parent_is_linkable_value_node()) {
+		synfig::LinkableValueNode::Handle parent = synfig::LinkableValueNode::Handle::cast_dynamic(value_desc.get_parent_value_node());
+		if (parent)
+			return parent->link_local_name(value_desc.get_index());
+	}
+	return value_desc.get_description(false);
+}
+
+// With no value picked in the Parameters panel, the curves of the selected layers, like the
+// Function View of Harmony: the Animation mode shows no Parameters panel.
+static std::list< std::pair<std::string, synfigapp::ValueDesc> >
+shown_params(CanvasView::LooseHandle canvas_view, Gtk::TreeView* param_tree_view)
+{
+	std::list< std::pair<std::string, synfigapp::ValueDesc> > value_descs = selected_params(param_tree_view);
+	if (!value_descs.empty() || !canvas_view)
+		return value_descs;
+	for (const synfig::Layer::Handle& layer : canvas_view->get_selection_manager()->get_selected_layers())
+		for (const synfigapp::ValueDesc& value_desc : synfigapp::LayerKeys::animated_values(layer))
+			value_descs.push_back(std::make_pair(layer->get_non_empty_description() + ":" + curve_name(value_desc), value_desc));
+	return value_descs;
+}
+
 void
 Dock_Curves::on_param_selection_changed(Gtk::TreeView* param_tree_view, Widget_Curves* curves)
 {
 	if (auto_load_) {
-		curves->set_value_descs(get_canvas_interface(), selected_params(param_tree_view));
+		curves->set_value_descs(get_canvas_interface(), shown_params(get_canvas_view(), param_tree_view));
 		curves->refresh();
 	}
 }
@@ -291,6 +320,11 @@ Dock_Curves::init_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 		tree_layer->signal_param_tree_header_height_changed().connect(
 				sigc::mem_fun(*this, &studio::Dock_Curves::on_update_header_height) );
 	}
+
+	canvas_view->signal_layer_selection_changed().connect([this, param_tree_view, curves]() {
+		if (get_canvas_view() && get_canvas_view()->get_ext_widget(get_name()) == curves)
+			on_param_selection_changed(param_tree_view, curves);
+	});
 
 	curves->signal_waypoint_clicked().connect(sigc::mem_fun(*this, &Dock_Curves::on_curves_waypoint_clicked));
 

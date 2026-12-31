@@ -435,7 +435,7 @@ public:
 	//! `node_ids` can have group boxes too.
 	bool group_selection(const std::vector<synfig::String>& node_ids, const synfig::String& group_name);
 	bool ungroup(const synfig::String& group_path);
-	bool auto_layout_current_group();
+	bool auto_layout_current_group(const synfig::LullabyNodeGraph::LayoutSizes& sizes = synfig::LullabyNodeGraph::LayoutSizes());
 
 	// Studio selection sync & search helpers
 	//! Layer with the parameters of a node. Effects and Cutters of older scenes get one. Null for other nodes without a layer.

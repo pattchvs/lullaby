@@ -1815,8 +1815,9 @@ int App::on_handle_local_options(const Glib::RefPtr<Glib::VariantDict> &options)
 
 void App::on_activate()
 {
-	if (!getenv("SYNFIG_DISABLE_AUTOMATIC_DOCUMENT_CREATION") && !get_selected_instance())
-		new_instance();
+	// No scene given: the welcome screen instead of an empty scene
+	if (!get_selected_instance() && main_window)
+		main_window->show_welcome(true);
 
 	if (get_windows().size() == 0) {
 		add_window(*main_window);
@@ -1896,6 +1897,9 @@ void App::init(const synfig::String& rootpath)
 	}
 	Glib::set_application_name(_("Synfig Studio"));
 
+	// The splash already uses the interface fonts
+	register_bundled_fonts();
+
 	Splash splash_screen;
 	splash_screen.show();
 
@@ -1930,7 +1934,6 @@ void App::init(const synfig::String& rootpath)
 		// values, like "enable_experimental_features".
 		studio_init_cb.task(_("Loading Basic Settings..."));
 
-		register_bundled_fonts();
 		load_settings("pref.use_dark_theme");
 		load_settings("pref.color_theme");
 		load_settings("pref.harmony_dark_theme_v1");

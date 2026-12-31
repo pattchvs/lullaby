@@ -208,6 +208,7 @@ line_icons()
 		{ "tool-light",   1.8, "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5" },
 		{ "tool-mask",    1.8, "M4 4h16v16H4zM12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z" },
 		{ "tool-particles", 1.8, "M12 4v4M10 6h4M6 13v4M4 15h4M17 13v6M14 16h6" },
+		{ "folder",       2.0, "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" },
 		{ "export-video",    1.9, "M4 5h16v14H4zM8 5v14M16 5v14M4 12h4M16 12h4" },
 		{ "export-gif",      1.9, "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7v5l3 2" },
 		{ "export-sequence", 1.9, "M8 8h12v12H8zM5 16H4V4h12v1" },

@@ -2,6 +2,36 @@
 
 <!-- Aparece em Ajuda > Novidades. Uma seção por versão, a mais nova primeiro, com a versão de LULLABY_VERSION no CMakeLists.txt. CHANGELOG.en.md tem os mesmos itens na mesma ordem. Escreva para quem anima: nomes de menu, não de código. -->
 
+## 0.10.0 · Pérola
+
+A interface inteira foi redesenhada para deixar o desenho no centro.
+
+### Destaques
+- {wave animation} **O tempo virou onda**: Você vê o movimento sem abrir as curvas.
+- {xsheet xsheet} **Xsheet de verdade**: A folha de exposição fica ao lado do desenho.
+- {nodes rig} **Nós em tela grande**: O rig ganhou uma área de trabalho só dele.
+
+### Novo
+- {wave animation} **Linha do tempo em onda**: Cada camada mostra a curva do movimento. Lua cheia é keyframe, meia-lua é breakdown.
+- {xsheet xsheet} **Xsheet ao lado do desenho**: Uma coluna por camada, com fala, boca e exposição na mesma folha.
+- {bones rig} **Área de trabalho de Rig**: Pegs, deformadores e composição em tela grande, com os ossos na câmera.
+- {focus drawing} **Desenho em foco**: A tecla Tab esconde a interface e deixa só o canvas, o pincel e as cores.
+- {moon calm} **Tema calmo**: Pouco contraste e pouca cor, para as sessões longas.
+- {layers compositing} **Tela de Composição**: Efeitos, câmera, profundidade e o antes e depois lado a lado.
+- {mic sound} **Tela de Som e lip sync**: Bocas, fala e trilhas na mesma tela, com cortar, aparar, fade e gravar.
+
+### Melhorado
+- {options animation} **Opções só da ferramenta ativa**: O painel cheio de controles virou uma linha curta ao lado das ferramentas.
+- {export export} **Exportar em um painel só**: Formato, tamanho, intervalo, destino e progresso no mesmo lugar.
+- {panels animation} **Painéis com nome**: Cor, Biblioteca, Som e Câmera têm ícone e rótulo.
+- {menu} **Menus reorganizados**: Camada e Animação agora reúnem o que faz sentido junto.
+- {info} **Avisos que não travam**: O aviso aparece no painel a que se refere, e você continua trabalhando.
+
+### Corrigido
+- {sun light} **Tema claro completo**: A linha do tempo ficou clara e os ícones voltaram a ter contraste.
+- {screen} **Botões que sumiam**: Nenhum comando some mais em telas de 1366 × 768.
+- {text} **Tudo em português**: Rótulos em inglês saíram dos menus. Ficaram só os termos do mercado.
+
 ## 0.9.0 · Exportar, vetorizar, símbolos e correções
 
 ### Exportar

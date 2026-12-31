@@ -786,3 +786,65 @@ button.lb-exportar-abrir { min-height: 48px; border-radius: 24px; border: none; 
 button.lb-exportar-abrir label { color: @lb_sobre_azul; font-weight: 700; }
 button.lb-exportar-outro { min-height: 48px; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_controle; }
 button.lb-exportar-outro label { color: @lb_texto; }
+
+/* Pérola What's New (12) */
+window.lb-novidades { background-color: @lb_painel; }
+.lb-novidades-versao { color: #10242A; font-size: 17px; font-weight: 700; }
+.lb-novidades-nome { color: #10242A; font-family: Fredoka, Nunito, sans-serif; font-size: 124px; font-weight: 600; letter-spacing: -2px; margin: -8px 0 -6px 0; }
+.lb-novidades-nome-menor { color: #10242A; font-family: Fredoka, Nunito, sans-serif; font-size: 84px; font-weight: 600; letter-spacing: -2px; }
+.lb-novidades-sobre { color: #10242A; font-size: 18px; font-weight: 600; }
+button.lb-novidades-fechar { min-width: 48px; min-height: 48px; padding: 0; border-radius: 24px; border: none; box-shadow: none; background-color: #10242A; }
+button.lb-novidades-fechar image { color: #FFF7EE; }
+button.lb-novidades-aba { min-height: 48px; padding: 0 22px; border-radius: 8px; border: none; box-shadow: none; background-color: @lb_controle; }
+button.lb-novidades-aba label { color: @lb_texto; font-size: 15px; font-weight: 700; }
+button.lb-novidades-aba.primeiro { border-radius: 24px 8px 8px 24px; }
+button.lb-novidades-aba.ultimo { border-radius: 8px 24px 24px 8px; }
+button.lb-novidades-aba.ativo { background-color: @lb_azul; border-radius: 24px; }
+button.lb-novidades-aba.ativo label { color: @lb_sobre_azul; }
+button.lb-novidades-cartao { padding: 28px 24px 26px; border-radius: 32px; border: none; box-shadow: none; }
+button.lb-novidades-cartao-onda { background-color: #5B3350; }
+button.lb-novidades-cartao-onda label { color: #FFE1F0; }
+button.lb-novidades-cartao-xsheet { background-color: #2F5E6B; }
+button.lb-novidades-cartao-xsheet label { color: #E3F3F6; }
+button.lb-novidades-cartao-nos { background-color: #29454E; }
+button.lb-novidades-cartao-nos label { color: #FFF7EE; }
+.lb-novidades-cartao-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; }
+.lb-novidades-cartao-texto { font-size: 15px; font-weight: 500; }
+.lb-novidades-item-titulo { color: @lb_texto; font-size: 17px; font-weight: 700; }
+.lb-novidades-item-texto { color: @lb_texto_2; font-size: 15px; font-weight: 500; }
+button.lb-novidades-ver { min-height: 44px; padding: 0 20px; border-radius: 22px; border: none; box-shadow: none; background-color: @lb_controle; }
+button.lb-novidades-ver label { color: @lb_texto; }
+.lb-novidades-rodape { color: @lb_texto; font-size: 15px; }
+button.lb-novidades-anteriores { min-height: 44px; padding: 0; border: none; box-shadow: none; background: transparent; }
+button.lb-novidades-anteriores label { color: #A9D3DD; font-size: 15px; }
+button.lb-novidades-comecar { min-height: 60px; padding: 0 34px; border-radius: 30px; border: none; box-shadow: none; background-color: @lb_rosa; }
+button.lb-novidades-comecar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 21px; font-weight: 600; }
+
+/* Pérola welcome screen (01) */
+.lb-boas-vindas { background-color: @lb_fundo; padding: 16px 40px 16px 16px; }
+.lb-boas-vindas-pergunta { color: #10242A; font-family: Fredoka, Nunito, sans-serif; font-size: 62px; font-weight: 600; letter-spacing: -1px; }
+button.lb-boas-vindas-formato { padding: 0 6px; border-radius: 28px; border: none; box-shadow: none; background-color: #FFF7EE; }
+button.lb-boas-vindas-formato.ativo { background-color: #1F3A42; }
+.lb-boas-vindas-formato-nome { color: #1F3A42; font-size: 16px; font-weight: 700; }
+.lb-boas-vindas-formato-tamanho { color: #1F3A42; font-size: 13px; font-weight: 600; }
+button.lb-boas-vindas-formato.ativo .lb-boas-vindas-formato-nome, button.lb-boas-vindas-formato.ativo .lb-boas-vindas-formato-tamanho { color: #FFF7EE; }
+button.lb-boas-vindas-fps { padding: 0; border-radius: 8px; border: none; box-shadow: none; background-color: #FFF7EE; }
+button.lb-boas-vindas-fps label { color: #1F3A42; font-size: 17px; font-weight: 700; }
+button.lb-boas-vindas-fps.primeiro { border-radius: 28px 8px 8px 28px; }
+button.lb-boas-vindas-fps.ultimo { border-radius: 8px 28px 28px 8px; }
+button.lb-boas-vindas-fps.ativo { background-color: #1F3A42; border-radius: 28px; }
+button.lb-boas-vindas-fps.ativo label { color: #FFF7EE; }
+.lb-boas-vindas-fps-nome { color: #1F3A42; font-size: 15px; font-weight: 700; }
+button.lb-boas-vindas-criar { border-radius: 36px; border: none; box-shadow: none; background-color: @lb_rosa; }
+button.lb-boas-vindas-criar label { color: #1F3A42; font-family: Fredoka, Nunito, sans-serif; font-size: 26px; font-weight: 600; }
+button.lb-boas-vindas-topo { min-height: 48px; padding: 0 20px; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_mesa; }
+button.lb-boas-vindas-topo label, button.lb-boas-vindas-topo image { color: @lb_texto; font-size: 15px; }
+.lb-boas-vindas-titulo { color: @lb_texto; font-family: Fredoka, Nunito, sans-serif; font-size: 28px; font-weight: 600; }
+button.lb-boas-vindas-recente { padding: 0; border: none; box-shadow: none; background: transparent; }
+button.lb-boas-vindas-recente:hover, button.lb-boas-vindas-recente:active, button.lb-boas-vindas-recente:focus { background: transparent; box-shadow: none; }
+.lb-boas-vindas-recente-nome { color: @lb_texto; font-size: 16px; font-weight: 700; }
+.lb-boas-vindas-recente-data { color: @lb_texto_2; font-size: 14px; font-weight: 500; }
+button.lb-boas-vindas-novidade { padding: 22px 22px 20px; border-radius: 28px; }
+.lb-boas-vindas-novidade-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 20px; font-weight: 600; }
+.lb-boas-vindas-novidade-texto { font-size: 14px; font-weight: 500; }
+.lb-boas-vindas-credito { color: @lb_texto_2; font-size: 13px; }

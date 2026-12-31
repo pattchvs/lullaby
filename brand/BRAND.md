@@ -8,15 +8,18 @@ Folha da marca completa (visual): Claude Design, "Lullaby — marca".
 - Créditos obrigatórios (tela Sobre, site, instalador): "Baseado no Synfig Studio. Licença GPL-3.0."
 
 ## Símbolo
-Lua crescente (o sono da canção de ninar) com uma onda (o som e o movimento).
-No tamanho mínimo (ícones de 32 px ou menos), só a lua, sem a onda.
+Berço (redesign Pérola): a lua crescente embala o play. Na palavra, ela vira a letra u.
+O ícone do app usa a mesma arte em todos os tamanhos, como na folha de logos (tela 13).
 
-Arquivos:
+Arquivos (copiados do pacote Pérola, sem mudanças):
+- lullaby-app-icon.svg: ícone do app, 1024 × 1024, fundo tinta com cantos arredondados
 - lullaby-symbol.svg: símbolo para fundo claro
-- lullaby-symbol-inverse.svg: símbolo para fundo escuro ou azul
-- lullaby-app-icon.svg: ícone do app, 1024 × 1024, fundo azul com cantos arredondados
-- lullaby-app-icon-small.svg: ícone pequeno, só a lua
-- lullaby-logo.svg: símbolo + palavra. A palavra usa a fonte Fredoka; para gerar ícones e instaladores, converta o texto em curvas (por exemplo no Inkscape: Caminho > Objeto para caminho) com a Fredoka instalada.
+- lullaby-symbol-on-blue.svg e lullaby-symbol-on-dark.svg: símbolo para fundo azul e escuro
+- lullaby-logo.svg: símbolo + palavra, para fundo claro (texto já em curvas)
+- lullaby-logo-on-blue.svg e lullaby-logo-on-dark.svg: logo para fundo azul e escuro
+
+Os PNG do programa (ícones, splash) e os bitmaps do instalador saem desses SVGs com
+`python3 scripts/make-brand-assets.py`. Rode depois de mudar algo aqui e faça commit do resultado.
 
 ## Cores
 | Nome | Hex | RGB | Uso |

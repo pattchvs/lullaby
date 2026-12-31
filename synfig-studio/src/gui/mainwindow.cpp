@@ -56,6 +56,8 @@
 #include <gui/lullaby_icons.h>
 #include <gui/mesa.h>
 #include <gui/export_panel.h>
+#include <gui/welcome_screen.h>
+#include <gtkmm/stack.h>
 #include <gui/palettecolumn.h>
 #include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
@@ -210,7 +212,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			if (side_book_->get_n_pages() == 0) hide_side_panel();
 		});
 		side_book_->signal_switch_page().connect([this](Gtk::Widget* w, guint) {
-			if (auto d = dynamic_cast<Dockable*>(w)) side_title_->set_text(d->get_local_name());
+			if (auto d = dynamic_cast<Dockable*>(w)) follow_side_title(*d);
 			sync_rail_buttons();
 		});
 		// The panel keeps its width: a wider panel inside is clipped, never pushes the stage
@@ -295,7 +297,10 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		auto update_title = [title_label, status_label]() {
 			etl::loose_handle<Instance> inst = App::get_selected_instance();
 			if (!inst) { title_label->set_text(""); status_label->set_text(""); return true; }
-			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(inst->get_file_name()));
+			// Like the tab: a scene not saved yet, such as an imported Harmony one, goes by its canvas name
+			const std::string canvas_name = inst->get_canvas() ? inst->get_canvas()->get_name() : std::string();
+			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(
+				!inst->has_real_filename() && !canvas_name.empty() ? canvas_name : inst->get_file_name()));
 			if (title_label->get_text() != name) title_label->set_text(name);
 			Glib::ustring status;
 			if (!inst->has_real_filename())
@@ -535,7 +540,18 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	visible_vbox->show();
 	if(!App::enable_mainwin_menubar && visible_menubar) visible_menubar->hide();
 
-	add(*visible_vbox);
+	// The welcome screen (01) fills the window while no scene is open
+	root_stack_ = manage(new Gtk::Stack());
+	root_stack_->set_transition_type(Gtk::STACK_TRANSITION_TYPE_CROSSFADE);
+	root_stack_->add(*visible_vbox, "work");
+	welcome_ = manage(new WelcomeScreen());
+	root_stack_->add(*welcome_, "welcome");
+	root_stack_->show();
+	welcome_->show();
+	root_stack_->set_visible_child("work");
+	add(*root_stack_);
+	App::signal_instance_created().connect(sigc::hide(sigc::mem_fun(*this, &MainWindow::update_welcome)));
+	App::signal_instance_deleted().connect(sigc::hide(sigc::mem_fun(*this, &MainWindow::update_welcome)));
 
 	init_menus();
 	window_action_group = Gtk::ActionGroup::create("mainwindow-window");
@@ -559,7 +575,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	set_type_hint(Gdk::WindowTypeHint(synfigapp::Main::settings().get_value("pref.mainwindow_hints", Gdk::WindowTypeHint())));
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() { side_title_connection_.disconnect(); }
 
 void
 MainWindow::show_dialog_input()
@@ -952,6 +968,41 @@ MainWindow::sync_left_toolbar_state(const std::string &state_name)
 	s_harmony_left_syncing = false;
 }
 
+void
+MainWindow::go_to(const std::string& where)
+{
+	// What's New "See": a screen, a theme or the Export panel
+	if (where == "light" || where == "calm" || where == "dark") {
+		App::set_color_theme(where);
+		synfigapp::Main::settings().set_value("pref.color_theme", App::color_theme);
+		synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
+		App::apply_gtk_settings();
+		queue_draw();
+		return;
+	}
+	if (where == "export") { show_export_panel(true); return; }
+	const std::string mode = where == "xsheet" ? std::string("animation") : where;
+	auto found = s_mode_buttons.find(mode);
+	if (found != s_mode_buttons.end() && !found->second->get_active()) found->second->set_active(true);
+	if (where == "xsheet" && App::dock_manager)
+		try { App::dock_manager->find_dockable("xsheet").present(); } catch (...) {}
+}
+
+void
+MainWindow::show_welcome(bool show)
+{
+	if (!root_stack_) return;
+	if (show) welcome_->refresh();
+	root_stack_->set_visible_child(show ? "welcome" : "work");
+}
+
+void
+MainWindow::update_welcome()
+{
+	// After the instance list has changed
+	Glib::signal_idle().connect_once([this]() { show_welcome(App::instance_list.empty()); });
+}
+
 bool
 MainWindow::export_open() const { return export_panel_ && export_panel_->get_visible(); }
 
@@ -1149,7 +1200,7 @@ MainWindow::show_side_panel(Dockable& dockable)
 	if (!wide && mesa_) mesa_->on_side_panel_hidden();
 	signal_wide_panel_.emit(wide);
 	side_book_->set_current_page(side_book_->page_num(dockable));
-	side_title_->set_text(dockable.get_local_name());
+	follow_side_title(dockable);
 	side_panel_->show();
 	sync_rail_buttons();
 }
@@ -1488,3 +1539,15 @@ MainWindow::on_dockable_unregistered(Dockable* dockable)
 	}
 }
 /* === E N T R Y P O I N T ================================================= */
+
+void
+MainWindow::follow_side_title(Dockable& dockable)
+{
+	side_title_->set_text(dockable.get_local_name());
+	// The tool options change their name with the tool
+	side_title_connection_.disconnect();
+	Dockable* shown = &dockable;
+	side_title_connection_ = dockable.signal_icon_changed().connect([this, shown]() {
+		side_title_->set_text(shown->get_local_name());
+	});
+}

@@ -328,3 +328,89 @@ def test_movie_target_can_leave_the_sound_out():
     assert "bool with_sound = true;" in (core / "synfig" / "targetparam.h").read_text(encoding="utf-8")
     ffmpeg = (core / "modules" / "mod_ffmpeg" / "trgt_ffmpeg.cpp").read_text(encoding="utf-8")
     assert "!with_sound_" in ffmpeg and '"yuva444p10le"' in ffmpeg
+
+
+def test_whats_new_matches_screen_12():
+    dialog = (GUI / "dialogs" / "dialog_whatsnew.cpp").read_text(encoding="utf-8")
+    # banner art, version, name; tabs with counts; highlight cards; rows with badges and See; footer
+    for text in ('get_image_path("whatsnew-banner.png")', '_("What\'s new in version %s")', '_("See")',
+                 '_("Show at each version")', '_("Older versions")', '_("Start animating")',
+                 '"#E596C4", "#73A7B3", "#9BD3AE"', "gtk_event_controller_key_new", "go_to(target)"):
+        assert text in dialog, text
+    assert ".run()" not in dialog
+    assert (ROOT / "synfig-studio" / "images" / "lullaby" / "whatsnew-banner.png").is_file()
+    import re
+    version = re.search(r'set\(LULLABY_VERSION "([^"]+)"\)', (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")).group(1)
+    for name in ("CHANGELOG.en.md", "CHANGELOG.pt_BR.md"):
+        log = (ROOT / "docs" / "changelog" / name).read_text(encoding="utf-8")
+        newest = log[log.index("\n## "):].split("\n## ")[1]
+        assert newest.startswith(version + " "), name
+        # the first heading holds the three highlight cards
+        heads = [l for l in newest.splitlines() if l.startswith("### ")]
+        first = newest.split("\n### ")[1].split("\n### ")[0]
+        assert len(heads) == 4 and first.count("\n- {") == 3, name
+
+
+def test_welcome_screen_matches_screen_01():
+    welcome = (GUI / "welcome_screen.cpp").read_text(encoding="utf-8")
+    # formats with their sizes, fps row, create; open and learn; recents with thumbnails; highlights; credit
+    for text in ('N_("Full HD"), 1920, 1080', 'N_("4K"), 3840, 2160', 'N_("Cinema 2K"), 2048, 1080',
+                 'N_("Vertical"), 1080, 1920', 'N_("Square"), 1080, 1080', '_("What shall we animate today?")',
+                 '_("Create Project")', '_("Open File")', '_("Learn")', 'N_("Continue where you left off")',
+                 'N_("New in this version")', '_("See All")', '_("Based on Synfig Studio. GPL-3.0 license.")',
+                 "render_layers", "App::new_instance()"):
+        assert text in welcome, text
+    for image in ("welcome-art.png", "welcome-logo.png"):
+        assert (ROOT / "synfig-studio" / "images" / "lullaby" / image).is_file()
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert 'root_stack_->add(*welcome_, "welcome")' in main
+    assert "signal_instance_deleted().connect" in main
+    # the app opens on the welcome screen instead of an empty scene
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "main_window->show_welcome(true);" in app
+
+
+def test_popovers_are_related_after_construction():
+    # gtkmm 3.24's Popover(Widget&) keeps no reference of its own: closing a scene crashed
+    import re
+    for path in GUI.rglob("*"):
+        if path.suffix not in (".cpp", ".h"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert "Gtk::Popover(relative_to)" not in text, path
+        for member in re.findall(r"Gtk::Popover\s+(\w+_);", text):
+            assert not re.search(r"\b" + member + r"\(\s*\*?\w+\s*\)\s*,?\n", text), (path, member)
+
+
+def test_brand_uses_the_perola_logo_and_splash():
+    brand = ROOT / "brand"
+    for name in ("lullaby-app-icon.svg", "lullaby-symbol.svg", "lullaby-symbol-on-blue.svg",
+                 "lullaby-symbol-on-dark.svg", "lullaby-logo.svg", "lullaby-logo-on-blue.svg",
+                 "lullaby-logo-on-dark.svg"):
+        assert (brand / name).is_file(), name
+    # the cradle: cream moon and pink play on ink
+    icon = (brand / "lullaby-app-icon.svg").read_text(encoding="utf-8")
+    assert 'fill="#1F3A42"' in icon and "#FFF7EE" in icon and "#E596C4" in icon
+    splash = (GUI / "splash.cpp").read_text(encoding="utf-8")
+    for text in ("set_decorated(false)", '_("Version %s")', "WhatsNew::get_version()", "set_source_pixbuf"):
+        assert text in splash, text
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert app.index("register_bundled_fonts();\n\n\tSplash splash_screen;") > 0
+
+
+def test_xsheet_follows_the_playhead():
+    xsheet = (GUI / "docks" / "dock_xsheet.cpp").read_text(encoding="utf-8")
+    handler = xsheet[xsheet.index("void on_canvas_time_changed()"):]
+    handler = handler[:handler.index("\n\t}\n")]
+    assert "vadj_->set_value(" in handler and "frame_of_time" in handler
+
+
+def test_curves_show_the_selected_layers_and_the_side_title_follows_the_tool():
+    # The Animation mode has no Parameters panel: Curves falls back to the selected layers
+    curves = (GUI / "docks" / "dock_curves.cpp").read_text(encoding="utf-8")
+    assert "LayerKeys::animated_values(layer)" in curves
+    assert "signal_layer_selection_changed().connect" in curves
+    window = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert window.count("follow_side_title(") >= 3
+    assert "side_title_->set_text(dockable.get_local_name());" in window
+    assert "side_title_connection_.disconnect();" in window

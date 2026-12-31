@@ -329,7 +329,7 @@ configure_file(
 	COPYONLY
 )
 
-# Brand images (made by scripts/make-brand-assets.sh). The file names the code
+# Brand images (made by scripts/make-brand-assets.py). The file names the code
 # looks up stay the same as in Synfig.
 configure_file(lullaby/icon-128.png ${PIXMAPS_DIR}/synfig_icon.png COPYONLY)
 install(FILES ${PIXMAPS_DIR}/synfig_icon.png DESTINATION share/synfig/icons/classic/128x128)
@@ -350,6 +350,14 @@ install(FILES lullaby/splash_screen.png DESTINATION share/synfig/images)
 # Lullaby symbol for the top bar (Berço logo)
 configure_file(lullaby/topbar-symbol.png ${SYNFIG_BUILD_ROOT}/share/synfig/images/topbar-symbol.png COPYONLY)
 install(FILES lullaby/topbar-symbol.png DESTINATION share/synfig/images)
+# Pérola What's New banner (rendered from the design's faixa-novidades.svg at 2x)
+configure_file(lullaby/whatsnew-banner.png ${SYNFIG_BUILD_ROOT}/share/synfig/images/whatsnew-banner.png COPYONLY)
+install(FILES lullaby/whatsnew-banner.png DESTINATION share/synfig/images)
+# Pérola welcome screen: Lia under the moon and the logo for dark backgrounds (rendered from the design's SVGs at 2x)
+foreach(image welcome-art.png welcome-logo.png)
+	configure_file(lullaby/${image} ${SYNFIG_BUILD_ROOT}/share/synfig/images/${image} COPYONLY)
+	install(FILES lullaby/${image} DESTINATION share/synfig/images)
+endforeach()
 
 # WIN32 Icon, next to the generated .rc file that embeds it
 if(WIN32)
