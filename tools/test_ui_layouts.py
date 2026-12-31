@@ -3,7 +3,8 @@ exist in the other layouts, and every mode button has its layout and a Window me
 import re
 from pathlib import Path
 
-GUI = Path(__file__).resolve().parent.parent / "synfig-studio" / "src" / "gui"
+ROOT = Path(__file__).resolve().parent.parent
+GUI = ROOT / "synfig-studio" / "src" / "gui"
 SRC = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
 APP = (GUI / "app.cpp").read_text(encoding="utf-8")
 
@@ -26,7 +27,7 @@ def test_new_layouts_use_known_panels():
     for old in ("default", "hand_drawn", "compositing", "animating", "scripting"):
         known |= set(books(layout(old)))
     # the Pérola screens' own panels, and one the old Compositing layout had
-    known |= {"node_props", "effects", "camera_props", "children"}
+    known |= {"node_props", "effects", "camera_props", "children", "depth_view", "mouths", "sound_props"}
     for new in ("rig", "sound"):
         ids = books(layout(new))
         assert ids and set(ids) <= known, (new, set(ids) - known)
@@ -226,3 +227,29 @@ def test_compositing_depth_view_and_before_after_compare():
     # one render helper for previews in panels, software only (the same on every machine)
     render = (GUI / "lullaby_render.h").read_text(encoding="utf-8")
     assert 'get_renderer("software")' in render
+
+
+def test_sound_screen_has_mouths_and_speech_panels():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert '"|[hor|%51x|[book|mouths]|[book|sound_props]]"' in main
+    assert 'split_beside("mouths", 540.0 / 1032.0);' in main
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "register_dockable(*dock_mouths);" in app and "register_dockable(*dock_sound_props);" in app
+    mouths = (GUI / "docks" / "dock_mouths.cpp").read_text(encoding="utf-8")
+    # a click changes the mouth of the stretch: its waypoint, without the animation mode
+    assert '"WaypointSetSmart"' in mouths and 'grid_->attach(*card, i % 4, i / 4, 1, 1);' in mouths
+    speech = (GUI / "docks" / "dock_soundprops.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Portuguese")', 'N_("English")', 'N_("Spanish")', '_("Detect Mouths")', '"pocketSphinx"',
+                 '"phonetic"', '"--extendedShapes", "GHX"', '"LULLABY_RHUBARB"', "set_sound_scrubbing_enabled",
+                 "INTERPOLATION_CONSTANT", '"ValueDescConnect"'):
+        assert text in speech, text
+    # fades are waypoints of the volume, and the sound layer plays them
+    core = (ROOT / "synfig-core" / "src" / "synfig" / "layers" / "layer_sound.cpp").read_text(encoding="utf-8")
+    assert "PlayOptions(delay, volume, Time(0), crop_end, fade_in, fade_out)" in core
+
+
+def test_rhubarb_lookup_matches_the_lip_sync_plugin():
+    speech = (GUI / "docks" / "dock_soundprops.cpp").read_text(encoding="utf-8")
+    plugin = (ROOT / "plugins" / "lipsync-audio" / "lipsync.py").read_text(encoding="utf-8")
+    for folder in ('"windows", "win64", "win32"', '"macos", "darwin", "osx"', '"linux"'):
+        assert folder in speech and folder.replace('"', '"') in plugin.replace("'", '"'), folder

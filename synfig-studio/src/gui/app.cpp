@@ -122,6 +122,8 @@ bool lullaby_register_font_file_macos(const char* path);
 #include <gui/docks/dock_effects.h>
 #include <gui/docks/dock_cameraprops.h>
 #include <gui/docks/dock_depthview.h>
+#include <gui/docks/dock_mouths.h>
+#include <gui/docks/dock_soundprops.h>
 #include <gui/docks/dock_valuegraph.h>
 #include <gui/docks/dock_substitutions.h>
 #include <gui/docks/dock_xsheet.h>
@@ -301,6 +303,8 @@ static studio::Dock_NodeProps     *dock_node_props;
 static studio::Dock_Effects       *dock_effects;
 static studio::Dock_CameraProps   *dock_camera_props;
 static studio::Dock_DepthView     *dock_depth_view;
+static studio::Dock_Mouths        *dock_mouths;
+static studio::Dock_SoundProps    *dock_sound_props;
 static studio::Dock_ValueGraph    *dock_value_graph;
        studio::Dock_Toolbox  *App::dock_toolbox = nullptr;
 
@@ -2078,6 +2082,10 @@ void App::init(const synfig::String& rootpath)
 		dock_manager->register_dockable(*dock_camera_props);
 		dock_depth_view = new studio::Dock_DepthView();
 		dock_manager->register_dockable(*dock_depth_view);
+		dock_mouths = new studio::Dock_Mouths();
+		dock_manager->register_dockable(*dock_mouths);
+		dock_sound_props = new studio::Dock_SoundProps();
+		dock_manager->register_dockable(*dock_sound_props);
 		dock_value_graph = new studio::Dock_ValueGraph();
 		dock_manager->register_dockable(*dock_value_graph);
 

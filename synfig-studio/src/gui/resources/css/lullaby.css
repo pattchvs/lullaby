@@ -726,3 +726,16 @@ button.lb-segmento.ativo label { color: @lb_sobre_azul_tom; font-weight: 700; }
 button.lb-efeitos-adicionar { min-height: 52px; border-radius: 26px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
 button.lb-efeitos-adicionar label, button.lb-efeitos-adicionar image { color: @lb_sobre_azul; font-weight: 700; font-size: 16px; }
 .lb-mesa-rotulo-linha { color: @lb_texto_2; font-size: 14px; }
+
+/* Pérola Sound screen (11): Mouths and the speech */
+.lb-bocas-quadro { color: @lb_texto_2; font-size: 14px; }
+.lb-bocas-quadro b { color: @lb_texto; }
+.lb-bocas-dica { color: @lb_texto_2; font-size: 14px; font-weight: 500; }
+button.lb-boca { padding: 6px; border: none; box-shadow: none; background-color: @lb_controle; border-radius: 20px; }
+button.lb-boca.ativo { background-color: @lb_rosa; border-radius: 32px; }
+.lb-boca-nome { color: @lb_texto; font-size: 17px; font-weight: 700; }
+button.lb-boca.ativo .lb-boca-nome { color: @lb_sobre_azul; }
+.lb-fala-rotulo { color: @lb_texto; font-size: 14px; }
+button.lb-fala-detectar { min-height: 60px; border-radius: 30px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
+button.lb-fala-detectar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 21px; font-weight: 600; }
+button.lb-fala-detectar:disabled { opacity: 0.7; }

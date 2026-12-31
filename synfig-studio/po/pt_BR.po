@@ -15028,3 +15028,69 @@ msgstr "Com efeitos"
 
 msgid "Drag to compare the scene with and without its effects"
 msgstr "Arraste para comparar a cena com e sem os efeitos"
+
+msgid "Mouths"
+msgstr "Bocas"
+
+msgid "Frame %1: <b>%2</b>"
+msgstr "Quadro %1: <b>%2</b>"
+
+msgid "No lip sync in this scene yet. Import a speech line, then Detect Mouths."
+msgstr "Ainda não há lip sync nesta cena. Importe uma fala e use Detectar bocas."
+
+msgid "Click a mouth to put it on the current stretch."
+msgstr "Clique em uma boca para trocar a do trecho atual."
+
+msgid "Speech"
+msgstr "Fala"
+
+msgid "No sound in this scene yet. Import Sound on the mesa adds a speech line."
+msgstr "Ainda não há som nesta cena. Importar som, na mesa, adiciona uma fala."
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Fade in"
+msgstr "Entrada"
+
+msgid "Fade out"
+msgstr "Saída"
+
+msgid "Hear it when dragging the ruler"
+msgstr "Ouvir ao arrastar a régua"
+
+msgid "Language of the speech"
+msgstr "Idioma da fala"
+
+msgid "Portuguese"
+msgstr "Português"
+
+msgid "English"
+msgstr "Inglês"
+
+msgid "Spanish"
+msgstr "Espanhol"
+
+msgid "Detect Mouths"
+msgstr "Detectar bocas"
+
+msgid "Detecting mouths…"
+msgstr "Detectando bocas…"
+
+msgid "Change Sound"
+msgstr "Mudar som"
+
+msgid "Rhubarb Lip Sync was not found. Put it in plugins/lipsync-audio/bin/<system>/, on the PATH, or set LULLABY_RHUBARB."
+msgstr "O Rhubarb Lip Sync não foi encontrado. Coloque-o em plugins/lipsync-audio/bin/<sistema>/, no PATH, ou defina LULLABY_RHUBARB."
+
+msgid "Rhubarb found no speech in this sound."
+msgstr "O Rhubarb não achou fala neste som."
+
+msgid "This scene has no mouth switch: make a Switch group with one mouth for each shape."
+msgstr "Esta cena não tem troca de bocas: faça um grupo Switch com uma boca para cada forma."
+
+msgid "The mouths of the switch have names Rhubarb does not know (A to H and X, or Rest, A, E, O, U, F V, L, M B P)."
+msgstr "As bocas da troca têm nomes que o Rhubarb não conhece (A a H e X, ou Repouso, A, E, O, U, F V, L, M B P)."
+
+msgid "%1 mouths placed."
+msgstr "%1 bocas colocadas."

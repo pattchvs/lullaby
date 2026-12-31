@@ -1023,6 +1023,25 @@ MainWindow::leave_drawing_focus()
 	else set_workspace_default();
 }
 
+//! After the layout is built: put the split right of a panel at a share of the two panels
+static void
+split_beside(const char* dock, double share)
+{
+	const std::string name = dock;
+	Glib::signal_timeout().connect_once([name, share]() {
+		if (!App::dock_manager) return;
+		try {
+			Gtk::Widget& panel = App::dock_manager->find_dockable(name);
+			for (Gtk::Widget* w = panel.get_parent(); w; w = w->get_parent())
+				if (auto paned = dynamic_cast<Gtk::Paned*>(w)) {
+					if (paned->get_orientation() == Gtk::ORIENTATION_HORIZONTAL && paned->get_allocated_width() > 200)
+						paned->set_position(int(paned->get_allocated_width() * share));
+					break;
+				}
+		} catch (...) {}
+	}, 300);
+}
+
 void
 MainWindow::set_workspace_compositing()
 {
@@ -1041,19 +1060,8 @@ MainWindow::set_workspace_compositing()
 
 	set_workspace_from_template(tpl);
 	sync_mode_buttons("compositing");
-	// Effects 424 and Camera 408 wide, as in the design: the split of the two panels
-	Glib::signal_timeout().connect_once([]() {
-		if (!App::dock_manager) return;
-		try {
-			Gtk::Widget& effects = App::dock_manager->find_dockable("effects");
-			for (Gtk::Widget* w = effects.get_parent(); w; w = w->get_parent())
-				if (auto paned = dynamic_cast<Gtk::Paned*>(w)) {
-					if (paned->get_orientation() == Gtk::ORIENTATION_HORIZONTAL && paned->get_allocated_width() > 200)
-						paned->set_position(int(paned->get_allocated_width() * 424.0 / 840.0));
-					break;
-				}
-		} catch (...) {}
-	}, 300);
+	// Effects 424 and Camera 408 wide, as in the design
+	split_beside("effects", 424.0 / 840.0);
 }
 
 void
@@ -1225,26 +1233,23 @@ MainWindow::set_workspace_rig()
 void
 MainWindow::set_workspace_sound()
 {
-	sync_mode_buttons("sound");
-	// Sound: stage | layers and parameters | a tall bottom with the sound wave and the timeline
+	// Pérola Sound screen (11): the stage, Mouths and the speech beside it; the mesa below
+	// with the sound tracks
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%52y"
-			"|[hor|%74x"
+		"[vert|%50y"
+			"|[hor|%44x"
 				"|[mainnotebook]"
-				"|[vert|%50y"
-					"|[book|tool_options|params|toolbox]"
-					"|[book|layers|children|groups]"
-				"]"
+				"|[hor|%51x|[book|mouths]|[book|sound_props]]"
 			"]"
-			"|[vert|%40y"
-				"|[book|soundwave|timetrack]"
-				"|[book|timeline|xsheet|keyframes|curves]"
-			"]"
+			"|[mesa|[book|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 
 	set_workspace_from_template(tpl);
+	sync_mode_buttons("sound");
+	// Mouths 540 and the speech 492 wide, as in the design
+	split_beside("mouths", 540.0 / 1032.0);
 }
 
 void
