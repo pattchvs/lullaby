@@ -72,7 +72,6 @@
 #include <pango/pangocairo.h>
 #if !PANGO_VERSION_CHECK(1, 56, 0) && defined(WITH_FONTCONFIG) && !defined(_WIN32) && !defined(__APPLE__)
 #include <fontconfig/fontconfig.h>
-#include <pango/pangofc-fontmap.h>
 #endif
 #endif
 #include <gtkmm/stock.h>
@@ -2588,11 +2587,10 @@ register_bundled_fonts()
 		}
 	}
 #elif defined(WITH_FONTCONFIG) && !defined(_WIN32) && !defined(__APPLE__)
-	// Older Pango on Linux: add the folder to fontconfig, then let Pango reload.
+	// Older Pango on Linux: add the folder to fontconfig, then drop the default font
+	// map so the next one (made when the first window draws) sees the new fonts.
 	FcConfigAppFontAddDir(FcConfigGetCurrent(), reinterpret_cast<const FcChar8*>(dir.c_str()));
-	PangoFontMap* map = pango_cairo_font_map_get_default();
-	if (PANGO_IS_FC_FONT_MAP(map))
-		pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map));
+	pango_cairo_font_map_set_default(nullptr);
 #else
 	synfig::warning("This Pango is too old to load the interface fonts; using system fonts");
 #endif
