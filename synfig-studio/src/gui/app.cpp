@@ -1207,6 +1207,8 @@ DEFINE_ACTION("workspace-compositing", _("Compositing"))
 DEFINE_ACTION("workspace-default",     _("Default"))
 DEFINE_ACTION("workspace-hand-drawn",  _("Hand-Drawn"))
 DEFINE_ACTION("workspace-animating",   _("Animating"))
+DEFINE_ACTION("workspace-rig",         _("Rig"))
+DEFINE_ACTION("workspace-sound",       _("Sound"))
 DEFINE_ACTION("workspace-scripting",   _("Scripting"))
 DEFINE_ACTION("save-workspace",        _("Save workspace..."))
 DEFINE_ACTION("dialog-flipbook",       _("Preview Dialog"))
@@ -1462,7 +1464,9 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "			<menuitem action='workspace-default' />"
 "			<menuitem action='workspace-hand-drawn' />"
 "			<menuitem action='workspace-animating' />"
+"			<menuitem action='workspace-rig' />"
 "			<menuitem action='workspace-compositing' />"
+"			<menuitem action='workspace-sound' />"
 "			<menuitem action='workspace-scripting' />"
 "		</menu>"
 "		<separator />"

@@ -347,6 +347,10 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/index.theme DESTINATION share/synfig/i
 configure_file(lullaby/splash_screen.png ${SYNFIG_BUILD_ROOT}/share/synfig/images/splash_screen.png COPYONLY)
 install(FILES lullaby/splash_screen.png DESTINATION share/synfig/images)
 
+# Lullaby symbol for the top bar (Berço logo)
+configure_file(lullaby/topbar-symbol.png ${SYNFIG_BUILD_ROOT}/share/synfig/images/topbar-symbol.png COPYONLY)
+install(FILES lullaby/topbar-symbol.png DESTINATION share/synfig/images)
+
 # WIN32 Icon, next to the generated .rc file that embeds it
 if(WIN32)
 	configure_file(lullaby/lullaby.ico ${THEME_DIR}/lullaby.ico COPYONLY)

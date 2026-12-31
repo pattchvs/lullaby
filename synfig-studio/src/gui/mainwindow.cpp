@@ -43,6 +43,17 @@
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/togglebutton.h>
+#include <gtkmm/drawingarea.h>
+#include <gtkmm/image.h>
+#include <gtkmm/menu.h>
+#include <gtkmm/menubutton.h>
+#include <glib/gstdio.h>
+#include <cmath>
+#include <map>
+#include <gui/instance.h>
+#include <gui/resourcehelper.h>
+#include <synfig/filesystem_path.h>
+#include <synfigapp/exportpresets.h>
 #include <gui/harmony_icons.h>
 #include <gui/statemanager.h>
 #include <gui/docks/dock_toolbox.h>
@@ -82,6 +93,58 @@ std::unique_ptr<studio::WorkspaceHandler> studio::MainWindow::workspaces = nullp
 static sigc::signal<void> signal_custom_workspaces_changed_;
 static std::map<std::string, Gtk::ToggleButton*> s_harmony_left_tool_btns;
 static bool s_harmony_left_syncing = false;
+
+// The mode buttons of the top bar (Drawing, Animation, Rig, Compositing, Sound)
+static std::map<std::string, Gtk::ToggleButton*> s_mode_buttons;
+static bool s_mode_syncing = false;
+
+// Line icons of the right rail, drawn in the text colour of the theme (22 x 22)
+static void
+draw_rail_icon(const Cairo::RefPtr<Cairo::Context>& cr, const std::string& id, double r, double g, double b)
+{
+	cr->set_source_rgb(r, g, b);
+	cr->set_line_width(1.6);
+	cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+	cr->set_line_join(Cairo::LINE_JOIN_ROUND);
+	if (id == "color") {             // palette: ring with paint dots
+		cr->arc(11, 11, 8, 0, 2 * M_PI); cr->stroke();
+		const double dots[][2] = { {7.5, 8}, {11, 6}, {14.5, 8}, {15, 12} };
+		for (auto& d : dots) { cr->arc(d[0], d[1], 1.4, 0, 2 * M_PI); cr->fill(); }
+	} else if (id == "library") {    // three squares and a plus
+		cr->rectangle(3.5, 3.5, 6, 6); cr->rectangle(12.5, 3.5, 6, 6); cr->rectangle(3.5, 12.5, 6, 6); cr->stroke();
+		cr->move_to(15.5, 12.5); cr->line_to(15.5, 18.5); cr->move_to(12.5, 15.5); cr->line_to(18.5, 15.5); cr->stroke();
+	} else if (id == "sound") {      // wave bars
+		const double h[] = { 4, 9, 14, 8, 12, 5 };
+		for (int i = 0; i < 6; ++i) { const double x = 3.5 + i * 3; cr->move_to(x, 11 - h[i] / 2); cr->line_to(x, 11 + h[i] / 2); }
+		cr->stroke();
+	} else if (id == "camera") {     // body and lens
+		cr->rectangle(2.5, 6.5, 11, 9); cr->stroke();
+		cr->move_to(13.5, 9.5); cr->line_to(19.5, 6.5); cr->line_to(19.5, 15.5); cr->line_to(13.5, 12.5); cr->close_path(); cr->stroke();
+	} else if (id == "particles") {  // sparkles
+		auto star = [&](double x, double y, double s) {
+			cr->move_to(x - s, y); cr->line_to(x + s, y); cr->move_to(x, y - s); cr->line_to(x, y + s);
+		};
+		star(8, 13, 4); star(15.5, 6.5, 2.5); star(16, 16, 2); cr->stroke();
+	} else if (id == "guides") {     // set square
+		cr->move_to(4, 18); cr->line_to(11, 4); cr->line_to(18, 18); cr->close_path(); cr->stroke();
+		cr->move_to(11, 11); cr->line_to(11, 15); cr->stroke();
+	} else {                         // metadata: circled i
+		cr->arc(11, 11, 8, 0, 2 * M_PI); cr->stroke();
+		cr->move_to(11, 10); cr->line_to(11, 15); cr->stroke();
+		cr->arc(11, 7, 1.1, 0, 2 * M_PI); cr->fill();
+	}
+}
+
+static void
+sync_mode_buttons(const std::string& mode)
+{
+	s_mode_syncing = true;
+	for (auto& kv : s_mode_buttons)
+		kv.second->set_active(kv.first == mode);
+	s_mode_syncing = false;
+	if (!s_mode_buttons.empty())
+		synfigapp::Main::settings().set_value("pref.workspace_mode", mode);
+}
 
 /* === P R O C E D U R E S ================================================= */
 
@@ -139,64 +202,163 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 
 		visible_vbox->add(*hidden_box);
 
-		// Harmony-style top bar: Menubar on the left + Workspace Switcher on the right
-		auto top_header = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		// Top bar: symbol and menus | scene title and save status | modes, theme, Export
+		auto top_header = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 		top_header->get_style_context()->add_class("lb-topbar");
-		top_header->pack_start(*visible_menubar, true, true, 0);
 
-		auto ws_label = manage(new Gtk::Label(_("Workspace:")));
-		ws_label->set_margin_start(6);
-		auto ws_combo = manage(new Gtk::ComboBoxText());
-		ws_combo->get_style_context()->add_class("lb-workspace-combo");
-		ws_combo->append("default",     _("Default"));
-		ws_combo->append("hand_drawn",  _("Hand-Drawn"));
-		ws_combo->append("animating",   _("Animating"));
-		ws_combo->append("compositing", _("Compositing"));
-		ws_combo->append("scripting",   _("Scripting"));
-		ws_combo->set_active_id("default");
-		ws_combo->set_tooltip_text(_("Switch workspace layout"));
-		ws_combo->signal_changed().connect([ws_combo]() {
-			const std::string id = ws_combo->get_active_id();
-			if (id == "default")          MainWindow::set_workspace_default();
-			else if (id == "hand_drawn")  MainWindow::set_workspace_hand_drawn();
-			else if (id == "animating")   MainWindow::set_workspace_animating();
-			else if (id == "compositing") MainWindow::set_workspace_compositing();
-			else if (id == "scripting")   MainWindow::set_workspace_scripting();
+		try {
+			auto pix = Gdk::Pixbuf::create_from_file(ResourceHelper::get_image_path("topbar-symbol.png"), 28, 28, true);
+			auto logo = manage(new Gtk::Image(pix));
+			logo->set_margin_start(6);
+			logo->set_tooltip_text("Lullaby");
+			top_header->pack_start(*logo, false, false, 0);
+		} catch (...) {}
+		top_header->pack_start(*visible_menubar, false, false, 0);
+
+		// Scene title and how long ago it was saved
+		auto title_box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		auto title_label = manage(new Gtk::Label());
+		title_label->get_style_context()->add_class("lb-scene-title");
+		title_label->set_ellipsize(Pango::ELLIPSIZE_MIDDLE);
+		title_label->set_max_width_chars(28);
+		auto status_label = manage(new Gtk::Label());
+		status_label->get_style_context()->add_class("lb-apoio");
+		title_box->pack_start(*title_label, false, false, 0);
+		title_box->pack_start(*status_label, false, false, 0);
+		top_header->set_center_widget(*title_box);
+		auto update_title = [title_label, status_label]() {
+			etl::loose_handle<Instance> inst = App::get_selected_instance();
+			if (!inst) { title_label->set_text(""); status_label->set_text(""); return true; }
+			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(inst->get_file_name()));
+			if (title_label->get_text() != name) title_label->set_text(name);
+			Glib::ustring status;
+			if (!inst->has_real_filename())
+				status = _("Not saved");
+			else if (inst->get_action_count() != 0)
+				status = _("Unsaved changes");
+			else {
+				GStatBuf st;
+				const gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+				if (g_stat(inst->get_file_name().c_str(), &st) == 0) {
+					const long minutes = (long)((now - (gint64)st.st_mtime) / 60);
+					if (minutes < 1)       status = _("Saved just now");
+					else if (minutes < 60) status = strprintf(_("Saved %ld min ago"), minutes);
+					else                   status = _("Saved");
+				} else
+					status = _("Saved");
+			}
+			if (status_label->get_text() != status) status_label->set_text(status);
+			return true;
+		};
+		update_title();
+		Glib::signal_timeout().connect_seconds(update_title, 1);
+		App::signal_instance_selected().connect([update_title](etl::handle<Instance>) { update_title(); });
+
+		// Export: the same list as File > Export Video or Images
+		auto export_btn = manage(new Gtk::MenuButton());
+		export_btn->set_label(_("Export"));
+		export_btn->get_style_context()->add_class("lb");
+		export_btn->get_style_context()->add_class("principal");
+		export_btn->set_tooltip_text(_("Export the scene as video or images"));
+		export_btn->set_margin_end(6);
+		auto export_menu = manage(new Gtk::Menu());
+		for (const synfigapp::ExportPreset& preset : synfigapp::export_presets()) {
+			auto item = manage(new Gtk::MenuItem(_(preset.label.c_str())));
+			const std::string path = "/menubar-main/menu-file/menu-export-as/export-as-" + preset.id;
+			item->signal_activate().connect([path]() {
+				if (auto action = App::ui_manager()->get_action(path))
+					action->activate();
+			});
+			export_menu->append(*item);
+		}
+		export_menu->show_all();
+		export_btn->set_popup(*export_menu);
+		top_header->pack_end(*export_btn, false, false, 0);
+
+		// Theme: dark, light, calm, then dark again. The icon shows the current theme.
+		auto theme_btn = manage(new Gtk::Button());
+		theme_btn->get_style_context()->add_class("lb");
+		theme_btn->get_style_context()->add_class("icone");
+		auto theme_icon = manage(new Gtk::DrawingArea());
+		theme_icon->set_size_request(20, 20);
+		theme_icon->signal_draw().connect([theme_icon](const Cairo::RefPtr<Cairo::Context>& cr) {
+			const Gdk::RGBA fg = theme_icon->get_style_context()->get_color(theme_icon->get_state_flags());
+			const double cx = 10, cy = 10;
+			cr->set_source_rgba(fg.get_red(), fg.get_green(), fg.get_blue(), fg.get_alpha());
+			cr->set_line_width(1.8);
+			cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+			if (App::color_theme == "light") {          // sun
+				cr->arc(cx, cy, 4, 0, 2 * M_PI);
+				cr->stroke();
+				for (int i = 0; i < 8; ++i) {
+					const double t = i * M_PI / 4;
+					cr->move_to(cx + 6.5 * cos(t), cy + 6.5 * sin(t));
+					cr->line_to(cx + 8.5 * cos(t), cy + 8.5 * sin(t));
+				}
+				cr->stroke();
+			} else if (App::color_theme == "calm") {    // half-filled circle
+				cr->arc(cx, cy, 7, 0, 2 * M_PI);
+				cr->stroke();
+				cr->arc(cx, cy, 7, M_PI / 2, 3 * M_PI / 2);
+				cr->close_path();
+				cr->fill();
+			} else {                                    // moon
+				cr->arc(cx, cy, 7, 0, 2 * M_PI);
+				cr->arc_negative(cx + 4, cy - 3, 6, 2 * M_PI, 0);
+				cr->set_fill_rule(Cairo::FILL_RULE_EVEN_ODD);
+				cr->fill();
+			}
+			return true;
 		});
-		ws_combo->set_margin_end(4);
-
-		auto ws_reset = manage(new Gtk::Button(_("Restore Layout")));
-		ws_reset->set_relief(Gtk::RELIEF_NONE);
-		ws_reset->set_tooltip_text(_("Restore the default workspace layout"));
-		ws_reset->signal_clicked().connect([ws_combo]() {
-			ws_combo->set_active_id("default");
-			MainWindow::set_workspace_default();
-		});
-		ws_reset->set_margin_end(4);
-
-		// Dark, light, calm, then dark again
-		auto theme_label = []() {
+		theme_btn->add(*theme_icon);
+		auto theme_tip = []() {
 			if (App::color_theme == "light") return String(_("Theme: Light"));
 			if (App::color_theme == "calm")  return String(_("Theme: Calm"));
 			return String(_("Theme: Dark"));
 		};
-		auto theme_btn = manage(new Gtk::Button(theme_label()));
-		theme_btn->set_relief(Gtk::RELIEF_NONE);
-		theme_btn->set_tooltip_text(_("Switch between the dark, light and calm themes"));
-		theme_btn->signal_clicked().connect([theme_btn, theme_label]() {
+		theme_btn->set_tooltip_text(theme_tip() + " · " + _("click for the next theme"));
+		theme_btn->signal_clicked().connect([theme_btn, theme_icon, theme_tip]() {
 			const String next = App::color_theme == "dark" ? "light" : (App::color_theme == "light" ? "calm" : "dark");
 			App::set_color_theme(next);
-			theme_btn->set_label(theme_label());
+			theme_btn->set_tooltip_text(theme_tip() + " · " + _("click for the next theme"));
 			synfigapp::Main::settings().set_value("pref.color_theme", App::color_theme);
 			synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
 			App::apply_gtk_settings();
+			theme_icon->queue_draw();
 		});
-		theme_btn->set_margin_end(6);
-
 		top_header->pack_end(*theme_btn, false, false, 0);
-		top_header->pack_end(*ws_reset, false, false, 0);
-		top_header->pack_end(*ws_combo, false, false, 0);
-		top_header->pack_end(*ws_label, false, false, 0);
+
+		// Modes: each one is a workspace layout
+		auto modes = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		modes->get_style_context()->add_class("lb-grupo");
+		struct ModeDef { const char* id; const char* label; const char* tip; void (*apply)(); };
+		static const ModeDef kModes[] = {
+			{ "drawing",     N_("Drawing"),     N_("Big stage, colours and drawings at hand"), &MainWindow::set_workspace_hand_drawn },
+			{ "animation",   N_("Animation"),   N_("Stage, layers and a wide timeline"),       &MainWindow::set_workspace_default },
+			{ "rig",         N_("Rig"),         N_("Skeleton, parameters and nodes"),          &MainWindow::set_workspace_rig },
+			{ "compositing", N_("Compositing"), N_("Stage beside the node view"),               &MainWindow::set_workspace_compositing },
+			{ "sound",       N_("Sound"),       N_("Sound wave, timeline and lip sync"),        &MainWindow::set_workspace_sound },
+		};
+		s_mode_buttons.clear();
+		for (const ModeDef& m : kModes) {
+			auto b = manage(new Gtk::ToggleButton(_(m.label)));
+			b->set_tooltip_text(_(m.tip));
+			const std::string id = m.id;
+			void (*apply)() = m.apply;
+			b->signal_toggled().connect([b, id, apply]() {
+				if (s_mode_syncing) return;
+				if (!b->get_active()) { // stays pressed, like a radio button
+					s_mode_syncing = true; b->set_active(true); s_mode_syncing = false;
+					return;
+				}
+				apply();
+			});
+			s_mode_buttons[id] = b;
+			modes->pack_start(*b, false, false, 0);
+		}
+		sync_mode_buttons(synfigapp::Main::settings().get_value("pref.workspace_mode", "animation"));
+		top_header->pack_end(*modes, false, false, 0);
+
 		top_header->show_all();
 		visible_vbox->pack_start(*top_header, false, false, 0);
 	}
@@ -308,58 +470,75 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	// 2. Center Dockable Workspace Area (Camera View + Right Side Panels + Bottom Timeline)
 	main_hbox->pack_start(*bin_, true, true, 0);
 
-	// 3. Far-Right Vertical Harmony Quick-View Sidebar (1-click access to every Harmony side panel)
+	// 3. Right rail: colour, library, sound, camera, particles, guides, metadata.
+	//    Colour and metadata open their panels; the others open the stage's popover beside the rail.
 	{
 		auto right_scroll = manage(new Gtk::ScrolledWindow());
 		right_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
 		right_scroll->get_style_context()->add_class("lb-right-sidebar");
-		right_scroll->set_size_request(34, -1);
 
-		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
-		right_box->set_margin_top(4);
-		right_box->set_margin_bottom(4);
-		right_box->set_margin_start(2);
-		right_box->set_margin_end(2);
+		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+		right_box->set_margin_top(6);
+		right_box->set_margin_bottom(6);
+		right_box->set_margin_start(4);
+		right_box->set_margin_end(4);
 
-		struct HarmonySideView { const char* id; const char* tip; bool sep_after; };
-		static const HarmonySideView kRightViews[] = {
-			{ "tool_options",   N_("Tool Properties View"),          false },
-			{ "pal_edit",       N_("Colour / Palettes View"),        false },
-			{ "children",       N_("Library View"),                  false },
-			{ "substitutions",  N_("Drawing Substitutions View"),    true  },
-			{ "node_view",      N_("Node View & Node Library"),      false },
-			{ "layers",         N_("Layers View"),                   false },
-			{ "params",         N_("Layer Properties / Parameters"), false },
-			{ "groups",         N_("Sets / Groups View"),            true  },
-			{ "timeline",       N_("Timeline View"),                 false },
-			{ "xsheet",         N_("Xsheet View"),                   false },
-			{ "value_graph",    N_("Function / Value Graph View"),   true  },
-			{ "coordinates",    N_("Coordinate & Control Points"),   false },
-			{ "navigator",      N_("Model / Navigator View"),        false },
-			{ "python_console", N_("Script Editor"),                 false }
+		struct RailItem { const char* id; const char* label; const char* tip; const char* dock; };
+		static const RailItem kRail[] = {
+			{ "color",     N_("Colour"),    N_("Colours and palettes"),               "pal_edit"  },
+			{ "library",   N_("Library"),   N_("Symbols of this scene"),              nullptr     },
+			{ "sound",     N_("Sound"),     N_("Sound of the scene"),                 nullptr     },
+			{ "camera",    N_("Camera"),    N_("Camera moves"),                       nullptr     },
+			{ "particles", N_("Particles"), N_("Rain, snow and other particles"),     nullptr     },
+			{ "guides",    N_("Guides"),    N_("Guides and grid"),                    nullptr     },
+			{ "metadata",  N_("Metadata"),  N_("Notes and data saved with the scene"), "meta_data" },
 		};
 
-		for (size_t i = 0; i < sizeof(kRightViews) / sizeof(kRightViews[0]); ++i) {
-			const synfig::String view_id(kRightViews[i].id);
+		for (const RailItem& item : kRail) {
 			auto btn = manage(new Gtk::Button());
 			btn->set_relief(Gtk::RELIEF_NONE);
-			btn->get_style_context()->add_class("lb-sidebar-btn");
-			btn->set_tooltip_text(_(kRightViews[i].tip));
-			if (Gtk::Image *img = HarmonyIcons::create_view_icon_widget(kRightViews[i].id, 18))
-				btn->set_image(*img);
-			btn->signal_clicked().connect([view_id]() {
-				if (!App::dock_manager) return;
-				try {
-					App::dock_manager->find_dockable(view_id).present();
-				} catch (...) {}
+			btn->get_style_context()->add_class("lb-rail-btn");
+			btn->set_tooltip_text(_(item.tip));
+
+			auto col = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+			auto icon = manage(new Gtk::DrawingArea());
+			icon->set_size_request(22, 22);
+			icon->set_halign(Gtk::ALIGN_CENTER);
+			const std::string id = item.id;
+			icon->signal_draw().connect([icon, id](const Cairo::RefPtr<Cairo::Context>& cr) {
+				const Gdk::RGBA fg = icon->get_style_context()->get_color(icon->get_state_flags());
+				draw_rail_icon(cr, id, fg.get_red(), fg.get_green(), fg.get_blue());
+				return true;
+			});
+			auto label = manage(new Gtk::Label(_(item.label)));
+			col->pack_start(*icon, false, false, 0);
+			col->pack_start(*label, false, false, 0);
+			btn->add(*col);
+
+			const std::string dock = item.dock ? item.dock : "";
+			btn->signal_clicked().connect([btn, id, dock]() {
+				if (!dock.empty()) {
+					if (App::dock_manager)
+						try { App::dock_manager->find_dockable(dock).present(); } catch (...) {}
+					return;
+				}
+				CanvasView::LooseHandle cv = App::get_selected_canvas_view();
+				Gtk::Popover* pop = cv ? cv->get_side_popover(id) : nullptr;
+				if (!pop) return;
+				// Borrow the stage popover, then give it back to its toolbar button when it closes
+				Gtk::Widget* owner = pop->get_relative_to();
+				const Gtk::PositionType owner_pos = pop->get_position();
+				pop->set_relative_to(*btn);
+				pop->set_position(Gtk::POS_LEFT);
+				auto conn = std::make_shared<sigc::connection>();
+				*conn = pop->signal_closed().connect([pop, owner, owner_pos, conn]() {
+					conn->disconnect();
+					if (owner) pop->set_relative_to(*owner);
+					pop->set_position(owner_pos);
+				});
+				pop->popup();
 			});
 			right_box->pack_start(*btn, false, false, 0);
-			if (kRightViews[i].sep_after) {
-				auto sep = manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
-				sep->set_margin_top(2);
-				sep->set_margin_bottom(2);
-				right_box->pack_start(*sep, false, false, 0);
-			}
 		}
 
 		right_scroll->add(*right_box);
@@ -450,6 +629,12 @@ MainWindow::init_menus()
 	);
 	action_group->add( Gtk::Action::create("workspace-hand-drawn", _("Hand-Drawn")),
 		sigc::ptr_fun(MainWindow::set_workspace_hand_drawn)
+	);
+	action_group->add( Gtk::Action::create("workspace-rig", _("Rig")),
+		sigc::ptr_fun(MainWindow::set_workspace_rig)
+	);
+	action_group->add( Gtk::Action::create("workspace-sound", _("Sound")),
+		sigc::ptr_fun(MainWindow::set_workspace_sound)
 	);
 	action_group->add( Gtk::Action::create("workspace-scripting", _("Scripting")),
 		sigc::ptr_fun(MainWindow::set_workspace_scripting)
@@ -758,6 +943,7 @@ MainWindow::sync_left_toolbar_state(const std::string &state_name)
 void
 MainWindow::set_workspace_default()
 {
+	sync_mode_buttons("animation");
 	// Harmony Default Workspace (Left Tools Sidebar & Right Quick-View Sidebar frame the window):
 	// Center Camera View (74%) | Right top: Tool Properties + Colour + Library + Substitutions | Right bottom: Node View + Sets + Layers + Params
 	// Full-width bottom: Timeline (primary) + Xsheet + Function + Curves + Sound + Keyframes
@@ -781,6 +967,7 @@ MainWindow::set_workspace_default()
 void
 MainWindow::set_workspace_hand_drawn()
 {
+	sync_mode_buttons("drawing");
 	// Harmony Hand-Drawn Workspace:
 	// Wide Camera View (76%) | Right: Colour + Tool Properties + Drawing Substitutions + Xsheet | Bottom: Timeline + Sound Wave
 	std::string tpl =
@@ -803,6 +990,7 @@ MainWindow::set_workspace_hand_drawn()
 void
 MainWindow::set_workspace_compositing()
 {
+	sync_mode_buttons("compositing");
 	// Harmony Compositing Workspace:
 	// Split Camera View + Large Node View | Right: Layer Properties (Params) + Layers | Bottom: Timeline
 	std::string tpl =
@@ -825,6 +1013,7 @@ MainWindow::set_workspace_compositing()
 void
 MainWindow::set_workspace_animating()
 {
+	sync_mode_buttons("animation");
 	// Harmony Animating Workspace:
 	// Large Camera View | Right: Tool Properties + Coordinates + Node View | Bottom: Wide Timeline + Function + Xsheet
 	std::string tpl =
@@ -847,6 +1036,7 @@ MainWindow::set_workspace_animating()
 void
 MainWindow::set_workspace_scripting()
 {
+	sync_mode_buttons("");
 	// Harmony Scripting Workspace:
 	// Camera View + Script Editor (Python Console) side by side | Right: Node View + Params | Bottom: Timeline
 	std::string tpl =
@@ -860,6 +1050,53 @@ MainWindow::set_workspace_scripting()
 				"]"
 			"]"
 			"|[book|timeline|timetrack|xsheet|soundwave]"
+		"]"
+	"]";
+
+	set_workspace_from_template(tpl);
+}
+
+void
+MainWindow::set_workspace_rig()
+{
+	sync_mode_buttons("rig");
+	// Rig: stage | parameters and skeleton tools on top, layers and nodes below | timeline and curves
+	std::string tpl =
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%66y"
+			"|[hor|%70x"
+				"|[mainnotebook]"
+				"|[vert|%50y"
+					"|[book|params|tool_options|coordinates|toolbox]"
+					"|[book|layers|node_view|groups|children]"
+				"]"
+			"]"
+			"|[book|timeline|curves|value_graph|xsheet|keyframes]"
+		"]"
+	"]";
+
+	set_workspace_from_template(tpl);
+}
+
+void
+MainWindow::set_workspace_sound()
+{
+	sync_mode_buttons("sound");
+	// Sound: stage | layers and parameters | a tall bottom with the sound wave and the timeline
+	std::string tpl =
+	"[mainwindow|%0X|%0Y|%100x|%92y|"
+		"[vert|%52y"
+			"|[hor|%74x"
+				"|[mainnotebook]"
+				"|[vert|%50y"
+					"|[book|tool_options|params|toolbox]"
+					"|[book|layers|children|groups]"
+				"]"
+			"]"
+			"|[vert|%40y"
+				"|[book|soundwave|timetrack]"
+				"|[book|timeline|xsheet|keyframes|curves]"
+			"]"
 		"]"
 	"]";
 

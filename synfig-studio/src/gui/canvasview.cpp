@@ -2099,6 +2099,7 @@ CanvasView::create_top_toolbar()
 		gg->show_all();
 		guides_pop->add(*gg);
 		guides_btn->set_popover(*guides_pop);
+		side_popovers_["guides"] = guides_pop;
 		guides_btn->show();
 
 		Gtk::ToolItem *g_item = Gtk::manage(new Gtk::ToolItem());
@@ -2365,6 +2366,7 @@ CanvasView::create_top_toolbar()
 		cg->show_all();
 		cam_pop->add(*cg);
 		cam_btn->set_popover(*cam_pop);
+		side_popovers_["camera"] = cam_pop;
 		cam_btn->show();
 
 		Gtk::ToolItem *c_item = Gtk::manage(new Gtk::ToolItem());
@@ -2501,6 +2503,7 @@ CanvasView::create_top_toolbar()
 		pg->show_all();
 		part_pop->add(*pg);
 		part_btn->set_popover(*part_pop);
+		side_popovers_["particles"] = part_pop;
 		part_btn->show();
 
 		Gtk::ToolItem *p_item = Gtk::manage(new Gtk::ToolItem());
@@ -2657,6 +2660,7 @@ CanvasView::create_top_toolbar()
 		sg->show_all();
 		snd_pop->add(*sg);
 		snd_btn->set_popover(*snd_pop);
+		side_popovers_["sound"] = snd_pop;
 		snd_btn->show();
 
 		Gtk::ToolItem *s_item = Gtk::manage(new Gtk::ToolItem());
@@ -2774,6 +2778,7 @@ CanvasView::create_top_toolbar()
 		lg->show_all();
 		lib_pop->add(*lg);
 		lib_btn->set_popover(*lib_pop);
+		side_popovers_["library"] = lib_pop;
 		lib_btn->show();
 
 		Gtk::ToolItem *l_item = Gtk::manage(new Gtk::ToolItem());

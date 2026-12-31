@@ -154,6 +154,8 @@ public:
 */
 class CanvasView : public Dockable, public etl::shared_object
 {
+	//! Stage popovers the side rail of the main window can open (camera, particles, sound, library, guides)
+	std::map<std::string, Gtk::Popover*> side_popovers_;
 	friend class Dock_Layers;
 	friend class Dock_Children;
 	friend class Dock_Keyframes;
@@ -166,6 +168,10 @@ class CanvasView : public Dockable, public etl::shared_object
  -- ** -- P U B L I C   T Y P E S ---------------------------------------------
 	*/
 public:
+	//! The stage popover with this id, or nullptr
+	Gtk::Popover* get_side_popover(const std::string& id) const
+	{ auto it = side_popovers_.find(id); return it == side_popovers_.end() ? nullptr : it->second; }
+
 	typedef etl::handle<CanvasView> Handle;
 	typedef etl::handle<const CanvasView> ConstHandle;
 	typedef etl::loose_handle<CanvasView> LooseHandle;

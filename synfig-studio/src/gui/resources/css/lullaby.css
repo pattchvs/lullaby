@@ -270,6 +270,7 @@ menu, .menu, .context-menu {
 	color: @lb_texto;
 }
 menu menuitem { min-height: 28px; padding: 4px 12px; border-radius: 10px; }
+menu menuitem, menu menuitem label { color: @lb_texto; }
 menu menuitem:hover { background-color: @lb_azul_tom; color: @lb_sobre_azul_tom; }
 menu menuitem:hover label, menu menuitem:hover accelerator { color: @lb_sobre_azul_tom; }
 menu menuitem accelerator { color: @lb_texto_2; }
@@ -315,7 +316,12 @@ scrollbar slider:hover { background-color: @lb_texto_2; }
 	padding: 4px 8px;
 }
 .lb-topbar label { color: @lb_texto; }
-.lb-workspace-combo button { border-radius: 15px; }
+.lb-topbar menubar { background-color: transparent; }
+.lb-scene-title { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; font-size: 15px; }
+.lb-topbar .lb-grupo > button { min-height: 30px; padding: 0 12px; font-weight: 600; }
+.lb-topbar button.lb { min-height: 34px; }
+.lb-topbar button.lb.icone { min-width: 34px; border-radius: 17px; }
+.lb-topbar button.lb.principal { padding: 0 16px; border-radius: 17px; }
 
 /* Stage toolbars ------------------------------------------------------------------ */
 .lb-camera-bar, toolbar.lb-view-toolbar {
@@ -343,6 +349,18 @@ scrollbar slider:hover { background-color: @lb_texto_2; }
 .lb-toolbox radiotoolbutton button { min-width: 32px; min-height: 32px; border-radius: 16px; background-color: transparent; }
 .lb-toolbox radiotoolbutton button:hover { background-color: @lb_controle; }
 .lb-toolbox radiotoolbutton button:checked { background-color: @lb_azul; color: @lb_sobre_azul; }
+
+.lb-rail-btn {
+	min-width: 60px;
+	padding: 6px 2px;
+	border-radius: 18px;
+	background-color: transparent;
+	font-size: 11px;
+	font-weight: 600;
+}
+.lb-rail-btn:hover { background-color: @lb_controle; }
+.lb-rail-btn label { color: @lb_texto_2; }
+.lb-rail-btn:hover label { color: @lb_texto; }
 
 .lb-tool-properties, .lb-colour-view { background-color: @lb_painel; }
 .lb-tool-properties label { color: @lb_texto_2; }
