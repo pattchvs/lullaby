@@ -40,6 +40,7 @@
 #include <gui/workarea.h>
 
 #include <cmath>
+#include <memory>
 
 #include <gtkmm/scrollbar.h>
 
@@ -314,6 +315,18 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	drawing_area->signal_draw().connect(sigc::mem_fun(*this, &WorkArea::refresh));
 	drawing_area->signal_event().connect(sigc::mem_fun(*this, &WorkArea::on_drawing_area_event));
 	drawing_area->signal_size_allocate().connect(sigc::hide(sigc::mem_fun(*this, &WorkArea::refresh_dimension_info)));
+	// Pérola: a scene opens fitted to the stage, with the canvas colour around the frame
+	{
+		auto fitted = std::make_shared<bool>(false);
+		drawing_area->signal_size_allocate().connect([this, fitted](Gtk::Allocation& a) {
+			if (*fitted || a.get_width() < 50 || a.get_height() < 50 || w <= 0 || h <= 0) return;
+			*fitted = true;
+			Glib::signal_idle().connect_once([this]() {
+				const float fit = std::min(drawing_area->get_width()*zoom/w, drawing_area->get_height()*zoom/h)*0.96f;
+				if (fit < zoom) { set_zoom(fit); set_focus_point(Point(0, 0)); }
+			});
+		});
+	}
 
 	// Pinch-to-zoom (Wayland/X11 touchpads and touchscreens via Gtk::GestureZoom)
 	zoom_gesture = Gtk::GestureZoom::create(*drawing_area);

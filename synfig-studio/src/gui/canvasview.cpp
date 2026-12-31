@@ -67,6 +67,7 @@
 #include <gtkmm/toolitem.h>
 
 #include <gui/app.h>
+#include <gui/mainwindow.h>
 #include <gui/autorecover.h>
 #include <gui/dialogs/dialog_canvasdependencies.h>
 #include <gui/dialogs/dialog_ease.h>
@@ -1258,6 +1259,7 @@ CanvasView::build_stage_overlays()
 	auto add_class = [](Gtk::Widget& w, const char* c) { w.get_style_context()->add_class(c); };
 
 	// Top left: what the stage shows ("Camera") and the scene size and frame rate
+	Gtk::Widget* camera_sub = nullptr;
 	{
 		auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
 		box->set_halign(Gtk::ALIGN_START);
@@ -1279,12 +1281,16 @@ CanvasView::build_stage_overlays()
 		};
 		refresh();
 		canvas_interface()->signal_rend_desc_changed().connect(refresh);
+		camera_sub = sub;
 		box->show_all();
 		stage.add_overlay(*box);
 		stage.set_overlay_pass_through(*box, true);
 	}
 
 	// Bottom left: onion skin card, then the safe area and 12 field chart buttons
+	Gtk::Widget* bottom_left = nullptr;
+	Gtk::ToggleButton* safe_button = nullptr;
+	Gtk::ToggleButton* field_button = nullptr;
 	{
 		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
 		col->set_halign(Gtk::ALIGN_START);
@@ -1407,6 +1413,78 @@ CanvasView::build_stage_overlays()
 		col->pack_start(*buttons, false, false, 0);
 		col->show_all();
 		stage.add_overlay(*col);
+		bottom_left = col;
+		safe_button = safe;
+		field_button = field;
+	}
+
+	// Top right, beside the Xsheet (screen 04): the same toggles in one row
+	{
+		auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		row->set_halign(Gtk::ALIGN_END);
+		row->set_valign(Gtk::ALIGN_START);
+		row->set_margin_end(14);
+		row->set_margin_top(3); // centred on the "Camera" title, as in screen 04
+		auto onion = Gtk::manage(new Gtk::ToggleButton());
+		add_class(*onion, "lb-palco-botao");
+		add_class(*onion, "inicio");
+		onion->set_tooltip_text(_("Show Onion Skin"));
+		auto content = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 7));
+		content->pack_start(*Gtk::manage(new Gtk::Label(_("Onion skin"))), false, false, 0);
+		auto dot = [&](const char* cls) {
+			auto d = Gtk::manage(new Gtk::Box());
+			d->set_size_request(12, 12);
+			d->set_valign(Gtk::ALIGN_CENTER);
+			add_class(*d, "lb-onion-dot");
+			add_class(*d, cls);
+			return d;
+		};
+		auto past = Gtk::manage(new Gtk::Label());
+		auto future = Gtk::manage(new Gtk::Label());
+		content->pack_start(*dot("antes"), false, false, 0);
+		content->pack_start(*past, false, false, 0);
+		content->pack_start(*dot("depois"), false, false, 0);
+		content->pack_start(*future, false, false, 0);
+		onion->add(*content);
+		auto safe2 = Gtk::manage(new Gtk::ToggleButton(_("Safe Area")));
+		add_class(*safe2, "lb-palco-botao");
+		add_class(*safe2, "meio");
+		auto field2 = Gtk::manage(new Gtk::ToggleButton(_("12 Field")));
+		add_class(*field2, "lb-palco-botao");
+		add_class(*field2, "fim");
+		for (Gtk::Widget* w : std::vector<Gtk::Widget*>{ onion, safe2, field2 })
+			row->pack_start(*w, false, false, 0);
+
+		auto syncing = std::make_shared<bool>(false);
+		auto refresh = [this, onion, past, future, safe2, field2, syncing]() {
+			*syncing = true;
+			onion->set_active(work_area->get_onion_skin());
+			past->set_text(synfig::strprintf("%d", work_area->get_onion_skins()[0]));
+			future->set_text(synfig::strprintf("%d", work_area->get_onion_skins()[1]));
+			auto& g = synfigapp::ViewControls::instance().grid();
+			safe2->set_active(g.show_safe_area);
+			field2->set_active(g.kind == synfigapp::GRID_FIELD_12 && work_area->grid_status());
+			*syncing = false;
+		};
+		refresh();
+		work_area->signal_onion_skin_changed().connect(refresh);
+		synfigapp::ViewControls::instance().signal_changed().connect(sigc::track_obj(refresh, *this));
+		onion->signal_toggled().connect([this, onion, syncing]() {
+			if (*syncing || onion->get_active() == work_area->get_onion_skin()) return;
+			toggle_onion_skin();
+		});
+		safe2->signal_toggled().connect([safe2, safe_button, syncing]() { if (!*syncing && safe_button) safe_button->set_active(safe2->get_active()); });
+		field2->signal_toggled().connect([field2, field_button, syncing]() { if (!*syncing && field_button) field_button->set_active(field2->get_active()); });
+		row->show_all_children();
+		row->set_no_show_all(true);
+		row->hide();
+		stage.add_overlay(*row);
+		if (App::main_window)
+			App::main_window->signal_wide_panel().connect(sigc::track_obj([bottom_left, camera_sub, row](bool wide) {
+				if (bottom_left) bottom_left->set_visible(!wide);
+				if (camera_sub) camera_sub->set_visible(!wide);
+				row->set_visible(wide);
+			}, *this));
 	}
 
 	// Bottom right: zoom pill (- 36% + Fit)

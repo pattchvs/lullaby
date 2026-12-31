@@ -14713,3 +14713,36 @@ msgstr "Scrub do som"
 
 msgid "Show %s"
 msgstr "Mostrar %s"
+
+msgid "New Column"
+msgstr "Nova coluna"
+
+msgid "Hold auto"
+msgstr "Segurar auto"
+
+msgid "Hold %d"
+msgstr "Segurar %d"
+
+msgid "Add a column of drawings"
+msgstr "Adicionar uma coluna de desenhos"
+
+msgid "Filter Columns..."
+msgstr "Filtrar colunas..."
+
+msgid "Insert Mode (Insert)"
+msgstr "Modo de inserção (Insert)"
+
+msgid "Position X"
+msgstr "Posição X"
+
+msgid "Position Y"
+msgstr "Posição Y"
+
+msgid "Mirror"
+msgstr "Espelhar"
+
+msgid "Flip the selected layer from left to right"
+msgstr "Virar a camada selecionada da esquerda para a direita"
+
+msgid "Put the pivot of the selected layer back at its origin"
+msgstr "Voltar o pivô da camada selecionada para a origem"

@@ -407,14 +407,17 @@ scrollbar slider:hover { background-color: @lb_texto_2; }
 	background-color: @lb_painel;
 	padding: 6px 4px;
 }
+/* Between the cards shows the window's background */
+.lb-stage-row { background-color: @lb_fundo; }
+
 /* Right rail: 72 wide, a rounded "mesa" card beside the stage */
 .lb-right-sidebar {
 	background-color: @lb_mesa;
 	border-radius: 28px;
 	box-shadow: inset 0 0 0 1px @lb_painel;
-	margin-left: 8px;
 	min-width: 72px;
 }
+.lb-largo .lb-right-sidebar { min-width: 84px; }
 
 /* Stage: a rounded card in the canvas colour, without document tabs */
 notebook.lb-stage, notebook.lb-stage > stack {
@@ -428,7 +431,6 @@ notebook.lb-stage > header { background-color: @lb_canvas; border-radius: 28px 2
 	background-color: @lb_painel;
 	border-radius: 28px;
 	padding: 16px;
-	margin-left: 8px;
 }
 .lb-side-panel .lb-side-title {
 	font-family: Fredoka, Nunito, sans-serif;
@@ -447,8 +449,8 @@ notebook.lb-stage > header { background-color: @lb_canvas; border-radius: 28px 2
 .lb-toolbox radiotoolbutton button:checked { background-color: @lb_azul; color: @lb_sobre_azul; }
 
 .lb-rail-btn {
-	min-width: 64px;
-	min-height: 52px;
+	min-width: 0;
+	min-height: 0;
 	padding: 0;
 	border-radius: 18px;
 	background-color: transparent;
@@ -460,7 +462,7 @@ notebook.lb-stage > header { background-color: @lb_canvas; border-radius: 28px 2
 .lb-rail-btn:hover { background-color: transparent; }
 .lb-rail-btn:hover .lb-rail-pill { background-color: @lb_controle; }
 .lb-rail-pill { border-radius: 14px; background-color: transparent; color: @lb_texto_2; }
-.lb-rail-btn.aberto .lb-rail-pill { background-color: @lb_azul; color: @lb_sobre_azul; }
+.lb-rail-btn.aberto .lb-rail-pill { background-color: @lb_azul_tom; color: @lb_sobre_azul_tom; }
 .lb-rail-btn.aberto label { color: @lb_texto; }
 
 .lb-tool-properties, .lb-colour-view { background-color: @lb_painel; }
@@ -503,7 +505,7 @@ button.image-button, toolbar button, toolbutton > button, .lb-camera-bar button.
 .lb-onion-card switch slider { min-width: 22px; min-height: 22px; border-radius: 11px; background-color: @lb_sobre_azul; border: none; margin: 3px; }
 .lb-onion-card switch image { color: transparent; }
 button.lb-onion-counts { padding: 0; min-height: 22px; background: transparent; border: none; }
-.lb-onion-dot { border-radius: 5px; min-width: 10px; min-height: 10px; }
+.lb-onion-dot { border-radius: 6px; min-width: 10px; min-height: 10px; }
 .lb-onion-dot.antes { background-color: #EE8A58; }
 .lb-onion-dot.depois { background-color: #6DA9E0; }
 button.lb-palco-botao { min-height: 40px; padding: 0 12px; background-color: @lb_canvas_controle; color: @lb_canvas_texto; border: none; box-shadow: none; font-size: 14px; font-weight: 600; }
@@ -513,6 +515,12 @@ button.lb-palco-botao:checked { background-color: @lb_azul; }
 button.lb-palco-botao:checked label { color: @lb_sobre_azul; }
 button.lb-palco-botao.esquerda { border-radius: 8px 8px 8px 20px; }
 button.lb-palco-botao.direita { border-radius: 8px 8px 20px 8px; }
+button.lb-palco-botao.inicio { border-radius: 20px 8px 8px 20px; padding: 0 14px; }
+button.lb-palco-botao.meio { border-radius: 8px; padding: 0 14px; }
+button.lb-palco-botao.fim { border-radius: 8px 20px 20px 8px; padding: 0 14px; }
+button.lb-palco-botao.inicio label, button.lb-palco-botao.meio label, button.lb-palco-botao.fim label { font-weight: 400; }
+button.lb-palco-botao.inicio:checked, button.lb-palco-botao.meio:checked, button.lb-palco-botao.fim:checked { background-color: @lb_canvas_controle; }
+button.lb-palco-botao.inicio:checked label, button.lb-palco-botao.meio:checked label, button.lb-palco-botao.fim:checked label { color: @lb_canvas_texto; }
 .lb-zoom-pill { border-radius: 22px; padding: 2px 6px; }
 .lb-zoom-pill button.lb-palco-botao { background: transparent; min-height: 40px; border-radius: 20px; padding: 0 12px; }
 .lb-zoom-pill button.lb-palco-botao:hover { background-color: shade(@lb_canvas_controle, 1.15); }
@@ -583,3 +591,41 @@ button.lb-mesa-pilula.loop { padding: 0 14px; }
 button.lb-mesa-pilula:checked { background-color: @lb_azul_tom; color: @lb_sobre_azul_tom; }
 button.lb-mesa-pilula:checked label { color: @lb_sobre_azul_tom; }
 .lb-tecla { opacity: 0.8; }
+
+/* Pérola: the Xsheet beside the stage (screen 04) */
+.lb-side-panel.largo { padding: 0; background-color: @lb_mesa; border-radius: 28px; }
+.lb-xsheet-cabeca { padding: 0 10px 0 20px; }
+.lb-xsheet-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; color: @lb_texto; }
+.lb-xsheet-cabeca button, .lb-xsheet-cabeca button.lb {
+	min-height: 40px; padding: 0 14px; border: none; box-shadow: none;
+	background-color: @lb_controle; color: @lb_texto; border-radius: 20px;
+}
+.lb-xsheet-cabeca button label { color: @lb_texto; font-size: 14px; font-weight: 600; }
+.lb-xsheet-cabeca button.pilula label { font-weight: 400; }
+.lb-xsheet-cabeca button.primeiro, .lb-xsheet-cabeca .lb-grupo > :first-child button { border-radius: 20px 8px 8px 20px; }
+.lb-xsheet-cabeca button.ultimo { border-radius: 8px 20px 20px 8px; }
+.lb-xsheet-cabeca button:hover { background-color: shade(@lb_controle, 1.15); }
+
+/* Pérola, wide windows (from 1600 px, the 1920 screens): the prototype's larger mesa */
+.lb-mesa-campo { padding: 0 10px; }
+.lb-mesa.largo .lb-mesa-ferramentas { padding: 0 16px 0 10px; }
+.lb-mesa.largo .lb-mesa-transporte { padding: 0 16px 0 12px; }
+.lb-mesa.largo button.lb-ferramenta { min-width: 86px; min-height: 64px; }
+.lb-mesa.largo button.lb-ferramenta.ativa, .lb-mesa.largo button.lb-ferramenta:checked { min-width: 116px; }
+.lb-mesa.largo button.lb-ferramenta .lb-ferramenta-nome { font-size: 13px; }
+.lb-mesa.largo entry.lb-mesa-campo { font-size: 15px; padding: 0 12px; }
+.lb-mesa.largo .lb-quadro { font-size: 46px; }
+.lb-mesa.largo .lb-quadro-total { font-size: 17px; }
+.lb-mesa.largo button.lb-passo { min-width: 44px; min-height: 44px; }
+.lb-mesa.largo button.lb-aba-tempo { min-height: 44px; padding: 0 16px; }
+.lb-mesa.largo button.lb-aba-tempo.primeiro { border-radius: 22px 8px 8px 22px; }
+.lb-mesa.largo button.lb-aba-tempo.ultimo { border-radius: 8px 22px 22px 8px; }
+.lb-mesa.largo button.lb-aba-tempo:checked { border-radius: 22px; padding: 0 20px; }
+.lb-mesa.largo button.lb-mesa-pilula { min-height: 44px; border-radius: 22px; }
+.lb-mesa.largo .lb-mesa-rotulo { font-size: 12px; }
+.lb-mesa.largo .lb-range { font-size: 14px; }
+button.lb-mesa-botao { min-height: 40px; padding: 0 14px; border: none; box-shadow: none; background-color: @lb_controle; border-radius: 8px; }
+button.lb-mesa-botao label { color: @lb_texto; font-size: 14px; }
+button.lb-mesa-botao.primeiro { border-radius: 20px 8px 8px 20px; }
+button.lb-mesa-botao.ultimo { border-radius: 8px 20px 20px 8px; }
+button.lb-mesa-botao:hover { background-color: shade(@lb_controle, 1.15); }

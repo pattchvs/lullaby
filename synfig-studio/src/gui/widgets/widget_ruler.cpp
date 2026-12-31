@@ -135,7 +135,9 @@ Widget_Ruler::draw_text(
 bool
 Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 {
-	const Real min_screen_text_mark_distance = 50.0;
+	// Pérola rulers (class lb-regua): numbers at least 60 px apart (every 200 in both designs), with no small marks
+	const bool themed = get_style_context()->has_class("lb-regua");
+	const Real min_screen_text_mark_distance = themed ? 60.0 : 50.0;
 	const Real mark_1_size = 18.0;
 	const Real mark_2_size = 18.0;
 	const Real mark_3_size = 5.0;
@@ -148,8 +150,7 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 
 	Gdk::RGBA color = get_style_context()->get_color(Gtk::STATE_FLAG_NORMAL);
 
-	// Pérola rulers (class lb-regua) take their background and text colours from the theme
-	const bool themed = get_style_context()->has_class("lb-regua");
+	// They also take their background and text colours from the theme
 	if (themed)
 		get_style_context()->render_background(cr, 0, 0, get_width(), get_height());
 	else
@@ -219,6 +220,7 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 			draw_line(cr, screen_pos, mark_1_size, color, width, height);
 			String format = synfig::strprintf("%%.%df", text_degree < 0 ? -text_degree : 0);
 			String text = synfig::strprintf(format.c_str(), pos);
+			if (themed && !text.empty() && text[0] == '-') text = "\xe2\x88\x92" + text.substr(1); // U+2212
 			draw_text(cr, screen_pos, text, text_size, color, text_offset, width, height);
 		}
 		else
@@ -228,7 +230,13 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 			draw_line(cr, screen_pos, mark_2_size, color, width, height);
 			String format = synfig::strprintf("%%.%df", text_degree < 1 ? 1-text_degree : 0);
 			String text = synfig::strprintf(format.c_str(), pos);
+			if (themed && !text.empty() && text[0] == '-') text = "\xe2\x88\x92" + text.substr(1); // U+2212
 			draw_text(cr, screen_pos, text, text_size, color, text_offset, width, height);
+		}
+		else
+		if (themed)
+		{
+			// only the numbered marks
 		}
 		else
 		if ( (mode == 10 && i%2 == 0)
@@ -244,7 +252,7 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 	}
 
 	// draw current position
-	if (screen_position > screen_min && screen_position < screen_max)
+	if (!themed && screen_position > screen_min && screen_position < screen_max)
 		draw_line(cr, screen_position, is_vertical ? width : height, color, width, height);
 
 	return true;

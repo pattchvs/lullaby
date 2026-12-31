@@ -30,6 +30,7 @@
 
 /* === H E A D E R S ======================================================= */
 
+#include <functional>
 #include <gtkmm/actiongroup.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
@@ -65,9 +66,14 @@ namespace studio {
 		Mesa *mesa_;
 		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
 		Gtk::Box *side_panel_;
+		Gtk::Widget *side_head_;
 		Gtk::Label *side_title_;
 		DockBook *side_book_;
 		std::map<std::string, Gtk::Widget*> rail_buttons_;
+		std::vector<Gtk::Widget*> rail_pills_, rail_btns_;
+		Gtk::Box* rail_box_ = nullptr;
+		std::function<void(int)> apply_width_;
+		sigc::signal<void, bool> signal_wide_panel_;
 		void sync_rail_buttons();
 		Glib::RefPtr<Gtk::ActionGroup> window_action_group;
 
@@ -116,6 +122,8 @@ namespace studio {
 		//! Shows a panel (dock name) in the side panel beside the stage
 		void show_side_panel(Dockable& dockable);
 		void hide_side_panel();
+		//! The Xsheet stands beside the stage (true) or not: the stage shows its compact toggles
+		sigc::signal<void, bool>& signal_wide_panel() { return signal_wide_panel_; }
 		bool side_panel_shows(const std::string& dock_name) const;
 		const DockBook& main_dock_book() const { return *main_dock_book_; }
 
