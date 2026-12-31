@@ -2905,7 +2905,7 @@ msgstr "Tela em linha não pode ter uma seção <ossos>"
 
 #: ../src/synfig/loadcanvas.cpp:3316
 msgid "Group canvases cannot have keyframes"
-msgstr "Telas de grupo não podem ter quadros-chave"
+msgstr "Telas de grupo não podem ter keyframes"
 
 #: ../src/synfig/loadcanvas.cpp:3328
 msgid "Group canvases cannot have metadata"

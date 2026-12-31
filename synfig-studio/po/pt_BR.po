@@ -694,20 +694,20 @@ msgstr "Conjunto sem Nome"
 
 #: ../src/gui/actionmanagers/keyframeactionmanager.cpp:239
 msgid "Add New Keyframe"
-msgstr "Adicionar Novo Quadro-chave"
+msgstr "Adicionar Novo Keyframe"
 
 #: ../src/gui/actionmanagers/keyframeactionmanager.cpp:244
 msgid "Keyframe Properties"
-msgstr "Propriedades do Quadro-chave"
+msgstr "Propriedades do Keyframe"
 
 #: ../src/gui/actionmanagers/keyframeactionmanager.cpp:248
 msgid "Toggle Keyframe"
-msgstr "Alternar Quadro-chave"
+msgstr "Alternar Keyframe"
 
 #: ../src/gui/actionmanagers/keyframeactionmanager.cpp:252
 #: ../src/gui/canvasview.cpp:3347
 msgid "Set Keyframe Description"
-msgstr "Definir Descrição do Quadro-chave"
+msgstr "Definir Descrição do Keyframe"
 
 #: ../src/gui/actionmanagers/layeractionmanager.cpp:108
 #: ../src/gui/actionmanagers/layeractionmanager.cpp:269
@@ -1039,7 +1039,7 @@ msgstr "Janela"
 
 #: ../src/gui/dialogs/dialog_keyframe.cpp:58
 msgid "Keyframe Dialog"
-msgstr "Diálogo de Quadro-chave"
+msgstr "Diálogo de Keyframe"
 
 #: ../src/gui/dialogs/dialog_keyframe.cpp:92 ../src/gui/canvasview.cpp:3348
 #: ../src/gui/instance.cpp:1037
@@ -1586,7 +1586,7 @@ msgstr "Buscar começo"
 
 #: ../src/gui/dials/framedial.cpp:58
 msgid "Seek to previous keyframe"
-msgstr "Buscar quadro-chave anterior"
+msgstr "Buscar keyframe anterior"
 
 #: ../src/gui/dials/framedial.cpp:59 ../src/gui/preview.cpp:396
 msgid "Seek to previous frame"
@@ -1608,7 +1608,7 @@ msgstr "Buscar próximo quadro"
 
 #: ../src/gui/dials/framedial.cpp:63
 msgid "Seek to next keyframe"
-msgstr "Buscar próximo quadro-chave"
+msgstr "Buscar próximo keyframe"
 
 #: ../src/gui/dials/framedial.cpp:64
 msgid "Seek to end"
@@ -1647,11 +1647,11 @@ msgstr "Deslocamento JACK"
 
 #: ../src/gui/dials/keyframedial.cpp:57
 msgid "Unlock past keyframe"
-msgstr "Desbloquear quadro-chave passado"
+msgstr "Desbloquear keyframe passado"
 
 #: ../src/gui/dials/keyframedial.cpp:58
 msgid "Unlock future keyframe"
-msgstr "Desbloquear quadro-chave futuro"
+msgstr "Desbloquear keyframe futuro"
 
 #: ../src/gui/dials/resolutiondial.cpp:57
 msgid "Increase Resolution"
@@ -1920,7 +1920,7 @@ msgstr "Parar"
 #: ../src/gui/docks/dock_keyframes.cpp:61 ../src/gui/app.cpp:996
 #: ../src/gui/iconcontroller.cpp:273
 msgid "Keyframes"
-msgstr "Quadros-chave"
+msgstr "Keyframes"
 
 #: ../src/gui/docks/dock_layergroups.cpp:60 ../src/gui/app.cpp:1005
 msgid "Sets"
@@ -3256,11 +3256,11 @@ msgstr "Descrição"
 #: ../src/gui/trees/keyframetreestore.cpp:722
 #: ../src/gui/trees/keyframetreestore.cpp:737
 msgid "Unable to find Keyframe in table"
-msgstr "Não é possível encontrar o Quadro-chave na tabela"
+msgstr "Não é possível encontrar o Keyframe na tabela"
 
 #: ../src/gui/trees/keyframetreestore.cpp:728
 msgid "There are no keyframes in this canvas"
-msgstr "Não existem quadros-chaves nesta tela"
+msgstr "Não existem keyframess nesta tela"
 
 #: ../src/gui/trees/layergrouptree.cpp:90 ../src/gui/trees/layertree.cpp:194
 msgid "Z Depth"
@@ -3522,7 +3522,7 @@ msgstr "Remover Parada de Cor"
 
 #: ../src/gui/widgets/widget_keyframe_list.cpp:252
 msgid "Not possible to ALT-drag the first keyframe"
-msgstr "Não é possível ALT-arrastar o primeiro quadro-chave"
+msgstr "Não é possível ALT-arrastar o primeiro keyframe"
 
 #: ../src/gui/widgets/widget_keyframe_list.cpp:275
 msgid "Delta set not allowed"
@@ -3538,7 +3538,7 @@ msgstr "Tempo Anterior:"
 
 #: ../src/gui/widgets/widget_keyframe_list.cpp:357
 msgid "Click and drag keyframes"
-msgstr "Clique e arraste os quadros-chave"
+msgstr "Clique e arraste os keyframes"
 
 #: ../src/gui/widgets/widget_keyframe_list.cpp:365
 #: ../src/gui/widgets/widget_keyframe_list.cpp:375
@@ -3816,7 +3816,7 @@ msgstr "_Ajuda"
 #: ../src/synfigapp/actions/keyframetoggl.cpp:93
 #: ../src/synfigapp/actions/keyframewaypointset.cpp:78
 msgid "Keyframe"
-msgstr "Quadro-chave"
+msgstr "Keyframe"
 
 #: ../src/gui/app.cpp:878
 msgid "_Navigation"
@@ -3961,11 +3961,11 @@ msgstr "Alternar Papel Vegetal"
 
 #: ../src/gui/app.cpp:966 ../src/gui/iconcontroller.cpp:301
 msgid "Seek to Next Keyframe"
-msgstr "Procurar pelo Próximo Quadro-chave"
+msgstr "Procurar pelo Próximo Keyframe"
 
 #: ../src/gui/app.cpp:967
 msgid "Seek to previous Keyframe"
-msgstr "Procurar pelo Quadro-chave anterior"
+msgstr "Procurar pelo Keyframe anterior"
 
 #: ../src/gui/app.cpp:968
 msgid "Seek to Next Frame"
@@ -4090,7 +4090,7 @@ msgstr "Iniciar Telas..."
 
 #: ../src/gui/app.cpp:1503
 msgid "Init Keyframes..."
-msgstr "Iniciar Quadros-Chaves..."
+msgstr "Iniciar Keyframess..."
 
 #: ../src/gui/app.cpp:1510
 msgid "Init Layers..."
@@ -4302,7 +4302,7 @@ msgstr "Vídeo (*.avi, *mp4)"
 
 #: ../src/gui/app.cpp:2474
 msgid "Lipsync (*.pgo, *.tsv, *.xml)"
-msgstr "Sincronia labial (*.pgo, *.tsv, *.xml)"
+msgstr "Lip sync (*.pgo, *.tsv, *.xml)"
 
 #: ../src/gui/app.cpp:2481 ../src/gui/app.cpp:2646 ../src/gui/app.cpp:2702
 #: ../src/gui/app.cpp:2759 ../src/gui/app.cpp:2885
@@ -4586,19 +4586,19 @@ msgstr "Quando ativo, renderiza quadros futuros e passados no plano de fundo"
 
 #: ../src/gui/canvasview.cpp:1249
 msgid "Onion Skin"
-msgstr "Pele de cebola"
+msgstr "Onion skin"
 
 #: ../src/gui/canvasview.cpp:1250
 msgid "Show Onion Skin when enabled"
-msgstr "Mostra a pele de cebola quando ligado"
+msgstr "Mostra o onion skin quando ligado"
 
 #: ../src/gui/canvasview.cpp:1260
 msgid "Past Onion Skins"
-msgstr "Peles de cebola passadas"
+msgstr "Onion skins passados"
 
 #: ../src/gui/canvasview.cpp:1275
 msgid "Future Onion Skins"
-msgstr "Peles de cebola futuras"
+msgstr "Onion skins futuros"
 
 #: ../src/gui/canvasview.cpp:1307
 msgid "Stop current operation"
@@ -4705,19 +4705,19 @@ msgstr "Desligar modo de edição de animação"
 
 #: ../src/gui/canvasview.cpp:2400
 msgid "Unlock future keyframes"
-msgstr "Desbloquear quadros-chave futuros"
+msgstr "Desbloquear keyframes futuros"
 
 #: ../src/gui/canvasview.cpp:2410
 msgid "Lock future keyframes"
-msgstr "Bloquear quadros-chave futuros"
+msgstr "Bloquear keyframes futuros"
 
 #: ../src/gui/canvasview.cpp:2420
 msgid "Unlock past keyframes"
-msgstr "Desbloquear quadros-chave passados"
+msgstr "Desbloquear keyframes passados"
 
 #: ../src/gui/canvasview.cpp:2430
 msgid "Lock past keyframes"
-msgstr "Bloquear quadros-chave passados"
+msgstr "Bloquear keyframes passados"
 
 #: ../src/gui/canvasview.cpp:2883
 msgid "Change Waypoint Group"
@@ -5163,19 +5163,19 @@ msgstr "Paleta"
 
 #: ../src/gui/iconcontroller.cpp:281
 msgid "Past keyframes unlocked"
-msgstr "Quadros-chave passados desbloqueados"
+msgstr "Keyframes passados desbloqueados"
 
 #: ../src/gui/iconcontroller.cpp:282
 msgid "Past keyframes locked"
-msgstr "Quadros-chave passados bloqueados"
+msgstr "Keyframes passados bloqueados"
 
 #: ../src/gui/iconcontroller.cpp:283
 msgid "Future keyframes unlocked"
-msgstr "Quadros-chave futuros desbloqueados"
+msgstr "Keyframes futuros desbloqueados"
 
 #: ../src/gui/iconcontroller.cpp:284
 msgid "Future keyframes locked"
-msgstr "Quadros-chave futuros bloqueados"
+msgstr "Keyframes futuros bloqueados"
 
 #: ../src/gui/iconcontroller.cpp:286
 msgid "Animate Mode Off"
@@ -5191,7 +5191,7 @@ msgstr "JACK"
 
 #: ../src/gui/iconcontroller.cpp:295
 msgid "Seek to Previous Keyframe"
-msgstr "Procurar pelo Quadro-chave Anterior"
+msgstr "Procurar pelo Keyframe Anterior"
 
 #: ../src/gui/iconcontroller.cpp:300
 msgid "Seek to Next frame"
@@ -6321,38 +6321,38 @@ msgstr "Um conjunto com o nome \"%s\" já existe!"
 
 #: ../src/synfigapp/actions/keyframeadd.cpp:51
 msgid "Add Keyframe"
-msgstr "Adicionar Quadro-chave"
+msgstr "Adicionar Keyframe"
 
 #: ../src/synfigapp/actions/keyframeadd.cpp:75
 #: ../src/synfigapp/actions/keyframeset.cpp:81
 msgid "New Keyframe"
-msgstr "Novo Quadro-chave"
+msgstr "Novo Keyframe"
 
 #: ../src/synfigapp/actions/keyframeadd.cpp:76
 #: ../src/synfigapp/actions/keyframeset.cpp:82
 msgid "Keyframe to be added"
-msgstr "Quadro-chave a ser adicionado"
+msgstr "Keyframe a ser adicionado"
 
 #: ../src/synfigapp/actions/keyframeadd.cpp:117
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:150
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:237
 #: ../src/synfigapp/actions/keyframeremove.cpp:232
 msgid "A Keyframe already exists at this point in time"
-msgstr "Um Quadro-chave já existe neste ponto no tempo"
+msgstr "Um Keyframe já existe neste ponto no tempo"
 
 #: ../src/synfigapp/actions/keyframeadd.cpp:119
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:243
 #: ../src/synfigapp/actions/keyframeremove.cpp:238
 msgid "This keyframe is already in the ValueNode"
-msgstr "Este Quadro-chave já está no Nó de Valor"
+msgstr "Este Keyframe já está no Nó de Valor"
 
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:54
 msgid "Duplicate Keyframe"
-msgstr "Duplicar Quadro-chave"
+msgstr "Duplicar Keyframe"
 
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:80
 msgid "Keyframe to be duplicated"
-msgstr "Quadro-chave a ser duplicado"
+msgstr "Keyframe a ser duplicado"
 
 #: ../src/synfigapp/actions/keyframeduplicate.cpp:102
 msgid " (Duplicate)"
@@ -6365,29 +6365,29 @@ msgstr "(Duplicar)"
 #: ../src/synfigapp/actions/keyframetoggl.cpp:148
 #: ../src/synfigapp/actions/keyframewaypointset.cpp:130
 msgid "Unable to find the given keyframe"
-msgstr "Não é possível encontrar o quadro-chave dado"
+msgstr "Não é possível encontrar o keyframe dado"
 
 #: ../src/synfigapp/actions/keyframeremove.cpp:55
 msgid "Remove Keyframe"
-msgstr "Remover Quadro-chave"
+msgstr "Remover Keyframe"
 
 #: ../src/synfigapp/actions/keyframeremove.cpp:80
 msgid "Keyframe to be removed"
-msgstr "Quadro-chave a ser removido"
+msgstr "Keyframe a ser removido"
 
 #: ../src/synfigapp/actions/keyframeset.cpp:57
 msgid "Set Keyframe"
-msgstr "Definir Quadro-chave"
+msgstr "Definir Keyframe"
 
 #: ../src/synfigapp/actions/keyframeset.cpp:374
 msgid ""
 "Cannot change keyframe time because another keyframe already exists with "
 "that time."
-msgstr "Não é possível alterar o tempo do Quadro-chave, pois outro quadro-chave já existe com esse tempo."
+msgstr "Não é possível alterar o tempo do Keyframe, pois outro keyframe já existe com esse tempo."
 
 #: ../src/synfigapp/actions/keyframesetdelta.cpp:50
 msgid "Set Keyframe Delta"
-msgstr "Definir Delta do Quadro-chave"
+msgstr "Definir Delta do Keyframe"
 
 #: ../src/synfigapp/actions/keyframesetdelta.cpp:78
 msgid "Delta"
@@ -6395,12 +6395,12 @@ msgstr "Delta"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:55
 msgid "Activate/Deactivate Keyframe"
-msgstr "Ativar/Desativar Quadro-chave"
+msgstr "Ativar/Desativar Keyframe"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:78
 #: ../src/synfigapp/actions/keyframetoggl.cpp:82
 msgid "Activate Keyframe"
-msgstr "Ativar Quadro-chave"
+msgstr "Ativar Keyframe"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:80
 #, c-format
@@ -6409,11 +6409,11 @@ msgstr "%s a %s"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:83
 msgid "Deactivate Keyframe"
-msgstr "Desativar Quadro-chave"
+msgstr "Desativar Keyframe"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:94
 msgid "Keyframe to be activated or deactivated"
-msgstr "Quadro-chave a ser ativado ou desativado"
+msgstr "Keyframe a ser ativado ou desativado"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:98
 #: ../src/synfigapp/actions/layeractivate.cpp:92
@@ -6422,11 +6422,11 @@ msgstr "Novo Estado"
 
 #: ../src/synfigapp/actions/keyframetoggl.cpp:99
 msgid "The new status of the keyframe"
-msgstr "O novo estado do quadro-chave"
+msgstr "O novo estado do keyframe"
 
 #: ../src/synfigapp/actions/keyframewaypointset.cpp:54
 msgid "Set Waypoints at Keyframe"
-msgstr "Definir Pontos de passagem no Quadro-chave"
+msgstr "Definir Pontos de passagem no Keyframe"
 
 #: ../src/synfigapp/actions/keyframewaypointset.cpp:82
 #: ../src/synfigapp/actions/waypointsetsmart.cpp:95
@@ -8206,13 +8206,13 @@ msgid "Toggle Shift & Trace"
 msgstr "Alternar Shift & Trace"
 
 msgid "Shift & Trace: temporarily move and rotate onion skin reference frames on canvas (never alters file or final render)"
-msgstr "Shift & Trace: mover e girar temporariamente quadros de referência da pele de cebola na tela (nunca altera o arquivo nem o render final)"
+msgstr "Shift & Trace: mover e girar temporariamente quadros de referência do onion skin na tela (nunca altera o arquivo nem o render final)"
 
 msgid "Onion Skin & Shift & Trace Settings"
-msgstr "Configurações da pele de cebola e Shift & Trace"
+msgstr "Configurações do onion skin e Shift & Trace"
 
 msgid "Onion Skin Appearance"
-msgstr "Aparência da pele de cebola"
+msgstr "Aparência do onion skin"
 
 msgid "Tint past / future frames"
 msgstr "Tingir quadros passados / futuros"
@@ -8221,13 +8221,13 @@ msgid "Past:"
 msgstr "Passado:"
 
 msgid "Past Onion Skin Color"
-msgstr "Cor da pele de cebola passada"
+msgstr "Cor do onion skin passado"
 
 msgid "Future:"
 msgstr "Futuro:"
 
 msgid "Future Onion Skin Color"
-msgstr "Cor da pele de cebola futura"
+msgstr "Cor do onion skin futuro"
 
 msgid "Falloff curve:"
 msgstr "Curva de atenuação:"
@@ -8236,7 +8236,7 @@ msgid "Outline only"
 msgstr "Somente contorno"
 
 msgid "Show onion skin on top"
-msgstr "Mostrar pele de cebola por cima"
+msgstr "Mostrar onion skin por cima"
 
 msgid "Apply Shift & Trace offsets"
 msgstr "Aplicar deslocamentos do Shift & Trace"
@@ -8269,7 +8269,7 @@ msgid "(no onion frames)"
 msgstr "(sem quadros de referência)"
 
 msgid "Shift & Trace: no onion skin reference frame at this time"
-msgstr "Shift & Trace: nenhum quadro de referência da pele de cebola neste tempo"
+msgstr "Shift & Trace: nenhum quadro de referência do onion skin neste tempo"
 
 msgid "Shift & Trace  •  Frame %d (%s)  |  Offset: %.2f, %.2f  •  Rot: %.1f°  |  Drag: Move • Knob/Alt: Rotate • Shift: Pivot • R: Reset • Esc: Done"
 msgstr "Shift & Trace  •  Quadro %d (%s)  |  Desloc.: %.2f, %.2f  •  Rot.: %.1f°  |  Arrastar: Mover • Alça/Alt: Girar • Shift: Pivô • R: Resetar • Esc: Concluir"
@@ -9526,7 +9526,7 @@ msgid "_Animation"
 msgstr "_Animação"
 
 msgid "Previous Keyframe of Selection"
-msgstr "Quadro-chave anterior da seleção"
+msgstr "Keyframe anterior da seleção"
 
 msgid "Next Keyframe of Selection"
 msgstr "Próximo keyframe da seleção"
@@ -9544,22 +9544,22 @@ msgid "Flip Vertical"
 msgstr "Espelhar na vertical"
 
 msgid "No Ease"
-msgstr "Sem suavização"
+msgstr "Sem ease"
 
 msgid "Fast Ease"
-msgstr "Suavização rápida"
+msgstr "Ease rápido"
 
 msgid "Medium Ease"
-msgstr "Suavização média"
+msgstr "Ease médio"
 
 msgid "Slow Ease"
-msgstr "Suavização lenta"
+msgstr "Ease lento"
 
 msgid "Set Ease"
-msgstr "Definir suavização"
+msgstr "Definir ease"
 
 msgid "Stop Motion Keyframes"
-msgstr "Quadros-chave de stop-motion"
+msgstr "Keyframes de stop-motion"
 
 msgid "Steps On"
 msgstr "Passos ligados"
@@ -9589,7 +9589,7 @@ msgid "Temporal tension"
 msgstr "Tensão temporal"
 
 msgid "Motion Keyframes"
-msgstr "Quadros-chave de movimento"
+msgstr "Keyframes de movimento"
 
 msgid "Steps On..."
 msgstr "Passos..."
@@ -9625,43 +9625,43 @@ msgid "_To frame"
 msgstr "_Até o quadro"
 
 msgid "No Ease In"
-msgstr "Sem suavização de entrada"
+msgstr "Sem ease in"
 
 msgid "Fast Ease In"
-msgstr "Suavização de entrada rápida"
+msgstr "Ease in rápido"
 
 msgid "Medium Ease In"
-msgstr "Suavização de entrada média"
+msgstr "Ease in médio"
 
 msgid "Slow Ease In"
-msgstr "Suavização de entrada lenta"
+msgstr "Ease in lento"
 
 msgid "No Ease Out"
-msgstr "Sem suavização de saída"
+msgstr "Sem ease out"
 
 msgid "Fast Ease Out"
-msgstr "Suavização de saída rápida"
+msgstr "Ease out rápido"
 
 msgid "Medium Ease Out"
-msgstr "Suavização de saída média"
+msgstr "Ease out médio"
 
 msgid "Slow Ease Out"
-msgstr "Suavização de saída lenta"
+msgstr "Ease out lento"
 
 msgid "Set Ease..."
-msgstr "Definir suavização..."
+msgstr "Definir ease..."
 
 msgid "Ease In"
-msgstr "Suavização de entrada"
+msgstr "Ease in"
 
 msgid "Ease Out"
-msgstr "Suavização de saída"
+msgstr "Ease out"
 
 msgid "Ease _in (%)"
-msgstr "Suavização de _entrada (%)"
+msgstr "Ease _in (%)"
 
 msgid "Ease _out (%)"
-msgstr "Suavização de _saída (%)"
+msgstr "Ease _out (%)"
 
 msgid "Te_mporal Tension Out"
 msgstr "Tensão te_mporal de saída"
@@ -9691,13 +9691,13 @@ msgid "Ease in"
 msgstr "Entrada"
 
 msgid "How many frames the ease into the selected keyframes lasts"
-msgstr "Quantos quadros dura a suavização de entrada nos keyframes selecionados"
+msgstr "Quantos quadros dura o ease in nos keyframes selecionados"
 
 msgid "Ease out"
 msgstr "Saída"
 
 msgid "How many frames the ease out of the selected keyframes lasts"
-msgstr "Quantos quadros dura a suavização de saída nos keyframes selecionados"
+msgstr "Quantos quadros dura o ease out nos keyframes selecionados"
 
 #, c-format
 msgid "<b>Ease in:</b> %.1f frames"
@@ -9741,7 +9741,7 @@ msgid "Show in Graphs"
 msgstr "Mostrar nos gráficos"
 
 msgid "Keyframe at the first frame on the first change"
-msgstr "Quadro-chave no primeiro quadro na primeira mudança"
+msgstr "Keyframe no primeiro quadro na primeira mudança"
 
 msgid "When an edit starts the animation of a value, the first frame of the scene keeps the old value in its own keyframe."
 msgstr "Quando uma edição começa a animação de um valor, o primeiro quadro da cena guarda o valor antigo em um keyframe próprio."
@@ -9750,7 +9750,7 @@ msgid "Constant Z"
 msgstr "Z constante"
 
 msgid "New keyframes of Z Depth hold their value until the next one, so layers change order at once."
-msgstr "Quadros-chave novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."
+msgstr "Keyframes novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."
 
 msgid "Retime"
 msgstr "Mudar ritmo"
@@ -10031,10 +10031,10 @@ msgid "There is no keyframe to change. The selected layers need keyframes, insid
 msgstr "Não há keyframe para mudar. As camadas selecionadas precisam ter keyframes, dentro da faixa de reprodução se ela estiver ligada."
 
 msgid "There is no scene keyframe after this frame."
-msgstr "Não há quadro-chave da cena depois deste quadro."
+msgstr "Não há keyframe da cena depois deste quadro."
 
 msgid "There is no scene keyframe before this frame."
-msgstr "Não há quadro-chave da cena antes deste quadro."
+msgstr "Não há keyframe da cena antes deste quadro."
 
 msgid "There is no exposure after this frame."
 msgstr "Não há exposição depois deste quadro."
@@ -10127,16 +10127,16 @@ msgid "Choose which selection the Breakdown Assistant acts on (Auto, Timeline, o
 msgstr "Escolhe em qual seleção o Assistente de Breakdown atua (Automático, Linha do tempo ou Visualização de Nós)"
 
 msgid "Drag to blend pose between previous (0%) and next (100%) keyframes"
-msgstr "Arraste para misturar a pose entre o quadro-chave anterior (0%) e o próximo (100%)"
+msgstr "Arraste para misturar a pose entre o keyframe anterior (0%) e o próximo (100%)"
 
 msgid "Breakdown percentage"
 msgstr "Porcentagem do breakdown"
 
 msgid "Nudge breakdown towards previous keyframe"
-msgstr "Empurrar breakdown em direção ao quadro-chave anterior"
+msgstr "Empurrar breakdown em direção ao keyframe anterior"
 
 msgid "Nudge breakdown towards next keyframe"
-msgstr "Empurrar breakdown em direção ao próximo quadro-chave"
+msgstr "Empurrar breakdown em direção ao próximo keyframe"
 
 msgid "Nudge step size"
 msgstr "Passo do empurrão"
@@ -10169,10 +10169,10 @@ msgid "Select a layer or node first"
 msgstr "Selecione uma camada ou nó primeiro"
 
 msgid "Move between two keyframes"
-msgstr "Posicione-se entre dois quadros-chave"
+msgstr "Posicione-se entre dois keyframes"
 
 msgid "Move between two keyframes to create a breakdown"
-msgstr "Posicione-se entre dois quadros-chave para criar um breakdown"
+msgstr "Posicione-se entre dois keyframes para criar um breakdown"
 
 msgid "%d layer(s) • %d param(s) ready"
 msgstr "%d camada(s) • %d parâmetro(s) pronto(s)"
@@ -10676,7 +10676,7 @@ msgid "No keyframes or exposures found in range to copy."
 msgstr "Nenhum keyframe ou exposição encontrado no intervalo para copiar."
 
 msgid "Copied keyframes/exposures (%df..%df)."
-msgstr "Quadros-chave/exposições copiados (%df..%df)."
+msgstr "Keyframes/exposições copiados (%df..%df)."
 
 msgid "There is nothing to paste. Copy keyframes or cells first."
 msgstr "Não há nada para colar. Copie keyframes ou células primeiro."
@@ -11514,7 +11514,7 @@ msgid "Matte Contour"
 msgstr "Contorno da máscara"
 
 msgid "Matte Keyframes"
-msgstr "Quadros-chave da máscara"
+msgstr "Keyframes da máscara"
 
 msgid "Light Position"
 msgstr "Posição da luz"
@@ -11556,7 +11556,7 @@ msgid "Add Matte Point"
 msgstr "Adicionar ponto da máscara"
 
 msgid "Move / Keyframe Point"
-msgstr "Mover / Quadro-chave do ponto"
+msgstr "Mover / Keyframe do ponto"
 
 msgid "Remove Matte Point"
 msgstr "Remover ponto da máscara"
@@ -11571,7 +11571,7 @@ msgid "Point Feather:"
 msgstr "Suavização do ponto:"
 
 msgid "Keyframe (-1=none):"
-msgstr "Quadro-chave (-1=nenhum):"
+msgstr "Keyframe (-1=nenhum):"
 
 msgid "Inner / Outer Feather:"
 msgstr "Suavização interna / externa:"
@@ -13278,7 +13278,7 @@ msgid "Merge Art Layers"
 msgstr "Fundir camadas de arte"
 
 msgid "Onion Skin, Light Table & Shift & Trace Settings"
-msgstr "Configurações da pele de cebola, mesa de luz e Shift & Trace"
+msgstr "Configurações do onion skin, mesa de luz e Shift & Trace"
 
 msgid "Light Table & Art Layer Preview"
 msgstr "Mesa de Luz e prévia de camadas de arte"
@@ -13716,7 +13716,7 @@ msgid "Enable Sound in Playback"
 msgstr "Ativar Som na Reprodução"
 
 msgid "Enable Sound Scrubbing"
-msgstr "Ouvir o som ao arrastar a agulha"
+msgstr "Scrub de som"
 
 msgid "Show Waveforms in Timeline"
 msgstr "Mostrar Formas de Onda na Timeline"
@@ -14018,10 +14018,10 @@ msgid "Toggle Light Table (dim non-active layers)"
 msgstr "Alternar Mesa de Luz (esmaecer camadas inativas)"
 
 msgid "Onion"
-msgstr "Pele de cebola"
+msgstr "Onion skin"
 
 msgid "Toggle Onion Skin in Camera View"
-msgstr "Ligar ou desligar a pele de cebola na vista da câmera"
+msgstr "Ligar ou desligar o onion skin na vista da câmera"
 
 msgid "Toggle Grid / Field Chart in Camera View"
 msgstr "Alternar Grade / Carta de Campo na Visualização da Câmera"
@@ -14039,7 +14039,7 @@ msgid "Enable Sound in Playback (A/V sync)"
 msgstr "Ativar Som na Reprodução (sincronização A/V)"
 
 msgid "Scrub"
-msgstr "Ouvir ao arrastar"
+msgstr "Scrub"
 
 msgid "Enable Sound Scrubbing when dragging playhead"
 msgstr "Ativar Pré-escuta de Áudio ao arrastar a agulha"
@@ -14060,10 +14060,10 @@ msgid "Preview All Art Layers (uncheck to isolate active Art Layer)"
 msgstr "Visualizar Todas as Camadas de Arte (desmarque para isolar a ativa)"
 
 msgid "+ Key (F6)"
-msgstr "+ Quadro-chave (F6)"
+msgstr "+ Keyframe (F6)"
 
 msgid "Add Keyframe on selected layers at current frame (F6)"
-msgstr "Adicionar Quadro-Chave nas camadas selecionadas no quadro atual (F6)"
+msgstr "Adicionar Keyframe nas camadas selecionadas no quadro atual (F6)"
 
 msgid "Centre (O)"
 msgstr "Centralizar (O)"
@@ -14352,7 +14352,7 @@ msgid "Hole %d"
 msgstr "Furo %d"
 
 msgid "Onion Skin Options"
-msgstr "Opções da pele de cebola"
+msgstr "Opções do onion skin"
 
 msgid "Add a particle effect, or adjust the selected one"
 msgstr "Adicionar um efeito de partículas ou ajustar o selecionado"

@@ -25,7 +25,7 @@
 
 ### Português
 - Os nomes de camadas, parâmetros e avisos agora aparecem traduzidos. Antes, os textos do núcleo ficavam sempre em inglês.
-- Termos revistos: pele de cebola, quadro-chave, Limitado, Ouvir ao arrastar, Área segura.
+- Termos revistos: os termos padrão da animação ficam em inglês (keyframe, onion skin, scrub, ease in e ease out, lip sync); Limitado e Área segura no lugar de "Preso" e "Máscara".
 
 ### Correções
 - Sair da ferramenta Transformar (tecla T) não fecha mais o programa.
@@ -41,13 +41,13 @@
 - Uma **linha vermelha** na régua de tempo mostra onde a cena acaba.
 
 ### Marcadores de cena
-- Os quadros-chave da cena agora são **marcadores com cor, duração e nota**. A régua mostra a cor, uma faixa com a duração e, ao passar o mouse, a nota.
-- O painel Quadros-chave lista os marcadores com cor e nota.
+- Os keyframes da cena agora são **marcadores com cor, duração e nota**. A régua mostra a cor, uma faixa com a duração e, ao passar o mouse, a nota.
+- O painel Keyframes lista os marcadores com cor e nota.
 
 ### Keyframes
 - Novo **menu Animação**. Os comandos valem para todos os valores animados das camadas selecionadas, na faixa de reprodução se ela estiver ligada, ou na cena inteira.
 - Os comandos **avisam o que fizeram**, ou o que falta, em uma mensagem sobre o palco. Vale para o menu Animação, o Xsheet, a Visualização de Nós, os desenhos e o Cortador.
-- **Adicionar Quadro-chave (F6)**: grava todos os valores animados da seleção.
+- **Adicionar keyframe (F6)**: grava todos os valores animados da seleção.
 - **Keyframe anterior e próximo da seleção**: teclas ; e '.
 - **Keyframes de stop-motion** e **Keyframes de movimento**: seguram a pose até o próximo keyframe ou voltam ao movimento.
 - **Passos**: de dois em dois, três em três, quatro em quatro ou qualquer número de quadros, com quadro inicial e final.
@@ -57,9 +57,9 @@
 - Com o modo de animação desligado, editar um valor animado pergunta se você quer **deslocar a animação inteira**.
 - Preferências > Edição: guardar o valor antigo em um keyframe no primeiro quadro, keyframes constantes na Profundidade Z e os padrões de tensão, continuidade e viés.
 
-### Suavização
-- **Suavização rápida, média, lenta ou nenhuma** com um clique, em vários valores de uma vez.
-- Entrada e saída são **independentes**: use os menus Suavização de entrada e Suavização de saída, ou **Definir suavização...** para a força exata.
+### Ease
+- **Ease rápido, médio, lento ou nenhum** com um clique, em vários valores de uma vez.
+- Entrada e saída são **independentes**: use os menus Ease in e Ease out, ou **Definir ease...** para a força exata.
 
 ### Mudar ritmo
 - **Animação > Mudar ritmo...**: escolha quais quadros tocar e em quantos quadros da cena. Uma curva só muda o ritmo de camadas inteiras, e nenhum keyframe de dentro delas sai do lugar.
@@ -73,7 +73,7 @@
 - **Pontos de controle**: botão direito no caminho > Adicionar ponto de controle. Eles moldam a trajetória sem ficar presos a um quadro.
 
 ### Painel Gráficos
-- **Alças de suavização** nos pontos selecionados e campos com a entrada e a saída em quadros.
+- **Alças de ease** nos pontos selecionados e campos com a entrada e a saída em quadros.
 - Botões **Reta**, **Canto** e **Suave**.
 - Botão **Exibir**: filtros de movimento, rotação, escala e inclinação, curva de velocidade, grade, quadro atual e Z constante.
 - Escolha o que o painel mostra: carregar a seleção sozinho, ou carregar, adicionar e remover valores.
@@ -81,7 +81,7 @@
 - Teclado: Alt+seta para os lados escolhe o keyframe, Alt+Shift+seta escolhe a alça e as setas mudam a alça.
 
 ### Painel Coordenadas
-- Painel novo (Janela > Coordenadas) com o keyframe do quadro atual: valor, tempo, interpolação, tensão, continuidade, viés e suavização. Vai ao anterior ou ao próximo, adiciona e remove.
+- Painel novo (Janela > Coordenadas) com o keyframe do quadro atual: valor, tempo, interpolação, tensão, continuidade, viés e ease. Vai ao anterior ou ao próximo, adiciona e remove.
 - **Aplicar na hora**: muda a cena a cada edição ou espera o botão Aplicar.
 
 ### Tipos de valor e funções
