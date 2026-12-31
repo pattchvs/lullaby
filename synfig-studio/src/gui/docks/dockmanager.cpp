@@ -52,6 +52,7 @@
 #include <gui/docks/dockdialog.h>
 #include <gui/localization.h>
 #include <gui/mainwindow.h>
+#include <gui/mesa.h>
 
 #include <synfig/general.h>
 
@@ -620,7 +621,8 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 
 		Gtk::Widget *child = App::main_window->root().get_child();
 		App::main_window->root().remove();
-		if (child && child != &App::main_window->main_dock_book() && child != &App::main_window->stage_row())
+		if (child && child != &App::main_window->main_dock_book() && child != &App::main_window->stage_row()
+		 && child != &App::main_window->mesa())
 			delete child;
 		App::main_window->root().add(*widget);
 
@@ -629,6 +631,20 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 		App::main_window->resize(width, height);
 
 		return nullptr;
+	}
+	else
+	if (x.substr(0, 6) == "[mesa|")
+	{
+		// The bottom section of the Pérola design: tools and transport rows over a widget
+		x = x.substr(1);
+		if (!read_separator(x)) return nullptr;
+		Gtk::Widget* inner = read_widget(x);
+		read_separator(x);
+		Mesa& mesa = App::main_window->mesa();
+		if (mesa.get_parent())
+			mesa.get_parent()->remove(mesa);
+		mesa.set_content(inner);
+		return &mesa;
 	}
 	else
 	if (x.substr(0, 14) == "[mainnotebook]")
@@ -686,6 +702,13 @@ void DockManager::write_widget(std::string &x, Gtk::Widget* widget)
 	if (widget == &App::main_window->main_dock_book() || widget == &App::main_window->stage_row())
 	{
 		write_string(x, "[mainnotebook]");
+	}
+	else
+	if (widget == &App::main_window->mesa())
+	{
+		write_string(x, "[mesa|");
+		write_widget(x, App::main_window->mesa().get_content());
+		write_separator(x, false);
 	}
 	else
 	if (dialog)

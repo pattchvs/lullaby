@@ -51,6 +51,7 @@ namespace studio {
 	class Dockable;
 	class DockBook;
 	class WorkspaceHandler;
+	class Mesa;
 
 	class MainWindow: public Gtk::ApplicationWindow
 	{
@@ -60,6 +61,8 @@ namespace studio {
 		//! Stage row of the Pérola design: stage | side panel | rail. The layout places it
 		//! where "[mainnotebook]" is written, so the bottom panels span the whole width.
 		Gtk::Box *stage_row_;
+		//! Bottom section: tools, transport and the time views ("[mesa|...]" in layouts)
+		Mesa *mesa_;
 		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
 		Gtk::Box *side_panel_;
 		Gtk::Label *side_title_;
@@ -108,6 +111,7 @@ namespace studio {
 
 		DockBook& main_dock_book() { return *main_dock_book_; }
 		Gtk::Box& stage_row() { return *stage_row_; }
+		Mesa& mesa() { return *mesa_; }
 		DockBook& side_book() { return *side_book_; }
 		//! Shows a panel (dock name) in the side panel beside the stage
 		void show_side_panel(Dockable& dockable);

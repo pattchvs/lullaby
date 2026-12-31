@@ -158,6 +158,7 @@ class CanvasView : public Dockable, public etl::shared_object
 	std::map<std::string, Gtk::Popover*> side_popovers_;
 	//! Classic row under the stage (render, light table, onion, grid...); hidden in Pérola
 	Gtk::Widget* stage_cam_bar_ = nullptr;
+	Gtk::Widget* stage_controls_ = nullptr; //!< transport row under the stage (classic)
 	//! Builds the Pérola overlays on the stage: camera info, onion skin card, safe area and
 	//! field chart buttons, zoom pill
 	void build_stage_overlays();
@@ -174,6 +175,8 @@ class CanvasView : public Dockable, public etl::shared_object
 	*/
 public:
 	//! The stage popover with this id, or nullptr
+	//! Runs one of this view's actions (seek-begin, play, add-keyframe-all...); false if unknown
+	bool activate_action(const std::string& name);
 	Gtk::Popover* get_side_popover(const std::string& id) const
 	{ auto it = side_popovers_.find(id); return it == side_popovers_.end() ? nullptr : it->second; }
 

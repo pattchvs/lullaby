@@ -50,7 +50,7 @@ def test_each_layout_marks_its_mode():
 def test_animation_layout_is_stage_row_over_bottom_section():
     # Pérola Animation screen: stage row (stage, side panel, rail) on top, one bottom book
     body = layout("default")
-    assert re.search(r'"\[vert\|%\d+y"\s*"\|\[mainnotebook\]"\s*"\|\[book\|timeline\|', body), body
+    assert re.search(r'"\[vert\|%\d+y"\s*"\|\[mainnotebook\]"\s*"\|\[mesa\|\[book\|timeline\|xsheet\|node_view\|curves\|', body), body
     assert "[hor|" not in body
 
 
@@ -71,3 +71,17 @@ def test_new_view_actions_have_placeholders_and_menu_entries():
                    "show-view-options", "show-onion-options", "show-morph-options", "show-workspace-options"):
         assert 'DEFINE_ACTION("%s"' % action in APP, action
         assert "action='%s'" % action in APP, action
+
+
+def test_mesa_is_read_and_written_by_the_layout():
+    dm = (GUI / "docks" / "dockmanager.cpp").read_text(encoding="utf-8")
+    assert 'x.substr(0, 6) == "[mesa|"' in dm
+    assert 'write_string(x, "[mesa|");' in dm
+
+
+def test_mesa_has_the_twelve_tools_of_the_design():
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    ids = re.findall(r'\{ "([a-z]+)",\s+N_\("[^"]+"\),\s+"[a-z_]+",\s+"tool-', mesa)
+    assert ids == ["select", "transform", "brush", "pencil", "eraser", "fill", "eyedrop",
+                   "text", "shapes", "cut", "skeleton", "pivot"]
+    assert '{"v",             "<Actions>/mainwindow/set-tool-select"}' in APP

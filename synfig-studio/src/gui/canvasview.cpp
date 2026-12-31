@@ -1191,6 +1191,10 @@ CanvasView::create_time_bar()
 	timebar = Gtk::manage(new Gtk::Grid());
 	timebar->attach(*cam_bar,   0, 0, 1, 1);
 	timebar->attach(*controls,  0, 1, 1, 1);
+	// Pérola: the transport lives in the mesa
+	controls->set_no_show_all(true);
+	controls->set_visible(App::enable_mainwin_toolbar);
+	stage_controls_ = controls;
 	timebar->attach(*timetrack, 0, 2, 1, 1);
 	timebar->set_hexpand();
 	timebar->show();
@@ -1235,6 +1239,16 @@ CanvasView::create_work_area()
 	overlay->show();
 	build_stage_overlays();
 	return overlay;
+}
+
+bool
+CanvasView::activate_action(const std::string& name)
+{
+	if (!action_group) return false;
+	Glib::RefPtr<Gtk::Action> action = action_group->get_action(name);
+	if (!action) return false;
+	action->activate();
+	return true;
 }
 
 void
@@ -6427,4 +6441,5 @@ CanvasView::set_show_toolbars(bool show)
 	stopbutton->set_visible(show);
 	if (work_area) work_area->set_show_stage_controls(show);
 	if (stage_cam_bar_) stage_cam_bar_->set_visible(show);
+	if (stage_controls_) stage_controls_->set_visible(show);
 };

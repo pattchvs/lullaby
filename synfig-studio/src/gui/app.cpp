@@ -1664,6 +1664,7 @@ App::get_default_accel_map()
 		{"k",             "<Actions>/action_group_state_manager/set-state-sketch"},
 		{"w",             "<Actions>/action_group_state_manager/set-state-width"},
 		{"h",             "<Actions>/action_group_state_manager/set-state-brush"},
+		{"v",             "<Actions>/mainwindow/set-tool-select"},
 
 		// Classic edit
 		{"<Primary>x",              "<Actions>/action_group_layer_action_manager/cut"},
@@ -2127,6 +2128,11 @@ void App::init(const synfig::String& rootpath)
 		if (_preferences.get_value("harmony_ui_layout_v3", "0") != "1") {
 			MainWindow::set_workspace_default();
 			_preferences.set_value("harmony_ui_layout_v3", "1");
+		}
+		// One-time migration: the Pérola layout (stage row over the mesa) for installs from before 0.10
+		if (_preferences.get_value("perola_layout_v1", "0") != "1") {
+			MainWindow::set_workspace_default();
+			_preferences.set_value("perola_layout_v1", "1");
 		}
 		// One-time migration: place Node View right next to Sets ("groups") in the bottom-right dockbook.
 		if (_preferences.get_value("node_view_docked_with_sets", "0") != "1"
