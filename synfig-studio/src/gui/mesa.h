@@ -55,6 +55,8 @@ public:
 	bool is_drawing() const { return drawing_; }
 	//! Rig screen (05): the node view stands left of the stage, the mesa keeps its two rows
 	void set_rig(bool rig);
+	//! Compositing screen (10): camera, light, mask and particles tools, and the preview quality
+	void set_compositing(bool on);
 
 	//! "Show All" (Tab) of the drawing bar
 	sigc::signal<void>& signal_show_all() { return signal_show_all_; }
@@ -90,6 +92,18 @@ private:
 	Gtk::Box* mirror_group_ = nullptr;
 	Gtk::Entry* influence_ = nullptr;
 	void update_option_groups();
+	bool compositing_ = false;
+	std::vector<Gtk::Widget*> drawing_tools_, compositing_tools_;
+	Gtk::Box* quality_box_ = nullptr;
+	std::vector<Gtk::Button*> quality_buttons_;
+	std::string pending_tool_;
+	bool mask_settings_saved_ = false;
+	std::map<std::string, std::string> saved_mask_settings_;
+	void set_preview_quality(int quality);
+	void sync_preview_quality();
+	void compositing_tool(const std::string& id);
+	void restore_mask_settings();
+	void activate_state(const std::string& state);
 	void refresh_bone_influence();
 	void set_bone_influence(double percent);
 	Gtk::Box* drawing_bar_ = nullptr;

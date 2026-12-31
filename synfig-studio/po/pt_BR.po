@@ -14870,3 +14870,140 @@ msgstr "Máx"
 
 msgid "Set Rotation Limit"
 msgstr "Mudar limite de rotação"
+
+msgid "Whole scene"
+msgstr "Cena inteira"
+
+msgid "No effects yet. Add one to change the light and the colour of the whole scene."
+msgstr "Nenhum efeito ainda. Adicione um para mudar a luz e a cor da cena inteira."
+
+msgid "Blend"
+msgstr "Mesclagem"
+
+#, c-format
+msgid "Blend of the %s"
+msgstr "Mesclagem do %s"
+
+msgid "Multiply"
+msgstr "Multiplicar"
+
+msgid "Add Effect"
+msgstr "Adicionar efeito"
+
+msgid "Night Colour"
+msgstr "Cor da noite"
+
+msgid "Fog"
+msgstr "Névoa"
+
+msgid "Vignette"
+msgstr "Vinheta"
+
+msgid "Intensity"
+msgstr "Intensidade"
+
+msgid "Softness"
+msgstr "Suavidade"
+
+msgid "Brightness"
+msgstr "Brilho"
+
+msgid "Density"
+msgstr "Densidade"
+
+msgid "Strength"
+msgstr "Força"
+
+msgid "Amount"
+msgstr "Quantidade"
+
+msgid "Over the whole scene"
+msgstr "Sobre a cena inteira"
+
+msgid "Under everything"
+msgstr "Embaixo de tudo"
+
+#, c-format
+msgid "Between %s and %s"
+msgstr "Entre %s e %s"
+
+msgid "Turn this effect on or off"
+msgstr "Ligar ou desligar este efeito"
+
+msgid "Change Effect"
+msgstr "Mudar efeito"
+
+msgid "Camera and Particles"
+msgstr "Câmera e partículas"
+
+msgid "Main Camera"
+msgstr "Câmera principal"
+
+msgid "Add Particles"
+msgstr "Adicionar partículas"
+
+msgid "This scene has no camera yet. With one, layers far away move slower and can blur."
+msgstr "Esta cena ainda não tem câmera. Com uma, as camadas distantes se movem mais devagar e podem desfocar."
+
+msgid "No particles in this scene. Rain, snow or sparks fall from the top of the frame."
+msgstr "Não há partículas nesta cena. Chuva, neve ou faíscas caem do alto do quadro."
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Field (FOV)"
+msgstr "Campo (FOV)"
+
+msgid "Tilt"
+msgstr "Inclinação"
+
+msgid "Perspective between layers"
+msgstr "Perspectiva entre camadas"
+
+msgid "Blur what is out of focus"
+msgstr "Desfocar o que está fora do foco"
+
+msgid "Aperture"
+msgstr "Abertura"
+
+msgid "Wind"
+msgstr "Vento"
+
+msgid "Variation"
+msgstr "Variação"
+
+msgid "Change Camera"
+msgstr "Mudar câmera"
+
+msgid "Add Light"
+msgstr "Adicionar luz"
+
+msgid "Preview quality"
+msgstr "Qualidade da prévia"
+
+msgid "Half"
+msgstr "Metade"
+
+msgid "Full"
+msgstr "Total"
+
+msgid "Fast: the stage shows one pixel in four, each way"
+msgstr "Rápido: o palco mostra um pixel em cada quatro, em cada direção"
+
+msgid "The stage shows one pixel in two, each way"
+msgstr "O palco mostra um pixel em cada dois, em cada direção"
+
+msgid "The stage shows every pixel"
+msgstr "O palco mostra todos os pixels"
+
+msgid "Add up"
+msgstr "Somar"
+
+msgid "Soft glow"
+msgstr "Brilho"
+
+msgid "Soft blur"
+msgstr "Desfoque"
+
+msgid "Lamp"
+msgstr "Luz"
