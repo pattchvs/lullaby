@@ -93,6 +93,25 @@
 
 using namespace synfig;
 
+// Each imported file adds its own copy of the same note (an old scene often imports
+// many old files); keep each distinct line once.
+static String
+unique_warning_lines(const String& text)
+{
+	String out;
+	std::set<String> seen;
+	size_t start = 0;
+	while (start < text.size()) {
+		size_t end = text.find('\n', start);
+		if (end == String::npos) end = text.size();
+		const String line = text.substr(start, end - start);
+		if (!line.empty() && seen.insert(line).second)
+			out += line + "\n";
+		start = end + 1;
+	}
+	return out;
+}
+
 /* === M A C R O S ========================================================= */
 
 #define VALUENODE_COMPATIBILITY_URL "https://wiki.synfig.org/Convert#Compatibility"
@@ -194,7 +213,7 @@ synfig::open_canvas_as(const FileSystem::Identifier &identifier,const String &as
 	}
 	CanvasParser::loading_.erase(identifier);
 
-	warnings = parser.get_warnings_text();
+	warnings = unique_warning_lines(parser.get_warnings_text());
 
 	if(parser.error_count())
 	{
@@ -204,6 +223,7 @@ synfig::open_canvas_as(const FileSystem::Identifier &identifier,const String &as
 
 	return canvas;
 }
+
 
 /* === M E T H O D S ======================================================= */
 
@@ -3275,9 +3295,12 @@ CanvasParser::parse_canvas(xmlpp::Element *element,Canvas::Handle parent,bool in
 		// So we give user a warning when he opens old files.
 		// See https://github.com/synfig/synfig/issues/1307
 		if ( canvas->is_root()) {
-			warnings_text += _("You're opening a file created in an older version of Synfig.\n"
-					"If you save this file with the current version, "
-					"it might not open correctly in an older version of Synfig anymore.");
+			// Name no program here: the product name is rebranded at run time, and this is
+			// about older releases of the file format, not of this application.
+			const String note = _("This file was saved in an older version of the file format.\n"
+					"If you save it now, older programs might not open it correctly anymore.");
+			if (warnings_text.find(note) == String::npos)
+				warnings_text += note + "\n";
 		}
 	}
 	if(element->get_attribute("gamma-r"))
@@ -3677,7 +3700,7 @@ synfig::open_canvas(xmlpp::Element* node,String &errors,String &warnings){
 		throw;
 	}
 
-	warnings = parser.get_warnings_text();
+	warnings = unique_warning_lines(parser.get_warnings_text());
 
 	if(parser.error_count())
 	{

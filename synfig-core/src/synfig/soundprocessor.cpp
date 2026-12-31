@@ -33,7 +33,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <vector>
+#include <chrono>
+#include <thread>
 
 #ifndef WITHOUT_MLT
 #include <Mlt.h>
@@ -406,13 +409,51 @@ void SoundProcessor::scrub_slice(Time value, double /*duration_sec*/)
 void SoundProcessor::do_export(String path)
 {
 #ifndef WITHOUT_MLT
-	if (internal->last_track) {
+	if (!internal->last_track)
+		return;
+	// Not Consumer::run(): it checks is_stopped() and only then listens for
+	// "consumer-stopped", so a short track that ends in between waits forever. Under load
+	// the avformat consumer can also fail to get going without reporting anything. Start
+	// it, watch that it makes progress, and retry a stalled export a few times.
+	for (int attempt = 0; attempt < 3; ++attempt) {
+		if (internal->consumer) {
+			internal->consumer->stop();
+			delete internal->consumer;
+			internal->consumer = nullptr;
+		}
 		internal->last_track->set_speed(1.0);
+		internal->last_track->seek(0);
 		internal->consumer = new Mlt::Consumer(internal->profile, "avformat");
 		internal->consumer->connect(*internal->last_track);
 		internal->consumer->set("target", path.c_str());
-		internal->consumer->run();
+		// A file export must not run in real time: under load the real-time consumer drops audio.
+		internal->consumer->set("real_time", 0);
+		internal->consumer->set("terminate_on_pause", 1);
+		if (internal->consumer->start() != 0)
+			continue;
+
+		int last_position = -1;
+		auto last_change = std::chrono::steady_clock::now();
+		bool stalled = false;
+		while (!internal->consumer->is_stopped()) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			const int position = internal->last_track->position();
+			const auto now = std::chrono::steady_clock::now();
+			if (position != last_position) {
+				last_position = position;
+				last_change = now;
+			} else if (now - last_change > std::chrono::seconds(3)) {
+				stalled = true;
+				break;
+			}
+		}
+		internal->consumer->stop();
+		if (!stalled)
+			return;
+		synfig::warning("Sound export stalled, retrying (%d)", attempt + 1);
 	}
+	synfig::error("Sound export did not finish; the movie is written without sound");
+	std::remove(path.c_str());
 #else
 	(void)path;
 #endif

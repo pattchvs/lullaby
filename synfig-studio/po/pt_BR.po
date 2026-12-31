@@ -14353,3 +14353,45 @@ msgstr "Furo %d"
 
 msgid "Onion Skin Options"
 msgstr "Opções de Onion Skin"
+
+msgid "Add a particle effect, or adjust the selected one"
+msgstr "Adicionar um efeito de partículas ou ajustar o selecionado"
+
+msgid "Rain"
+msgstr "Chuva"
+
+msgid "Snow"
+msgstr "Neve"
+
+msgid "Swarm"
+msgstr "Enxame"
+
+msgid "Confetti"
+msgstr "Confete"
+
+msgid "Add this particle effect to the scene"
+msgstr "Adicionar este efeito de partículas à cena"
+
+msgid "Per second:"
+msgstr "Por segundo:"
+
+msgid "Lifetime (s):"
+msgstr "Duração (s):"
+
+msgid "Spread:"
+msgstr "Espalhamento:"
+
+msgid "Gravity:"
+msgstr "Gravidade:"
+
+msgid "Wind:"
+msgstr "Vento:"
+
+msgid "Seed:"
+msgstr "Semente:"
+
+msgid "Selected: %1"
+msgstr "Selecionado: %1"
+
+msgid "Select a particles layer to adjust it."
+msgstr "Selecione uma camada de partículas para ajustá-la."

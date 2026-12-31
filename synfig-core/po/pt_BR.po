@@ -5766,3 +5766,10 @@ msgstr "Quadro de origem"
 
 msgid "Frame of what comes into the node that shows now. Its keyframes are the timing curve"
 msgstr "Quadro do que entra no nó que aparece agora. Seus keyframes são a curva de ritmo"
+
+msgid ""
+"This file was saved in an older version of the file format.\n"
+"If you save it now, older programs might not open it correctly anymore."
+msgstr ""
+"Este arquivo foi salvo numa versão antiga do formato.\n"
+"Se você salvar agora, programas antigos podem não abri-lo direito."
