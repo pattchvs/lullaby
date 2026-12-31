@@ -71,6 +71,7 @@ target_sources(synfigstudio
 		"${CMAKE_CURRENT_LIST_DIR}/main_win32.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/layerthumbnail.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/mainwindow.cpp"
+		"${CMAKE_CURRENT_LIST_DIR}/mesa.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/helpers.cpp"
 )
 

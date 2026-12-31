@@ -1622,7 +1622,7 @@ msgstr "Tempo Final"
 #: ../src/synfigapp/actions/valuenodedynamiclistloop.cpp:53
 #: ../src/synfigapp/actions/valuenodestaticlistloop.cpp:52
 msgid "Loop"
-msgstr "Laço"
+msgstr "Loop"
 
 #: ../src/gui/dials/framedial.cpp:67
 msgid "Set lower playback bound"
@@ -14638,3 +14638,63 @@ msgstr "Morphing..."
 
 msgid "Workspace Options..."
 msgstr "Opções do espaço de trabalho..."
+
+msgid "Brush"
+msgstr "Pincel"
+
+msgid "Pencil"
+msgstr "Lápis"
+
+msgid "Eyedropper"
+msgstr "Conta-gotas"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Shapes"
+msgstr "Formas"
+
+msgid "Cutter"
+msgstr "Cortar"
+
+msgid "Skeleton"
+msgstr "Esqueleto"
+
+msgid "Nodes"
+msgstr "Nós"
+
+msgid "Curves"
+msgstr "Curvas"
+
+msgid "of %d"
+msgstr "de %d"
+
+msgid "New keyframe"
+msgstr "Novo keyframe"
+
+msgid "Range %d to %d"
+msgstr "Intervalo %d a %d"
+
+msgid "More Options"
+msgstr "Mais opções"
+
+msgid "Play (Space)"
+msgstr "Reproduzir (Espaço)"
+
+msgid "First Frame"
+msgstr "Primeiro quadro"
+
+msgid "Previous Frame"
+msgstr "Quadro anterior"
+
+msgid "Next Frame"
+msgstr "Próximo quadro"
+
+msgid "Last Frame"
+msgstr "Último quadro"
+
+msgid "Play in a loop"
+msgstr "Reproduzir em loop"
+
+msgid "Select Tool"
+msgstr "Ferramenta Selecionar"

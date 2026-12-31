@@ -257,6 +257,30 @@ draw_logo(const Cairo::RefPtr<Cairo::Context>& cr, double size, const Gdk::RGBA&
 	cr->restore();
 }
 
+//! The scalloped play button of the design (its 60 x 60 outline), with a play
+//! triangle, or two pause bars while playing
+inline void
+draw_play_button(const Cairo::RefPtr<Cairo::Context>& cr, double size, const Gdk::RGBA& bg, const Gdk::RGBA& fg, bool playing)
+{
+	static const char* const scallop = "M30.0 1.0L31.7 1.3L33.2 2.3L34.7 3.6L35.9 5.0L37.2 6.1L38.4 6.8L39.9 7.1L41.6 7.0L43.4 6.8L45.3 6.7L47.1 7.0L48.6 7.8L49.7 9.1L50.3 10.8L50.5 12.8L50.6 14.6L50.8 16.3L51.3 17.7L52.3 18.8L53.6 19.8L55.2 20.8L56.7 22.0L57.9 23.4L58.6 25.0L58.5 26.7L57.9 28.4L56.8 30.0L55.7 31.5L54.8 32.9L54.3 34.3L54.3 35.8L54.7 37.4L55.2 39.2L55.6 41.1L55.7 42.9L55.1 44.5L54.0 45.8L52.4 46.7L50.5 47.2L48.7 47.7L47.1 48.1L45.8 48.9L44.9 50.0L44.1 51.5L43.4 53.2L42.5 54.9L41.4 56.4L39.9 57.3L38.2 57.5L36.4 57.2L34.7 56.4L33.0 55.6L31.5 54.9L30.0 54.7L28.5 54.9L27.0 55.6L25.3 56.4L23.6 57.2L21.8 57.5L20.1 57.3L18.6 56.4L17.5 54.9L16.6 53.2L15.9 51.5L15.1 50.0L14.2 48.9L12.9 48.1L11.3 47.7L9.5 47.2L7.6 46.7L6.0 45.8L4.9 44.5L4.3 42.9L4.4 41.1L4.8 39.2L5.3 37.4L5.7 35.8L5.7 34.3L5.2 32.9L4.3 31.5L3.2 30.0L2.1 28.4L1.5 26.7L1.4 25.0L2.1 23.4L3.3 22.0L4.8 20.8L6.4 19.8L7.7 18.8L8.7 17.7L9.2 16.3L9.4 14.6L9.5 12.8L9.7 10.8L10.3 9.1L11.4 7.8L12.9 7.0L14.7 6.7L16.6 6.8L18.4 7.0L20.1 7.1L21.6 6.8L22.8 6.1L24.1 5.0L25.3 3.6L26.8 2.3L28.3 1.3Z";
+	cr->save();
+	cr->scale(size / 60.0, size / 60.0);
+	cr->begin_new_path();
+	append_svg_path(cr, scallop);
+	cr->set_source_rgba(bg.get_red(), bg.get_green(), bg.get_blue(), bg.get_alpha());
+	cr->fill();
+	cr->set_source_rgba(fg.get_red(), fg.get_green(), fg.get_blue(), fg.get_alpha());
+	cr->translate(17, 17);
+	cr->scale(1.08, 1.08);
+	cr->begin_new_path();
+	append_svg_path(cr, playing ? "M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" : "M8 5v14l11-7z");
+	cr->set_line_width(1.6);
+	cr->set_line_join(Cairo::LINE_JOIN_ROUND);
+	cr->fill_preserve();
+	cr->stroke();
+	cr->restore();
+}
+
 //! A theme colour (\@lb_*) from a widget's style, or \a fallback
 inline Gdk::RGBA
 theme_color(Gtk::Widget& w, const char* name, const char* fallback)

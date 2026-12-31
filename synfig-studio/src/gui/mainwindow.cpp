@@ -53,6 +53,7 @@
 #include <gui/instance.h>
 #include <gui/resourcehelper.h>
 #include <gui/lullaby_icons.h>
+#include <gui/mesa.h>
 #include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
 #include <synfigapp/exportpresets.h>
@@ -211,6 +212,9 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		stage_row_->pack_start(*side_panel_, false, false, 0);
 	}
 	stage_row_->show();
+
+	mesa_ = manage(new Mesa());
+	mesa_->show();
 
 	class Bin : public Gtk::Bin {
 	public:
@@ -431,105 +435,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	// [Always-visible Left Tools Sidebar] | [Dockable Stage + Right Panels + Timeline] | [Always-visible Right Quick-View Sidebar]
 	auto main_hbox = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
 
-	// 1. Far-Left Vertical Harmony Tools Sidebar (always visible, official Harmony top-to-bottom order)
-	{
-		s_harmony_left_tool_btns.clear();
-		auto left_scroll = manage(new Gtk::ScrolledWindow());
-		left_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
-		left_scroll->get_style_context()->add_class("lb-left-sidebar");
-		left_scroll->set_size_request(38, -1);
-
-		auto left_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
-		left_box->set_margin_top(4);
-		left_box->set_margin_bottom(4);
-		left_box->set_margin_start(3);
-		left_box->set_margin_end(3);
-
-		struct HarmonyToolDef { const char* id; const char* tip; bool sep_after; };
-		// Tooltips name the tool only; the real shortcut is read from the accel map below.
-		static const HarmonyToolDef kLeftTools[] = {
-			{ "normal",      N_("Transform Tool"),       false },
-			{ "smooth_move", N_("Smooth Move Tool"),     false },
-			{ "cutter",      N_("Cutter Tool"),          true  },
-			{ "brush",       N_("Brush Tool"),           false },
-			{ "draw",        N_("Draw Tool"),            false },
-			{ "eraser",      N_("Eraser Tool"),          false },
-			{ "fill",        N_("Fill Tool"),            false },
-			{ "eyedrop",     N_("Eyedropper Tool"),         false },
-			{ "gradient",    N_("Gradient Tool"),        false },
-			{ "text",        N_("Text Tool"),            true  },
-			{ "bline",       N_("Spline Tool"),          false },
-			{ "rectangle",   N_("Rectangle Tool"),       false },
-			{ "circle",      N_("Circle Tool"),          false },
-			{ "polygon",     N_("Polygon Tool"),         false },
-			{ "star",        N_("Star Tool"),            false },
-			{ "width",       N_("Width Tool"),           false },
-			{ "sketch",      N_("Sketch Tool"),          true  },
-			{ "lasso",       N_("Cutout Tool"),           false },
-			{ "pivot",       N_("Pivot Tool"),           false },
-			{ "bone",        N_("Skeleton Tool"),        false },
-			{ "deformer",    N_("Curve Deformer Tool"),  false },
-			{ "scale",       N_("Scale Tool"),           false },
-			{ "rotate",      N_("Rotate Tool"),          false },
-			{ "mirror",      N_("Mirror Tool"),          true  },
-			{ "zoom",        N_("Zoom Tool"),            false }
-		};
-
-
-		for (size_t i = 0; i < sizeof(kLeftTools) / sizeof(kLeftTools[0]); ++i) {
-			const std::string tool_id(kLeftTools[i].id);
-			auto btn = manage(new Gtk::ToggleButton());
-			btn->set_relief(Gtk::RELIEF_NONE);
-			btn->get_style_context()->add_class("lb-sidebar-btn");
-			{
-				// Show the shortcut the user can actually press, as configured in the accel map.
-				Glib::ustring tip = _(kLeftTools[i].tip);
-				Gtk::AccelKey key;
-				if (Gtk::AccelMap::lookup_entry("<Actions>/action_group_state_manager/set-state-" + tool_id, key)
-				 && key.get_key() != 0)
-					tip += " (" + Gtk::AccelGroup::get_label(key.get_key(), key.get_mod()) + ")";
-				btn->set_tooltip_text(tip);
-			}
-			if (Gtk::Image *img = HarmonyIcons::create_tool_icon_widget(tool_id, 20))
-				btn->set_image(*img);
-			btn->signal_toggled().connect([btn, tool_id]() {
-				if (s_harmony_left_syncing) return;
-				if (!btn->get_active()) {
-					// Keep active tool highlighted like a radio group when clicking the already-active button
-					studio::CanvasView::Handle cv(studio::App::get_selected_canvas_view());
-					const char *cur = cv ? cv->get_smach().get_state_name() : nullptr;
-					if (cur && tool_id == cur) {
-						s_harmony_left_syncing = true;
-						btn->set_active(true);
-						s_harmony_left_syncing = false;
-					}
-					return;
-				}
-				if (auto sm = App::get_state_manager()) {
-					if (auto act = sm->get_action_group()->get_action("set-state-" + tool_id)) {
-						act->activate();
-						MainWindow::sync_left_toolbar_state(tool_id);
-						return;
-					}
-				}
-				if (App::dock_toolbox) {
-					App::dock_toolbox->change_state(tool_id);
-				}
-			});
-			s_harmony_left_tool_btns[tool_id] = btn;
-			left_box->pack_start(*btn, false, false, 0);
-			if (kLeftTools[i].sep_after) {
-				auto sep = manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
-				sep->set_margin_top(2);
-				sep->set_margin_bottom(2);
-				left_box->pack_start(*sep, false, false, 0);
-			}
-		}
-
-		left_scroll->add(*left_box);
-		left_scroll->show_all();
-		main_hbox->pack_start(*left_scroll, false, false, 0);
-	}
+	// The tools live in the mesa (bottom section); the classic left column is gone.
 
 	// 2. Center Dockable Workspace Area (Camera View + Right Side Panels + Bottom Timeline)
 	main_hbox->pack_start(*bin_, true, true, 0);
@@ -685,6 +591,9 @@ MainWindow::init_menus()
 	action_group->add( Gtk::Action::create("workspace-hand-drawn", _("Hand-Drawn")),
 		sigc::ptr_fun(MainWindow::set_workspace_hand_drawn)
 	);
+	// Select tool of the design (V): the transform tool without its box
+	action_group->add( Gtk::Action::create("set-tool-select", _("Select Tool")),
+		[]() { if (App::main_window) App::main_window->mesa().select_tool("select"); });
 	// Stage options that live in popovers (the stage has no icon bar in the Pérola design)
 	action_group->add( Gtk::Action::create("show-view-options", _("View Options...")),
 		[]() { MainWindow::show_stage_popover("view"); });
@@ -995,6 +904,7 @@ MainWindow::on_recent_files_changed()
 void
 MainWindow::sync_left_toolbar_state(const std::string &state_name)
 {
+	if (App::main_window) App::main_window->mesa().sync_tool(state_name);
 	s_harmony_left_syncing = true;
 	for (auto &kv : s_harmony_left_tool_btns) {
 		if (!kv.second) continue;
@@ -1016,7 +926,7 @@ MainWindow::set_workspace_default()
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
 		"[vert|%61y"
 			"|[mainnotebook]"
-			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|python_console]"
+			"|[mesa|[book|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 

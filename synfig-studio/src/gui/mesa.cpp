@@ -1,0 +1,568 @@
+/* === S Y N F I G ========================================================= */
+/*!	\file mesa.cpp
+**	\brief The bottom section of the Pérola design ("mesa"): tools, transport, time views
+**
+**	This file is part of Lullaby, a fork of Synfig Studio.
+**	Licensed under the GNU General Public License, version 3 or later.
+*/
+/* ========================================================================= */
+
+#ifdef USING_PCH
+#	include "pch.h"
+#else
+#ifdef HAVE_CONFIG_H
+#	include <config.h>
+#endif
+
+#include <gui/mesa.h>
+
+#include <cmath>
+
+#include <glibmm/main.h>
+#include <gtkmm/accelmap.h>
+#include <gtkmm/drawingarea.h>
+#include <gtkmm/overlay.h>
+#include <gtkmm/entry.h>
+#include <clocale>
+
+#include <gui/app.h>
+#include <gui/canvasview.h>
+#include <gui/docks/dockable.h>
+#include <gui/docks/dockbook.h>
+#include <gui/docks/dockmanager.h>
+#include <gui/docks/dock_toolbox.h>
+#include <gui/localization.h>
+#include <gui/lullaby_icons.h>
+#include <gui/mainwindow.h>
+#include <gui/statemanager.h>
+#include <gui/timemodel.h>
+#include <gui/transform_prefs.h>
+
+#include <synfig/transformation.h>
+#include <synfigapp/canvasinterface.h>
+#include <synfigapp/selectionmanager.h>
+#include <synfigapp/value_desc.h>
+
+#endif
+
+using namespace studio;
+
+namespace {
+
+struct ToolDef {
+	const char* id;     //!< id of the design
+	const char* label;
+	const char* state;  //!< Smach state it activates
+	const char* icon;
+};
+
+// The twelve tools of the design, in its order. Other tools stay in Edit > Tools and on
+// their keys.
+const ToolDef kTools[] = {
+	{ "select",    N_("Select"),     "normal",    "tool-select"    },
+	{ "transform", N_("Transform"),  "normal",    "tool-transform" },
+	{ "brush",     N_("Brush"),      "brush",     "tool-brush"     },
+	{ "pencil",    N_("Pencil"),     "draw",      "tool-pencil"    },
+	{ "eraser",    N_("Eraser"),     "eraser",    "tool-eraser"    },
+	{ "fill",      N_("Fill"),       "fill",      "tool-fill"      },
+	{ "eyedrop",   N_("Eyedropper"), "eyedrop",   "tool-eyedrop"   },
+	{ "text",      N_("Text"),       "text",      "tool-text"      },
+	{ "shapes",    N_("Shapes"),     "rectangle", "tool-shapes"    },
+	{ "cut",       N_("Cutter"),     "cutter",    "tool-cut"       },
+	{ "skeleton",  N_("Skeleton"),   "bone",      "tool-skeleton"  },
+	{ "pivot",     N_("Pivot"),      "pivot",     "tool-pivot"     },
+};
+
+//! The key of an action as the design writes it: "S", "⇧E"
+std::string
+key_label(const std::string& accel_path)
+{
+	Gtk::AccelKey key;
+	if (!Gtk::AccelMap::lookup_entry(accel_path, key) || key.get_key() == 0)
+		return "";
+	std::string s;
+	if (key.get_mod() & Gdk::SHIFT_MASK) s += "\u21e7";
+	if (key.get_mod() & Gdk::CONTROL_MASK) s += "Ctrl+";
+	if (key.get_mod() & Gdk::MOD1_MASK) s += "Alt+";
+	const guint32 c = gdk_keyval_to_unicode(gdk_keyval_to_upper(key.get_key()));
+	if (c) s += Glib::ustring(1, gunichar(c));
+	else s += gdk_keyval_name(key.get_key());
+	return s;
+}
+
+void
+add_class(Gtk::Widget& w, const char* c) { w.get_style_context()->add_class(c); }
+
+int
+frame_of(const synfig::Time& t, float fps)
+{
+	return fps > 0 ? int(std::floor(double(t) * fps + 0.5)) : 0;
+}
+
+} // namespace
+
+Mesa::Mesa():
+	Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0)
+{
+	add_class(*this, "lb-mesa");
+	build_tools_row();
+	build_transport_row();
+	show_all();
+
+	App::signal_canvas_view_focus().connect(sigc::mem_fun(*this, &Mesa::on_canvas_view_focus));
+	Glib::signal_timeout().connect(sigc::mem_fun(*this, &Mesa::on_timer), 200);
+}
+
+void
+Mesa::set_content(Gtk::Widget* content)
+{
+	if (content_ && content_->get_parent() == this)
+		remove(*content_);
+	content_ = content;
+	if (!content_) return;
+	pack_start(*content_, true, true, 0);
+	content_->show();
+	// The tabs of the time views are the pills of the transport row
+	if (DockBook* book = dynamic_cast<DockBook*>(content_)) {
+		book->set_show_tabs(false);
+		book->signal_switch_page().connect(sigc::hide(sigc::hide(sigc::mem_fun(*this, &Mesa::sync_view_tabs))));
+	}
+	sync_view_tabs();
+}
+
+void
+Mesa::build_tools_row()
+{
+	auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	add_class(*row, "lb-mesa-ferramentas");
+	row->set_size_request(-1, 64);
+
+	tools_row_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	for (const ToolDef& t : kTools) {
+		const std::string id = t.id;
+		auto btn = Gtk::manage(new Gtk::ToggleButton());
+		btn->set_relief(Gtk::RELIEF_NONE);
+		btn->set_focus_on_click(false);
+		add_class(*btn, "lb-ferramenta");
+
+		const std::string accel = id == "select"
+			? "<Actions>/mainwindow/set-tool-select"
+			: "<Actions>/action_group_state_manager/set-state-" + std::string(t.state);
+		const std::string key = key_label(accel);
+		btn->set_tooltip_text(key.empty() ? Glib::ustring(_(t.label))
+			: Glib::ustring(_(t.label)) + " (" + key + ")");
+
+		// Icon over the name, the key in the top right corner
+		auto overlay = Gtk::manage(new Gtk::Overlay());
+		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		col->set_valign(Gtk::ALIGN_CENTER);
+		col->pack_start(*lullaby_icons::make_icon(t.icon, 22), false, false, 0);
+		auto name = Gtk::manage(new Gtk::Label(_(t.label)));
+		add_class(*name, "lb-ferramenta-nome");
+		col->pack_start(*name, false, false, 0);
+		overlay->add(*col);
+		auto keyl = Gtk::manage(new Gtk::Label(key));
+		add_class(*keyl, "lb-ferramenta-tecla");
+		keyl->set_halign(Gtk::ALIGN_END);
+		keyl->set_valign(Gtk::ALIGN_START);
+		overlay->add_overlay(*keyl);
+		overlay->set_overlay_pass_through(*keyl, true);
+		btn->add(*overlay);
+
+		btn->signal_toggled().connect([this, btn, id]() {
+			if (syncing_) return;
+			if (!btn->get_active()) {
+				// Like a radio group: clicking the current tool keeps it on
+				syncing_ = true;
+				btn->set_active(true);
+				syncing_ = false;
+				return;
+			}
+			select_tool(id);
+		});
+		tool_buttons_[id] = btn;
+		tools_row_->pack_start(*btn, false, false, 0);
+	}
+	row->pack_start(*tools_row_, false, false, 0);
+
+	// Options of the current tool, then "More options" (the Tool Options panel)
+	auto right = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+	right->set_valign(Gtk::ALIGN_CENTER);
+	options_box_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+	right->pack_start(*options_box_, false, false, 0);
+	{
+		// Transform and Select: rotation and scale of the selected layer
+		auto field = [this](const char* label, double lo, double hi, int digits, const char* unit,
+		                   std::function<double(const synfig::Transformation&)> get,
+		                   std::function<void(synfig::Transformation&, double)> set) {
+			auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			auto l = Gtk::manage(new Gtk::Label(_(label)));
+			add_class(*l, "lb-mesa-rotulo");
+			// A plain field (as in the design, no +/- buttons): type a value and press Enter
+			auto spin = Gtk::manage(new Gtk::Entry());
+			add_class(*spin, "lb-mesa-campo");
+			spin->set_width_chars(6);
+			spin->set_max_width_chars(6);
+			const std::string u = unit;
+			auto syncing = std::make_shared<bool>(false);
+			auto apply = [spin, set, lo, hi]() {
+				std::string txt = spin->get_text();
+				for (auto& ch : txt) if (ch == ',') ch = '.';
+				char* end = nullptr;
+				double v = std::strtod(txt.c_str(), &end); // digits, '.' and sign only: no locale issue
+				if (end == txt.c_str()) return;
+				v = std::max(lo, std::min(hi, v));
+				etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+				if (!cv) return;
+				synfig::Layer::Handle layer = cv->get_selection_manager()->get_selected_layer();
+				if (!layer || !layer->get_param_list().count("transformation")) return;
+				synfigapp::ValueDesc vd(layer, "transformation");
+				synfig::ValueBase val = vd.get_value(cv->get_time());
+				if (val.get_type() != synfig::type_transformation) return;
+				synfig::Transformation t = val.get(synfig::Transformation());
+				set(t, v);
+				cv->canvas_interface()->change_value(vd, synfig::ValueBase(t));
+			};
+			spin->signal_activate().connect([apply, spin]() { apply(); spin->get_toplevel()->grab_focus(); });
+			spin->signal_focus_out_event().connect([apply](GdkEventFocus*) { apply(); return false; });
+			box->pack_start(*l, false, false, 0);
+			box->pack_start(*spin, false, false, 0);
+			box->set_data("lb-refresh", new std::function<void()>([spin, get, box, digits, u]() {
+				if (spin->has_focus()) return;
+				etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+				synfig::Layer::Handle layer = cv ? cv->get_selection_manager()->get_selected_layer() : synfig::Layer::Handle();
+				synfig::ValueBase v;
+				if (layer && layer->get_param_list().count("transformation"))
+					v = synfigapp::ValueDesc(layer, "transformation").get_value(cv->get_time());
+				const bool ok = v.get_type() == synfig::type_transformation;
+				box->set_sensitive(ok);
+				const double value = ok ? get(v.get(synfig::Transformation())) : 0.0;
+				Glib::ustring txt = synfig::strprintf("%.*f", digits, value);
+				// the decimal mark of the language (comma in Portuguese)
+				const char* dp = localeconv()->decimal_point;
+				if (dp && *dp == ',') for (auto it = txt.begin(); it != txt.end(); ++it) if (*it == '.') { txt.replace(it, std::next(it), ","); break; }
+				txt += u;
+				if (!ok) txt = "\u2014"; // nothing selected that has a transformation
+				if (spin->get_text() != txt) spin->set_text(txt);
+			}), [](gpointer p) { delete static_cast<std::function<void()>*>(p); });
+			return box;
+		};
+		options_box_->pack_start(*field(N_("Rotation"), -36000, 36000, 1, "\u00b0",
+			[](const synfig::Transformation& t) { return synfig::Angle::deg(t.angle).get(); },
+			[](synfig::Transformation& t, double v) { t.angle = synfig::Angle::deg(v); }), false, false, 0);
+		options_box_->pack_start(*field(N_("Scale"), -100000, 100000, 0, "%",
+			[](const synfig::Transformation& t) { return t.scale[0] * 100.0; },
+			[](synfig::Transformation& t, double v) {
+				const double old = t.scale[0];
+				t.scale[0] = v / 100.0;
+				// keep the proportion between X and Y
+				t.scale[1] = std::fabs(old) > 1e-9 ? t.scale[1] * (t.scale[0] / old) : t.scale[0];
+			}), false, false, 0);
+	}
+	auto more = Gtk::manage(new Gtk::Button());
+	more->set_relief(Gtk::RELIEF_NONE);
+	more->set_focus_on_click(false);
+	add_class(*more, "lb-mesa-redondo");
+	more->set_tooltip_text(_("More Options"));
+	more->add(*lullaby_icons::make_icon("chevron-down", 18));
+	more->signal_clicked().connect([]() {
+		if (App::dock_manager)
+			try { App::dock_manager->find_dockable("tool_options").present(); } catch (...) {}
+	});
+	right->pack_start(*more, false, false, 0);
+	row->pack_end(*right, false, false, 0);
+	pack_start(*row, false, false, 0);
+}
+
+void
+Mesa::build_transport_row()
+{
+	auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
+	add_class(*row, "lb-mesa-transporte");
+	row->set_size_request(-1, 52);
+
+	// Scalloped play button
+	auto play = Gtk::manage(new Gtk::Button());
+	play->set_relief(Gtk::RELIEF_NONE);
+	play->set_focus_on_click(false);
+	add_class(*play, "lb-play");
+	play->set_tooltip_text(_("Play (Space)"));
+	auto area = Gtk::manage(new Gtk::DrawingArea());
+	area->set_size_request(48, 48);
+	area->signal_draw().connect([this, area](const Cairo::RefPtr<Cairo::Context>& cr) {
+		lullaby_icons::draw_play_button(cr, 48,
+			lullaby_icons::theme_color(*area, "lb_azul", "#73A7B3"),
+			lullaby_icons::theme_color(*area, "lb_sobre_azul", "#10242A"), playing_);
+		return true;
+	});
+	play_icon_ = area;
+	play->add(*area);
+	play->signal_clicked().connect([]() {
+		etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+		if (cv) cv->activate_action(cv->is_playing() ? "pause" : "play");
+	});
+	row->pack_start(*play, false, false, 0);
+
+	// "25 de 120"
+	auto counter = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+	counter->set_size_request(112, -1);
+	frame_ = Gtk::manage(new Gtk::Label("0"));
+	add_class(*frame_, "lb-quadro");
+	frame_total_ = Gtk::manage(new Gtk::Label());
+	add_class(*frame_total_, "lb-quadro-total");
+	frame_->set_valign(Gtk::ALIGN_BASELINE);
+	frame_total_->set_valign(Gtk::ALIGN_BASELINE);
+	counter->pack_start(*frame_, false, false, 0);
+	counter->pack_start(*frame_total_, false, false, 0);
+	counter->set_valign(Gtk::ALIGN_CENTER);
+	row->pack_start(*counter, false, false, 0);
+
+	// First, previous, next, last frame: one connected group
+	{
+		auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		group->set_valign(Gtk::ALIGN_CENTER);
+		struct Step { const char* icon; const char* tip; const char* action; const char* shape; };
+		static const Step steps[] = {
+			{ "first-frame", N_("First Frame"),    "seek-begin",      "primeiro" },
+			{ "prev-frame",  N_("Previous Frame"), "seek-prev-frame", "meio"     },
+			{ "next-frame",  N_("Next Frame"),     "seek-next-frame", "meio"     },
+			{ "last-frame",  N_("Last Frame"),     "seek-end",        "ultimo"   },
+		};
+		for (const Step& st : steps) {
+			auto b = Gtk::manage(new Gtk::Button());
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_focus_on_click(false);
+			add_class(*b, "lb-passo");
+			add_class(*b, st.shape);
+			b->set_tooltip_text(_(st.tip));
+			b->add(*lullaby_icons::make_icon(st.icon, 20));
+			const std::string action = st.action;
+			b->signal_clicked().connect([action]() {
+				etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+				if (cv) cv->activate_action(action);
+			});
+			group->pack_start(*b, false, false, 0);
+		}
+		row->pack_start(*group, false, false, 0);
+	}
+
+	// Time views: Timeline, Xsheet, Nodes, Curves
+	{
+		auto tabs = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		tabs->set_valign(Gtk::ALIGN_CENTER);
+		struct View { const char* dock; const char* label; const char* shape; };
+		static const View views[] = {
+			{ "timeline",  N_("Timeline"), "primeiro" },
+			{ "xsheet",    N_("Xsheet"),   "meio"     },
+			{ "node_view", N_("Nodes"),    "meio"     },
+			{ "curves",    N_("Curves"),   "ultimo"   },
+		};
+		for (const View& v : views) {
+			auto b = Gtk::manage(new Gtk::ToggleButton(_(v.label)));
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_focus_on_click(false);
+			add_class(*b, "lb-aba-tempo");
+			add_class(*b, v.shape);
+			const std::string dock = v.dock;
+			b->signal_toggled().connect([this, b, dock]() {
+				if (syncing_) return;
+				if (!b->get_active()) { sync_view_tabs(); return; }
+				show_view(dock);
+			});
+			view_tabs_[dock] = b;
+			tabs->pack_start(*b, false, false, 0);
+		}
+		row->pack_start(*tabs, false, false, 0);
+	}
+
+	// Right: play range, Loop, New keyframe F6
+	{
+		auto right = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		right->set_valign(Gtk::ALIGN_CENTER);
+		range_ = Gtk::manage(new Gtk::Label());
+		add_class(*range_, "lb-mesa-rotulo");
+		range_->set_no_show_all(true);
+		right->pack_start(*range_, false, false, 0);
+
+		loop_ = Gtk::manage(new Gtk::ToggleButton());
+		loop_->set_relief(Gtk::RELIEF_NONE);
+		loop_->set_focus_on_click(false);
+		add_class(*loop_, "lb-mesa-pilula");
+		add_class(*loop_, "loop");
+		loop_->set_tooltip_text(_("Play in a loop"));
+		{
+			auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			box->pack_start(*lullaby_icons::make_icon("loop", 18), false, false, 0);
+			box->pack_start(*Gtk::manage(new Gtk::Label(_("Loop"))), false, false, 0);
+			loop_->add(*box);
+		}
+		loop_->signal_toggled().connect([this]() {
+			if (syncing_) return;
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			if (cv) cv->time_model()->set_play_repeat(loop_->get_active());
+		});
+		right->pack_start(*loop_, false, false, 0);
+
+		auto key = Gtk::manage(new Gtk::Button());
+		key->set_relief(Gtk::RELIEF_NONE);
+		key->set_focus_on_click(false);
+		add_class(*key, "lb-mesa-pilula");
+		key->set_tooltip_text(_("Add a keyframe at the current frame"));
+		{
+			auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			box->pack_start(*Gtk::manage(new Gtk::Label(_("New keyframe"))), false, false, 0);
+			auto f6 = Gtk::manage(new Gtk::Label(key_label("<Actions>/canvasview/add-keyframe-all")));
+			add_class(*f6, "lb-tecla");
+			box->pack_start(*f6, false, false, 0);
+			key->add(*box);
+		}
+		key->signal_clicked().connect([]() {
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			if (cv) cv->activate_action("add-keyframe-all");
+		});
+		right->pack_start(*key, false, false, 0);
+		row->pack_end(*right, false, false, 0);
+	}
+	pack_start(*row, false, false, 0);
+}
+
+void
+Mesa::select_tool(const std::string& id)
+{
+	const ToolDef* def = nullptr;
+	for (const ToolDef& t : kTools) if (id == t.id) def = &t;
+	if (!def) return;
+
+	// Select is the transform tool without its box; Transform brings the box back
+	if (id == "select") {
+		if (!select_flavour_) {
+			const int cur = int(TransformPrefs::get_bbox_style());
+			saved_bbox_style_ = cur == TransformPrefs::BBOX_OFF ? int(TransformPrefs::BBOX_SOLID) : cur;
+			TransformPrefs::set_bbox_style(TransformPrefs::BBOX_OFF);
+		}
+		select_flavour_ = true;
+	} else if (select_flavour_) {
+		select_flavour_ = false;
+		if (saved_bbox_style_ >= 0)
+			TransformPrefs::set_bbox_style(TransformPrefs::BBoxStyle(saved_bbox_style_));
+	}
+
+	const std::string state = def->state;
+	if (auto sm = App::get_state_manager())
+		if (auto act = sm->get_action_group()->get_action("set-state-" + state)) {
+			act->activate();
+			sync_tool(state);
+			if (etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view())
+				cv->queue_draw();
+			return;
+		}
+	if (App::dock_toolbox)
+		App::dock_toolbox->change_state(state);
+}
+
+void
+Mesa::sync_tool(const std::string& state)
+{
+	// A tool chosen elsewhere (keys, menus) ends the Select flavour
+	if (state != "normal" && select_flavour_) {
+		select_flavour_ = false;
+		if (saved_bbox_style_ >= 0)
+			TransformPrefs::set_bbox_style(TransformPrefs::BBoxStyle(saved_bbox_style_));
+	}
+	std::string active;
+	if (state == "normal") active = select_flavour_ ? "select" : "transform";
+	else if (state == "circle" || state == "polygon" || state == "star" || state == "rectangle") active = "shapes";
+	else for (const ToolDef& t : kTools) if (state == t.state) active = t.id;
+
+	syncing_ = true;
+	for (auto& kv : tool_buttons_) {
+		kv.second->set_active(kv.first == active);
+		auto ctx = kv.second->get_style_context();
+		if (kv.first == active) ctx->add_class("ativa"); else ctx->remove_class("ativa");
+	}
+	syncing_ = false;
+	// Rotation and scale belong to Select and Transform
+	options_box_->set_visible(active == "select" || active == "transform");
+}
+
+void
+Mesa::show_view(const std::string& dock)
+{
+	if (!App::dock_manager) return;
+	try {
+		Dockable& d = App::dock_manager->find_dockable(dock);
+		DockBook* book = dynamic_cast<DockBook*>(content_);
+		if (book && d.get_parent() != book)
+			book->add(d); // the time views live in the mesa
+		d.present();
+	} catch (...) {}
+	sync_view_tabs();
+}
+
+void
+Mesa::sync_view_tabs()
+{
+	std::string current;
+	if (DockBook* book = dynamic_cast<DockBook*>(content_))
+		if (Dockable* d = dynamic_cast<Dockable*>(book->get_nth_page(book->get_current_page())))
+			current = d->get_name();
+	syncing_ = true;
+	for (auto& kv : view_tabs_)
+		kv.second->set_active(kv.first == current);
+	syncing_ = false;
+}
+
+void
+Mesa::on_canvas_view_focus(etl::loose_handle<CanvasView> view)
+{
+	time_connection_.disconnect();
+	bounds_connection_.disconnect();
+	if (view) {
+		time_connection_ = view->time_model()->signal_time_changed().connect(sigc::mem_fun(*this, &Mesa::refresh_time));
+		bounds_connection_ = view->time_model()->signal_changed().connect(sigc::mem_fun(*this, &Mesa::refresh_time));
+	}
+	refresh_time();
+}
+
+void
+Mesa::refresh_time()
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv) {
+		frame_->set_text("0");
+		frame_total_->set_text("");
+		range_->hide();
+		return;
+	}
+	etl::handle<TimeModel> tm = cv->time_model();
+	const float fps = tm->get_frame_rate();
+	frame_->set_text(synfig::strprintf("%d", frame_of(tm->get_time(), fps)));
+	frame_total_->set_text(synfig::strprintf(_("of %d"), frame_of(tm->get_upper(), fps)));
+	if (tm->get_play_bounds_enabled()) {
+		range_->set_text(synfig::strprintf(_("Range %d to %d"),
+			frame_of(tm->get_play_bounds_lower(), fps), frame_of(tm->get_play_bounds_upper(), fps)));
+		range_->show();
+	} else {
+		range_->hide();
+	}
+	syncing_ = true;
+	loop_->set_active(tm->get_play_repeat());
+	syncing_ = false;
+}
+
+bool
+Mesa::on_timer()
+{
+	if (!get_mapped()) return true;
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	const bool playing = cv && cv->is_playing();
+	if (playing != playing_) {
+		playing_ = playing;
+		play_icon_->queue_draw();
+	}
+	if (!playing && options_box_->get_visible())
+		for (Gtk::Widget* w : options_box_->get_children())
+			if (auto f = static_cast<std::function<void()>*>(w->get_data("lb-refresh")))
+				(*f)();
+	return true;
+}
