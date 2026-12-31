@@ -240,7 +240,10 @@ struct VectorizeResult {
 	int dirt_removed;
 	int holes_filled;
 	int hairs_pruned;
-	std::vector<std::vector<synfig::Point> > polylines;
+	std::vector<std::vector<synfig::Point> > polylines; //!< closed contours in world units
+	std::vector<bool> polyline_is_hole;                 //!< parallel to polylines: true for a hole inside ink
+	std::vector<int> polyline_component;                //!< parallel to polylines: ink component index
+	std::vector<synfig::Color> component_colors;        //!< average source colour per component
 	synfig::Surface preview;
 
 	VectorizeResult(): contour_count(0), dirt_removed(0), holes_filled(0), hairs_pruned(0) {}
@@ -274,6 +277,13 @@ public:
 		const VectorizePreset& preset,
 		const synfig::Rect& world_bounds = synfig::Rect(synfig::Point(-4.0, -2.25), synfig::Point(4.0, 2.25)));
 	static synfig::String build_pix2vec_cli_command(const synfig::String& input_path, const synfig::String& output_path, const VectorizePreset& preset);
+
+	//! Decode any image synfig can import (PNG, JPEG, TIFF, PSD, ...) at its own size.
+	static bool load_image_surface(const synfig::String& filepath, synfig::Surface& out);
+	//! Load an image file and turn its line art into outline layers, as one undo step.
+	std::vector<synfig::Layer::Handle> vectorize_image_file(
+		CanvasInterface& ci,
+		const synfig::String& filepath);
 
 	std::vector<synfig::Layer::Handle> vectorize_surface_to_canvas(
 		CanvasInterface& ci,

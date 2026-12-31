@@ -356,7 +356,6 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 	reset_pivot_btn_(_("Reset Pivot")),
 	alt_z_check_(_("Alt+Up/Down nudges Z")),
 	rot_lever_check_(_("Rotation Lever")),
-	reposition_popover_(reposition_menu_btn_),
 	repos_synced_check_(_("Include synced layers")),
 	repos_apply_btn_(_("Apply to All Drawings")),
 	breakdown_views_btn_(_("Break Down Extra Views")),
@@ -883,6 +882,11 @@ StateNormal_Context::refresh_tool_options()
 
 StateNormal_Context::~StateNormal_Context()
 {
+	// The menu buttons hold their popovers; detach them first so each popover is
+	// destroyed once, by its own member destructor (leaving this tool used to crash).
+	reposition_menu_btn_.unset_popover();
+	contour_tools_menu_btn_.unset_popover();
+
 	get_work_area()->clear_duck_dragger();
 	get_work_area()->reset_cursor();
 

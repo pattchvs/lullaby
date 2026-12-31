@@ -14324,3 +14324,29 @@ msgstr "Mostrar dependências..."
 
 msgid "_Module"
 msgstr "_Formato"
+
+msgid "Vectorize Image..."
+msgstr "Vetorizar imagem..."
+
+msgid "Vectorize Image"
+msgstr "Vetorizar imagem"
+
+msgid "Images"
+msgstr "Imagens"
+
+msgid "Turn a scanned or drawn image into editable outline layers"
+msgstr "Transformar uma imagem escaneada ou desenhada em camadas de contorno editáveis"
+
+msgid "No line art was found in this image, or it could not be read."
+msgstr "Nenhum traço foi encontrado nesta imagem, ou ela não pôde ser lida."
+
+msgid "Vectorized into %1 outline layers."
+msgstr "Vetorizado em %1 camadas de contorno."
+
+#, c-format
+msgid "Shape %d"
+msgstr "Forma %d"
+
+#, c-format
+msgid "Hole %d"
+msgstr "Furo %d"

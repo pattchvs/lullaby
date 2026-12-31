@@ -25,10 +25,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <queue>
 #include <sstream>
 
 #include <synfig/blinepoint.h>
+#include <synfig/filesystemnative.h>
+#include <synfig/importer.h>
+#include <synfig/renddesc.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfig/valuenodes/valuenode_bline.h>
 #include <synfig/waypoint.h>
@@ -671,44 +675,156 @@ ImportVectorizer::run_pix2vec(const Surface& input, const VectorizePreset& prese
 		}
 	}
 
+	// 7. Label ink components (4-connected) and their average colour.
+	std::vector<int> label(mask.size(), -1);
+	{
+		std::vector<double> sums;
+		for (int y = 0; y < h; ++y) {
+			for (int x = 0; x < w; ++x) {
+				const size_t idx = static_cast<size_t>(y) * w + x;
+				if (!mask[idx] || label[idx] >= 0) continue;
+				const int id = res.contour_count++;
+				double r = 0, g = 0, b = 0; size_t n = 0;
+				std::queue<size_t> q;
+				q.push(idx); label[idx] = id;
+				while (!q.empty()) {
+					const size_t cur = q.front(); q.pop();
+					const int cx = int(cur % w), cy = int(cur / w);
+					const Color& c = input[cy][cx];
+					r += c.get_r(); g += c.get_g(); b += c.get_b(); ++n;
+					const int dirs[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+					for (int d = 0; d < 4; ++d) {
+						const int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+						if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+							const size_t ni = static_cast<size_t>(ny) * w + nx;
+							if (mask[ni] && label[ni] < 0) { label[ni] = id; q.push(ni); }
+						}
+					}
+				}
+				res.component_colors.push_back(Color(float(r / n), float(g / n), float(b / n), 1.0f));
+			}
+		}
+	}
+
+	// 8. Trace every boundary between ink and background as closed loops on the pixel-corner
+	// grid. Each boundary edge runs with ink on its right (y down), so outer contours and
+	// holes come out with opposite orientation. At a corner shared by two diagonal ink
+	// pixels the walk turns right, which keeps diagonal neighbours as separate shapes.
+	const int gw = w + 1; // corner grid width
+	auto ink = [&](int x, int y) -> bool {
+		return x >= 0 && y >= 0 && x < w && y < h && mask[static_cast<size_t>(y) * w + x];
+	};
+	struct Edge { int from, to, dir, comp; bool used; };
+	std::vector<Edge> edges;
+	std::vector<std::vector<int> > out_edges(static_cast<size_t>(gw) * (h + 1));
+	auto add_edge = [&](int x0, int y0, int x1, int y1, int dir, int comp) {
+		const int from = y0 * gw + x0, to = y1 * gw + x1;
+		out_edges[from].push_back(int(edges.size()));
+		edges.push_back(Edge{ from, to, dir, comp, false });
+	};
+	// dir: 0 = +x, 1 = +y, 2 = -x, 3 = -y
+	for (int y = 0; y < h; ++y) {
+		for (int x = 0; x < w; ++x) {
+			if (!ink(x, y)) continue;
+			const int comp = label[static_cast<size_t>(y) * w + x];
+			if (!ink(x, y - 1)) add_edge(x, y, x + 1, y, 0, comp);         // top, going right
+			if (!ink(x + 1, y)) add_edge(x + 1, y, x + 1, y + 1, 1, comp); // right, going down
+			if (!ink(x, y + 1)) add_edge(x + 1, y + 1, x, y + 1, 2, comp); // bottom, going left
+			if (!ink(x - 1, y)) add_edge(x, y + 1, x, y, 3, comp);         // left, going up
+		}
+	}
+
 	const double wx = world_bounds.maxx - world_bounds.minx;
 	const double wy = world_bounds.maxy - world_bounds.miny;
 	auto to_world = [&](double px, double py) -> Point {
-		return Point(
-			world_bounds.minx + (px / std::max(1.0, double(w - 1))) * wx,
-			world_bounds.miny + (py / std::max(1.0, double(h - 1))) * wy);
+		// image row 0 is the top of the picture, which is the largest world y
+		return Point(world_bounds.minx + px / double(w) * wx, world_bounds.maxy - py / double(h) * wy);
 	};
 
-	std::vector<unsigned char> vis(mask.size(), 0);
-	for (int y = 0; y < h; ++y) {
-		for (int x = 0; x < w; ++x) {
-			const size_t idx = static_cast<size_t>(y) * w + x;
-			if (!mask[idx] || vis[idx]) continue;
-			int minx = x, maxx = x, miny = y, maxy = y;
-			std::queue<size_t> q;
-			q.push(idx); vis[idx] = 1;
-			while (!q.empty()) {
-				const size_t cur = q.front(); q.pop();
-				const int cx = int(cur % w), cy = int(cur / w);
-				if (cx < minx) minx = cx; if (cx > maxx) maxx = cx;
-				if (cy < miny) miny = cy; if (cy > maxy) maxy = cy;
-				const int dirs[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
-				for (int d = 0; d < 4; ++d) {
-					const int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
-					if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-						const size_t ni = static_cast<size_t>(ny) * w + nx;
-						if (mask[ni] && !vis[ni]) { vis[ni] = 1; q.push(ni); }
-					}
-				}
-			}
-			std::vector<Point> poly;
-			poly.push_back(to_world(minx, miny));
-			poly.push_back(to_world(maxx, miny));
-			poly.push_back(to_world(maxx, maxy));
-			poly.push_back(to_world(minx, maxy));
-			res.polylines.push_back(poly);
-			++res.contour_count;
+	// Douglas-Peucker on an open run of points (inclusive ends).
+	std::function<void(const std::vector<Point>&, size_t, size_t, double, std::vector<char>&)> simplify;
+	simplify = [&simplify](const std::vector<Point>& pts, size_t a, size_t b, double tol, std::vector<char>& keep) {
+		if (b <= a + 1) return;
+		const Point& pa = pts[a]; const Point& pb = pts[b];
+		const double dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+		const double len = std::sqrt(dx * dx + dy * dy);
+		double best = -1; size_t bi = a;
+		for (size_t i = a + 1; i < b; ++i) {
+			const double d = len > 1e-12
+				? std::fabs(dy * (pts[i][0] - pa[0]) - dx * (pts[i][1] - pa[1])) / len
+				: std::hypot(pts[i][0] - pa[0], pts[i][1] - pa[1]);
+			if (d > best) { best = d; bi = i; }
 		}
+		if (best > tol) {
+			keep[bi] = 1;
+			simplify(pts, a, bi, tol, keep);
+			simplify(pts, bi, b, tol, keep);
+		}
+	};
+
+	for (size_t e0 = 0; e0 < edges.size(); ++e0) {
+		if (edges[e0].used) continue;
+		std::vector<Point> loop; // in pixel-corner units
+		size_t e = e0;
+		while (!edges[e].used) {
+			edges[e].used = true;
+			// the middle of each pixel edge: a staircase of edges becomes a straight slope
+			const int from = edges[e].from, to = edges[e].to;
+			loop.push_back(Point(0.5 * (from % gw + to % gw), 0.5 * (from / gw + to / gw)));
+			const std::vector<int>& next = out_edges[edges[e].to];
+			int pick = -1;
+			if (next.size() == 1) {
+				pick = next[0];
+			} else {
+				// saddle corner: take the right turn relative to the incoming direction
+				const int want = (edges[e].dir + 1) % 4;
+				for (int cand : next) if (!edges[cand].used && edges[cand].dir == want) pick = cand;
+				if (pick < 0) for (int cand : next) if (!edges[cand].used) { pick = cand; break; }
+			}
+			if (pick < 0) break;
+			e = size_t(pick);
+		}
+		if (loop.size() < 4) continue;
+
+		// keep only corners (drop points in the middle of straight runs) before simplifying
+		std::vector<Point> corners;
+		const size_t n = loop.size();
+		for (size_t i = 0; i < n; ++i) {
+			const Point& p = loop[(i + n - 1) % n]; const Point& c = loop[i]; const Point& q = loop[(i + 1) % n];
+			if (std::fabs((c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0])) > 1e-9) corners.push_back(c);
+		}
+		if (corners.size() < 3) continue;
+
+		// signed area (y down): ink-on-right loops around ink are positive here
+		double area = 0;
+		for (size_t i = 0; i < corners.size(); ++i) {
+			const Point& a = corners[i]; const Point& b = corners[(i + 1) % corners.size()];
+			area += a[0] * b[1] - b[0] * a[1];
+		}
+		const bool hole = area < 0;
+
+		// close the run by repeating the first point, simplify, then drop the repeat
+		std::vector<Point> run(corners);
+		run.push_back(corners.front());
+		std::vector<char> keep(run.size(), 0);
+		keep.front() = keep.back() = 1;
+		size_t far_i = 0; double far_d = -1;
+		for (size_t i = 1; i + 1 < run.size(); ++i) {
+			const double d = std::hypot(run[i][0] - run[0][0], run[i][1] - run[0][1]);
+			if (d > far_d) { far_d = d; far_i = i; }
+		}
+		keep[far_i] = 1;
+		const double tol = 0.6; // pixels
+		simplify(run, 0, far_i, tol, keep);
+		simplify(run, far_i, run.size() - 1, tol, keep);
+
+		std::vector<Point> poly;
+		for (size_t i = 0; i + 1 < run.size(); ++i)
+			if (keep[i]) poly.push_back(to_world(run[i][0], run[i][1]));
+		if (poly.size() < 3) continue;
+		res.polylines.push_back(poly);
+		res.polyline_is_hole.push_back(hole);
+		res.polyline_component.push_back(edges[e0].comp);
 	}
 	return res;
 }
@@ -725,6 +841,30 @@ ImportVectorizer::build_pix2vec_cli_command(const String& input_path, const Stri
 	return String(buf);
 }
 
+bool
+ImportVectorizer::load_image_surface(const String& filepath, Surface& out)
+{
+	Importer::Handle importer = Importer::open(FileSystemNative::instance()->get_identifier(filepath));
+	if (!importer)
+		return false;
+	RendDesc desc;
+	if (!importer->get_frame(out, desc, Time(0)))
+		return false;
+	return out.is_valid() && out.get_w() > 0 && out.get_h() > 0;
+}
+
+std::vector<Layer::Handle>
+ImportVectorizer::vectorize_image_file(CanvasInterface& ci, const String& filepath)
+{
+	Surface surface;
+	if (!load_image_surface(filepath, surface))
+		return {};
+	VectorizePreset preset;
+	if (const VectorizePreset* p = find_preset(last_settings_.vectorize_preset_name))
+		preset = *p;
+	return vectorize_surface_to_canvas(ci, surface, preset, basename_of(filepath));
+}
+
 std::vector<Layer::Handle>
 ImportVectorizer::vectorize_surface_to_canvas(
 	CanvasInterface& ci,
@@ -736,28 +876,31 @@ ImportVectorizer::vectorize_surface_to_canvas(
 	Canvas::Handle canvas = ci.get_canvas();
 	if (!canvas || !ci.get_instance()) return created;
 
-	const Rect bounds(canvas->rend_desc().get_tl(), canvas->rend_desc().get_br());
+	// Keep the picture's proportions, placed by the remembered alignment rule (Fit by default).
+	const RendDesc& rd = canvas->rend_desc();
+	const Rect bounds = compute_aligned_bounds(input.get_w(), input.get_h(), rd.get_w(), rd.get_h(),
+		rd.get_tl(), rd.get_br(), default_element_alignment_);
 	const VectorizeResult vr = run_pix2vec(input, preset, bounds);
 	if (vr.polylines.empty()) return created;
 
-	Action::PassiveGrouper group(ci.get_instance().get(), _("Vectorize Line Art"));
+	// One group holds the traced art: a filled region per outer contour and, above them,
+	// an inverted region per hole that multiplies alpha, so holes cut only inside the group.
+	Layer::Handle group_layer = ci.layer_create("group", canvas);
+	if (!group_layer) return created;
+	group_layer->set_description(layer_prefix);
+	Canvas::Handle inner = group_layer->get_param("canvas").get(Canvas::Handle());
+	if (!inner) {
+		inner = Canvas::create_inline(canvas);
+		group_layer->set_param("canvas", ValueBase(inner));
+	}
 
-	for (size_t i = 0; i < vr.polylines.size(); ++i) {
-		const std::vector<Point>& poly = vr.polylines[i];
-		if (poly.size() < 2) continue;
-
-		Layer::Handle outline = ci.layer_create("outline", canvas);
-		if (!outline) continue;
-		char nbuf[64];
-		std::snprintf(nbuf, sizeof(nbuf), "%s %d", layer_prefix.c_str(), int(i + 1));
-		outline->set_description(String(nbuf));
-		outline->set_param("color", ValueBase(preset.line_color));
-		outline->set_param("width", ValueBase(Real(preset.stroke_width_world)));
-
+	auto make_region = [&](const std::vector<Point>& poly, const Color& color, bool hole) -> Layer::Handle {
+		Layer::Handle region = Layer::create("region");
+		if (!region) return region;
 		std::vector<BLinePoint> pts;
-		for (size_t k = 0; k < poly.size(); ++k) {
+		for (const Point& p : poly) {
 			BLinePoint bp;
-			bp.set_vertex(poly[k]);
+			bp.set_vertex(p);
 			bp.set_width(1.0f);
 			bp.set_tangent1(Vector(0, 0));
 			bp.set_tangent2(Vector(0, 0));
@@ -765,17 +908,41 @@ ImportVectorizer::vectorize_surface_to_canvas(
 		}
 		ValueBase vb(pts);
 		vb.set_loop(true);
-		outline->disconnect_dynamic_param("bline");
-		outline->disconnect_dynamic_param("width");
-		outline->set_param("bline", vb);
-		ValueNode_BLine::Handle vn = ValueNode_BLine::create(vb);
-		if (vn) outline->connect_dynamic_param("bline", ValueNode::LooseHandle(vn));
+		region->set_param("bline", vb);
+		region->set_param("color", ValueBase(color));
+		if (hole) {
+			region->set_param("invert", ValueBase(true));
+			region->set_param("blend_method", ValueBase(int(Color::BLEND_ALPHA)));
+		}
+		return region;
+	};
 
-		if (preset.expand_to_under_art)
-			outline->set_z_depth(Real(1.0));
-		ci.layer_add_action(outline);
-		created.push_back(outline);
+	int outer_count = 0, hole_count = 0;
+	for (int pass = 0; pass < 2; ++pass) { // holes first so they end up on top (front of list)
+		for (size_t i = 0; i < vr.polylines.size(); ++i) {
+			const bool hole = i < vr.polyline_is_hole.size() && vr.polyline_is_hole[i];
+			if (hole != (pass == 0)) continue;
+			Color color = preset.line_color;
+			if (preset.mode == VEC_MODE_COLOR && i < vr.polyline_component.size()) {
+				const int comp = vr.polyline_component[i];
+				if (comp >= 0 && comp < int(vr.component_colors.size())) color = vr.component_colors[comp];
+			}
+			Layer::Handle region = make_region(vr.polylines[i], color, hole);
+			if (!region) continue;
+			char nbuf[64];
+			std::snprintf(nbuf, sizeof(nbuf), hole ? _("Hole %d") : _("Shape %d"), hole ? ++hole_count : ++outer_count);
+			region->set_description(String(nbuf));
+			inner->push_back(region);
+		}
 	}
+	if (outer_count == 0) return created;
+
+	if (preset.expand_to_under_art)
+		group_layer->set_z_depth(Real(1.0));
+
+	Action::PassiveGrouper undo_group(ci.get_instance().get(), _("Vectorize Line Art"));
+	ci.layer_add_action(group_layer);
+	created.push_back(group_layer);
 	return created;
 }
 

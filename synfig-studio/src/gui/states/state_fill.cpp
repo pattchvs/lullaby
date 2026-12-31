@@ -427,6 +427,10 @@ StateFill_Context::StateFill_Context(CanvasView *canvasView):
 
 StateFill_Context::~StateFill_Context()
 {
+	close_gaps_menu_button.unset_popover();
+	recolour_menu_button.unset_popover();
+	bitmap_opts_menu_button.unset_popover();
+
 	synfig::info("Left Fill State");
 	settings.set_value("fill.close_gaps", double(gap_spin.get_value()));
 	settings.set_value("fill.paint_mode", int(mode_combo.get_active_row_number()));

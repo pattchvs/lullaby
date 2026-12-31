@@ -1023,6 +1023,7 @@ DEFINE_ACTION("export",         Gtk::StockID("synfig-export"))
 DEFINE_ACTION("revert",         Gtk::Stock::REVERT_TO_SAVED)
 DEFINE_ACTION("import",         _("Import..."))
 DEFINE_ACTION("import-sequence",_("Import Sequence..."))
+DEFINE_ACTION("vectorize-image", _("Vectorize Image..."))
 DEFINE_ACTION("render",         _("Render..."))
 for (const synfigapp::ExportPreset& preset : synfigapp::export_presets())
 	DEFINE_ACTION("export-as-" + preset.id, Glib::ustring(_(preset.label.c_str())) + "...")
@@ -1257,6 +1258,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-file2'/>"
 "		<menuitem action='import' />"
 "		<menuitem action='import-sequence' />"
+"		<menuitem action='vectorize-image' />"
 "		<menuitem action='show-dependencies' />"
 "		<separator name='sep-file4'/>"
 "		<menuitem action='preview' />"
@@ -2792,6 +2794,11 @@ App::dialog_open_file_ext(const std::string& title, std::vector<synfig::filesyst
 	// 0.4 Video files
 	filter_supported->add_pattern("*.avi");
 	filter_supported->add_pattern("*.mp4");
+	filter_supported->add_pattern("*.mov");
+	filter_supported->add_pattern("*.m4v");
+	filter_supported->add_pattern("*.webm");
+	filter_supported->add_pattern("*.mkv");
+	filter_supported->add_pattern("*.mpg");
 	filter_supported->add_pattern("*.gif");
 	// 0.5 lipsync files
 	filter_supported->add_pattern("*.pgo");
