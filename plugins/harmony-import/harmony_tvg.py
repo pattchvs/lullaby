@@ -184,7 +184,7 @@ def _chunk_body(data, tag_pos):
     """Where the contents of the chunk with its 4-byte tag at `tag_pos` start and end.
 
     The size is a 32-bit number. Since Harmony 25, a byte (1 or 3) comes first and says that the
-    size has 8 or 16 bits. In the older format that byte and the next three are the size itself,
+    size has 8 or 16 bits; a 2 says there is no size (see below). In the older format that byte and the next three are the size itself,
     so `_Compact` payloads are marked when the file is opened.
     """
     pos = tag_pos + 4
@@ -194,6 +194,18 @@ def _chunk_body(data, tag_pos):
         start, size = pos + 2, data[pos + 1]
     elif data[pos] == 3:
         start, size = pos + 3, struct.unpack_from("<H", data, pos + 1)[0]
+    elif data[pos] == 2:
+        # No size at all, then one more byte: the end comes from the contents. A path says how
+        # many points it has; a group of strokes runs to the next group.
+        start, tag = pos + 2, bytes(data[tag_pos:tag_pos + 4])
+        if tag == b"TGBP" and start + 4 <= len(data):
+            npts = struct.unpack_from("<I", data, start)[0]
+            size = 4 + (npts + 7) // 8 + 8 * npts
+        elif tag == b"TGLY":
+            following = data.find(b"TGLY", start)
+            size = (len(data) if following < 0 else following) - start
+        else:
+            raise ValueError("broken chunk")
     else:
         # Not seen yet: the next size would be 32 bits.
         start, size = pos + 5, struct.unpack_from("<I", data, pos + 1)[0]

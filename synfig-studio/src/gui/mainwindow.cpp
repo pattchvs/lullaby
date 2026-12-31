@@ -297,7 +297,10 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		auto update_title = [title_label, status_label]() {
 			etl::loose_handle<Instance> inst = App::get_selected_instance();
 			if (!inst) { title_label->set_text(""); status_label->set_text(""); return true; }
-			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(inst->get_file_name()));
+			// Like the tab: a scene not saved yet, such as an imported Harmony one, goes by its canvas name
+			const std::string canvas_name = inst->get_canvas() ? inst->get_canvas()->get_name() : std::string();
+			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(
+				!inst->has_real_filename() && !canvas_name.empty() ? canvas_name : inst->get_file_name()));
 			if (title_label->get_text() != name) title_label->set_text(name);
 			Glib::ustring status;
 			if (!inst->has_real_filename())

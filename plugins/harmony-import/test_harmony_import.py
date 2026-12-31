@@ -1059,3 +1059,23 @@ def test_write_and_scale_output_import_zero_warnings(tmp_path):
     assert 'type="write"' in gxml
     assert 'type="multi_layer_write"' in gxml
     assert 'type="scale_output"' in gxml
+
+
+def test_harmony_25_chunks_without_a_size():
+    # Harmony 25 writes a 2 and one more byte instead of a size for some paths and groups:
+    # the path ends after its points, the group at the next group.
+    from harmony_tvg import _Compact, _chunk_body, _parse_otvg_art_layer
+
+    npts = 4
+    path = struct.pack("<I", npts) + bytes([0b1001]) + b"".join(struct.pack("<ff", x, 0.0) for x in range(npts))
+    data = _Compact(b"TGBP" + bytes([2, 1]) + path + b"tail")
+    start, end = _chunk_body(data, 0)
+    assert data[start:end] == path
+
+    stroke_sd = b"TGSD" + bytes([1, 3]) + bytes([0, 0, 0])  # no pencil, no colours
+    stroke = b"TGVS" + bytes([1, len(stroke_sd) + 1 + 4 + 2 + len(path)]) + stroke_sd + b"\x01TGBP" + bytes([2, 1]) + path
+    group = struct.pack("<HI", 5, 1) + stroke
+    layer = _Compact(b"TGLY" + bytes([2, 1]) + group + b"TGLY" + bytes([1, 6]) + struct.pack("<HI", 4, 0))
+    groups, _ = _parse_otvg_art_layer(layer)
+    assert len(groups) == 1 and len(groups[0]) == 1
+    assert groups[0][0]["segments"][0][0] == (0.0, 0.0) and groups[0][0]["segments"][-1][-1] == (3.0, 0.0)
