@@ -269,7 +269,7 @@ Mesa::build_tools_row()
 				etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
 				if (!cv) return;
 				synfig::Layer::Handle layer = cv->get_selection_manager()->get_selected_layer();
-				if (!layer || !layer->get_param_list().count("transformation")) return;
+				if (!layer || !layer->get_param("transformation").is_valid()) return;
 				synfigapp::ValueDesc vd(layer, "transformation");
 				synfig::ValueBase val = vd.get_value(cv->get_time());
 				if (val.get_type() != synfig::type_transformation) return;
@@ -286,7 +286,7 @@ Mesa::build_tools_row()
 				etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
 				synfig::Layer::Handle layer = cv ? cv->get_selection_manager()->get_selected_layer() : synfig::Layer::Handle();
 				synfig::ValueBase v;
-				if (layer && layer->get_param_list().count("transformation"))
+				if (layer && layer->get_param("transformation").is_valid())
 					v = synfigapp::ValueDesc(layer, "transformation").get_value(cv->get_time());
 				const bool ok = v.get_type() == synfig::type_transformation;
 				box->set_sensitive(ok);
@@ -400,7 +400,7 @@ Mesa::build_tools_row()
 		mirror->set_tooltip_text(_("Flip the selected layer from left to right"));
 		mirror->signal_clicked().connect([with_layer]() {
 			with_layer([](etl::loose_handle<CanvasView> cv, synfig::Layer::Handle layer) {
-				if (!layer->get_param_list().count("transformation")) return;
+				if (!layer->get_param("transformation").is_valid()) return;
 				synfigapp::ValueDesc vd(layer, "transformation");
 				synfig::ValueBase val = vd.get_value(cv->get_time());
 				if (val.get_type() != synfig::type_transformation) return;
@@ -413,7 +413,7 @@ Mesa::build_tools_row()
 		pivot->set_tooltip_text(_("Put the pivot of the selected layer back at its origin"));
 		pivot->signal_clicked().connect([with_layer]() {
 			with_layer([](etl::loose_handle<CanvasView> cv, synfig::Layer::Handle layer) {
-				if (!layer->get_param_list().count("origin")) return;
+				if (!layer->get_param("origin").is_valid()) return;
 				synfigapp::ValueDesc vd(layer, "origin");
 				if (vd.get_value(cv->get_time()).get_type() != synfig::type_vector) return;
 				cv->canvas_interface()->change_value(vd, synfig::ValueBase(synfig::Vector(0, 0)));

@@ -705,7 +705,7 @@ check_files_in(const Canvas::Handle& canvas, const String& base_dir, std::set<St
 				if (sub->is_inline())
 					check_files_in(sub, base_dir, seen, rep);
 		}
-		if (!(*it)->get_param_list().count("filename")) continue;
+		if (!(*it)->get_param("filename").is_valid()) continue;
 		const ValueBase v = (*it)->get_param("filename");
 		if (v.get_type() != type_string) continue;
 		const String fn = v.get(String());

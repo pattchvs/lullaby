@@ -408,6 +408,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			box->pack_start(*lullaby_icons::make_icon("chevron-down", 14), false, false, 0);
 			mode_menu->add(*box);
 			auto list = manage(new Gtk::Menu());
+			list->get_style_context()->add_class("lb-mode-list");
 			for (const ModeDef& m : kModes) {
 				auto item = manage(new Gtk::MenuItem(_(m.label)));
 				void (*apply)() = m.apply;
@@ -1015,6 +1016,7 @@ MainWindow::show_export_panel(bool show)
 		hide_side_panel();
 		if (s_rail) s_rail->hide();
 		mesa().show_tools(false);
+		export_panel_->set_window_width(get_width());
 		export_panel_->refresh();
 		export_panel_->show();
 	} else {

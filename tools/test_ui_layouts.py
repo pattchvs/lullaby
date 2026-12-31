@@ -414,3 +414,26 @@ def test_curves_show_the_selected_layers_and_the_side_title_follows_the_tool():
     assert window.count("follow_side_title(") >= 3
     assert "side_title_->set_text(dockable.get_local_name());" in window
     assert "side_title_connection_.disconnect();" in window
+
+
+def test_mode_switches_stay_fast_on_big_rigs():
+    # A 14 000 layer rig took seconds per mode switch: whole parameter lists were copied to
+    # find one name, thumbnails of every row were drawn, the backup was written again unchanged
+    import re
+    for path in list(GUI.rglob("*.cpp")) + list((GUI.parent / "synfigapp").rglob("*.cpp")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert not re.search(r'get_param_list\(\)\.count\(', text), path
+    timeline = (GUI / "docks" / "dock_timeline.cpp").read_text(encoding="utf-8")
+    assert "Only the rows in view" in timeline and "layer_thumbs_.clear();" not in timeline
+    instance = (GUI.parent / "synfigapp" / "instance.cpp").read_text(encoding="utf-8")
+    assert "mark == backup_mark_" in instance
+    shape = (ROOT / "synfig-core" / "src" / "synfig" / "layers" / "layer_shape.cpp").read_text(encoding="utf-8")
+    assert "task_contour->contour = contour;" in shape and "own_contour();" in shape
+
+
+def test_export_panel_fits_a_1440_window():
+    panel = (GUI / "export_panel.cpp").read_text(encoding="utf-8")
+    assert "set_size_request(narrow ? 480 : 600, -1);" in panel
+    assert "new Gtk::Popover(*" not in panel
+    css = (GUI / "resources" / "css" / "lullaby.css").read_text(encoding="utf-8")
+    assert ".lb-exportar.estreito" in css and "menu.lb-mode-list" in css

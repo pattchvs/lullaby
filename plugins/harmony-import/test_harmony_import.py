@@ -1079,3 +1079,39 @@ def test_harmony_25_chunks_without_a_size():
     groups, _ = _parse_otvg_art_layer(layer)
     assert len(groups) == 1 and len(groups[0]) == 1
     assert groups[0][0]["segments"][0][0] == (0.0, 0.0) and groups[0][0]["segments"][-1][-1] == (3.0, 0.0)
+
+
+def test_static_constraint_hands_down_its_mirror(tmp_path):
+    # The back limbs of a rig hang from a StaticConstraint that mirrors them: they used to come
+    # out at the root, away from the body
+    (tmp_path / "mirror.xstage").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<project source="Harmony Premium version 22.0.0"><elements/><options/><scenes><scene name="Top" nbframes="1"><columns/>
+<rootgroup name="Top"><nodeslist>
+  <module type="PEG" name="Torso-P"/>
+  <module type="StaticConstraint" name="Mirror"><attrs><translate><x val="-0.05"/></translate>
+    <scale><separate val="true"/><x val="-1"/><y val="1"/></scale><inverted val="false"/></attrs></module>
+  <module type="PEG" name="Arm-P_1"/>
+  <module type="READ" name="Arm_1"/>
+  <module type="COMPOSITE" name="Comp"/>
+  <module type="DISPLAY" name="Display"/>
+</nodeslist><linkedlist>
+  <link out="Torso-P" in="Mirror"/><link out="Mirror" in="Arm-P_1"/><link out="Arm-P_1" in="Arm_1"/>
+  <link out="Arm_1" in="Comp" inport="0"/><link out="Comp" in="Display" inport="0"/>
+</linkedlist></rootgroup></scene></scenes></project>
+""", encoding="utf-8")
+    scene, report = harmony_import.import_harmony_scene(tmp_path / "mirror.xstage", decoder="")
+    assert not any(kind == "StaticConstraint" for _, kind, _ in report.untranslated_nodes)
+
+    root = scene.element
+    chain = []
+
+    def walk(e, path):
+        for layer in e.findall("layer"):
+            p = path + [layer.get("desc")]
+            if layer.get("desc") == "Arm_1":
+                chain.extend(p)
+            for param in layer.findall("param"):
+                for canvas in param.findall("canvas"):
+                    walk(canvas, p)
+    walk(root, [])
+    assert chain[-4:] == ["Torso-P", "Mirror", "Arm-P_1", "Arm_1"]

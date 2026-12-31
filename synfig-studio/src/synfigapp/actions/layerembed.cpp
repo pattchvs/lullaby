@@ -97,7 +97,7 @@ Action::LayerEmbed::is_candidate(const ParamList &x)
 	}
 
 	Layer::Handle layer_import = layer;
-	if (layer_import->get_param_list().count("filename") != 0)
+	if (layer_import->get_param("filename").is_valid() != 0)
 	{
 		String filename = layer_import->get_param("filename").get(String());
 		if ( !CanvasFileNaming::is_embeded(filename)
@@ -128,7 +128,7 @@ Action::LayerEmbed::set_param(const synfig::String& name, const Action::Param &p
 		}
 
 		Layer::Handle layer_import = layer;
-		if (layer_import->get_param_list().count("filename") != 0)
+		if (layer_import->get_param("filename").is_valid() != 0)
 		{
 			String filename = layer_import->get_param("filename").get(String());
 			if ( !CanvasFileNaming::is_embeded(filename)

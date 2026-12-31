@@ -98,7 +98,7 @@ bool read_number(String s, double& v)
 
 bool get_transformation(const Layer::Handle& layer, Transformation& t, Time time)
 {
-	if (!layer || !layer->get_param_list().count("transformation")) return false;
+	if (!layer || !layer->get_param("transformation").is_valid()) return false;
 	synfigapp::ValueDesc vd(layer, "transformation");
 	ValueBase v = vd.get_value(time);
 	if (v.get_type() != type_transformation) return false;
@@ -116,7 +116,7 @@ struct RotationLimit {
 RotationLimit read_limit(const Layer::Handle& layer)
 {
 	RotationLimit r;
-	if (!layer || !layer->get_param_list().count("transformation")) return r;
+	if (!layer || !layer->get_param("transformation").is_valid()) return r;
 	synfigapp::ValueDesc vd(layer, "transformation");
 	if (!vd.is_value_node()) return r;
 	r.composite = ValueNode_Composite::Handle::cast_dynamic(vd.get_value_node());
@@ -233,7 +233,7 @@ Dock_NodeProps::Dock_NodeProps():
 		  [this, time_of](const Layer::Handle& l, double& v) { Transformation t; if (!get_transformation(l, t, time_of())) return false; v = t.offset[1] / unit_of_pixel(get_canvas_view()); return true; },
 		  [this, change_transformation](const Layer::Handle& l, double v) { const double u = unit_of_pixel(get_canvas_view()); change_transformation(l, [u, v](Transformation& t) { t.offset[1] = v*u; }); } },
 		{ N_("Position Z"), 1, "",
-		  [time_of](const Layer::Handle& l, double& v) { if (!l->get_param_list().count("z_depth")) return false; v = synfigapp::ValueDesc(l, "z_depth").get_value(time_of()).get(Real()); return true; },
+		  [time_of](const Layer::Handle& l, double& v) { if (!l->get_param("z_depth").is_valid()) return false; v = synfigapp::ValueDesc(l, "z_depth").get_value(time_of()).get(Real()); return true; },
 		  [this](const Layer::Handle& l, double v) { if (auto ci = get_canvas_interface()) ci->change_value(synfigapp::ValueDesc(l, "z_depth"), ValueBase(Real(v))); } },
 		{ N_("Rotation"), 1, "\xc2\xb0",
 		  [time_of](const Layer::Handle& l, double& v) { Transformation t; if (!get_transformation(l, t, time_of())) return false; v = Angle::deg(t.angle).get(); return true; },
@@ -447,7 +447,7 @@ Dock_NodeProps::refresh()
 	}
 	{
 		RotationLimit limit = read_limit(l);
-		const bool can = l->get_param_list().count("transformation") > 0;
+		const bool can = l->get_param("transformation").is_valid() > 0;
 		const Time t = get_canvas_view() ? get_canvas_view()->get_time() : Time(0);
 		limit_min_->set_sensitive(can);
 		limit_max_->set_sensitive(can);
@@ -482,8 +482,8 @@ Dock_NodeProps::link_to_active_bone(etl::loose_handle<CanvasView> cv)
 	if (!cv || !l || !cv->get_work_area()) return false;
 	ValueNode::LooseHandle bone = cv->get_work_area()->get_active_bone_value_node();
 	if (!bone) return false;
-	const char* param = l->get_param_list().count("transformation") ? "transformation" : "origin";
-	if (!l->get_param_list().count(param)) return false;
+	const char* param = l->get_param("transformation").is_valid() ? "transformation" : "origin";
+	if (!l->get_param(param).is_valid()) return false;
 	synfigapp::Action::Handle action = synfigapp::Action::create("ValueDescBoneLink");
 	if (!action) return false;
 	// The bone comes as one of its own links; the drawing's place is what gets linked to it
@@ -509,7 +509,7 @@ Dock_NodeProps::reset_pose()
 {
 	etl::loose_handle<CanvasView> cv = get_canvas_view();
 	Layer::Handle l = layer();
-	if (!cv || !l || !l->get_param_list().count("transformation")) return;
+	if (!cv || !l || !l->get_param("transformation").is_valid()) return;
 	cv->canvas_interface()->change_value(synfigapp::ValueDesc(l, "transformation"), ValueBase(Transformation()));
 	refresh();
 }
@@ -519,7 +519,7 @@ Dock_NodeProps::set_limit_end(bool is_min, double degrees)
 {
 	etl::loose_handle<CanvasView> cv = get_canvas_view();
 	Layer::Handle l = layer();
-	if (!cv || !l || !l->get_param_list().count("transformation")) return;
+	if (!cv || !l || !l->get_param("transformation").is_valid()) return;
 	const Time t = cv->get_time();
 	Transformation now;
 	if (!get_transformation(l, now, t)) return;

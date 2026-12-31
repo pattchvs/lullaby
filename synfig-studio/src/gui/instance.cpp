@@ -524,7 +524,7 @@ studio::Instance::save_as(const synfig::String &file_name)
 			{
 				details.append((*i)->get_description());
 				if ( Layer_Bitmap::Handle::cast_dynamic(*i)
-			  	  && (*i)->get_param_list().count("filename") )
+			  	  && (*i)->get_param("filename").is_valid() )
 			  	{
 			  		ValueBase value = (*i)->get_param("filename");
 			  		if (value.same_type_as(String()))

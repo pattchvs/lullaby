@@ -83,8 +83,22 @@ Layer_Shape::~Layer_Shape()
 	{ }
 
 void
+Layer_Shape::own_contour() const
+{
+	if (contour.use_count() > 1) {
+		rendering::Contour::Handle own = std::make_shared<rendering::Contour>();
+		own->assign(*contour);
+		own->color = contour->color;
+		own->invert = contour->invert;
+		own->antialias = contour->antialias;
+		own->winding_style = contour->winding_style;
+		const_cast<Layer_Shape*>(this)->contour = own;
+	}
+}
+
+void
 Layer_Shape::clear()
-	{ contour->clear(); }
+	{ own_contour(); contour->clear(); }
 
 bool
 Layer_Shape::set_shape_param(const String &/* param */, const synfig::ValueBase &/* value */)
@@ -272,21 +286,21 @@ Layer_Shape::get_color(Context context, const Point &p)const
 }
 
 void Layer_Shape::move_to(Real x, Real y)
-	{ contour->move_to(Vector(x, y)); }
+	{ own_contour(); contour->move_to(Vector(x, y)); }
 void Layer_Shape::close()
-	{ contour->close(); }
+	{ own_contour(); contour->close(); }
 void Layer_Shape::line_to(Real x, Real y)
-	{ contour->line_to(Vector(x, y)); }
+	{ own_contour(); contour->line_to(Vector(x, y)); }
 void Layer_Shape::conic_to(Real x, Real y, Real x1, Real y1)
-	{ contour->conic_to(Vector(x, y), Vector(x1, y1)); }
+	{ own_contour(); contour->conic_to(Vector(x, y), Vector(x1, y1)); }
 void Layer_Shape::cubic_to(Real x, Real y, Real x1, Real y1, Real x2, Real y2)
-	{ contour->cubic_to(Vector(x, y), Vector(x1, y1), Vector(x2, y2)); }
+	{ own_contour(); contour->cubic_to(Vector(x, y), Vector(x1, y1), Vector(x2, y2)); }
 void Layer_Shape::add(const rendering::Contour::Chunk &chunk)
-	{ contour->add_chunk(chunk); }
+	{ own_contour(); contour->add_chunk(chunk); }
 void Layer_Shape::add(const rendering::Contour::ChunkList &chunks)
-	{ contour->add_chunks(chunks); }
+	{ own_contour(); contour->add_chunks(chunks); }
 void Layer_Shape::add_reverse(const rendering::Contour::ChunkList &chunks)
-	{ contour->add_chunks_reverse(chunks); }
+	{ own_contour(); contour->add_chunks_reverse(chunks); }
 
 void
 Layer_Shape::set_time_vfunc(IndependentContext context, Time time)const
@@ -304,7 +318,9 @@ Layer_Shape::sync(bool force) const
 	{
 		last_sync_time = get_time_mark();
 		last_sync_outline_grow = get_outline_grow_mark();
+		own_contour();
 		const_cast<Layer_Shape*>(this)->sync_vfunc();
+		own_contour();
 		contour->close();
 	}
 }
@@ -345,14 +361,20 @@ Layer_Shape::build_composite_task_vfunc(ContextParams /*context_params*/)const
 	rendering::Task::Handle task;
 
 	rendering::TaskContour::Handle task_contour(new rendering::TaskContour());
-	// TODO: multithreading without this copying
 	task_contour->transformation->matrix.set_translate( param_origin.get(Vector()) );
-	task_contour->contour = std::make_shared<rendering::Contour>();
-	task_contour->contour->assign(*contour);
-	task_contour->contour->color = param_color.get(Color());
-	task_contour->contour->invert = param_invert.get(bool());
-	task_contour->contour->antialias = param_antialias.get(bool());
-	task_contour->contour->winding_style = (rendering::Contour::WindingStyle)param_winding_style.get(int());
+	const Color color = param_color.get(Color());
+	const bool invert = param_invert.get(bool());
+	const bool antialias = param_antialias.get(bool());
+	const rendering::Contour::WindingStyle winding_style = (rendering::Contour::WindingStyle)param_winding_style.get(int());
+	if (contour->color != color || contour->invert != invert || contour->antialias != antialias || contour->winding_style != winding_style) {
+		own_contour();
+		contour->color = color;
+		contour->invert = invert;
+		contour->antialias = antialias;
+		contour->winding_style = winding_style;
+	}
+	// Shared, not copied: the layer copies it before it changes it (own_contour)
+	task_contour->contour = contour;
 	task = task_contour;
 
 	rendering::Blur::Type blurtype = (rendering::Blur::Type)param_blurtype.get(int());

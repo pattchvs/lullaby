@@ -75,6 +75,10 @@ private:
 	mutable Time last_sync_time;
 	mutable Real last_sync_outline_grow = 0.l;
 
+	//! Render tasks share the contour instead of copying it each time: it is copied only
+	//! when the layer changes a contour that a task still holds
+	void own_contour() const;
+
 protected:
 	Layer_Shape(const Real &a = 1.0, const Color::BlendMethod m = Color::BLEND_COMPOSITE);
 
@@ -84,7 +88,7 @@ public:
 
 protected:
 	rendering::Contour& shape_contour()
-		{ return *contour; }
+		{ own_contour(); return *contour; }
 	
 	void clear();
 	void move_to(Real x, Real y);

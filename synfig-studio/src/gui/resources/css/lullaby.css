@@ -361,6 +361,9 @@ scrollbar slider:hover { background-color: @lb_texto_2; }
 	font-weight: 700;
 }
 .lb-topbar button.lb-mode-menu label, .lb-topbar button.lb-mode-menu { color: @lb_sobre_azul; }
+/* The list of modes of narrow windows is a child of the button for CSS: it keeps the menu colours */
+.lb-topbar button.lb-mode-menu menu menuitem label, menu.lb-mode-list menuitem label { color: @lb_texto; font-weight: 600; }
+.lb-topbar button.lb-mode-menu menu menuitem:hover label, menu.lb-mode-list menuitem:hover label { color: @lb_sobre_azul_tom; }
 
 .lb-topbar button.lb.icone {
 	min-width: 36px;
@@ -763,6 +766,10 @@ button.lb-exportar-seg { min-height: 48px; padding: 0 12px; }
 button.lb-exportar-seg.primeiro { border-radius: 24px 8px 8px 24px; }
 button.lb-exportar-seg.ultimo { border-radius: 8px 24px 24px 8px; }
 button.lb-exportar-seg.ativo { border-radius: 24px; padding: 0 16px; }
+/* Windows narrower than 1700 px: a 480 px panel, with less room around the names */
+.lb-exportar.estreito button.lb-exportar-tipo { padding: 0 14px; }
+.lb-exportar.estreito .lb-exportar-tipo-nome { font-size: 18px; }
+.lb-exportar.estreito button.lb-exportar-seg, .lb-exportar.estreito button.lb-exportar-seg.ativo { padding: 0 4px; }
 button.lb-exportar-formato label { font-size: 15px; font-weight: 700; }
 .lb-exportar-secao { font-size: 15px; font-weight: 700; color: @lb_texto; }
 .lb-exportar-info { color: @lb_texto_2; font-size: 15px; }

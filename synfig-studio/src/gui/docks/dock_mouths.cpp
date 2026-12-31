@@ -67,7 +67,7 @@ Layer::Handle find_switch(const Canvas::Handle& canvas, bool animated_only, int 
 	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
 		const Layer::Handle& l = *it;
 		if (l->get_name() == "switch" && (!animated_only || animated_name(l))) return l;
-		if (l->get_param_list().count("canvas"))
+		if (l->get_param("canvas").is_valid())
 			if (Layer::Handle in = find_switch(l->get_param("canvas").get(Canvas::Handle()), animated_only, depth + 1))
 				return in;
 	}

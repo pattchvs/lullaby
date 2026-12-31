@@ -1317,7 +1317,7 @@ StateBrush_Context::create_image_layer_dialog()
 				new rendering::SurfaceSW(*blank_surface, true)
 				);
 
-			if (bitmap_layer->get_param_list().count("filename") != 0) {
+			if (bitmap_layer->get_param("filename").is_valid() != 0) {
 				// generate name based on description
 				String description, filename, filename_param;
 				get_canvas_interface()

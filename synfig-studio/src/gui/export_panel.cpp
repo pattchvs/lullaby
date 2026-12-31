@@ -111,6 +111,8 @@ Gtk::Button* segment(const Glib::ustring& text)
 	b->set_focus_on_click(false);
 	add_class(*b, "lb-segmento");
 	add_class(*b, "lb-exportar-seg");
+	// The panel narrows on small windows: a long name shortens, it never widens the window
+	if (auto label = dynamic_cast<Gtk::Label*>(b->get_child())) label->set_ellipsize(Pango::ELLIPSIZE_END);
 	return b;
 }
 
@@ -158,7 +160,7 @@ ExportPanel::ExportPanel():
 	Gtk::Box(Gtk::ORIENTATION_VERTICAL, 22)
 {
 	add_class(*this, "lb-exportar");
-	set_size_request(600, -1);
+	set_size_request(600, -1); // 480 on windows narrower than 1700, see set_window_width()
 	set_hexpand(false);
 	folder_ = synfigapp::Main::settings().get_value("lullaby.export.folder", "");
 	build();
@@ -209,9 +211,13 @@ ExportPanel::build()
 		auto name = Gtk::manage(new Gtk::Label(_(kKinds[i].name)));
 		add_class(*name, "lb-exportar-tipo-nome");
 		name->set_halign(Gtk::ALIGN_START);
+		name->set_ellipsize(Pango::ELLIPSIZE_END);
 		auto note = Gtk::manage(new Gtk::Label(_(kKinds[i].note)));
 		add_class(*note, "lb-exportar-tipo-nota");
 		note->set_halign(Gtk::ALIGN_START);
+		note->set_xalign(0);
+		note->set_line_wrap(true);
+		note->set_max_width_chars(26);
 		names->pack_start(*name, false, false, 0);
 		names->pack_start(*note, false, false, 0);
 		row->pack_start(*names, true, true, 0);
@@ -261,7 +267,9 @@ ExportPanel::build()
 	size_buttons_[3]->signal_clicked().connect([this]() {
 		// Width and height of one's own
 		Gtk::Button* other = size_buttons_[3];
-		auto pop = Gtk::manage(new Gtk::Popover(*other));
+		// gtkmm's Popover(Widget&) keeps no reference of its own: related after construction
+		auto pop = Gtk::manage(new Gtk::Popover());
+		pop->set_relative_to(*other);
 		auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 		row->set_border_width(12);
 		auto w = Gtk::manage(new Gtk::Entry()), h = Gtk::manage(new Gtk::Entry());
@@ -760,4 +768,14 @@ ExportPanel::finished(const std::string& error)
 	if (kind_ == 2) name = name.substr(0, name.size() - std::string(formats(kind_)[format_].ext).size()) + "_####" + formats(kind_)[format_].ext;
 	done_file_->set_text(name);
 	bottom_->set_visible_child("pronto");
+}
+
+void
+ExportPanel::set_window_width(int width)
+{
+	// 600 px beside the 1296 px stage of the design; on a 1440 px window the stage keeps 940
+	const bool narrow = width < 1700;
+	set_size_request(narrow ? 480 : 600, -1);
+	if (narrow) add_class(*this, "estreito");
+	else get_style_context()->remove_class("estreito");
 }
