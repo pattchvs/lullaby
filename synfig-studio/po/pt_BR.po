@@ -15340,3 +15340,6 @@ msgstr "Novidades desta versão"
 
 msgid "The scenes you open show here."
 msgstr "As cenas que você abrir aparecem aqui."
+
+msgid "Version %s"
+msgstr "Versão %s"

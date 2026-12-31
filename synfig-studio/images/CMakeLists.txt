@@ -329,7 +329,7 @@ configure_file(
 	COPYONLY
 )
 
-# Brand images (made by scripts/make-brand-assets.sh). The file names the code
+# Brand images (made by scripts/make-brand-assets.py). The file names the code
 # looks up stay the same as in Synfig.
 configure_file(lullaby/icon-128.png ${PIXMAPS_DIR}/synfig_icon.png COPYONLY)
 install(FILES ${PIXMAPS_DIR}/synfig_icon.png DESTINATION share/synfig/icons/classic/128x128)

@@ -1897,6 +1897,9 @@ void App::init(const synfig::String& rootpath)
 	}
 	Glib::set_application_name(_("Synfig Studio"));
 
+	// The splash already uses the interface fonts
+	register_bundled_fonts();
+
 	Splash splash_screen;
 	splash_screen.show();
 
@@ -1931,7 +1934,6 @@ void App::init(const synfig::String& rootpath)
 		// values, like "enable_experimental_features".
 		studio_init_cb.task(_("Loading Basic Settings..."));
 
-		register_bundled_fonts();
 		load_settings("pref.use_dark_theme");
 		load_settings("pref.color_theme");
 		load_settings("pref.harmony_dark_theme_v1");

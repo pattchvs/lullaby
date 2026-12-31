@@ -380,3 +380,19 @@ def test_popovers_are_related_after_construction():
         assert "Gtk::Popover(relative_to)" not in text, path
         for member in re.findall(r"Gtk::Popover\s+(\w+_);", text):
             assert not re.search(r"\b" + member + r"\(\s*\*?\w+\s*\)\s*,?\n", text), (path, member)
+
+
+def test_brand_uses_the_perola_logo_and_splash():
+    brand = ROOT / "brand"
+    for name in ("lullaby-app-icon.svg", "lullaby-symbol.svg", "lullaby-symbol-on-blue.svg",
+                 "lullaby-symbol-on-dark.svg", "lullaby-logo.svg", "lullaby-logo-on-blue.svg",
+                 "lullaby-logo-on-dark.svg"):
+        assert (brand / name).is_file(), name
+    # the cradle: cream moon and pink play on ink
+    icon = (brand / "lullaby-app-icon.svg").read_text(encoding="utf-8")
+    assert 'fill="#1F3A42"' in icon and "#FFF7EE" in icon and "#E596C4" in icon
+    splash = (GUI / "splash.cpp").read_text(encoding="utf-8")
+    for text in ("set_decorated(false)", '_("Version %s")', "WhatsNew::get_version()", "set_source_pixbuf"):
+        assert text in splash, text
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert app.index("register_bundled_fonts();\n\n\tSplash splash_screen;") > 0

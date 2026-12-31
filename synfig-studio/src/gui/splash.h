@@ -30,8 +30,10 @@
 
 /* === H E A D E R S ======================================================= */
 
-#include <gtkmm/label.h>
-#include <gtkmm/progressbar.h>
+#include <string>
+
+#include <gdkmm/pixbuf.h>
+#include <gtkmm/drawingarea.h>
 #include <gtkmm/window.h>
 
 /* === M A C R O S ========================================================= */
@@ -52,9 +54,14 @@ class Splash : public Gtk::Window
 
 	SplashProgress *cb;
 
-	Gtk::Label *versionlabel;
-	Gtk::Label *tasklabel;
-	Gtk::ProgressBar *progressbar;
+	Glib::RefPtr<Gdk::Pixbuf> art_;
+	Gtk::DrawingArea *area_;
+	std::string task_;
+	double fraction_;
+
+	void set_task(const std::string &task);
+	void set_fraction(double fraction);
+	bool draw(const Cairo::RefPtr<Cairo::Context> &cr);
 
 public:
 
