@@ -15169,3 +15169,111 @@ msgstr "Fade"
 
 msgid "Sound length"
 msgstr "Duração"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "GIF"
+msgstr "GIF"
+
+msgid "Sequence"
+msgstr "Sequência"
+
+msgid "Sprite sheet"
+msgstr "Sprite sheet"
+
+msgid "MP4, MOV, WebM"
+msgstr "MP4, MOV, WebM"
+
+msgid "Animated, in a loop"
+msgstr "Animado, em loop"
+
+msgid "PNG, EXR, TGA, TIFF, PSD"
+msgstr "PNG, EXR, TGA, TIFF, PSD"
+
+msgid "All frames in one PNG"
+msgstr "Todos os quadros em PNG"
+
+msgid "Range"
+msgstr "Intervalo"
+
+msgid "Destination"
+msgstr "Destino"
+
+msgid "Choose Folder"
+msgstr "Escolher pasta"
+
+msgid "Include sound"
+msgstr "Incluir som"
+
+msgid "Transparent background"
+msgstr "Fundo transparente"
+
+msgid "You can keep animating while it exports."
+msgstr "Pode continuar animando enquanto exporta."
+
+msgid "File ready"
+msgstr "Arquivo pronto"
+
+msgid "Open Folder"
+msgstr "Abrir pasta"
+
+msgid "Export Another"
+msgstr "Exportar outro"
+
+msgid "Loop, %d to %d"
+msgstr "Loop, %d a %d"
+
+msgid "Frame %d"
+msgstr "Quadro %d"
+
+msgid "%d frames, %s s at %s fps"
+msgstr "%d quadros, %s s a %s fps"
+
+msgid "Only videos keep sound."
+msgstr "Só os vídeos guardam som."
+
+msgid "This scene has no sound."
+msgstr "Esta cena não tem som."
+
+msgid "and"
+msgstr "e"
+
+msgid "Exports the characters without the scene's background."
+msgstr "Exporta a personagem sem o fundo da cena."
+
+msgid "MP4 does not keep transparency. Use MOV or WebM."
+msgstr "O MP4 não guarda transparência. Use MOV ou WebM."
+
+msgid "Export video %s"
+msgstr "Exportar vídeo %s"
+
+msgid "Export GIF"
+msgstr "Exportar GIF"
+
+msgid "Export sequence %s"
+msgstr "Exportar sequência %s"
+
+msgid "Export sprite sheet"
+msgstr "Exportar sprite sheet"
+
+msgid "of %d frames"
+msgstr "de %d quadros"
+
+msgid "Could not export"
+msgstr "Não foi possível exportar"
+
+msgid "."
+msgstr ","
+
+msgid "The sprite sheet would be too large"
+msgstr "O sprite sheet ficaria grande demais"
+
+msgid "%d frames at %d × %d make %s million pixels; a sprite sheet holds up to 10 million. Choose a smaller size, or the loop or one frame."
+msgstr "%d quadros em %d × %d dão %s milhões de pixels; um sprite sheet guarda até 10 milhões. Escolha um tamanho menor, ou o loop ou um quadro."
+
+msgid "%d frame, %s s at %s fps"
+msgstr "%d quadro, %s s a %s fps"
+
+msgid "of %d frame"
+msgstr "de %d quadro"

@@ -747,3 +747,42 @@ button.lb-mesa-importar { min-height: 44px; border-radius: 22px; border: none; b
 button.lb-mesa-importar label, button.lb-mesa-importar image { color: @lb_sobre_azul; font-weight: 700; }
 button.lb-ferramenta.gravando { background-color: @lb_rosa; }
 button.lb-ferramenta.gravando label { color: @lb_sobre_azul; }
+
+/* Pérola Export panel (07) */
+.lb-exportar { background-color: @lb_painel; border-radius: 28px; padding: 24px 28px; margin: 0 8px 8px 0; }
+.lb-exportar-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 34px; font-weight: 600; color: @lb_texto; }
+button.lb-exportar-fechar { min-width: 44px; min-height: 44px; padding: 0; border-radius: 22px; border: none; box-shadow: none; background-color: @lb_controle; }
+button.lb-exportar-fechar image { color: @lb_texto; }
+button.lb-exportar-tipo { padding: 0 22px; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_controle; }
+button.lb-exportar-tipo.ativo { background-color: @lb_azul; border-radius: 40px; }
+.lb-exportar-tipo-nome { font-family: Fredoka, Nunito, sans-serif; font-size: 20px; font-weight: 600; color: @lb_texto; }
+.lb-exportar-tipo-nota { font-size: 13px; color: @lb_texto; }
+button.lb-exportar-tipo image { color: @lb_texto; }
+button.lb-exportar-tipo.ativo .lb-exportar-tipo-nome, button.lb-exportar-tipo.ativo .lb-exportar-tipo-nota, button.lb-exportar-tipo.ativo image { color: @lb_sobre_azul; }
+button.lb-exportar-seg { min-height: 48px; padding: 0 12px; }
+button.lb-exportar-seg.primeiro { border-radius: 24px 8px 8px 24px; }
+button.lb-exportar-seg.ultimo { border-radius: 8px 24px 24px 8px; }
+button.lb-exportar-seg.ativo { border-radius: 24px; padding: 0 16px; }
+button.lb-exportar-formato label { font-size: 15px; font-weight: 700; }
+.lb-exportar-secao { font-size: 15px; font-weight: 700; color: @lb_texto; }
+.lb-exportar-info { color: @lb_texto_2; font-size: 15px; }
+.lb-exportar-arquivo { min-height: 48px; padding: 0 20px; border-radius: 24px 8px 8px 24px; background-color: @lb_faixa; }
+.lb-exportar-arquivo label { color: @lb_texto; font-size: 15px; }
+.lb-exportar-chave { color: @lb_texto; font-size: 15px; }
+.lb-exportar-chave-nota { color: @lb_texto_2; font-size: 13px; font-weight: 500; }
+switch.lb-exportar-interruptor { min-width: 56px; min-height: 32px; border-radius: 16px; padding: 0 5px; box-shadow: none; }
+button.lb-exportar-comecar { min-height: 80px; border-radius: 40px; border: none; box-shadow: none; background-color: @lb_rosa; }
+button.lb-exportar-comecar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 26px; font-weight: 600; }
+.lb-exportar-rodando { border-radius: 40px; background-color: #5B3350; padding: 20px 16px 18px; }
+.lb-exportar-conta { font-family: Fredoka, Nunito, sans-serif; font-size: 34px; font-weight: 600; color: #FFE1F0; }
+.lb-exportar-conta-de { font-size: 16px; color: #FFE1F0; }
+.lb-exportar-rodando-nota { font-size: 14px; color: #FFE1F0; }
+button.lb-exportar-cancelar { min-height: 48px; padding: 0 22px; border-radius: 24px; border: none; box-shadow: none; background-color: #FFE1F0; }
+button.lb-exportar-cancelar label { color: #5B3350; font-weight: 700; }
+.lb-exportar-pronto { border-radius: 40px; background-color: @lb_azul_tom; padding: 24px 20px 20px 28px; }
+.lb-exportar-pronto label { color: @lb_sobre_azul_tom; }
+.lb-exportar-pronto-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; }
+button.lb-exportar-abrir { min-height: 48px; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_azul; }
+button.lb-exportar-abrir label { color: @lb_sobre_azul; font-weight: 700; }
+button.lb-exportar-outro { min-height: 48px; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_controle; }
+button.lb-exportar-outro label { color: @lb_texto; }

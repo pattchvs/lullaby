@@ -72,6 +72,8 @@ class Dock_Info : public Dock_CanvasSpecific
 	void on_open_file_button_clicked();
 	void on_open_folder_button_clicked();
 
+private:
+	sigc::signal<void, float> signal_render_progress_;
 public:
 	Dock_Info();
 	~Dock_Info();
@@ -82,6 +84,8 @@ public:
 	//  depends on n_passes_requested and current_pass
 	void set_async_render(etl::handle<AsyncRenderer> ar);
 	void set_render_progress   (float value);
+	//! The share of the current pass that is done, each time it moves (Export panel)
+	sigc::signal<void, float>& signal_render_progress() { return signal_render_progress_; }
 	void set_n_passes_requested(int   value);
 	void set_n_passes_pending  (int   value);
 	void set_rendered_file_path(const synfig::filesystem::Path& target_filepath);

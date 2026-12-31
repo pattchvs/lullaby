@@ -57,6 +57,7 @@ private:
 	std::vector<synfig::Color> color_buffer;
 	std::string video_codec;
 	int bitrate;
+	bool with_sound_;
 
 	bool does_video_codec_support_alpha_channel(const synfig::String& video_codec) const;
 

@@ -290,6 +290,7 @@ void studio::Dock_Info::set_render_progress(float value)
 	float r            = ( coeff * value ) + already_done;
 
 	render_percentage.set_text(strprintf("%.1f%%", r*100));
+	signal_render_progress_(value);
 	render_progress.set_fraction(r);
 
 	if(r > 0.0 && r < 1.0)

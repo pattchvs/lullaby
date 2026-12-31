@@ -62,6 +62,7 @@ namespace studio {
 		//! Stage row of the Pérola design: stage | side panel | rail. The layout places it
 		//! where "[mainnotebook]" is written, so the bottom panels span the whole width.
 		Gtk::Box *stage_row_;
+		class ExportPanel* export_panel_ = nullptr;
 		//! Bottom section: tools, transport and the time views ("[mesa|...]" in layouts)
 		Mesa *mesa_;
 		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
@@ -134,6 +135,9 @@ namespace studio {
 		//! Shows a panel (dock name) in the side panel beside the stage
 		void show_side_panel(Dockable& dockable);
 		void hide_side_panel();
+		//! The Export panel (screen 07) on the right, from the top bar's Export
+		void show_export_panel(bool show);
+		bool export_open() const;
 		//! Drawing mode: only the stage, the colours and the drawing bar (Tab toggles it)
 		void set_drawing_focus(bool on);
 		bool get_drawing_focus() const { return drawing_focus_; }
