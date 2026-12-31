@@ -113,8 +113,8 @@ endif()
 
 if (APPLE)
 	enable_language(OBJCXX)
-	target_sources(synfigstudio PRIVATE "${CMAKE_CURRENT_LIST_DIR}/macos_pinch.mm")
-	target_link_libraries(synfigstudio PRIVATE "-framework AppKit")
+	target_sources(synfigstudio PRIVATE "${CMAKE_CURRENT_LIST_DIR}/macos_pinch.mm" "${CMAKE_CURRENT_LIST_DIR}/macos_fonts.cpp")
+	target_link_libraries(synfigstudio PRIVATE "-framework AppKit" "-framework CoreText" "-framework CoreFoundation")
 endif ()
 
 install(

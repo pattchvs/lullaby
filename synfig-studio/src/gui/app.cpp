@@ -70,6 +70,10 @@
 #if GTK_CHECK_VERSION(3, 20, 0)
 #include <gtkmm/shortcutswindow.h>
 #include <pango/pangocairo.h>
+#ifdef __APPLE__
+// macos_fonts.cpp
+bool lullaby_register_font_file_macos(const char* path);
+#endif
 #if !PANGO_VERSION_CHECK(1, 56, 0) && defined(WITH_FONTCONFIG) && !defined(_WIN32) && !defined(__APPLE__)
 #include <fontconfig/fontconfig.h>
 #endif
@@ -2576,8 +2580,15 @@ register_bundled_fonts()
 		synfig::warning("Interface fonts not found in %s", dir.c_str());
 		return;
 	}
-#if PANGO_VERSION_CHECK(1, 56, 0)
-	// Works with every Pango backend (fontconfig, Windows, macOS).
+#if defined(__APPLE__)
+	// Pango's CoreText font map cannot add font files: register them with CoreText
+	// for this process only, then let Pango make a new font map that sees them.
+	for (const std::string& f : files)
+		if (!lullaby_register_font_file_macos(f.c_str()))
+			synfig::warning("Could not load font %s", f.c_str());
+	pango_cairo_font_map_set_default(nullptr);
+#elif PANGO_VERSION_CHECK(1, 56, 0)
+	// Works with the fontconfig and Windows backends of Pango.
 	PangoFontMap* map = pango_cairo_font_map_get_default();
 	for (const std::string& f : files) {
 		GError* err = nullptr;
