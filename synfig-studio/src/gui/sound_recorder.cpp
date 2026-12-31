@@ -72,8 +72,8 @@ SoundRecorder::input_args(const std::string& ffmpeg)
 	std::string out, err;
 	int code = 0;
 	try {
-		Glib::spawn_sync("", { ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy" },
-			Glib::SPAWN_DEFAULT, Glib::SlotSpawnChildSetup(), &out, &err, &code);
+		const std::vector<std::string> argv = { ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy" };
+		Glib::spawn_sync("", argv, Glib::SPAWN_DEFAULT, Glib::SlotSpawnChildSetup(), &out, &err, &code);
 	} catch (...) { return {}; }
 	const std::string text = out + err;
 	size_t pos = 0;
