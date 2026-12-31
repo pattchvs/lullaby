@@ -15094,3 +15094,12 @@ msgstr "As bocas da troca têm nomes que o Rhubarb não conhece (A a H e X, ou R
 
 msgid "%1 mouths placed."
 msgstr "%1 bocas colocadas."
+
+msgid "Tracks"
+msgstr "Trilhas"
+
+msgid "Mute Sound"
+msgstr "Silenciar som"
+
+msgid "Solo Sound"
+msgstr "Ouvir só este som"

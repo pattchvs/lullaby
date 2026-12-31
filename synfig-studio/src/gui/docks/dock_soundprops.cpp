@@ -428,7 +428,8 @@ Dock_SoundProps::apply_shape(Shape s, bool done)
 	} else {
 		// Silence, a rise, the volume, a fall, silence: on the sound's own time
 		const double fps = std::max(1.0, double(l->get_canvas()->rend_desc().get_frame_rate()));
-		const double start = l->get_param("delay").get(Time());
+		const ValueBase delay_value = l->get_param("delay");
+		const double start = delay_value.get_type() == type_time ? double(delay_value.get(Time())) : 0.0;
 		double length = synfigapp::SoundManager::inspect_audio_file(sound_path(l)).duration_sec;
 		if (!(length > 0)) length = std::max(1.0, double(l->get_canvas()->rend_desc().get_time_end()) - start);
 		const double end = start + length;

@@ -253,3 +253,14 @@ def test_rhubarb_lookup_matches_the_lip_sync_plugin():
     plugin = (ROOT / "plugins" / "lipsync-audio" / "lipsync.py").read_text(encoding="utf-8")
     for folder in ('"windows", "win64", "win32"', '"macos", "darwin", "osx"', '"linux"'):
         assert folder in speech and folder.replace('"', '"') in plugin.replace("'", '"'), folder
+
+
+def test_sound_screen_tracks_in_the_timeline():
+    timeline = (GUI / "docks" / "dock_timeline.cpp").read_text(encoding="utf-8")
+    # the speech, its mouths, then the other sounds; M mutes, S plays one alone
+    for text in ("void add_sound_rows()", 'if (row.kind == 1) return wide() ? 104 : 78;',
+                 'if (row.kind == 2) return wide() ? 74 : 56;', 'if (row.kind == 3) return wide() ? 44 : 34;',
+                 '"#EE9A8D", "#7FB6DC", "#E8C173"', '"LayerActivate"', '_("Tracks")', 'mode == "sound"'):
+        assert text in timeline, text
+    # a switch has no delay: read it only where it is a time
+    assert "delay_value.get_type() == type_time" in timeline
