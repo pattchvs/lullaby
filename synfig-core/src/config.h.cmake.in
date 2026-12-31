@@ -1,5 +1,7 @@
 // Configure file to be used with cmake build
 
+#cmakedefine ENABLE_NLS
+
 #cmakedefine HAVE_LIBPTHREAD
 
 // header files

@@ -45,12 +45,17 @@ As funções públicas dos 16 motores novos foram contadas: **170 de 457 (37%) n
 | 10 | Baixa | O menu "Espaço de trabalho" aparece como "Espaçodetrabalho" (`_` sobrando na tradução). |
 | 11 | Baixa | As preferências da seção 2 duplicam as de Arquivo › Preferências, com dois valores diferentes para a mesma coisa. |
 
-| 12 | Alta | Os botões de texto que o Gemini pôs na barra da câmera (Exportar, Câmera, Partículas, Som, Biblioteca, Vetorizar, Espaço de trabalho…) não cabem na largura normal e **não aparecem no menu de sobra** (⌄), porque não têm versão de menu. Na prática ficam invisíveis. |
+| 12 | Alta | (**Corrigido no PR fix-hidden-tools**, pelo menu de sobra.) Os botões de texto que o Gemini pôs na barra da câmera (Exportar, Câmera, Partículas, Som, Biblioteca, Vetorizar, Espaço de trabalho…) não cabem na largura normal e **não aparecem no menu de sobra** (⌄), porque não têm versão de menu. Na prática ficam invisíveis. |
 | 13 | Média | O alvo ffmpeg herdado do Synfig gravava MP4 em 4:4:4 (QuickTime, navegadores e celulares não tocam), ProRes "422" como 4444, e áudio PCM em MP4 e WebM, o que quebrava a exportação com som. |
 | 14 | Baixa | Traduções do render: o botão "Render" aparecia como "Renderizador" e "Module" ficava em inglês. |
 
 | 15 | **Crítica** | Sair da ferramenta Transformar (a padrão) derrubava o programa: duas janelinhas de opções eram destruídas duas vezes. Bastava apertar T no canvas. **Corrigido no PR fix-import-menu.** |
 | 16 | Alta | O "vetorizador" da T8.12 não vetorizava: para cada mancha de tinta desenhava só o retângulo em volta, e de cabeça para baixo. **Trocado por rastreamento de contorno de verdade no PR fix-import-menu.** |
+
+| 17 | Alta | **Nenhuma tradução do núcleo carregava**: o núcleo era compilado sem `ENABLE_NLS`. Nomes de camadas, parâmetros, métodos de mistura e avisos do núcleo apareciam em inglês mesmo com o `.po` traduzido. **Corrigido no PR fix-hidden-tools.** |
+| 18 | Alta | Exportar vídeo com som podia **congelar** o programa com a máquina ocupada (corrida em `Mlt::Consumer::run()` e gravador do MLT que não arranca). Agora há vigia com nova tentativa. **Corrigido no PR fix-hidden-tools.** |
+| 19 | Média | Pop-up de Partículas: opções falsas (modo pontos, ordenação, cache) editavam uma cópia na memória que nada lia. Agora edita a camada selecionada. **Corrigido no PR fix-hidden-tools.** |
+| 20 | Baixa | O aviso de arquivo antigo aparecia em inglês, repetido uma vez por arquivo importado e dizendo "versão antiga do Lullaby". **Corrigido no PR fix-hidden-tools.** |
 
 Funcionando e verificado na tela: tema escuro, seleção pela barra lateral, menus, animar com o modo animação e salvar (waypoint gravado no quadro 25), Colar especial e Breakdown.
 Desempenho: a versão atual é igual ou mais rápida que a linha de base da T0.3 em todas as cenas do benchmark.

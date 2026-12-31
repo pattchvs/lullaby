@@ -5,6 +5,12 @@
 find_package(ZLIB REQUIRED)
 find_package(Intl REQUIRED)
 
+# Translations of core strings (layer and parameter names, warnings). Without this the
+# core's .mo files are built and installed but never used.
+if (Intl_FOUND)
+    set(ENABLE_NLS ON)
+endif()
+
 
 ## TODO: investigate these more closely
 set(CMAKE_THREAD_PREFER_PTHREAD ON)

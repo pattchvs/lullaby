@@ -46,6 +46,7 @@
 #include <glibmm/markup.h>
 #include <glibmm/uriutils.h>
 
+#include <memory>
 #include <gtkmm/filechoosernative.h>
 #include <gtkmm/eventbox.h>
 #include <gtkmm/frame.h>
@@ -476,6 +477,39 @@ CanvasView::IsWorking::operator bool()const
 	if(canvas_view_.cancel)
 		return false;
 	return true;
+}
+
+
+// A toolbar item that is a popover button has no menu entry of its own, so when the
+// toolbar runs out of room GTK drops it from the overflow menu and it vanishes. Give it
+// an entry that opens the same popover, pointing at the toolbar's end while the button
+// is hidden.
+static void
+add_popover_overflow_entry(Gtk::ToolItem* item, Gtk::MenuButton* button, Gtk::Popover* popover,
+                           Gtk::Toolbar* toolbar, const Glib::ustring& label)
+{
+	item->signal_create_menu_proxy().connect([item, button, popover, toolbar, label]() -> bool {
+		Gtk::MenuItem* entry = Gtk::manage(new Gtk::MenuItem(label + "..."));
+		entry->signal_activate().connect([button, popover, toolbar]() {
+			// wait for the overflow menu to close before showing the popover
+			Glib::signal_idle().connect_once([button, popover, toolbar]() {
+				Gtk::Allocation a = toolbar->get_allocation();
+				Gdk::Rectangle r(std::max(0, a.get_width() - 24), 0, 24, a.get_height());
+				popover->set_relative_to(*toolbar);
+				popover->set_pointing_to(r);
+				popover->set_position(Gtk::POS_BOTTOM);
+				popover->popup();
+				auto conn = std::make_shared<sigc::connection>();
+				*conn = popover->signal_closed().connect([button, popover, conn]() {
+					conn->disconnect();
+					popover->set_relative_to(*button);
+				});
+			});
+		});
+		entry->show();
+		item->set_proxy_menu_item("lullaby-popover", *entry);
+		return true;
+	});
 }
 
 /* === M E T H O D S ======================================================= */
@@ -1638,6 +1672,7 @@ CanvasView::create_top_toolbar()
 		toolitem->add(*onion_options_button);
 		toolitem->show();
 		top_toolbar->append(*toolitem);
+		add_popover_overflow_entry(toolitem, onion_options_button, onion_options_popover, top_toolbar, _("Onion Skin Options"));
 
 		refresh_onion_skin_ui();
 	}
@@ -1866,6 +1901,7 @@ CanvasView::create_top_toolbar()
 		v_item->add(*view_btn);
 		v_item->show();
 		top_toolbar->append(*v_item);
+		add_popover_overflow_entry(v_item, view_btn, view_pop, top_toolbar, _("View"));
 	}
 
 	{ // T7.5: Drawing Guides Manager popover (Ruler, Square Grid, Symmetry V/H/Dual, Alignment, Undoable Save — GTK 4-safe)
@@ -2068,6 +2104,7 @@ CanvasView::create_top_toolbar()
 		g_item->add(*guides_btn);
 		g_item->show();
 		top_toolbar->append(*g_item);
+		add_popover_overflow_entry(g_item, guides_btn, guides_pop, top_toolbar, _("Guides"));
 	}
 
 	{ // T7.7: Vector Drawing Morphing popover (Create Morphing, Morph Layers, Velocity Curve, Insert Key, Delete, Flatten Holes — GTK 4-safe)
@@ -2197,6 +2234,7 @@ CanvasView::create_top_toolbar()
 		m_item->add(*morph_btn);
 		m_item->show();
 		top_toolbar->append(*m_item);
+		add_popover_overflow_entry(m_item, morph_btn, morph_pop, top_toolbar, _("Morph"));
 	}
 
 	{ // T3.2: Native Core Camera popover (Add Camera/Peg, Active Camera, Perspective/Ortho, Z Truck, FOV, Maintain Size, Multiplane — GTK 4-safe)
@@ -2332,13 +2370,14 @@ CanvasView::create_top_toolbar()
 		c_item->add(*cam_btn);
 		c_item->show();
 		top_toolbar->append(*c_item);
+		add_popover_overflow_entry(c_item, cam_btn, cam_pop, top_toolbar, _("Camera"));
 	}
 
 	{ // T8.11: Node-Based Particle System popover (Presets, Baker switches, Visualizer & Dots Mode — GTK 4-safe)
 		Gtk::MenuButton *part_btn = Gtk::manage(new Gtk::MenuButton());
 		part_btn->set_label(_("Particles"));
 		part_btn->set_relief(Gtk::RELIEF_NONE);
-		part_btn->set_tooltip_text(_("Particle System Nodes (Presets, Baker, Visualizer, Dots Mode)"));
+		part_btn->set_tooltip_text(_("Add a particle effect, or adjust the selected one"));
 
 		Gtk::Popover *part_pop = Gtk::manage(new Gtk::Popover(*part_btn));
 		Gtk::Grid *pg = Gtk::manage(new Gtk::Grid());
@@ -2348,47 +2387,108 @@ CanvasView::create_top_toolbar()
 		int pr = 0;
 
 		Gtk::Label *p_hdr = Gtk::manage(new Gtk::Label());
-		p_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Particle System")).c_str()));
+		p_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Particles")).c_str()));
 		p_hdr->set_halign(Gtk::ALIGN_START);
 		pg->attach(*p_hdr, 0, pr++, 3, 1);
 
-		Gtk::Button *b_basic    = Gtk::manage(new Gtk::Button(_("+ Basic")));
-		Gtk::Button *b_rain     = Gtk::manage(new Gtk::Button(_("+ Rain")));
-		Gtk::Button *b_snow     = Gtk::manage(new Gtk::Button(_("+ Snow")));
-		Gtk::Button *b_swarm    = Gtk::manage(new Gtk::Button(_("+ Swarm")));
-		Gtk::Button *b_confetti = Gtk::manage(new Gtk::Button(_("+ Confetti")));
+		Gtk::Button *b_basic    = Gtk::manage(new Gtk::Button(_("Basic")));
+		Gtk::Button *b_rain     = Gtk::manage(new Gtk::Button(_("Rain")));
+		Gtk::Button *b_snow     = Gtk::manage(new Gtk::Button(_("Snow")));
+		Gtk::Button *b_swarm    = Gtk::manage(new Gtk::Button(_("Swarm")));
+		Gtk::Button *b_confetti = Gtk::manage(new Gtk::Button(_("Confetti")));
+		for (Gtk::Button* b : { b_basic, b_rain, b_snow, b_swarm, b_confetti })
+			b->set_tooltip_text(_("Add this particle effect to the scene"));
+		pg->attach(*b_basic, 0, pr, 1, 1);
+		pg->attach(*b_rain,  1, pr, 1, 1);
+		pg->attach(*b_snow,  2, pr++, 1, 1);
+		pg->attach(*b_swarm, 0, pr, 1, 1);
+		pg->attach(*b_confetti, 1, pr++, 2, 1);
 
-		Gtk::CheckButton *p_age   = Gtk::manage(new Gtk::CheckButton(_("Age Particles")));
-		Gtk::CheckButton *p_mpos  = Gtk::manage(new Gtk::CheckButton(_("Move Position")));
-		Gtk::CheckButton *p_mang  = Gtk::manage(new Gtk::CheckButton(_("Move Angle")));
-		Gtk::CheckButton *p_dots  = Gtk::manage(new Gtk::CheckButton(_("Dots Mode")));
-		Gtk::CheckButton *p_alpha = Gtk::manage(new Gtk::CheckButton(_("Fix Output Alpha")));
-		Gtk::CheckButton *p_peg   = Gtk::manage(new Gtk::CheckButton(_("Scale Using Parent Peg")));
-		Gtk::ComboBoxText *p_sort = Gtk::manage(new Gtk::ComboBoxText());
-		p_sort->append(_("None"));
-		p_sort->append(_("Age Ascending"));
-		p_sort->append(_("Age Descending"));
-		p_sort->append(_("By Type"));
-		p_sort->append(_("By Depth"));
-		p_sort->set_active(0);
-		Gtk::Button *b_clear_cache = Gtk::manage(new Gtk::Button(_("Clear Particle Cache")));
+		// Controls for the selected particles layer: each change is one undoable step.
+		Gtk::Label *p_sel = Gtk::manage(new Gtk::Label());
+		p_sel->set_halign(Gtk::ALIGN_START);
+		p_sel->get_style_context()->add_class("dim-label");
+		pg->attach(*p_sel, 0, pr++, 3, 1);
 
-		auto sync_part_ui = [p_age, p_mpos, p_mang, p_dots, p_alpha, p_peg, p_sort]() {
-			synfigapp::ParticleSystemGraph *sys = synfigapp::ParticleSystemManager::instance().active_system();
-			if (!sys) return;
-			p_age->set_active(sys->baker.age_particles);
-			p_mpos->set_active(sys->baker.move_position);
-			p_mang->set_active(sys->baker.move_angle);
-			p_dots->set_active(sys->visualizer.dots_mode);
-			p_alpha->set_active(sys->visualizer.fix_output_alpha);
-			p_peg->set_active(sys->visualizer.scale_using_parent_peg);
-			p_sort->set_active(static_cast<int>(sys->visualizer.sort_order));
+		struct PartField { const char* param; const char* label; double lo, hi, step; int digits; int axis; };
+		static const PartField part_fields[] = {
+			{ "rate",            N_("Per second:"),  1,   2000, 5,    0, -1 },
+			{ "lifetime",        N_("Lifetime (s):"), 0.1, 30,  0.1,  1, -1 },
+			{ "velocity_spread", N_("Spread:"),      0,   10,   0.05, 2,  0 },
+			{ "gravity",         N_("Gravity:"),     -20, 20,   0.1,  1,  1 },
+			{ "wind",            N_("Wind:"),        -20, 20,   0.1,  1,  0 },
+			{ "scale",           N_("Size:"),        0.05, 20,  0.05, 2, -1 },
+			{ "seed",            N_("Seed:"),        0,   99999, 1,   0, -1 },
+		};
+		auto part_spins = std::make_shared<std::vector<Gtk::SpinButton*>>();
+		auto part_syncing = std::make_shared<bool>(false);
+		auto selected_particles = [this]() -> Layer::Handle {
+			if (!get_selection_manager()) return Layer::Handle();
+			Layer::Handle l = get_selection_manager()->get_selected_layer();
+			return (l && l->get_name() == "lullaby_particles") ? l : Layer::Handle();
+		};
+		for (const PartField& f : part_fields) {
+			Gtk::Label *lab = Gtk::manage(new Gtk::Label(_(f.label)));
+			lab->set_halign(Gtk::ALIGN_START);
+			Gtk::SpinButton *spin = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(f.lo, f.lo, f.hi, f.step, f.step * 10), f.step, f.digits));
+			spin->set_hexpand(true);
+			pg->attach(*lab, 0, pr, 1, 1);
+			pg->attach(*spin, 1, pr++, 2, 1);
+			part_spins->push_back(spin);
+			const PartField field = f;
+			spin->signal_value_changed().connect([this, spin, field, part_syncing, selected_particles]() {
+				if (*part_syncing || !canvas_interface()) return;
+				Layer::Handle layer = selected_particles();
+				if (!layer) return;
+				ValueBase cur = layer->get_param(field.param);
+				ValueBase next = cur;
+				const double v = spin->get_value();
+				if (cur.get_type() == type_vector) {
+					Vector vec = cur.get(Vector());
+					if (field.param == std::string("velocity_spread")) vec = Vector(v, v);
+					else vec[field.axis] = (field.param == std::string("gravity")) ? -v : v;
+					next = ValueBase(vec);
+				} else if (cur.get_type() == type_integer) {
+					next = ValueBase(int(std::lround(v)));
+				} else {
+					next = ValueBase(Real(v));
+				}
+				canvas_interface()->change_value(synfigapp::ValueDesc(layer, field.param), next);
+			});
+		}
+
+		auto sync_part_ui = [part_spins, part_syncing, p_sel, selected_particles]() {
+			Layer::Handle layer = selected_particles();
+			*part_syncing = true;
+			for (Gtk::SpinButton* sp : *part_spins) sp->set_sensitive(bool(layer));
+			p_sel->set_text(layer
+				? Glib::ustring::compose(_("Selected: %1"), layer->get_non_empty_description())
+				: Glib::ustring(_("Select a particles layer to adjust it.")));
+			if (layer) {
+				for (size_t i = 0; i < part_spins->size(); ++i) {
+					const PartField& f = part_fields[i];
+					ValueBase v = layer->get_param(f.param);
+					double d = 0;
+					if (v.get_type() == type_vector) {
+						const Vector vec = v.get(Vector());
+						d = (f.param == std::string("gravity")) ? -vec[f.axis] : vec[f.axis < 0 ? 0 : f.axis];
+					} else if (v.get_type() == type_integer) d = v.get(int());
+					else d = v.get(Real());
+					(*part_spins)[i]->set_value(d);
+				}
+			}
+			*part_syncing = false;
 		};
 		part_pop->signal_show().connect(sync_part_ui);
 
 		auto add_preset = [this, sync_part_ui](const String& name) {
 			if (!canvas_interface()) return;
-			synfigapp::ParticleSystemManager::instance().create_preset(*canvas_interface(), name);
+			const String id = synfigapp::ParticleSystemManager::instance().create_preset(*canvas_interface(), name);
+			const synfigapp::ParticleSystemGraph* sys = synfigapp::ParticleSystemManager::instance().find_system(id);
+			if (sys && sys->scene_layer && get_selection_manager()) {
+				get_selection_manager()->clear_selected_layers();
+				get_selection_manager()->set_selected_layer(sys->scene_layer);
+			}
 			sync_part_ui();
 		};
 		b_basic->signal_clicked().connect([add_preset]() { add_preset("Basic"); });
@@ -2396,46 +2496,6 @@ CanvasView::create_top_toolbar()
 		b_snow->signal_clicked().connect([add_preset]() { add_preset("Snow"); });
 		b_swarm->signal_clicked().connect([add_preset]() { add_preset("Swarm"); });
 		b_confetti->signal_clicked().connect([add_preset]() { add_preset("Confetti"); });
-
-		auto apply_part_ui = [p_age, p_mpos, p_mang, p_dots, p_alpha, p_peg, p_sort]() {
-			synfigapp::ParticleSystemGraph *sys = synfigapp::ParticleSystemManager::instance().active_system();
-			if (!sys) return;
-			sys->baker.age_particles = p_age->get_active();
-			sys->baker.move_position = p_mpos->get_active();
-			sys->baker.move_angle = p_mang->get_active();
-			sys->visualizer.dots_mode = p_dots->get_active();
-			sys->visualizer.fix_output_alpha = p_alpha->get_active();
-			sys->visualizer.scale_using_parent_peg = p_peg->get_active();
-			const int sidx = p_sort->get_active_row_number();
-			if (sidx >= 0 && sidx <= static_cast<int>(synfigapp::PSORT_DEPTH))
-				sys->visualizer.sort_order = static_cast<synfigapp::ParticleSortOrder>(sidx);
-			sys->clear_cache();
-		};
-		p_age->signal_toggled().connect(apply_part_ui);
-		p_mpos->signal_toggled().connect(apply_part_ui);
-		p_mang->signal_toggled().connect(apply_part_ui);
-		p_dots->signal_toggled().connect(apply_part_ui);
-		p_alpha->signal_toggled().connect(apply_part_ui);
-		p_peg->signal_toggled().connect(apply_part_ui);
-		p_sort->signal_changed().connect(apply_part_ui);
-		b_clear_cache->signal_clicked().connect([]() {
-			synfigapp::ParticleSystemManager::instance().clear_all_caches();
-		});
-
-		pg->attach(*b_basic, 0, pr, 1, 1);
-		pg->attach(*b_rain,  1, pr, 1, 1);
-		pg->attach(*b_snow,  2, pr++, 1, 1);
-		pg->attach(*b_swarm, 0, pr, 1, 1);
-		pg->attach(*b_confetti, 1, pr++, 2, 1);
-		pg->attach(*p_age,   0, pr++, 3, 1);
-		pg->attach(*p_mpos,  0, pr++, 3, 1);
-		pg->attach(*p_mang,  0, pr++, 3, 1);
-		pg->attach(*p_dots,  0, pr++, 3, 1);
-		pg->attach(*p_alpha, 0, pr++, 3, 1);
-		pg->attach(*p_peg,   0, pr++, 3, 1);
-		pg->attach(*Gtk::manage(new Gtk::Label(_("Sort Order:"))), 0, pr, 1, 1);
-		pg->attach(*p_sort,  1, pr++, 2, 1);
-		pg->attach(*b_clear_cache, 0, pr++, 3, 1);
 
 		pg->show_all();
 		part_pop->add(*pg);
@@ -2446,6 +2506,7 @@ CanvasView::create_top_toolbar()
 		p_item->add(*part_btn);
 		p_item->show();
 		top_toolbar->append(*p_item);
+		add_popover_overflow_entry(p_item, part_btn, part_pop, top_toolbar, _("Particles"));
 	}
 
 	{ // T8.10: Sound & Lip-Sync popover (Enable/Scrubbing, Display modes, Crop/Fade Editor, Lip-Sync & Audio Bin — GTK 4-safe)
@@ -2601,6 +2662,7 @@ CanvasView::create_top_toolbar()
 		s_item->add(*snd_btn);
 		s_item->show();
 		top_toolbar->append(*s_item);
+		add_popover_overflow_entry(s_item, snd_btn, snd_pop, top_toolbar, _("Sound"));
 	}
 
 	{ // T8.9: Library, Symbols, Editing Stack & Skinning popover (GTK 4-safe)
@@ -2751,6 +2813,7 @@ CanvasView::create_top_toolbar()
 		l_item->add(*lib_btn);
 		l_item->show();
 		top_toolbar->append(*l_item);
+		add_popover_overflow_entry(l_item, lib_btn, lib_pop, top_toolbar, _("Library"));
 	}
 
 	{ // T8.12: Import & Vectorize popover (Presets, .vof params, 6 Alignment Rules, Bitmap Density %, Distribute to Layers — GTK 4-safe)
@@ -2855,6 +2918,7 @@ CanvasView::create_top_toolbar()
 		i_item->add(*imp_btn);
 		i_item->show();
 		top_toolbar->append(*i_item);
+		add_popover_overflow_entry(i_item, imp_btn, imp_pop, top_toolbar, _("Vectorize"));
 	}
 
 	{ // Export: pick a format, then render it through the real render dialog (File > Render).
@@ -2922,6 +2986,7 @@ CanvasView::create_top_toolbar()
 		e_item->add(*exp_btn);
 		e_item->show();
 		top_toolbar->append(*e_item);
+		add_popover_overflow_entry(e_item, exp_btn, exp_pop, top_toolbar, _("Export"));
 	}
 
 	{ // T8.14: Workspace Preferences, Shortcuts & Scripts Manager popover (GTK 4-safe)
@@ -3050,6 +3115,7 @@ CanvasView::create_top_toolbar()
 		w_item->add(*wsp_btn);
 		w_item->show();
 		top_toolbar->append(*w_item);
+		add_popover_overflow_entry(w_item, wsp_btn, wsp_pop, top_toolbar, _("Workspace"));
 	}
 
 	if(App::enable_mainwin_toolbar)
