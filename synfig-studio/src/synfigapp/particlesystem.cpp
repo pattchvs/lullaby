@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cmath>
+#include <synfig/angle.h>
 #include <cstdio>
 
 #include <synfigapp/action.h>
@@ -685,6 +686,33 @@ ParticleSystemManager::create_preset(CanvasInterface& ci, const String& preset_n
 		layer->set_param("wind", ValueBase(sys.wind_friction.enabled ? sys.wind_friction.wind_xy : Vector(0, 0)));
 		layer->set_param("orient_to_velocity", ValueBase(sys.emitter.align_with_direction));
 		layer->set_param("max_particles", ValueBase(sys.baker.max_particles));
+		// Carry the rest of the preset onto the layer, which is what renders.
+		const double speed = std::hypot(sys.velocity.base_velocity[0], sys.velocity.base_velocity[1]);
+		Vector spread(0.35, 0.35);
+		if (sys.velocity.mode == VEL_CONICAL)
+			spread = Vector(speed * std::sin(sys.velocity.spread_deg * 3.14159265358979323846 / 180.0), 0.2 * speed);
+		else if (sys.move_particles.enabled)
+			spread = Vector(1.5, 1.5);
+		layer->set_param("velocity_spread", ValueBase(spread));
+		if (sys.rotation_velocity.enabled) {
+			layer->set_param("rotation_speed", ValueBase(Angle::deg(sys.rotation_velocity.rot_z_deg)));
+			layer->set_param("rotation_variation", ValueBase(Angle::deg(0.5 * sys.rotation_velocity.rot_z_deg + 45.0)));
+		}
+		if (preset_name == "Rain") {
+			layer->set_param("default_color", ValueBase(Color(0.65f, 0.80f, 1.0f, 0.8f)));
+			layer->set_param("default_radius", ValueBase(Real(0.03)));
+		} else if (preset_name == "Snow") {
+			layer->set_param("default_color", ValueBase(Color(1.0f, 1.0f, 1.0f, 0.95f)));
+			layer->set_param("default_radius", ValueBase(Real(0.05)));
+			layer->set_param("scale_variation", ValueBase(Real(0.5)));
+		} else if (preset_name == "Confetti") {
+			layer->set_param("default_color", ValueBase(Color(0.90f, 0.59f, 0.77f, 1.0f)));
+			layer->set_param("default_radius", ValueBase(Real(0.05)));
+			layer->set_param("lifetime_variation", ValueBase(Real(0.4)));
+		} else if (preset_name == "Swarm") {
+			layer->set_param("default_color", ValueBase(Color(0.12f, 0.23f, 0.26f, 1.0f)));
+			layer->set_param("default_radius", ValueBase(Real(0.035)));
+		}
 		ci.layer_add_action(layer);
 		sys.scene_layer = layer;
 	}
