@@ -328,3 +328,24 @@ def test_movie_target_can_leave_the_sound_out():
     assert "bool with_sound = true;" in (core / "synfig" / "targetparam.h").read_text(encoding="utf-8")
     ffmpeg = (core / "modules" / "mod_ffmpeg" / "trgt_ffmpeg.cpp").read_text(encoding="utf-8")
     assert "!with_sound_" in ffmpeg and '"yuva444p10le"' in ffmpeg
+
+
+def test_whats_new_matches_screen_12():
+    dialog = (GUI / "dialogs" / "dialog_whatsnew.cpp").read_text(encoding="utf-8")
+    # banner art, version, name; tabs with counts; highlight cards; rows with badges and See; footer
+    for text in ('get_image_path("whatsnew-banner.png")', '_("What\'s new in version %s")', '_("See")',
+                 '_("Show at each version")', '_("Older versions")', '_("Start animating")',
+                 '"#E596C4", "#73A7B3", "#9BD3AE"', "gtk_event_controller_key_new", "go_to(target)"):
+        assert text in dialog, text
+    assert ".run()" not in dialog
+    assert (ROOT / "synfig-studio" / "images" / "lullaby" / "whatsnew-banner.png").is_file()
+    import re
+    version = re.search(r'set\(LULLABY_VERSION "([^"]+)"\)', (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")).group(1)
+    for name in ("CHANGELOG.en.md", "CHANGELOG.pt_BR.md"):
+        log = (ROOT / "docs" / "changelog" / name).read_text(encoding="utf-8")
+        newest = log[log.index("\n## "):].split("\n## ")[1]
+        assert newest.startswith(version + " "), name
+        # the first heading holds the three highlight cards
+        heads = [l for l in newest.splitlines() if l.startswith("### ")]
+        first = newest.split("\n### ")[1].split("\n### ")[0]
+        assert len(heads) == 4 and first.count("\n- {") == 3, name

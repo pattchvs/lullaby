@@ -952,6 +952,26 @@ MainWindow::sync_left_toolbar_state(const std::string &state_name)
 	s_harmony_left_syncing = false;
 }
 
+void
+MainWindow::go_to(const std::string& where)
+{
+	// What's New "See": a screen, a theme or the Export panel
+	if (where == "light" || where == "calm" || where == "dark") {
+		App::set_color_theme(where);
+		synfigapp::Main::settings().set_value("pref.color_theme", App::color_theme);
+		synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
+		App::apply_gtk_settings();
+		queue_draw();
+		return;
+	}
+	if (where == "export") { show_export_panel(true); return; }
+	const std::string mode = where == "xsheet" ? std::string("animation") : where;
+	auto found = s_mode_buttons.find(mode);
+	if (found != s_mode_buttons.end() && !found->second->get_active()) found->second->set_active(true);
+	if (where == "xsheet" && App::dock_manager)
+		try { App::dock_manager->find_dockable("xsheet").present(); } catch (...) {}
+}
+
 bool
 MainWindow::export_open() const { return export_panel_ && export_panel_->get_visible(); }
 

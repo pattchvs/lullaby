@@ -27,28 +27,45 @@
 #define __SYNFIG_STUDIO_DIALOG_WHATSNEW_H
 
 #include <gtkmm/box.h>
-#include <gtkmm/checkbutton.h>
-#include <gtkmm/dialog.h>
+#include <gtkmm/button.h>
+#include <gtkmm/stack.h>
+#include <gtkmm/switch.h>
+#include <gtkmm/window.h>
+
+#include <synfig/string.h>
+#include <vector>
 
 namespace studio {
 
-//! Help > What's New. Opens by itself in the first run of each version. Deletes itself when closed.
-class Dialog_WhatsNew : public Gtk::Dialog
+//! Help > What's New (Pérola screen 12). Opens by itself in the first run of each version.
+//! Deletes itself when closed.
+class Dialog_WhatsNew : public Gtk::Window
 {
 public:
 	static void open(Gtk::Window& parent);
 	//! Open it only if the news of this version were not shown yet
 	static void open_if_new(Gtk::Window& parent);
 
+	//! An item of the changelog: "{icon target} **Title**: text"
+	struct Item { synfig::String icon, target, title, text; };
+	static Item parse_item(const synfig::String& line);
+
 private:
 	explicit Dialog_WhatsNew(Gtk::Window& parent);
 	~Dialog_WhatsNew();
 
-	void fill(Gtk::Box& box);
-	void on_dialog_response(int response);
+	void fill_older(Gtk::Box& box);
+	void show_tab(int tab);
+public:
+	void close_and(const synfig::String& target);
+private:
 
 	static Dialog_WhatsNew* instance_;
-	Gtk::CheckButton hide_;
+	Gtk::Stack pages_;
+	std::vector<Gtk::Button*> tabs_;
+	Gtk::Switch show_switch_;
+	bool closing_ = false;
+	GtkEventController* keys_ = nullptr;
 };
 
 }; // END of namespace studio

@@ -138,6 +138,8 @@ namespace studio {
 		//! The Export panel (screen 07) on the right, from the top bar's Export
 		void show_export_panel(bool show);
 		bool export_open() const;
+		//! Opens a screen (a mode, the Xsheet, Export) or a theme, from What's New
+		void go_to(const std::string& where);
 		//! Drawing mode: only the stage, the colours and the drawing bar (Tab toggles it)
 		void set_drawing_focus(bool on);
 		bool get_drawing_focus() const { return drawing_focus_; }

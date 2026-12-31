@@ -15277,3 +15277,18 @@ msgstr "%d quadro, %s s a %s fps"
 
 msgid "of %d frame"
 msgstr "de %d quadro"
+
+msgid "What's new in version %s"
+msgstr "Novidades da versão %s"
+
+msgid "See"
+msgstr "Ver"
+
+msgid "Show at each version"
+msgstr "Mostrar a cada versão"
+
+msgid "Older versions"
+msgstr "Versões anteriores"
+
+msgid "Start animating"
+msgstr "Começar a animar"

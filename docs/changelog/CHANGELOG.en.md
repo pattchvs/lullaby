@@ -2,6 +2,36 @@
 
 <!-- Shown in Help > What's New. One section per version, the newest first, with the version of LULLABY_VERSION in CMakeLists.txt. CHANGELOG.pt_BR.md has the same entries in the same order. Write for people who animate: menu names, not code. -->
 
+## 0.10.0 · Pérola
+
+The whole interface was redesigned to keep the drawing at the centre.
+
+### Highlights
+- {wave animation} **Time became a wave**: You see the motion without opening the curves.
+- {xsheet xsheet} **A real Xsheet**: The exposure sheet sits beside the drawing.
+- {nodes rig} **Nodes on a big screen**: Rigging got a workspace of its own.
+
+### New
+- {wave animation} **Wave timeline**: Each layer shows the curve of its motion. A full moon is a keyframe, a half moon a breakdown.
+- {xsheet xsheet} **Xsheet beside the drawing**: One column per layer, with speech, mouths and exposure on the same sheet.
+- {bones rig} **Rig workspace**: Pegs, deformers and compositing on a big screen, with the bones on the camera.
+- {focus drawing} **Drawing in focus**: The Tab key hides the interface and leaves only the canvas, the brush and the colours.
+- {moon calm} **Calm theme**: Little contrast and little colour, for long sessions.
+- {layers compositing} **Compositing screen**: Effects, camera, depth and the before and after side by side.
+- {mic sound} **Sound and lip sync screen**: Mouths, speech and tracks on one screen, with cut, trim, fade and record.
+
+### Improved
+- {options animation} **Options of the active tool only**: The panel full of controls became a short row beside the tools.
+- {export export} **Export in one panel**: Format, size, range, destination and progress in the same place.
+- {panels animation} **Panels with names**: Colour, Library, Sound and Camera have an icon and a label.
+- {menu} **Reorganized menus**: Layer and Animation now gather what belongs together.
+- {info} **Warnings that don't block**: The warning shows in the panel it is about, and you keep working.
+
+### Fixed
+- {sun light} **Complete light theme**: The timeline turned light and the icons got their contrast back.
+- {screen} **Buttons that went missing**: No command disappears any more on 1366 × 768 screens.
+- {text} **Everything in Portuguese**: English labels left the menus. Only the industry terms stayed.
+
 ## 0.9.0 · Export, vectorize, symbols and fixes
 
 ### Export
