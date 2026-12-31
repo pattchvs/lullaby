@@ -315,6 +315,11 @@ struct SimulatedParticle {
 //! Complete Harmony-style Particle System Graph (Region -> System Composite -> Baker -> Visualizer).
 class ParticleSystemGraph {
 	std::map<int, std::vector<SimulatedParticle> > baked_cache_;
+	//! Particle id counter after each cached frame, so a resumed bake gives the same ids (and randoms).
+	std::map<int, uint64_t> baked_next_id_;
+	//! Byte budget of baked_cache_; older frames are dropped past it (low-memory machines).
+	size_t bake_cache_budget_bytes_ = size_t(64) << 20;
+	void trim_bake_cache(int keep_frame);
 	uint64_t next_particle_id_;
 
 	void step_one_frame(std::vector<SimulatedParticle>& particles, int frame, double dt);
@@ -356,7 +361,9 @@ public:
 		double parent_peg_scale = 1.0,
 		const synfig::Surface* sprite_surface = nullptr);
 
-	void clear_cache() { baked_cache_.clear(); next_particle_id_ = 1; }
+	void clear_cache() { baked_cache_.clear(); baked_next_id_.clear(); next_particle_id_ = 1; }
+	void set_bake_cache_budget_bytes(size_t bytes) { bake_cache_budget_bytes_ = bytes; }
+	size_t bake_cache_bytes() const;
 	size_t cached_frame_count() const { return baked_cache_.size(); }
 };
 

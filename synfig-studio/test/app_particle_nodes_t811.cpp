@@ -396,6 +396,41 @@ int main(int argc, char* argv[])
 		ParticleSystemManager::instance().clear_registry();
 	}
 
+	// Bake cache stays within its byte budget and stays deterministic when frames are dropped.
+	{
+		auto setup = [](ParticleSystemGraph& s) {
+			s.region_composite.regions[0].shape = REGION_POINT;
+			s.region_composite.regions[0].center = Point(0.0, 0.0);
+			s.emitter.number_of_particles = 20;
+			s.emitter.probability_of_generating = 1.0;
+			s.emitter.max_lifespan = 3.0;
+			s.velocity.mode = VEL_CONSTANT;
+			s.velocity.base_velocity = Vector(1.0, 0.5);
+		};
+		ParticleSystemGraph ref, small;
+		setup(ref);
+		setup(small);
+		small.set_bake_cache_budget_bytes(1024 * 1024);
+
+		const std::vector<SimulatedParticle> want_150 = ref.bake_to_frame(150, 24.0);
+		const std::vector<SimulatedParticle> want_70 = ref.bake_to_frame(70, 24.0);
+		CHECK(small.bake_to_frame(150, 24.0).size() == want_150.size());
+		CHECK(small.bake_cache_bytes() <= 1024 * 1024 + want_150.capacity() * sizeof(SimulatedParticle) + 64);
+		CHECK(ref.bake_cache_bytes() > 4 * 1024 * 1024); // the scene really needs trimming
+		const std::vector<SimulatedParticle> got_70 = small.bake_to_frame(70, 24.0);
+		const std::vector<SimulatedParticle> got_150 = small.bake_to_frame(150, 24.0);
+		CHECK(got_70.size() == want_70.size());
+		CHECK(got_150.size() == want_150.size());
+		for (size_t i = 0; i < got_70.size() && i < want_70.size(); ++i) {
+			CHECK(got_70[i].id == want_70[i].id);
+			CHECK(std::fabs(got_70[i].pos[0] - want_70[i].pos[0]) < 1e-12);
+		}
+		for (size_t i = 0; i < got_150.size() && i < want_150.size(); ++i) {
+			CHECK(got_150[i].id == want_150[i].id);
+			CHECK(std::fabs(got_150[i].pos[1] - want_150[i].pos[1]) < 1e-12);
+		}
+	}
+
 	std::cout << "ALL T8.11 PARTICLE NODE TESTS PASSED" << std::endl;
 	return 0;
 }

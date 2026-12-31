@@ -19,6 +19,7 @@
 #include "particlesystem.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 
@@ -431,6 +432,9 @@ ParticleSystemGraph::bake_to_frame(int frame, double fps)
 		if (it->first < frame) {
 			cur = it->second;
 			f_begin = it->first + 1;
+			std::map<int, uint64_t>::const_iterator nid = baked_next_id_.find(it->first);
+			if (nid != baked_next_id_.end())
+				next_particle_id_ = nid->second;
 			break;
 		}
 	}
@@ -439,10 +443,45 @@ ParticleSystemGraph::bake_to_frame(int frame, double fps)
 
 	for (int f = f_begin; f <= frame; ++f) {
 		step_one_frame(cur, f, dt);
-		if (f >= 0)
+		if (f >= 0) {
 			baked_cache_[f] = cur;
+			baked_next_id_[f] = next_particle_id_;
+		}
 	}
+	trim_bake_cache(frame);
 	return baked_cache_[frame];
+}
+
+size_t
+ParticleSystemGraph::bake_cache_bytes() const
+{
+	size_t bytes = 0;
+	for (std::map<int, std::vector<SimulatedParticle> >::const_iterator it = baked_cache_.begin(); it != baked_cache_.end(); ++it)
+		bytes += sizeof(*it) + it->second.capacity() * sizeof(SimulatedParticle);
+	return bytes;
+}
+
+void
+ParticleSystemGraph::trim_bake_cache(int keep_frame)
+{
+	// Drop frames until the cache fits its budget. Ordinary frames go first, then the
+	// checkpoints kept every 24 frames, farthest from keep_frame first. keep_frame stays.
+	size_t bytes = bake_cache_bytes();
+	for (int pass = 0; pass < 2 && bytes > bake_cache_budget_bytes_; ++pass) {
+		std::vector<int> order;
+		for (std::map<int, std::vector<SimulatedParticle> >::const_iterator it = baked_cache_.begin(); it != baked_cache_.end(); ++it)
+			if (it->first != keep_frame && (pass == 1 || it->first % 24 != 0))
+				order.push_back(it->first);
+		std::stable_sort(order.begin(), order.end(), [keep_frame](int a, int b) {
+			return std::abs(a - keep_frame) > std::abs(b - keep_frame);
+		});
+		for (size_t i = 0; i < order.size() && bytes > bake_cache_budget_bytes_; ++i) {
+			std::map<int, std::vector<SimulatedParticle> >::iterator it = baked_cache_.find(order[i]);
+			bytes -= sizeof(*it) + it->second.capacity() * sizeof(SimulatedParticle);
+			baked_cache_.erase(it);
+			baked_next_id_.erase(order[i]);
+		}
+	}
 }
 
 std::vector<SimulatedParticle>

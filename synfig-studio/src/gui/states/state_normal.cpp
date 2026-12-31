@@ -543,7 +543,7 @@ StateNormal_Context::StateNormal_Context(CanvasView* canvas_view):
 
 	// Rotation lever toggle
 	rot_lever_check_.set_active(TransformPrefs::get_rotation_lever());
-	rot_lever_check_.set_tooltip_text(_("Show an extended Harmony-style rotation lever arm on transformation handles."));
+	rot_lever_check_.set_tooltip_text(_("Show a long rotation lever on the transform handles."));
 	rot_lever_check_.signal_toggled().connect([this]() {
 		if (updating_ui_)
 			return;

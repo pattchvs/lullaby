@@ -2619,7 +2619,7 @@ msgstr ""
 
 #: ../src/gui/states/state_bone.cpp:481 ../src/gui/iconcontroller.cpp:144
 msgid "Skeleton Tool"
-msgstr ""
+msgstr "Ferramenta Esqueleto"
 
 #: ../src/gui/states/state_bone.cpp:486
 msgid "Clear current Skeleton"
@@ -3804,7 +3804,7 @@ msgstr "_Organizar"
 
 #: ../src/gui/app.cpp:872
 msgid "Work_space"
-msgstr "Espaço_de_trabalho"
+msgstr "_Espaço de trabalho"
 
 #: ../src/gui/app.cpp:874
 msgid "_Help"
@@ -8448,8 +8448,8 @@ msgstr "Adicionar "
 msgid "Select Node Graph layer in this canvas"
 msgstr "Selecionar camada de Grafo de Nós neste canvas"
 
-msgid "Create a new Harmony-style Node Graph layer"
-msgstr "Criar uma nova camada de Grafo de Nós no estilo Harmony"
+msgid "Create a new Node Graph layer"
+msgstr "Criar uma camada de grafo de nós"
 
 msgid "Insert a node (Enter)"
 msgstr "Inserir um nó (Enter)"
@@ -9037,8 +9037,8 @@ msgstr "Selecione grupos, Pegs ou desenhos primeiro"
 msgid "Set Drawing Pivot"
 msgstr "Definir pivô do desenho"
 
-msgid "Set the pivots of the drawings before you animate: a drawing that is already turned changes place, as in Harmony."
-msgstr "Defina os pivôs dos desenhos antes de animar: um desenho que já está girado muda de lugar, como no Harmony."
+msgid "Set the pivots of the drawings before you animate: a drawing that is already turned changes place."
+msgstr "Defina os pivôs dos desenhos antes de animar: um desenho que já está girado muda de lugar."
 
 msgid "The Peg already follows the pivots of the drawings."
 msgstr "O Peg já segue os pivôs dos desenhos."
@@ -10348,8 +10348,8 @@ msgstr "Empurrar camadas selecionadas para trás em Z (mais longe da câmera)"
 msgid "Use Alt+Up/Down to nudge selected layers along the Z-axis instead of navigating parent/child nodes."
 msgstr "Usar Alt+Cima/Baixo para empurrar camadas selecionadas no eixo Z em vez de navegar entre nó pai e filho."
 
-msgid "Show an extended Harmony-style rotation lever arm on transformation handles."
-msgstr "Mostrar uma alavanca de rotação estendida estilo Harmony nas alças de transformação."
+msgid "Show a long rotation lever on the transform handles."
+msgstr "Mostrar uma alavanca de rotação longa nas alças de transformação."
 
 msgid "Ctrl: rotate · Alt: scale · Shift: constrain · Arrows: nudge"
 msgstr "Ctrl: rotacionar · Alt: escalar · Shift: restringir · Setas: empurrar"
@@ -14075,7 +14075,7 @@ msgid "Enable Sound Scrubbing on Timeline"
 msgstr "Ativar Pré-escuta de Áudio na Linha do Tempo"
 
 msgid "Workspace:"
-msgstr "Espaço:"
+msgstr "Espaço de trabalho:"
 
 msgid "Hand-Drawn"
 msgstr "Desenho Manual"
@@ -14083,12 +14083,12 @@ msgstr "Desenho Manual"
 msgid "Scripting"
 msgstr "Scripts"
 
-msgid "Switch Harmony-style workspace layout"
-msgstr "Alternar layout de espaço de trabalho estilo Harmony"
+msgid "Switch workspace layout"
+msgstr "Trocar o espaço de trabalho"
 
 # Harmony UI Phase 2 (1:1 Replica)
-msgid "Add View (Toon Boom Harmony View Picker)"
-msgstr "Adicionar Visualização (Seletor de Views do Harmony)"
+msgid "Add a panel to this group"
+msgstr "Adicionar um painel a este grupo"
 
 msgid "Colour"
 msgstr "Cor"
@@ -14199,11 +14199,11 @@ msgstr "Ferramenta Polilinha / Spline"
 msgid "Rectangle Tool (Alt+7)"
 msgstr "Ferramenta Retângulo (Alt+7)"
 
-msgid "Restore Default Harmony Workspace"
-msgstr "Restaurar Espaço Padrão do Harmony"
+msgid "Restore Default Workspace"
+msgstr "Restaurar espaço de trabalho padrão"
 
-msgid "Restore Harmony Default Workspace layout"
-msgstr "Restaurar layout padrão do Harmony"
+msgid "Restore the default workspace layout"
+msgstr "Restaurar o espaço de trabalho padrão"
 
 msgid "Rigging / Bone Tool"
 msgstr "Ferramenta de Rigging / Osso"
@@ -14232,8 +14232,8 @@ msgstr "Visualização de Propriedades da Ferramenta"
 msgid "Transform / Cutout Tool"
 msgstr "Ferramenta Transformar / Cutout"
 
-msgid "View Menu (Harmony Panel Actions & Workspaces)"
-msgstr "Menu da Visualização (Ações do Painel e Espaços do Harmony)"
+msgid "Panel menu (panel actions and workspaces)"
+msgstr "Menu do painel (ações e espaços de trabalho)"
 
 msgid "Xsheet View"
 msgstr "Visualização da Xsheet"
@@ -14241,5 +14241,23 @@ msgstr "Visualização da Xsheet"
 msgid "Zoom Tool (Alt+Z)"
 msgstr "Ferramenta Zoom (Alt+Z)"
 
-msgid "Toggle Harmony Dark / Light Theme"
-msgstr "Alternar Tema Escuro / Claro do Harmony"
+msgid "Switch between dark and light theme"
+msgstr "Alternar entre tema escuro e claro"
+
+msgid "Smooth Move Tool"
+msgstr "Ferramenta Mover Suave"
+
+msgid "Eyedropper Tool"
+msgstr "Ferramenta Conta-gotas"
+
+msgid "Drawing layer with 4 art layers and substitutions"
+msgstr "Camada de desenho com 4 camadas de arte e substituições"
+
+msgid "Restore Layout"
+msgstr "Restaurar painéis"
+
+msgid "Theme: Dark"
+msgstr "Tema: escuro"
+
+msgid "Theme: Light"
+msgstr "Tema: claro"

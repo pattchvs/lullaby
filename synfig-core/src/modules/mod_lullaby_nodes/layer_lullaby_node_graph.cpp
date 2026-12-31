@@ -4247,7 +4247,7 @@ Layer_LullabyNodeGraph::get_param_vocab() const
 	Layer::Vocab ret(Layer_PasteCanvas::get_param_vocab());
 	ret.push_back(ParamDesc("graph_xml")
 		.set_local_name(_("Node Graph"))
-		.set_description(_("Harmony-style compositing and transform node graph definition"))
+		.set_description(_("Compositing and transform node graph definition"))
 		.set_static(true)
 	);
 	ret.push_back(ParamDesc("active_display")

@@ -5381,8 +5381,8 @@ msgstr "Ângulo FK"
 msgid "Node Graph"
 msgstr "Grafo de Nós"
 
-msgid "Harmony-style compositing and transform node graph definition"
-msgstr "Definição de grafo de nós de composição e transformação no estilo Harmony"
+msgid "Compositing and transform node graph definition"
+msgstr "Definição do grafo de nós de composição e transformação"
 
 msgid "Raster Animation (Lullaby)"
 msgstr "Animação Raster (Lullaby)"

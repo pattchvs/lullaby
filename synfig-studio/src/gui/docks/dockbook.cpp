@@ -101,7 +101,7 @@ DockBook::DockBook():
 	view_menu_btn_->set_label("≡");
 	view_menu_btn_->set_relief(Gtk::RELIEF_NONE);
 	view_menu_btn_->get_style_context()->add_class("harmony-view-menu-btn");
-	view_menu_btn_->set_tooltip_text(_("View Menu (Harmony Panel Actions & Workspaces)"));
+	view_menu_btn_->set_tooltip_text(_("Panel menu (panel actions and workspaces)"));
 	view_menu_popover_ = manage(new Gtk::Popover(*view_menu_btn_));
 	view_menu_popover_->set_position(Gtk::POS_BOTTOM);
 	{
@@ -119,7 +119,7 @@ DockBook::DockBook():
 			});
 			vbox->pack_start(*b, false, false, 0);
 		};
-		add_vm_item(_("Restore Default Harmony Workspace"), []() { MainWindow::set_workspace_default(); });
+		add_vm_item(_("Restore Default Workspace"), []() { MainWindow::set_workspace_default(); });
 		add_vm_item(_("Hand-Drawn Workspace"),              []() { MainWindow::set_workspace_hand_drawn(); });
 		add_vm_item(_("Animating Workspace"),               []() { MainWindow::set_workspace_animating(); });
 		add_vm_item(_("Compositing Workspace"),             []() { MainWindow::set_workspace_compositing(); });
@@ -137,7 +137,7 @@ DockBook::DockBook():
 	add_view_btn_->set_label("+");
 	add_view_btn_->set_relief(Gtk::RELIEF_NONE);
 	add_view_btn_->get_style_context()->add_class("harmony-add-view-btn");
-	add_view_btn_->set_tooltip_text(_("Add View (Toon Boom Harmony View Picker)"));
+	add_view_btn_->set_tooltip_text(_("Add a panel to this group"));
 
 	add_view_popover_ = manage(new Gtk::Popover(*add_view_btn_));
 	add_view_popover_->set_position(Gtk::POS_BOTTOM);

@@ -38,6 +38,7 @@
 #include <gtkmm/button.h>
 #include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/accelmap.h>
 #include <gtkmm/label.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/separator.h>
@@ -152,7 +153,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		ws_combo->append("compositing", _("Compositing"));
 		ws_combo->append("scripting",   _("Scripting"));
 		ws_combo->set_active_id("default");
-		ws_combo->set_tooltip_text(_("Switch Harmony-style workspace layout"));
+		ws_combo->set_tooltip_text(_("Switch workspace layout"));
 		ws_combo->signal_changed().connect([ws_combo]() {
 			const std::string id = ws_combo->get_active_id();
 			if (id == "default")          MainWindow::set_workspace_default();
@@ -163,22 +164,22 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		});
 		ws_combo->set_margin_end(4);
 
-		auto ws_reset = manage(new Gtk::Button(_("Reset")));
+		auto ws_reset = manage(new Gtk::Button(_("Restore Layout")));
 		ws_reset->set_relief(Gtk::RELIEF_NONE);
-		ws_reset->set_tooltip_text(_("Restore Harmony Default Workspace layout"));
+		ws_reset->set_tooltip_text(_("Restore the default workspace layout"));
 		ws_reset->signal_clicked().connect([ws_combo]() {
 			ws_combo->set_active_id("default");
 			MainWindow::set_workspace_default();
 		});
 		ws_reset->set_margin_end(4);
 
-		auto theme_btn = manage(new Gtk::ToggleButton(App::use_dark_theme ? _("Dark") : _("Light")));
+		auto theme_btn = manage(new Gtk::ToggleButton(App::use_dark_theme ? _("Theme: Dark") : _("Theme: Light")));
 		theme_btn->set_relief(Gtk::RELIEF_NONE);
 		theme_btn->set_active(App::use_dark_theme);
-		theme_btn->set_tooltip_text(_("Toggle Harmony Dark / Light Theme"));
+		theme_btn->set_tooltip_text(_("Switch between dark and light theme"));
 		theme_btn->signal_toggled().connect([theme_btn]() {
 			App::use_dark_theme = theme_btn->get_active();
-			theme_btn->set_label(App::use_dark_theme ? _("Dark") : _("Light"));
+			theme_btn->set_label(App::use_dark_theme ? _("Theme: Dark") : _("Theme: Light"));
 			synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
 			App::apply_gtk_settings();
 		});
@@ -211,40 +212,50 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		left_box->set_margin_end(3);
 
 		struct HarmonyToolDef { const char* id; const char* tip; bool sep_after; };
+		// Tooltips name the tool only; the real shortcut is read from the accel map below.
 		static const HarmonyToolDef kLeftTools[] = {
-			{ "normal",      N_("Select / Transform (Alt+S)"),       false },
-			{ "smooth_move", N_("Contour Editor (Alt+Q)"),           false },
-			{ "cutter",      N_("Cutter Tool (Alt+T)"),              true  },
-			{ "brush",       N_("Brush Tool (Alt+B)"),               false },
-			{ "draw",        N_("Pencil Tool (Alt+/)"),              false },
-			{ "eraser",      N_("Eraser Tool (Alt+E)"),              false },
-			{ "fill",        N_("Paint Bucket (Alt+I)"),             false },
-			{ "eyedrop",     N_("Dropper / Eyedropper (Alt+D)"),     false },
-			{ "gradient",    N_("Edit Gradient / Texture"),          false },
-			{ "text",        N_("Text Tool (Alt+9)"),                true  },
-			{ "bline",       N_("Polyline / Spline Tool"),           false },
-			{ "rectangle",   N_("Rectangle Tool (Alt+7)"),           false },
-			{ "circle",      N_("Ellipse / Circle Tool (Alt+6)"),    false },
-			{ "polygon",     N_("Polygon Tool"),                     false },
-			{ "star",        N_("Star Tool"),                        false },
-			{ "width",       N_("Pencil / Line Width Editor"),       false },
-			{ "sketch",      N_("Sketch Tool"),                      true  },
-			{ "lasso",       N_("Transform / Cutout Tool"),          false },
-			{ "pivot",       N_("Pivot Tool"),                       false },
-			{ "bone",        N_("Rigging / Bone Tool"),              false },
-			{ "deformer",    N_("Curve Deformer Tool"),              false },
-			{ "scale",       N_("Scale Tool"),                       false },
-			{ "rotate",      N_("Rotate Tool"),                      false },
-			{ "mirror",      N_("Mirror / Flip Tool"),               true  },
-			{ "zoom",        N_("Zoom Tool (Alt+Z)"),                false }
+			{ "normal",      N_("Transform Tool"),       false },
+			{ "smooth_move", N_("Smooth Move Tool"),     false },
+			{ "cutter",      N_("Cutter Tool"),          true  },
+			{ "brush",       N_("Brush Tool"),           false },
+			{ "draw",        N_("Draw Tool"),            false },
+			{ "eraser",      N_("Eraser Tool"),          false },
+			{ "fill",        N_("Fill Tool"),            false },
+			{ "eyedrop",     N_("Eyedropper Tool"),         false },
+			{ "gradient",    N_("Gradient Tool"),        false },
+			{ "text",        N_("Text Tool"),            true  },
+			{ "bline",       N_("Spline Tool"),          false },
+			{ "rectangle",   N_("Rectangle Tool"),       false },
+			{ "circle",      N_("Circle Tool"),          false },
+			{ "polygon",     N_("Polygon Tool"),         false },
+			{ "star",        N_("Star Tool"),            false },
+			{ "width",       N_("Width Tool"),           false },
+			{ "sketch",      N_("Sketch Tool"),          true  },
+			{ "lasso",       N_("Cutout Tool"),           false },
+			{ "pivot",       N_("Pivot Tool"),           false },
+			{ "bone",        N_("Skeleton Tool"),        false },
+			{ "deformer",    N_("Curve Deformer Tool"),  false },
+			{ "scale",       N_("Scale Tool"),           false },
+			{ "rotate",      N_("Rotate Tool"),          false },
+			{ "mirror",      N_("Mirror Tool"),          true  },
+			{ "zoom",        N_("Zoom Tool"),            false }
 		};
+
 
 		for (size_t i = 0; i < sizeof(kLeftTools) / sizeof(kLeftTools[0]); ++i) {
 			const std::string tool_id(kLeftTools[i].id);
 			auto btn = manage(new Gtk::ToggleButton());
 			btn->set_relief(Gtk::RELIEF_NONE);
 			btn->get_style_context()->add_class("harmony-sidebar-btn");
-			btn->set_tooltip_text(_(kLeftTools[i].tip));
+			{
+				// Show the shortcut the user can actually press, as configured in the accel map.
+				Glib::ustring tip = _(kLeftTools[i].tip);
+				Gtk::AccelKey key;
+				if (Gtk::AccelMap::lookup_entry("<Actions>/action_group_state_manager/set-state-" + tool_id, key)
+				 && key.get_key() != 0)
+					tip += " (" + Gtk::AccelGroup::get_label(key.get_key(), key.get_mod()) + ")";
+				btn->set_tooltip_text(tip);
+			}
 			if (Gtk::Image *img = HarmonyIcons::create_tool_icon_widget(tool_id, 20))
 				btn->set_image(*img);
 			btn->signal_toggled().connect([btn, tool_id]() {

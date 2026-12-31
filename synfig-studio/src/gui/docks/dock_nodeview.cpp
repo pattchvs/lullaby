@@ -5481,7 +5481,7 @@ public:
 		btn_actions_.set_label("⋮");
 		btn_actions_.set_tooltip_text(_("Graph actions & Node View settings"));
 
-		btn_new_graph_.set_tooltip_text(_("Create a new Harmony-style Node Graph layer"));
+		btn_new_graph_.set_tooltip_text(_("Create a new Node Graph layer"));
 		btn_add_drawing_dlg_.set_tooltip_text(_("Add Drawing layer (Vector/Bitmap, Extend Exposure, Parent Peg)"));
 		btn_from_stack_.set_tooltip_text(_("Convert the current layer stack into a Node View graph (Ctrl+Z undoable)"));
 		btn_to_stack_.set_tooltip_text(_("Flatten the active Node Graph back into classic stack layers (Ctrl+Z undoable)"));

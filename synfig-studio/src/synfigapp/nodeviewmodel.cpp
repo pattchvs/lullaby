@@ -1444,7 +1444,7 @@ NodeViewModel::node_catalog()
 	cat.push_back({ "multi_layer_write",  "",            _("Multi-Layer Write"),          _("Output"),      "MultiLayerWrite", _("Render multiple connected passes separately in one command") });
 	cat.push_back({ "scale_output",       "",            _("Scale-Output"),               _("Output"),      "ScaleOutput",   _("Scale output resolution by preset (HDTV 1080p, 720p, 4K, 2K, NTSC, PAL) or custom size") });
 	// Drawings / Generator
-	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer (Harmony Read node) with 4 art layers and substitutions") });
+	cat.push_back({ "drawing",   "",                _("Read / Drawing"),          _("Generator"),   "Drawing",        _("Drawing layer with 4 art layers and substitutions") });
 	cat.push_back({ "effect",    "colour_card",     _("Colour-Card"),             _("Generator"),   "ColourCard",     _("Solid background colour generator card") });
 	cat.push_back({ "effect",    "gradient",        _("Gradient"),                _("Generator"),   "Gradient",       _("Linear or radial two-colour gradient generator") });
 	cat.push_back({ "effect",    "grid",            _("Grid"),                    _("Generator"),   "Grid",           _("Renderable procedural grid generator") });

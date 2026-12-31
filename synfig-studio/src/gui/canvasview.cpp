@@ -5000,8 +5000,12 @@ CanvasView::on_play_timeout()
 		const double wall_t = double(playing_time + playing_timer());
 		if (soundProcessor.get_playing() && soundProcessor.has_audio()) {
 			const double audio_t = double(soundProcessor.get_position());
-			if (audio_t >= double(lower) && std::fabs(audio_t - wall_t) < 0.25) {
+			// Follow the audio when it is on time or ahead (slow frames are dropped, and the wall
+			// clock is moved to the audio so the two do not drift apart again). Use the wall clock
+			// only when the audio is behind it, i.e. the sound ended before the scene.
+			if (audio_t >= double(lower) && audio_t - wall_t > -0.25) {
 				time = time_model()->round_time(Time(audio_t));
+				playing_time = Time(audio_t - double(playing_timer()));
 			} else {
 				time = time_model()->round_time(Time(wall_t));
 			}
