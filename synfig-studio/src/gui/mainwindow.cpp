@@ -99,6 +99,7 @@ escape_underline(const std::string& raw)
 
 /* === M E T H O D S ======================================================= */
 
+
 MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	: Gtk::ApplicationWindow(application),
 	  save_workspace_merge_id(0), custom_workspaces_merge_id(0)
@@ -140,13 +141,13 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 
 		// Harmony-style top bar: Menubar on the left + Workspace Switcher on the right
 		auto top_header = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
-		top_header->get_style_context()->add_class("harmony-topbar");
+		top_header->get_style_context()->add_class("lb-topbar");
 		top_header->pack_start(*visible_menubar, true, true, 0);
 
 		auto ws_label = manage(new Gtk::Label(_("Workspace:")));
 		ws_label->set_margin_start(6);
 		auto ws_combo = manage(new Gtk::ComboBoxText());
-		ws_combo->get_style_context()->add_class("harmony-workspace-combo");
+		ws_combo->get_style_context()->add_class("lb-workspace-combo");
 		ws_combo->append("default",     _("Default"));
 		ws_combo->append("hand_drawn",  _("Hand-Drawn"));
 		ws_combo->append("animating",   _("Animating"));
@@ -173,13 +174,20 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		});
 		ws_reset->set_margin_end(4);
 
-		auto theme_btn = manage(new Gtk::ToggleButton(App::use_dark_theme ? _("Theme: Dark") : _("Theme: Light")));
+		// Dark, light, calm, then dark again
+		auto theme_label = []() {
+			if (App::color_theme == "light") return String(_("Theme: Light"));
+			if (App::color_theme == "calm")  return String(_("Theme: Calm"));
+			return String(_("Theme: Dark"));
+		};
+		auto theme_btn = manage(new Gtk::Button(theme_label()));
 		theme_btn->set_relief(Gtk::RELIEF_NONE);
-		theme_btn->set_active(App::use_dark_theme);
-		theme_btn->set_tooltip_text(_("Switch between dark and light theme"));
-		theme_btn->signal_toggled().connect([theme_btn]() {
-			App::use_dark_theme = theme_btn->get_active();
-			theme_btn->set_label(App::use_dark_theme ? _("Theme: Dark") : _("Theme: Light"));
+		theme_btn->set_tooltip_text(_("Switch between the dark, light and calm themes"));
+		theme_btn->signal_clicked().connect([theme_btn, theme_label]() {
+			const String next = App::color_theme == "dark" ? "light" : (App::color_theme == "light" ? "calm" : "dark");
+			App::set_color_theme(next);
+			theme_btn->set_label(theme_label());
+			synfigapp::Main::settings().set_value("pref.color_theme", App::color_theme);
 			synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
 			App::apply_gtk_settings();
 		});
@@ -202,7 +210,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		s_harmony_left_tool_btns.clear();
 		auto left_scroll = manage(new Gtk::ScrolledWindow());
 		left_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
-		left_scroll->get_style_context()->add_class("harmony-left-sidebar");
+		left_scroll->get_style_context()->add_class("lb-left-sidebar");
 		left_scroll->set_size_request(38, -1);
 
 		auto left_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
@@ -246,7 +254,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			const std::string tool_id(kLeftTools[i].id);
 			auto btn = manage(new Gtk::ToggleButton());
 			btn->set_relief(Gtk::RELIEF_NONE);
-			btn->get_style_context()->add_class("harmony-sidebar-btn");
+			btn->get_style_context()->add_class("lb-sidebar-btn");
 			{
 				// Show the shortcut the user can actually press, as configured in the accel map.
 				Glib::ustring tip = _(kLeftTools[i].tip);
@@ -304,7 +312,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	{
 		auto right_scroll = manage(new Gtk::ScrolledWindow());
 		right_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
-		right_scroll->get_style_context()->add_class("harmony-right-sidebar");
+		right_scroll->get_style_context()->add_class("lb-right-sidebar");
 		right_scroll->set_size_request(34, -1);
 
 		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
@@ -335,7 +343,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			const synfig::String view_id(kRightViews[i].id);
 			auto btn = manage(new Gtk::Button());
 			btn->set_relief(Gtk::RELIEF_NONE);
-			btn->get_style_context()->add_class("harmony-sidebar-btn");
+			btn->get_style_context()->add_class("lb-sidebar-btn");
 			btn->set_tooltip_text(_(kRightViews[i].tip));
 			if (Gtk::Image *img = HarmonyIcons::create_view_icon_widget(kRightViews[i].id, 18))
 				btn->set_image(*img);

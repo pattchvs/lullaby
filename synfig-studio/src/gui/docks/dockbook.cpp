@@ -100,7 +100,7 @@ DockBook::DockBook():
 	view_menu_btn_ = manage(new Gtk::MenuButton());
 	view_menu_btn_->set_label("≡");
 	view_menu_btn_->set_relief(Gtk::RELIEF_NONE);
-	view_menu_btn_->get_style_context()->add_class("harmony-view-menu-btn");
+	view_menu_btn_->get_style_context()->add_class("lb-view-menu-btn");
 	view_menu_btn_->set_tooltip_text(_("Panel menu (panel actions and workspaces)"));
 	view_menu_popover_ = manage(new Gtk::Popover(*view_menu_btn_));
 	view_menu_popover_->set_position(Gtk::POS_BOTTOM);
@@ -136,7 +136,7 @@ DockBook::DockBook():
 	add_view_btn_ = manage(new Gtk::MenuButton());
 	add_view_btn_->set_label("+");
 	add_view_btn_->set_relief(Gtk::RELIEF_NONE);
-	add_view_btn_->get_style_context()->add_class("harmony-add-view-btn");
+	add_view_btn_->get_style_context()->add_class("lb-add-view-btn");
 	add_view_btn_->set_tooltip_text(_("Add a panel to this group"));
 
 	add_view_popover_ = manage(new Gtk::Popover(*add_view_btn_));

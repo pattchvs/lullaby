@@ -1094,7 +1094,7 @@ CanvasView::create_time_bar()
 
 	// Harmony Camera View Bottom Control Bar (OpenGL/Render, Light Table, Onion, Grid, Mask, Reset View, Sound & Scrubbing)
 	Gtk::Box *cam_bar = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
-	cam_bar->get_style_context()->add_class("harmony-camera-bar");
+	cam_bar->get_style_context()->add_class("lb-camera-bar");
 	{
 		Gtk::ToggleButton *cb_render = Gtk::manage(new Gtk::ToggleButton(_("Render")));
 		cb_render->set_tooltip_text(_("Switch between OpenGL Fast Preview and Full Render View"));
@@ -1260,7 +1260,7 @@ CanvasView::create_top_toolbar()
 	top_toolbar->set_icon_size(Gtk::IconSize::from_name("synfig-small_icon_16x16"));
 	top_toolbar->set_toolbar_style(Gtk::TOOLBAR_ICONS);
 	top_toolbar->set_show_arrow(true);
-	top_toolbar->get_style_context()->add_class("harmony-view-toolbar");
+	top_toolbar->get_style_context()->add_class("lb-view-toolbar");
 
 	// File buttons
 	if (App::show_file_toolbar) {
@@ -3080,7 +3080,7 @@ CanvasView::create_right_toolbar()
 	right_toolbar->set_icon_size(Gtk::IconSize::from_name("synfig-small_icon_16x16"));
 	right_toolbar->set_toolbar_style(Gtk::TOOLBAR_ICONS);
 	right_toolbar->set_property("orientation", Gtk::ORIENTATION_VERTICAL);
-	right_toolbar->get_style_context()->add_class("harmony-art-bar");
+	right_toolbar->get_style_context()->add_class("lb-art-bar");
 
 	// Harmony iconic vertical Art Layer selector (O / L / C / U + All) right inside Camera View
 	{
@@ -3099,7 +3099,7 @@ CanvasView::create_right_toolbar()
 		for (int i = 0; i < 4; ++i) {
 			Gtk::RadioButton *rb = Gtk::manage(new Gtk::RadioButton(art_grp, defs[i].lbl));
 			rb->set_mode(false); // draw as toggle button
-			rb->get_style_context()->add_class("harmony-art-btn");
+			rb->get_style_context()->add_class("lb-art-btn");
 			rb->set_tooltip_text(_(defs[i].tip));
 			if (defs[i].art == synfigapp::ArtLayers::LINE_ART)
 				rb->set_active(true);
@@ -3114,7 +3114,7 @@ CanvasView::create_right_toolbar()
 		}
 
 		Gtk::ToggleButton *b_prev_all = Gtk::manage(new Gtk::ToggleButton("👁"));
-		b_prev_all->get_style_context()->add_class("harmony-art-btn");
+		b_prev_all->get_style_context()->add_class("lb-art-btn");
 		b_prev_all->set_tooltip_text(_("Preview All Art Layers (uncheck to isolate active Art Layer)"));
 		b_prev_all->set_active(true);
 		b_prev_all->signal_toggled().connect([this, b_prev_all]() {
@@ -3217,7 +3217,7 @@ CanvasView::create_right_toolbar()
 		Gtk::MenuButton *handles_btn = Gtk::manage(new Gtk::MenuButton());
 		handles_btn->set_label("⚙");
 		handles_btn->set_relief(Gtk::RELIEF_NONE);
-		handles_btn->get_style_context()->add_class("harmony-art-btn");
+		handles_btn->get_style_context()->add_class("lb-art-btn");
 		handles_btn->set_tooltip_text(_("Stage Controls, Grid, Guides & Handle Visibility"));
 		Gtk::Popover *handles_pop = Gtk::manage(new Gtk::Popover(*handles_btn));
 		handles_pop->set_position(Gtk::POS_LEFT);

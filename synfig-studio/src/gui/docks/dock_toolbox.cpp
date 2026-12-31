@@ -75,7 +75,7 @@ Dock_Toolbox::Dock_Toolbox():
 {
 	set_use_scrolled(false);
 	set_size_request(-1,-1);
-	get_style_context()->add_class("harmony-toolbox");
+	get_style_context()->add_class("lb-toolbox");
 
 	tool_item_group = manage(new class Gtk::ToolItemGroup());
 	gtk_tool_item_group_set_label(tool_item_group->gobj(), nullptr);

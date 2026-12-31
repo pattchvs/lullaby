@@ -127,6 +127,11 @@ synfig::String studio::ResourceHelper::get_brush_path(const synfig::String& brus
 	return get_brush_path() + '/' + brush_filename;
 }
 
+synfig::String studio::ResourceHelper::get_font_path()
+{
+	return get_synfig_data_path() + "/fonts";
+}
+
 synfig::String studio::ResourceHelper::get_css_path()
 {
 	std::string csspath = get_synfig_data_path() + "/css";
