@@ -263,4 +263,41 @@ def test_sound_screen_tracks_in_the_timeline():
                  '"#EE9A8D", "#7FB6DC", "#E8C173"', '"LayerActivate"', '_("Tracks")', 'mode == "sound"'):
         assert text in timeline, text
     # a switch has no delay: read it only where it is a time
-    assert "delay_value.get_type() == type_time" in timeline
+    assert "dv.get_type() == type_time" in timeline
+
+
+def test_sound_screen_mesa_tools():
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    # screen 11: Select, Cut, Trim, Volume, Fade, Marker, Record; Start, Length, Import Sound
+    for text in ('"select"', '"cut"', '"trim"', '"volume"', '"fade"', '"marker"', '"record"',
+                 'N_("Start")', 'N_("Sound length")', '_("Import Sound")', "Mesa::set_sound(bool on)",
+                 '"KeyframeAdd"', "Gtk::FileChooserNative::create"):
+        assert text in mesa, text
+    icons = (GUI / "lullaby_icons.h").read_text(encoding="utf-8")
+    for name in ("tool-trim", "tool-volume", "tool-fade", "tool-marker", "tool-record"):
+        assert '"%s"' % name in icons, name
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert 'set_sound(mode == "sound")' in main
+    # no Dialog::run(): GTK 4 ready
+    assert ".run()" not in mesa
+
+
+def test_sound_cut_and_trim_keep_the_file_format():
+    props = (GUI / "docks" / "dock_soundprops.cpp").read_text(encoding="utf-8")
+    # a cut is a second sound layer on the same file; each piece is silent outside its part
+    for text in ("Dock_SoundProps::split(", "Dock_SoundProps::trim_end(", 'add_layer_to("sound"',
+                 '"ValueDescConnect"', "INTERPOLATION_LINEAR"):
+        assert text in props, text
+    core = (ROOT / "synfig-core" / "src" / "synfig" / "layers" / "layer_sound.cpp").read_text(encoding="utf-8")
+    assert "crop_start" in core
+    # pieces of one file are one track in the timeline
+    timeline = (GUI / "docks" / "dock_timeline.cpp").read_text(encoding="utf-8")
+    assert "std::vector<Layer::Handle> parts;" in timeline
+
+
+def test_sound_recorder_isolates_each_system():
+    rec = (GUI / "sound_recorder.cpp").read_text(encoding="utf-8")
+    # what differs per system lives in input_args(): PulseAudio, AVFoundation, DirectShow
+    for text in ('"pulse"', '"avfoundation"', '"dshow"', "#if defined(_WIN32)", "#elif defined(__APPLE__)"):
+        assert text in rec, text
+    assert "sound_recorder.cpp" in (GUI / "CMakeLists.txt").read_text(encoding="utf-8")

@@ -149,7 +149,7 @@ Layer_Sound::fill_sound_processor(SoundProcessor &soundProcessor) const
 
 	Time delay = param_delay.get(Time());
 	Real volume = param_volume.get(Real());
-	Time fade_in(0), fade_out(0), crop_end(-1);
+	Time fade_in(0), fade_out(0), crop_start(0), crop_end(-1);
 	// An animated volume that rises from silence and falls back to it is played as a fade in
 	// and a fade out; the sound ends where it falls silent. Older files keep a single volume.
 	auto found = dynamic_param_list().find("volume");
@@ -164,14 +164,17 @@ Layer_Sound::fill_sound_processor(SoundProcessor &soundProcessor) const
 				for (const auto& p : points) peak = std::max(peak, p.second);
 				volume = peak;
 				const size_t n = points.size();
-				if (points[0].second <= 1e-6 && points[1].second > 1e-6)
+				if (points[0].second <= 1e-6 && points[1].second > 1e-6) {
 					fade_in = points[1].first - points[0].first;
+					// Silent until then: the sound starts there (a sound cut in two)
+					if (points[0].first > delay + 1e-4) crop_start = points[0].first - delay;
+				}
 				if (points[n - 1].second <= 1e-6 && points[n - 2].second > 1e-6) {
 					fade_out = points[n - 1].first - points[n - 2].first;
 					crop_end = std::max(Time(0), points[n - 1].first - delay);
 				}
 			}
 		}
-	soundProcessor.addSound(SoundProcessor::PlayOptions(delay, volume, Time(0), crop_end, fade_in, fade_out),
+	soundProcessor.addSound(SoundProcessor::PlayOptions(delay + crop_start, volume, crop_start, crop_end, fade_in, fade_out),
 	                        SoundProcessor::Sound(filename));
 }

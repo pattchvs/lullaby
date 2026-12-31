@@ -11,10 +11,12 @@
 #define __SYNFIG_STUDIO_MESA_H
 
 #include <map>
+#include <memory>
 #include <string>
 
 #include <gtkmm/box.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/filechoosernative.h>
 #include <gtkmm/button.h>
 #include <gtkmm/label.h>
 #include <gtkmm/togglebutton.h>
@@ -22,6 +24,8 @@
 #include <synfig/handle.h>
 
 namespace studio {
+
+class SoundRecorder;
 
 class CanvasView;
 class DockBook;
@@ -32,6 +36,7 @@ class DockBook;
 class Mesa : public Gtk::Box
 {
 public:
+	~Mesa() override;
 	Mesa();
 
 	//! The time views shown under the two rows (placed by the layout, "[mesa|...]")
@@ -57,6 +62,8 @@ public:
 	void set_rig(bool rig);
 	//! Compositing screen (10): camera, light, mask and particles tools, and the preview quality
 	void set_compositing(bool on);
+	//! Sound screen (11): the sound tools, the start and length of the sound, Import Sound
+	void set_sound(bool on);
 
 	//! "Show All" (Tab) of the drawing bar
 	sigc::signal<void>& signal_show_all() { return signal_show_all_; }
@@ -103,6 +110,24 @@ private:
 	void sync_preview_quality();
 	void compositing_tool(const std::string& id);
 	void restore_mask_settings();
+	bool sound_ = false;
+	Gtk::Box* sound_tools_ = nullptr;
+	Gtk::Box* sound_box_ = nullptr;
+	Gtk::Entry* sound_start_ = nullptr;
+	Gtk::Entry* sound_length_ = nullptr;
+	Gtk::Button* more_button_ = nullptr;
+	Gtk::Button* record_button_ = nullptr;
+	Gtk::Label* record_label_ = nullptr;
+	int record_frame_ = 0;
+	std::unique_ptr<SoundRecorder> recorder_;
+	Glib::RefPtr<Gtk::FileChooserNative> import_chooser_;
+	sigc::connection sound_poll_;
+	void build_sound_tools(Gtk::Box& row);
+	void build_sound_fields(Gtk::Box& right);
+	void sync_sound_fields();
+	void sound_tool(const std::string& id, Gtk::Button* btn);
+	void record();
+	void import_sound();
 	void activate_state(const std::string& state);
 	void refresh_bone_influence();
 	void set_bone_influence(double percent);

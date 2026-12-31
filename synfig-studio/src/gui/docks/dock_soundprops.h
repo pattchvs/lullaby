@@ -44,8 +44,17 @@ public:
 	//! The selected sound, the one next to the lip sync, or the first of the scene
 	static synfig::Layer::Handle scene_sound(etl::loose_handle<CanvasView> cv);
 
-	struct Shape { double volume = 1, fade_in = 0, fade_out = 0; };
+	//! How a sound plays, on its own time: from and to are where it starts and stops being heard
+	struct Shape { double volume = 1, fade_in = 0, fade_out = 0, from = 0, to = 0; };
 	static Shape read_shape(const synfig::Layer::Handle& sound);
+	//! Seconds of the sound's file (or up to the end of the scene when it cannot be read)
+	static double sound_length(const synfig::Layer::Handle& sound);
+	//! Writes a shape as the sound's volume: one value, or waypoints with silence around it
+	static void set_shape(etl::loose_handle<CanvasView> cv, const synfig::Layer::Handle& sound, Shape shape);
+	//! Cuts the sound in two at a time of the scene: the second half is a new sound layer
+	static synfig::Layer::Handle split(etl::loose_handle<CanvasView> cv, const synfig::Layer::Handle& sound, synfig::Time at);
+	//! Stops the sound at a time of the scene
+	static bool trim_end(etl::loose_handle<CanvasView> cv, const synfig::Layer::Handle& sound, synfig::Time at);
 	//! Mouths from Rhubarb's cues ("0.00\tX" lines), named after the switch's own mouths
 	static std::vector<std::pair<double, synfig::String>> cues_to_mouths(
 		const std::string& tsv, const std::vector<synfig::String>& names);

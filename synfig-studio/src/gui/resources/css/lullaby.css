@@ -739,3 +739,11 @@ button.lb-boca.ativo .lb-boca-nome { color: @lb_sobre_azul; }
 button.lb-fala-detectar { min-height: 60px; border-radius: 30px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
 button.lb-fala-detectar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 21px; font-weight: 600; }
 button.lb-fala-detectar:disabled { opacity: 0.7; }
+
+/* Pérola Sound screen (11): the mesa's sound fields and Import Sound */
+.lb-mesa-campo-nome { color: @lb_texto_2; font-size: 12px; }
+entry.lb-mesa-campo-som { min-height: 40px; border-radius: 14px; background-color: @lb_faixa; color: @lb_texto; font-weight: 700; font-size: 15px; padding: 0 12px; border: none; box-shadow: none; }
+button.lb-mesa-importar { min-height: 44px; border-radius: 22px; border: none; box-shadow: none; background-color: @lb_azul; padding: 0 18px; }
+button.lb-mesa-importar label, button.lb-mesa-importar image { color: @lb_sobre_azul; font-weight: 700; }
+button.lb-ferramenta.gravando { background-color: @lb_rosa; }
+button.lb-ferramenta.gravando label { color: @lb_sobre_azul; }
