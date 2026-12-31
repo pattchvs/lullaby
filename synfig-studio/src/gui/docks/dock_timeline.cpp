@@ -93,6 +93,7 @@
 #include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
+#include <synfigapp/rigparts.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/selectionmanager.h>
@@ -2122,6 +2123,39 @@ class TimelinePanel : public Gtk::Box
 				NodeViewModel model(canvas_view_->canvas_interface());
 				model.insert_kinematic_output_for_layer(layer, true);
 			});
+		}
+		if (layer) {
+			// The part of the rig this layer is: each screen uses it (Sound finds the mouths by it)
+			const std::string current = synfigapp::RigParts::of(layer);
+			const bool by_hand = !synfigapp::RigParts::marked(layer).empty();
+			Gtk::MenuItem* mi_part = Gtk::manage(new Gtk::MenuItem(_("Mark as")));
+			Gtk::Menu* psub = Gtk::manage(new Gtk::Menu());
+			std::vector<Layer::Handle> targets = selected_layers();
+			if (std::find(targets.begin(), targets.end(), layer) == targets.end()) targets = { layer };
+			for (const synfigapp::RigParts::Part& part : synfigapp::RigParts::parts()) {
+				Glib::ustring text = _(part.label);
+				if (current == part.key) text = "✓ " + text + (by_hand ? "" : Glib::ustring(" ") + _("(from its name)"));
+				Gtk::MenuItem* pi = Gtk::manage(new Gtk::MenuItem(text));
+				const std::string key = part.key;
+				pi->signal_activate().connect([this, targets, key]() {
+					synfigapp::Action::PassiveGrouper group(canvas_view_->get_instance().get(), _("Mark as"));
+					for (const Layer::Handle& l : targets)
+						synfigapp::RigParts::mark(canvas_view_->canvas_interface(), l, key);
+				});
+				psub->append(*pi);
+			}
+			if (by_hand) {
+				psub->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+				Gtk::MenuItem* clear = Gtk::manage(new Gtk::MenuItem(_("Clear Mark")));
+				clear->signal_activate().connect([this, targets]() {
+					synfigapp::Action::PassiveGrouper group(canvas_view_->get_instance().get(), _("Clear Mark"));
+					for (const Layer::Handle& l : targets)
+						synfigapp::RigParts::mark(canvas_view_->canvas_interface(), l, "");
+				});
+				psub->append(*clear);
+			}
+			mi_part->set_submenu(*psub);
+			menu_.append(*mi_part);
 		}
 		if (layer && layer->get_name() == "lullaby_node_params" && layer->get_param("matte_layer").is_valid()) {
 			Gtk::MenuItem* mi_matte = Gtk::manage(new Gtk::MenuItem(_("Matte Drawing")));
