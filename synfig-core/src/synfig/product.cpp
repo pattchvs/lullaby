@@ -49,6 +49,9 @@ lullaby::brand(const char* text)
 {
 	if (!text || !std::strstr(text, "Synfig"))
 		return text;
+	// The credit keeps the name of the program Lullaby is made from (About, welcome screen)
+	if (std::strstr(text, "Based on Synfig") || std::strstr(text, "Baseado no Synfig"))
+		return text;
 
 	// Never freed: static objects may still translate texts during exit.
 	static std::mutex& mutex = *new std::mutex;

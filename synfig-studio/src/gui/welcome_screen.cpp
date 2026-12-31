@@ -49,6 +49,7 @@
 #include <gui/resourcehelper.h>
 #include <synfig/canvas.h>
 #include <synfig/canvasfilenaming.h>
+#include <synfig/filesystem_path.h>
 #include <synfig/general.h>
 #include <synfig/loadcanvas.h>
 #include <synfigapp/main.h>
@@ -112,8 +113,21 @@ WelcomeScreen::when(long long seconds, long long now)
 	const Glib::DateTime midnight = Glib::DateTime::create_local(today.get_year(), today.get_month(), today.get_day_of_month(), 0, 0, 0);
 	if (t.compare(midnight) >= 0) return strprintf(_("Today, %s"), t.format("%H:%M").c_str());
 	if (t.compare(midnight.add_days(-1)) >= 0) return _("Yesterday");
-	// TRANSLATORS: a day of this year, as GLib formats it: "%-d de %B" in Portuguese
-	return t.format(_("%B %-d"));
+	// Our own month names: GLib's follow the system's locale, which macOS does not hand over,
+	// so they came out in English in a Portuguese interface
+	static const char* const kMonths[] = { N_("January"), N_("February"), N_("March"), N_("April"),
+		N_("May"), N_("June"), N_("July"), N_("August"), N_("September"), N_("October"),
+		N_("November"), N_("December") };
+	const int month = std::max(1, std::min(12, t.get_month()));
+	// TRANSLATORS: a day of this year; keep {month} and {day}: "{day} de {month}" in Portuguese
+	std::string text = _("{month} {day}");
+	const auto put = [&text](const std::string& key, const std::string& value) {
+		const size_t at = text.find(key);
+		if (at != std::string::npos) text.replace(at, key.size(), value);
+	};
+	put("{month}", _(kMonths[month - 1]));
+	put("{day}", std::to_string(t.get_day_of_month()));
+	return text;
 }
 
 WelcomeScreen::WelcomeScreen():
@@ -126,15 +140,46 @@ WelcomeScreen::WelcomeScreen():
 	for (size_t i = 0; i < 5; ++i) if (std::to_string(kFps[i]) == fps) fps_ = int(i);
 	pack_start(*build_left(), true, true, 0);
 	pack_start(*build_right(), true, true, 0);
+	// The design is 1920 px wide: below 1500 (a 1440 px Mac window) the left card shrinks
+	signal_size_allocate().connect([this](Gtk::Allocation& a) {
+		const bool narrow = a.get_width() < 1500;
+		if (narrow != narrow_)
+			Glib::signal_idle().connect_once([this, narrow]() { set_narrow(narrow); });
+	});
 	set_states();
 	recent_connection_ = App::signal_recent_files_changed().connect(sigc::mem_fun(*this, &WelcomeScreen::refresh));
 	show_all_children();
+}
+
+void
+WelcomeScreen::set_narrow(bool narrow)
+{
+	if (narrow == narrow_ || !create_ || !fps_row_ || !create_row_) return;
+	narrow_ = narrow;
+	if (narrow) add_class(*this, "estreito");
+	else get_style_context()->remove_class("estreito");
+	create_->reference();
+	create_->get_parent()->remove(*create_);
+	if (narrow) create_row_->pack_start(*create_, true, true, 0);
+	else fps_row_->pack_end(*create_, false, false, 0);
+	create_->unreference();
+	create_->set_size_request(narrow ? -1 : 218, narrow ? 60 : 72);
+	for (Gtk::Button* b : format_buttons_) b->set_size_request(-1, narrow ? 118 : 148);
+	for (Gtk::Button* b : fps_buttons_) b->set_size_request(narrow ? 54 : 64, narrow ? 50 : 56);
+	create_row_->set_visible(narrow);
 }
 
 WelcomeScreen::~WelcomeScreen()
 {
 	thumb_idle_.disconnect();
 	recent_connection_.disconnect();
+}
+
+bool
+WelcomeScreen::is_harmony(const std::string& file)
+{
+	const std::string ext = synfig::filesystem::Path(file).extension().u8string();
+	return ext == ".xstage" || ext == ".XSTAGE" || ext == ".tpl";
 }
 
 Gtk::Widget*
@@ -237,6 +282,11 @@ WelcomeScreen::build_left()
 	create->signal_clicked().connect(sigc::mem_fun(*this, &WelcomeScreen::create_project));
 	row->pack_end(*create, false, false, 0);
 	content->pack_start(*row, false, false, 0);
+	// On narrow windows Create goes to a row of its own, see set_narrow()
+	create_row_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	content->pack_start(*create_row_, false, false, 0);
+	fps_row_ = row;
+	create_ = create;
 	card->add_overlay(*content);
 	return card;
 }
@@ -417,7 +467,16 @@ WelcomeScreen::refresh()
 			Gdk::Cairo::set_source_rgba(cr, lullaby_icons::theme_color(*thumb, "lb_controle", "#29454E"));
 			cr->paint();
 			auto found = thumbs_.find(file);
-			if (found != thumbs_.end() && found->second) {
+			if (is_harmony(file)) {
+				// Opening a rig only for its picture would take long: the card says what it is
+				auto layout = thumb->create_pango_layout(_("Harmony scene"));
+				layout->set_font_description(Pango::FontDescription("Fredoka SemiBold 18"));
+				int lw = 0, lh = 0;
+				layout->get_pixel_size(lw, lh);
+				Gdk::Cairo::set_source_rgba(cr, lullaby_icons::theme_color(*thumb, "lb_texto_2", "#9FB5BA"));
+				cr->move_to((w - lw)/2, (h - lh)/2);
+				layout->show_in_cairo_context(cr);
+			} else if (found != thumbs_.end() && found->second) {
 				// Cover the card with the scene's first frame
 				const double sw = found->second->get_width(), sh = found->second->get_height();
 				const double scale = std::max((w - 2*inset)/sw, (h - 2*inset)/sh);
@@ -455,7 +514,7 @@ WelcomeScreen::refresh()
 		card->set_tooltip_text(file);
 		card->signal_clicked().connect([file]() { App::open_recent(filesystem::Path(file)); });
 		recent_->attach(*card, int(i % 3), int(i / 3), 1, 1);
-		if (!thumbs_.count(file)) pending_.push_back(file);
+		if (!thumbs_.count(file) && !is_harmony(file)) pending_.push_back(file);
 	}
 	if (files.empty()) {
 		auto none = Gtk::manage(new Gtk::Label(_("The scenes you open show here.")));

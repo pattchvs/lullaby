@@ -15311,8 +15311,6 @@ msgstr "Hoje, %s"
 msgid "Yesterday"
 msgstr "Ontem"
 
-msgid "%B %-d"
-msgstr "%-d de %B"
 
 msgid "What shall we animate today?"
 msgstr "O que vamos animar hoje?"
@@ -15955,3 +15953,45 @@ msgstr "sem ícone para o tipo de valor: \"%s\""
 
 msgid "state icon name not defined: %s"
 msgstr "nome do ícone da ferramenta não definido: %s"
+
+msgid "January"
+msgstr "janeiro"
+
+msgid "February"
+msgstr "fevereiro"
+
+msgid "March"
+msgstr "março"
+
+msgid "April"
+msgstr "abril"
+
+msgid "May"
+msgstr "maio"
+
+msgid "June"
+msgstr "junho"
+
+msgid "July"
+msgstr "julho"
+
+msgid "August"
+msgstr "agosto"
+
+msgid "September"
+msgstr "setembro"
+
+msgid "October"
+msgstr "outubro"
+
+msgid "November"
+msgstr "novembro"
+
+msgid "December"
+msgstr "dezembro"
+
+msgid "{month} {day}"
+msgstr "{day} de {month}"
+
+msgid "Harmony scene"
+msgstr "Cena do Harmony"
