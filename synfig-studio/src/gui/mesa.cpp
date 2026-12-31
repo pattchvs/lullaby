@@ -44,6 +44,10 @@
 #include <gui/timemodel.h>
 #include <gui/transform_prefs.h>
 #include <gui/workarea.h>
+#include <gui/docks/dock_nodeprops.h>
+#include <synfig/valuenodes/valuenode_bone.h>
+#include <synfigapp/action.h>
+#include <synfigapp/instance.h>
 
 #include <synfig/transformation.h>
 #include <synfigapp/canvasinterface.h>
@@ -296,9 +300,70 @@ Mesa::build_tools_row()
 				t.scale[1] = std::fabs(old) > 1e-9 ? t.scale[1] * (t.scale[0] / old) : t.scale[0];
 			}), false, false, 0);
 	}
+	// Skeleton: the influence of the active bone, then New Bone and Link (screen 05)
+	{
+		bone_box_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 14));
+		auto field = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		fields_.push_back(field);
+		auto l = Gtk::manage(new Gtk::Label(_("Influence")));
+		l->set_halign(Gtk::ALIGN_START);
+		add_class(*l, "lb-mesa-rotulo");
+		influence_ = Gtk::manage(new Gtk::Entry());
+		add_class(*influence_, "lb-mesa-campo");
+		influence_->set_width_chars(1);
+		influence_->set_size_request(80, 40);
+		influence_->set_tooltip_text(_("How far the active bone bends the drawing around it, in parts of its length"));
+		field->pack_start(*l, false, false, 0);
+		field->pack_start(*influence_, false, false, 0);
+		auto commit = [this]() {
+			if (syncing_) return;
+			std::string txt = this->influence_->get_text();
+			std::string clean;
+			for (char c : txt) if ((c >= '0' && c <= '9') || c == ',' || c == '.') clean += c == ',' ? '.' : c;
+			// No strtod: it follows the locale
+			double v = 0, scale = 1; bool dot = false, any = false;
+			for (char c : clean) {
+				if (c == '.') { dot = true; continue; }
+				any = true;
+				if (dot) { scale /= 10; v += (c - '0')*scale; } else v = v*10 + (c - '0');
+			}
+			if (any) set_bone_influence(std::max(1.0, std::min(400.0, v)));
+			refresh_bone_influence();
+		};
+		influence_->signal_activate().connect(commit);
+		influence_->signal_focus_out_event().connect([commit](GdkEventFocus*) { commit(); return false; });
+		bone_box_->pack_start(*field, false, false, 0);
+
+		auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		auto bone = Gtk::manage(new Gtk::Button(_("New Bone")));
+		bone->set_tooltip_text(_("Start a new chain: the next bone you draw on the stage has no parent"));
+		bone->signal_clicked().connect([]() {
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			if (cv) cv->canvas_interface()->signal_active_bone_changed()(synfig::ValueNode::Handle());
+		});
+		auto link = Gtk::manage(new Gtk::Button(_("Link to bone")));
+		link->set_tooltip_text(_("Make the selected drawing follow the active bone"));
+		link->signal_clicked().connect([]() {
+			Dock_NodeProps::link_to_active_bone(App::get_selected_canvas_view());
+		});
+		for (Gtk::Button* b : { bone, link }) {
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_focus_on_click(false);
+			add_class(*b, "lb-mesa-botao");
+			group->pack_start(*b, false, false, 0);
+		}
+		add_class(*bone, "primeiro");
+		add_class(*link, "ultimo");
+		lowered_.push_back(group);
+		bone_box_->pack_start(*group, false, false, 0);
+		bone_box_->show_all_children();
+		bone_box_->set_no_show_all(true);
+		right->pack_start(*bone_box_, false, false, 0);
+	}
 	// Mirror and Reset pivot (wide windows only)
 	{
 		auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		mirror_group_ = group;
 		auto with_layer = [](const std::function<void(etl::loose_handle<CanvasView>, synfig::Layer::Handle)>& run) {
 			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
 			synfig::Layer::Handle layer = cv ? cv->get_selection_manager()->get_selected_layer() : synfig::Layer::Handle();
@@ -349,8 +414,7 @@ Mesa::build_tools_row()
 	more->set_tooltip_text(_("More Options"));
 	more->add(*lullaby_icons::make_icon("chevron-down", 18));
 	more->signal_clicked().connect([]() {
-		if (App::dock_manager)
-			try { App::dock_manager->find_dockable("tool_options").present(); } catch (...) {}
+		if (App::main_window) App::main_window->present_tool_options();
 	});
 	right->pack_start(*more, false, false, 0);
 	row->pack_end(*right, false, false, 0);
@@ -568,8 +632,9 @@ Mesa::sync_tool(const std::string& state)
 			if (kv.first == active) ctx->add_class("ativa"); else ctx->remove_class("ativa");
 		}
 	syncing_ = false;
-	// Rotation and scale belong to Select and Transform
-	options_box_->set_visible(active == "select" || active == "transform");
+	// Rotation and scale belong to Select and Transform; the bone's influence to Skeleton
+	active_tool_ = active;
+	update_option_groups();
 }
 
 void
@@ -578,7 +643,11 @@ Mesa::show_view(const std::string& dock)
 	if (!App::dock_manager) return;
 	try {
 		Dockable& d = App::dock_manager->find_dockable(dock);
-		if (dock == "xsheet" && App::main_window) {
+		if (rig_ && dock == "node_view") {
+			// Rig screen: the nodes take the left of the window, the mesa keeps its two rows
+			set_collapsed(true);
+			d.present();
+		} else if (dock == "xsheet" && App::main_window) {
 			// The Xsheet stands beside the stage, and the stage takes the height
 			App::main_window->show_side_panel(d);
 			set_collapsed(true);
@@ -595,6 +664,78 @@ Mesa::show_view(const std::string& dock)
 			d.present();
 		}
 	} catch (...) {}
+	sync_view_tabs();
+}
+
+void
+Mesa::update_option_groups()
+{
+	const bool skeleton = active_tool_ == "skeleton";
+	if (options_box_) options_box_->set_visible(active_tool_ == "select" || active_tool_ == "transform");
+	if (bone_box_) bone_box_->set_visible(skeleton);
+	if (mirror_group_) mirror_group_->set_visible(wide_ && !skeleton);
+	if (skeleton) refresh_bone_influence();
+}
+
+//! The active bone of the stage, if any
+static synfig::ValueNode_Bone::Handle
+active_bone()
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv || !cv->get_work_area()) return synfig::ValueNode_Bone::Handle();
+	return synfig::ValueNode_Bone::Handle::cast_dynamic(
+		synfig::ValueNode::Handle(cv->get_work_area()->get_active_bone_value_node()));
+}
+
+void
+Mesa::refresh_bone_influence()
+{
+	if (!influence_) return;
+	synfig::ValueNode_Bone::Handle bone = active_bone();
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	influence_->set_sensitive(bool(bone));
+	if (influence_->has_focus()) return;
+	if (!bone || !cv) { influence_->set_text("\xe2\x80\x94"); return; }
+	const synfig::Time t = cv->get_time();
+	const double length = (*bone->get_link("length"))(t).get(synfig::Real());
+	const double width = (*bone->get_link("width"))(t).get(synfig::Real());
+	syncing_ = true;
+	influence_->set_text(std::fabs(length) > 1e-9 ? synfig::strprintf("%.0f%%", 100.0*width/std::fabs(length)) : "\xe2\x80\x94");
+	syncing_ = false;
+}
+
+void
+Mesa::set_bone_influence(double percent)
+{
+	synfig::ValueNode_Bone::Handle bone = active_bone();
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!bone || !cv) return;
+	const synfig::Time t = cv->get_time();
+	const double length = std::fabs((*bone->get_link("length"))(t).get(synfig::Real()));
+	const synfig::Real width = length*percent/100.0;
+	// Both ends of the bone reach as far
+	synfigapp::Action::PassiveGrouper group(cv->canvas_interface()->get_instance().get(), _("Set Bone Influence"));
+	for (const char* name : { "width", "tipwidth" })
+		cv->canvas_interface()->change_value(
+			synfigapp::ValueDesc(synfig::LinkableValueNode::Handle(bone), bone->get_link_index_from_name(name)),
+			synfig::ValueBase(width));
+}
+
+void
+Mesa::set_rig(bool rig)
+{
+	if (rig == rig_) return;
+	rig_ = rig;
+	if (rig) {
+		// After the layout is in place: the split must have its size first
+		Glib::signal_timeout().connect_once([this]() {
+			if (!rig_) return;
+			set_collapsed(true);
+			sync_view_tabs();
+		}, 150);
+	} else if (collapsed_ && !(App::main_window && App::main_window->side_panel_shows("xsheet"))) {
+		set_collapsed(false);
+	}
 	sync_view_tabs();
 }
 
@@ -635,6 +776,7 @@ Mesa::set_wide(bool wide)
 		}
 	}
 	for (Gtk::Widget* w : wide_only_) w->set_visible(wide);
+	update_option_groups();
 	for (Gtk::Widget* w : lowered_) {
 		w->set_valign(wide ? Gtk::ALIGN_END : Gtk::ALIGN_CENTER);
 	}
@@ -952,8 +1094,14 @@ void
 Mesa::on_side_panel_hidden()
 {
 	if (!collapsed_) return;
-	set_collapsed(false);
 	DockBook* book = dynamic_cast<DockBook*>(content_);
+	if (rig_) {
+		// Rig: the mesa is short for the nodes, not for an Xsheet beside the stage
+		try {
+			if (!book || App::dock_manager->find_dockable("xsheet").get_parent() == book) return;
+		} catch (...) { return; }
+	}
+	set_collapsed(false);
 	try {
 		Dockable& xsheet = App::dock_manager->find_dockable("xsheet");
 		if (book && xsheet.get_parent() != book) {
@@ -969,7 +1117,7 @@ Mesa::sync_view_tabs()
 {
 	std::string current;
 	if (collapsed_)
-		current = "xsheet";
+		current = rig_ ? "node_view" : "xsheet";
 	else if (DockBook* book = dynamic_cast<DockBook*>(content_))
 		if (Dockable* d = dynamic_cast<Dockable*>(book->get_nth_page(book->get_current_page())))
 			current = d->get_name();

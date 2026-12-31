@@ -14,6 +14,7 @@
 #include <string>
 
 #include <gtkmm/box.h>
+#include <gtkmm/entry.h>
 #include <gtkmm/button.h>
 #include <gtkmm/label.h>
 #include <gtkmm/togglebutton.h>
@@ -52,6 +53,9 @@ public:
 	//! Drawing mode (screen 06): one bar with the drawing tools, size, opacity and frame
 	void set_drawing(bool drawing);
 	bool is_drawing() const { return drawing_; }
+	//! Rig screen (05): the node view stands left of the stage, the mesa keeps its two rows
+	void set_rig(bool rig);
+
 	//! "Show All" (Tab) of the drawing bar
 	sigc::signal<void>& signal_show_all() { return signal_show_all_; }
 
@@ -80,6 +84,14 @@ private:
 	Gtk::Box* view_tabs_box_ = nullptr;
 	bool wide_ = false;
 	bool drawing_ = false;
+	bool rig_ = false;
+	std::string active_tool_;
+	Gtk::Box* bone_box_ = nullptr;
+	Gtk::Box* mirror_group_ = nullptr;
+	Gtk::Entry* influence_ = nullptr;
+	void update_option_groups();
+	void refresh_bone_influence();
+	void set_bone_influence(double percent);
 	Gtk::Box* drawing_bar_ = nullptr;
 	std::map<std::string, Gtk::ToggleButton*> draw_buttons_; //!< tools of the drawing bar
 	Gtk::Label* draw_frame_ = nullptr;

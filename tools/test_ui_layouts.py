@@ -25,6 +25,7 @@ def test_new_layouts_use_known_panels():
     known = set()
     for old in ("default", "hand_drawn", "compositing", "animating", "scripting"):
         known |= set(books(layout(old)))
+    known.add("node_props")  # the Pérola Rig screen's own panel (docks/dock_nodeprops.cpp)
     for new in ("rig", "sound"):
         ids = books(layout(new))
         assert ids and set(ids) <= known, (new, set(ids) - known)
@@ -152,3 +153,25 @@ def test_drawing_mode_is_the_focus_screen():
     assert '"#D94F45", "#F7E7CF", "#F0B035"' in palette
     work = (GUI / "workarea.cpp").read_text(encoding="utf-8")
     assert "WorkArea::set_focus_mode(bool focus)" in work
+
+
+def test_rig_screen_has_nodes_stage_and_node_properties():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    # Rig (screen 05): nodes on the left, the stage over Node Properties on the right
+    assert '"|[book|node_view]"' in main and '"|[book|node_props]"' in main
+    assert 'mode_ == "rig" && dockable.get_name() == "tool_options"' in main
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "dock_manager->register_dockable(*dock_node_props);" in app
+    props = (GUI / "docks" / "dock_nodeprops.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Position X")', 'N_("Position Z")', 'N_("Rotation")', 'N_("Scale Y")',
+                 'N_("New Bone")', 'N_("Link Drawing")', 'N_("Reset pose")', '"ValueDescBoneLink"'):
+        assert text in props, text
+    # numbers are read without the locale
+    assert "strtod(" not in props.replace("No strtod", "")
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    assert '_("Influence")' in mesa and "Mesa::set_rig(bool rig)" in mesa
+    nodes = (GUI / "docks" / "dock_nodeview.cpp").read_text(encoding="utf-8")
+    # the node view of the design: left to right, cards per kind, a head with filter and legend
+    for text in ("static bool perola_nodes()", "bool draw_perola(", "void build_perola_head()",
+                 '_("Filter nodes")', '_("Make nodes from the layers")', '_("Group, %d nodes")'):
+        assert text in nodes, text

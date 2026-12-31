@@ -56,6 +56,8 @@
 #include <gdk/gdkkeysyms.h>
 
 #include <gui/app.h>
+#include <gui/lullaby_icons.h>
+#include <gdkmm/general.h>
 #include <gui/canvasview.h>
 #include <gui/docks/dockmanager.h>
 #include <gui/layerthumbnail.h>
@@ -84,6 +86,8 @@ static const double kGroupEnterBtnWidth = 20.0;
 static const double kMinimapW = 172.0;
 static const double kMinimapH = 112.0;
 static const double kMinimapMargin = 12.0;
+
+static bool perola_nodes();
 
 struct PortHit {
 	String item_id;
@@ -472,8 +476,12 @@ static std::vector<WireCurve> get_wire_curves(const NodeViewScene& scene, const 
 	find_port_pos(*dst, false, w.kind, w.dst_port, points.back()[0], points.back()[1]);
 	const size_t last = points.size() - 1;
 	auto tangent = [&](size_t i, size_t next) {
-		if (i == 0 || i == last)
+		if (i == 0 || i == last) {
+			// Pérola: the design's curves, control points half way across
+			if (perola_nodes())
+				return Vector(0.0, std::max(4.0, 0.5 * std::fabs(points[next + 1][1] - points[next][1])));
 			return Vector(0.0, wire_bezier_dy(points[next][1], points[next + 1][1]));
+		}
 		const Vector around = points[i + 1] - points[i - 1];
 		return around.mag() < 1e-6 ? Vector() : around.norm()*0.3*(points[next + 1] - points[next]).mag();
 	};
@@ -493,6 +501,29 @@ static bool is_open_end(const NodeViewItem& item)
 {
 	return item.is_group_box || item.is_port_bar;
 }
+
+// Pérola node view (screen 05): the graph runs left to right with big cards. The model keeps
+// Harmony's top-to-bottom layout; the view shows it transposed and stretched: screen x comes
+// from the model's y (layers 66 apart become columns about 210 apart), screen y from the
+// model's x (siblings 148 apart become rows about 118 apart).
+static bool perola_nodes() { return !App::enable_mainwin_toolbar; }
+static const double kPerolaA = 3.2;  //!< model y -> screen x
+static const double kPerolaB = 0.8;  //!< model x -> screen y
+
+//! The design's card size of a node, in screen pixels at 100%
+static void perola_card_size(const NodeViewItem& it, double label_w, double& w, double& h)
+{
+	if (it.type == "drawing" || it.type == "art_layer")        { w = 204; h = 92; }
+	else if (it.type == "deformer")                            { w = 172; h = 88; }
+	else if (it.type == "composite")                           { w = 136; h = 140; }
+	else if (it.type == "display")                             { w = 80;  h = 80; }
+	else if (it.type == "note")                                { w = 200; h = 92; }
+	else if (it.type == "waypoint")                            { w = 24;  h = 24; }
+	else if (it.is_group_box)                                  { w = std::max(170.0, std::min(260.0, label_w + 100.0)); h = 72; }
+	else { w = std::max(110.0, std::min(240.0, label_w + 92.0)); h = 56; }
+}
+
+static const char* kPerolaOutput = "M40.0 1.0L42.2 1.4L44.4 2.6L46.3 4.3L48.0 6.0L49.7 7.5L51.5 8.5L53.4 8.9L55.7 8.8L58.1 8.6L60.7 8.6L63.1 9.0L65.1 10.1L66.5 11.9L67.4 14.2L67.8 16.7L68.0 19.2L68.3 21.4L69.0 23.2L70.3 24.8L72.1 26.2L74.1 27.6L76.1 29.2L77.6 31.1L78.4 33.2L78.4 35.5L77.6 37.8L76.3 40.0L74.8 42.0L73.7 43.9L73.0 45.8L73.0 47.8L73.4 50.0L74.1 52.4L74.6 54.9L74.5 57.3L73.8 59.5L72.3 61.2L70.2 62.5L67.8 63.3L65.4 64.0L63.3 64.7L61.6 65.7L60.2 67.2L59.2 69.2L58.1 71.4L56.9 73.6L55.3 75.5L53.3 76.6L51.1 77.0L48.7 76.6L46.3 75.7L44.1 74.7L42.0 73.8L40.0 73.5L38.0 73.8L35.9 74.7L33.7 75.7L31.3 76.6L28.9 77.0L26.7 76.6L24.7 75.5L23.1 73.6L21.9 71.4L20.8 69.2L19.8 67.2L18.4 65.7L16.7 64.7L14.6 64.0L12.2 63.3L9.8 62.5L7.7 61.2L6.2 59.5L5.5 57.3L5.4 54.9L5.9 52.4L6.6 50.0L7.0 47.8L7.0 45.8L6.3 43.9L5.2 42.0L3.7 40.0L2.4 37.8L1.6 35.5L1.6 33.2L2.4 31.1L3.9 29.2L5.9 27.6L7.9 26.2L9.7 24.8L11.0 23.2L11.7 21.4L12.0 19.2L12.2 16.7L12.6 14.2L13.5 11.9L14.9 10.1L16.9 9.0L19.3 8.6L21.9 8.6L24.3 8.8L26.6 8.9L28.5 8.5L30.3 7.5L32.0 6.0L33.7 4.3L35.6 2.6L37.8 1.4Z";
 
 static const double kThumbW = 56.0;
 static const double kThumbH = 34.0;
@@ -700,6 +731,8 @@ private:
 	double pan_y_;
 	double zoom_;
 	bool first_fit_done_;
+	int fitted_w_ = 0, fitted_h_ = 0;
+	double fitted_zoom_ = 0, fitted_pan_x_ = 0, fitted_pan_y_ = 0;
 
 	// Selection & Interaction State
 	std::set<String> selected_items_;
@@ -822,14 +855,36 @@ private:
 	{
 		const double cx = area_.get_allocated_width() * 0.5;
 		const double cy = area_.get_allocated_height() * 0.5;
+		if (perola_nodes()) {
+			sx = cx + (wy + pan_y_) * kPerolaA * zoom_;
+			sy = cy + (wx + pan_x_) * kPerolaB * zoom_;
+			return;
+		}
 		sx = cx + (wx + pan_x_) * zoom_;
 		sy = cy + (wy + pan_y_) * zoom_;
+	}
+
+	//! A move of the pointer on screen, as a move of the pan (model units)
+	void pan_by_screen(double dx, double dy, double base_x, double base_y)
+	{
+		if (perola_nodes()) {
+			pan_x_ = base_x + dy / (kPerolaB * zoom_);
+			pan_y_ = base_y + dx / (kPerolaA * zoom_);
+		} else {
+			pan_x_ = base_x + dx / zoom_;
+			pan_y_ = base_y + dy / zoom_;
+		}
 	}
 
 	void screen_to_world(double sx, double sy, double& wx, double& wy) const
 	{
 		const double cx = area_.get_allocated_width() * 0.5;
 		const double cy = area_.get_allocated_height() * 0.5;
+		if (perola_nodes()) {
+			wx = (sy - cy) / (kPerolaB * zoom_) - pan_x_;
+			wy = (sx - cx) / (kPerolaA * zoom_) - pan_y_;
+			return;
+		}
 		wx = (sx - cx) / zoom_ - pan_x_;
 		wy = (sy - cy) / zoom_ - pan_y_;
 	}
@@ -888,11 +943,13 @@ private:
 
 	double thumb_box_w() const
 	{
+		if (perola_nodes()) return 72.0;
 		return thumb_size_idx_ == 2 ? 96.0 : (thumb_size_idx_ == 1 ? 74.0 : kThumbW);
 	}
 
 	double thumb_box_h() const
 	{
+		if (perola_nodes()) return 72.0;
 		return thumb_size_idx_ == 2 ? 56.0 : (thumb_size_idx_ == 1 ? 44.0 : kThumbH);
 	}
 
@@ -907,7 +964,7 @@ private:
 			return false;
 		if (thumb_nodes_.count(it.id) > 0)
 			return true;
-		return show_thumbs_ && it.type == "drawing";
+		return (show_thumbs_ || perola_nodes()) && it.type == "drawing";
 	}
 
 	//! Resolve a previewable layer for any node (Drawing directly, or first upstream Drawing for Effects/Composites/Groups).
@@ -974,6 +1031,8 @@ private:
 
 	bool minimap_visible() const
 	{
+		if (perola_nodes())
+			return false;
 		if (!navigator_visible_ || !model_.get_active_layer())
 			return false;
 		if (area_.get_allocated_width() < 260 || area_.get_allocated_height() < 180)
@@ -1119,13 +1178,13 @@ private:
 
 	void queue_thumbs()
 	{
-		if ((show_thumbs_ || !thumb_nodes_.empty()) && !conn_thumbs_.connected())
+		if ((show_thumbs_ || perola_nodes() || !thumb_nodes_.empty()) && !conn_thumbs_.connected())
 			conn_thumbs_ = Glib::signal_timeout().connect([this]() { return draw_next_thumb(); }, 30, Glib::PRIORITY_LOW);
 	}
 
 	bool draw_next_thumb()
 	{
-		if ((!show_thumbs_ && thumb_nodes_.empty()) || !area_.get_mapped() || (canvas_view_ && canvas_view_->is_playing()))
+		if ((!show_thumbs_ && !perola_nodes() && thumb_nodes_.empty()) || !area_.get_mapped() || (canvas_view_ && canvas_view_->is_playing()))
 			return false;
 		double x0, y0, x1, y1;
 		screen_to_world(0.0, 0.0, x0, y0);
@@ -1154,7 +1213,7 @@ private:
 	//! A layer changed: the drawing that holds it is drawn again.
 	void mark_thumb(const Layer::Handle& layer)
 	{
-		if (!show_thumbs_ && thumb_nodes_.empty())
+		if (!show_thumbs_ && !perola_nodes() && thumb_nodes_.empty())
 			return;
 		for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer())) {
 			const auto found = thumbs_.find(l);
@@ -1235,34 +1294,48 @@ private:
 				const size_t slash = path.rfind('/');
 				label = (slash == String::npos) ? path : path.substr(slash + 1);
 			}
+			if (perola_nodes() && path.empty()) label = _("Scene");
 			Gtk::Button* btn = Gtk::manage(new Gtk::Button(label));
 			btn->set_relief(Gtk::RELIEF_NONE);
+			btn->set_focus_on_click(false);
+			if (i + 1 == crumbs.size()) btn->get_style_context()->add_class("atual");
 			btn->signal_clicked().connect([this, path]() {
-				model_.set_current_group(path);
-				selected_items_.clear();
-				selected_wire_idx_ = -1;
-				refresh_scene();
-				fit_view();
+				// Not from inside the handler: the crumbs are rebuilt, this button too
+				Glib::signal_idle().connect_once([this, path]() {
+					model_.set_current_group(path);
+					selected_items_.clear();
+					selected_wire_idx_ = -1;
+					refresh_scene();
+					fit_view();
+				});
 			});
 			crumb_buttons_box_.pack_start(*btn, false, false, 0);
 		}
-		crumb_buttons_box_.show_all();
+		crumb_buttons_box_.show_all_children();
+		if (!perola_nodes()) crumb_buttons_box_.show();
+		// Pérola: the trail shows only inside a group
+		if (perola_nodes()) crumb_buttons_box_.set_visible(crumbs.size() > 1);
 	}
 
 	void refresh_scene()
 	{
 		model_.reload();
 		scene_ = model_.build_scene();
+		if (perola_nodes())
+			apply_perola_sizes();
+		sync_perola_empty();
 		if (!find_backdrop(selected_backdrop_))
 			selected_backdrop_ = -1;
-		if (show_thumbs_ || !thumb_nodes_.empty()) {
+		if (show_thumbs_ || perola_nodes() || !thumb_nodes_.empty()) {
 			thumb_layers_.clear();
 			const double tw = thumb_box_w();
 			const double th = thumb_box_h();
 			for (NodeViewItem& it : scene_.items)
 				if (node_shows_thumb(it)) {
-					it.height += th + 4.0;
-					it.width = std::max(it.width, tw + 26.0);
+					if (!perola_nodes()) { // Pérola cards already hold their thumbnail
+						it.height += th + 4.0;
+						it.width = std::max(it.width, tw + 26.0);
+					}
 					thumb_layers_[it.id] = resolve_preview_layer(it.id);
 				}
 			queue_thumbs();
@@ -1343,9 +1416,10 @@ private:
 			zoom_ = 1.0;
 			return;
 		}
-		const double w = std::max(120.0, maxx - minx + 80.0);
-		const double h = std::max(100.0, maxy - miny + 80.0);
-		zoom_ = std::max(0.04, std::min(1.5, std::min(vw / w, vh / h)));
+		const bool perola = perola_nodes();
+		const double w = perola ? std::max(120.0, (maxy - miny) * kPerolaA + 80.0) : std::max(120.0, maxx - minx + 80.0);
+		const double h = perola ? std::max(100.0, (maxx - minx) * kPerolaB + 80.0) : std::max(100.0, maxy - miny + 80.0);
+		zoom_ = std::max(0.04, std::min(perola ? 1.0 : 1.5, std::min(vw / w, vh / h)));
 		pan_x_ = -0.5 * (minx + maxx);
 		pan_y_ = -0.5 * (miny + maxy);
 	}
@@ -1382,8 +1456,8 @@ private:
 			fit_view();
 			return;
 		}
-		const double w = std::max(240.0, maxx - minx + 120.0);
-		const double h = std::max(160.0, maxy - miny + 120.0);
+		const double w = perola_nodes() ? std::max(240.0, (maxy - miny) * kPerolaA + 120.0) : std::max(240.0, maxx - minx + 120.0);
+		const double h = perola_nodes() ? std::max(160.0, (maxx - minx) * kPerolaB + 120.0) : std::max(160.0, maxy - miny + 120.0);
 		const double vw = std::max(200.0, static_cast<double>(area_.get_allocated_width()));
 		const double vh = std::max(150.0, static_cast<double>(area_.get_allocated_height()));
 		zoom_ = std::max(0.08, std::min(1.5, std::min(vw / w, vh / h)));
@@ -3416,8 +3490,549 @@ private:
 	}
 
 	// Drawing
+
+	//! Screen 05: "Nodes", a filter, the wire legend, Arrange and Fit, Add Node
+	//! Pérola: a scene without nodes says so, and offers to make them from its layers
+	Gtk::Box* perola_empty_ = nullptr;
+	void sync_perola_empty()
+	{
+		if (!perola_empty_) return;
+		const bool empty = scene_.items.empty() && scene_.backdrops.empty();
+		perola_empty_->set_visible(empty);
+		area_.set_visible(!empty);
+	}
+
+	void build_perola_head()
+	{
+		auto add_class = [](Gtk::Widget& w, const char* c) { w.get_style_context()->add_class(c); };
+		{
+			perola_empty_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 10));
+			add_class(*perola_empty_, "lb-nos-vazio");
+			perola_empty_->set_valign(Gtk::ALIGN_CENTER);
+			perola_empty_->set_halign(Gtk::ALIGN_CENTER);
+			auto t = Gtk::manage(new Gtk::Label(_("This scene has no nodes yet")));
+			add_class(*t, "lb-nos-vazio-titulo");
+			auto d = Gtk::manage(new Gtk::Label(_("Nodes show how drawings, pegs and effects connect. Make them from the layers of the scene; you can go back to layers at any time.")));
+			d->set_line_wrap(true);
+			d->set_max_width_chars(48);
+			d->set_justify(Gtk::JUSTIFY_CENTER);
+			add_class(*d, "lb-nos-vazio-texto");
+			auto b = Gtk::manage(new Gtk::Button(_("Make nodes from the layers")));
+			b->set_relief(Gtk::RELIEF_NONE);
+			add_class(*b, "lb-nos-adicionar");
+			b->set_halign(Gtk::ALIGN_CENTER);
+			b->set_margin_top(8);
+			b->signal_clicked().connect([this]() { btn_from_stack_.clicked(); });
+			perola_empty_->pack_start(*t, false, false, 0);
+			perola_empty_->pack_start(*d, false, false, 0);
+			perola_empty_->pack_start(*b, false, false, 0);
+			perola_empty_->show_all_children();
+			perola_empty_->set_no_show_all(true);
+			content_box_.pack_start(*perola_empty_, true, true, 0);
+			content_box_.reorder_child(*perola_empty_, 1);
+			sync_perola_empty();
+		}
+		auto head = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
+		add_class(*head, "lb-nos-cabeca");
+		head->set_size_request(-1, 64);
+		auto title = Gtk::manage(new Gtk::Label(_("Nodes")));
+		add_class(*title, "lb-nos-titulo");
+		head->pack_start(*title, false, false, 0);
+
+		auto filter = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
+		add_class(*filter, "lb-nos-filtro");
+		filter->set_size_request(280, 44);
+		filter->set_valign(Gtk::ALIGN_CENTER);
+		filter->set_margin_start(12);
+		filter->pack_start(*lullaby_icons::make_icon("search", 18), false, false, 0);
+		auto entry = Gtk::manage(new Gtk::Entry());
+		entry->set_placeholder_text(_("Filter nodes"));
+		entry->set_has_frame(false);
+		entry->set_width_chars(1);
+		entry->signal_changed().connect([this, entry]() { search_entry_.set_text(entry->get_text()); });
+		entry->signal_activate().connect([this]() { jump_to_next_search_hit(); });
+		filter->pack_start(*entry, true, true, 0);
+		head->pack_start(*filter, false, false, 0);
+
+		// Legend: what the colours of the wires mean
+		auto legend = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 18));
+		legend->set_margin_start(8);
+		for (const auto& item : { std::make_pair("#7FB6DC", N_("Movement")), std::make_pair("#FFF7EE", N_("Image")),
+		                          std::make_pair("#E596C4", N_("Selection")) }) {
+			auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			auto bar = Gtk::manage(new Gtk::DrawingArea());
+			bar->set_size_request(22, 4);
+			bar->set_valign(Gtk::ALIGN_CENTER);
+			const Gdk::RGBA c(item.first);
+			bar->signal_draw().connect([c](const Cairo::RefPtr<Cairo::Context>& cr) {
+				cr->arc(2, 2, 2, M_PI/2, 3*M_PI/2); cr->arc(20, 2, 2, -M_PI/2, M_PI/2); cr->close_path();
+				Gdk::Cairo::set_source_rgba(cr, c); cr->fill(); return true; });
+			box->pack_start(*bar, false, false, 0);
+			auto l = Gtk::manage(new Gtk::Label(_(item.second)));
+			add_class(*l, "lb-nos-legenda");
+			box->pack_start(*l, false, false, 0);
+			legend->pack_start(*box, false, false, 0);
+		}
+		head->pack_start(*legend, false, false, 0);
+		// Narrow panels (1366 windows): the legend goes first, then the filter gets shorter
+		legend->set_no_show_all(true);
+		signal_size_allocate().connect([legend, filter](Gtk::Allocation& a) {
+			const bool show_legend = a.get_width() >= 1180;
+			const int filter_w = a.get_width() >= 1000 ? 280 : 180;
+			int fw = 0, fh = 0;
+			filter->get_size_request(fw, fh);
+			if (show_legend == legend->get_visible() && fw == filter_w) return;
+			Glib::signal_idle().connect_once([legend, filter, show_legend, filter_w]() {
+				legend->set_visible(show_legend);
+				if (show_legend) legend->show_all_children();
+				filter->set_size_request(filter_w, 44);
+			});
+		});
+
+		auto add = Gtk::manage(new Gtk::Button());
+		add_class(*add, "lb-nos-adicionar");
+		add->set_valign(Gtk::ALIGN_CENTER);
+		{
+			auto b = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			b->pack_start(*lullaby_icons::make_icon("plus", 18), false, false, 0);
+			b->pack_start(*Gtk::manage(new Gtk::Label(_("Add node"))), false, false, 0);
+			add->add(*b);
+		}
+		add->set_tooltip_text(_("Insert a node (Enter)"));
+		add->signal_clicked().connect([this, add]() {
+			double wx, wy;
+			screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+			open_quick_insert(wx, wy, *add);
+		});
+		head->pack_end(*add, false, false, 0);
+
+		auto view = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		view->set_valign(Gtk::ALIGN_CENTER);
+		view->set_margin_end(6);
+		auto arrange = Gtk::manage(new Gtk::Button(_("Arrange")));
+		arrange->set_tooltip_text(_("Place the nodes again from left to right"));
+		arrange->signal_clicked().connect([this]() {
+			if (model_.auto_layout_current_group()) { refresh_scene(); fit_view(); }
+		});
+		auto fit = Gtk::manage(new Gtk::Button(_("Fit")));
+		fit->set_tooltip_text(_("Show all nodes (F; Shift+F fits selection; O centres on selection)"));
+		fit->signal_clicked().connect([this]() { fit_view(); });
+		add_class(*arrange, "lb-nos-botao"); add_class(*arrange, "primeiro");
+		add_class(*fit, "lb-nos-botao"); add_class(*fit, "ultimo");
+		view->pack_start(*arrange, false, false, 0);
+		view->pack_start(*fit, false, false, 0);
+		head->pack_end(*view, false, false, 0);
+
+		// The actions menu of the classic toolbar stays at hand
+		btn_actions_.get_parent()->remove(btn_actions_);
+		add_class(btn_actions_, "lb-nos-botao");
+		add_class(btn_actions_, "redondo");
+		btn_actions_.set_valign(Gtk::ALIGN_CENTER);
+		head->pack_end(btn_actions_, false, false, 0);
+
+		// Inside a group: the way back, after the title ("Nodes › Charlotte_RIG")
+		crumb_buttons_box_.get_parent()->remove(crumb_buttons_box_);
+		add_class(crumb_buttons_box_, "lb-nos-trilha");
+		crumb_buttons_box_.set_valign(Gtk::ALIGN_CENTER);
+		head->pack_start(crumb_buttons_box_, false, false, 0);
+		head->reorder_child(crumb_buttons_box_, 1);
+		crumb_buttons_box_.set_no_show_all(true);
+
+		pack_start(*head, false, false, 0);
+		reorder_child(*head, 0);
+		head->show_all();
+		rebuild_breadcrumbs();
+		toolbar_.set_no_show_all(true);
+		toolbar_.hide();
+		crumb_bar_.set_no_show_all(true);
+		crumb_bar_.hide();
+		add_class(content_box_, "lb-nos-area");
+	}
+
+
+	//! The design's card sizes, as model sizes (the view stretches the model, see kPerolaA)
+	void apply_perola_sizes()
+	{
+		Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout("");
+		layout->set_font_description(Pango::FontDescription("Nunito Bold 10.5"));
+		for (NodeViewItem& it : scene_.items) {
+			if (it.is_port_bar)
+				continue;
+			int tw = 0, th = 0;
+			layout->set_text(it.label);
+			layout->get_pixel_size(tw, th);
+			double w = 0, h = 0;
+			perola_card_size(it, tw, w, h);
+			it.width = h / kPerolaB;
+			it.height = w / kPerolaA;
+		}
+	}
+
+	//! Screen rectangle of a node: x, y of the top left corner, width and height
+	void perola_rect(const NodeViewItem& it, double& x, double& y, double& w, double& h) const
+	{
+		double cx, cy;
+		world_to_screen(it.x, it.y, cx, cy);
+		w = it.height * kPerolaA * zoom_;
+		h = it.width * kPerolaB * zoom_;
+		x = cx - 0.5 * w;
+		y = cy - 0.5 * h;
+	}
+
+	static void perola_round_rect(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double w, double h,
+	                              double r_tl, double r_tr, double r_br, double r_bl)
+	{
+		const double m = 0.5 * std::min(w, h);
+		r_tl = std::min(r_tl, m); r_tr = std::min(r_tr, m); r_br = std::min(r_br, m); r_bl = std::min(r_bl, m);
+		cr->begin_new_sub_path();
+		cr->arc(x + w - r_tr, y + r_tr, r_tr, -M_PI/2, 0);
+		cr->arc(x + w - r_br, y + h - r_br, r_br, 0, M_PI/2);
+		cr->arc(x + r_bl, y + h - r_bl, r_bl, M_PI/2, M_PI);
+		cr->arc(x + r_tl, y + r_tl, r_tl, M_PI, 3*M_PI/2);
+		cr->close_path();
+	}
+
+	void perola_text(const Cairo::RefPtr<Cairo::Context>& cr, const String& text, const char* font, double size,
+	                 const Gdk::RGBA& color, double x, double y, double max_w, bool centre = false)
+	{
+		Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(text);
+		Pango::FontDescription fd(font);
+		fd.set_absolute_size(size * PANGO_SCALE);
+		layout->set_font_description(fd);
+		if (max_w > 0) {
+			layout->set_width(static_cast<int>(max_w * PANGO_SCALE));
+			layout->set_ellipsize(Pango::ELLIPSIZE_END);
+		}
+		if (centre) layout->set_alignment(Pango::ALIGN_CENTER);
+		Gdk::Cairo::set_source_rgba(cr, color);
+		cr->move_to(x, y);
+		layout->show_in_cairo_context(cr);
+	}
+
+	//! The kind of a node, as the design names it over its name
+	static String perola_kind(const NodeViewItem& it)
+	{
+		if (it.type == "peg") return _("Peg");
+		if (it.type == "drawing" || it.type == "art_layer") return _("Drawing");
+		if (it.type == "deformer") return _("Deformer");
+		if (it.type == "composite") return _("Compositing");
+		if (it.type == "cutter") return _("Cutter");
+		if (it.type == "effect") return _("Effect");
+		if (it.type == "camera") return _("Camera");
+		if (it.type == "group") return _("Group");
+		if (it.type == "write") return _("Write");
+		if (it.type == "note") return _("Note");
+		return it.sublabel.empty() ? it.type : it.sublabel;
+	}
+
+	bool draw_perola(const Cairo::RefPtr<Cairo::Context>& cr)
+	{
+		const int w = area_.get_allocated_width();
+		const int h = area_.get_allocated_height();
+		// Fit the graph the first time, and again when the panel changes size (another
+		// workspace) as long as the view was not moved since
+		const bool untouched = fitted_w_ > 0 && zoom_ == fitted_zoom_ && pan_x_ == fitted_pan_x_ && pan_y_ == fitted_pan_y_;
+		if ((!first_fit_done_ || (untouched && (w != fitted_w_ || h != fitted_h_)))
+			&& (!scene_.items.empty() || !scene_.backdrops.empty()) && w > 40 && h > 40) {
+			compute_fit_transform(static_cast<double>(w), static_cast<double>(h));
+			first_fit_done_ = true;
+			fitted_w_ = w; fitted_h_ = h;
+			fitted_zoom_ = zoom_; fitted_pan_x_ = pan_x_; fitted_pan_y_ = pan_y_;
+			update_status_zoom();
+		}
+		auto colour = [this](const char* name, const char* fallback) {
+			return lullaby_icons::theme_color(area_, name, fallback);
+		};
+		const Gdk::RGBA faixa = colour("lb_faixa", "#0F1E23"), texto = colour("lb_texto", "#FFF7EE"),
+			texto2 = colour("lb_texto_2", "#C2D2D6"), azul = colour("lb_azul", "#73A7B3"),
+			azul_tom = colour("lb_azul_tom", "#2F5E6B"), sobre_azul_tom = colour("lb_sobre_azul_tom", "#E3F3F6"),
+			sobre_azul = colour("lb_sobre_azul", "#10242A"), rosa = colour("lb_rosa", "#E596C4"),
+			rosa_tom = colour("lb_rosa_tom", "#5B3350"), sobre_rosa_tom = colour("lb_sobre_rosa_tom", "#FFE1F0"),
+			controle = colour("lb_controle", "#29454E");
+		Gdk::RGBA movimento("#7FB6DC"), profundidade("#B9A3E3"), tinta("#1F3A42"), papel("#E6EAE8");
+
+		Gdk::Cairo::set_source_rgba(cr, faixa);
+		cr->paint();
+		queue_thumbs();
+		const double z = zoom_;
+		const bool draw_text = z >= 0.3;
+
+		// Backdrops: soft cards behind their nodes
+		for (const NodeViewBackdrop& bd : scene_.backdrops) {
+			double x0, y0, x1, y1;
+			world_to_screen(bd.x, bd.y, x0, y0);
+			world_to_screen(bd.x + bd.width, bd.y + bd.height, x1, y1);
+			double br = 0.3, bg = 0.5, bb = 0.6;
+			if (!bd.color.empty()) parse_hex_rgb(bd.color, br, bg, bb);
+			perola_round_rect(cr, std::min(x0, x1), std::min(y0, y1), std::fabs(x1 - x0), std::fabs(y1 - y0), 24*z, 24*z, 24*z, 24*z);
+			cr->set_source_rgba(br, bg, bb, 0.16);
+			cr->fill();
+			if (draw_text && !bd.title.empty())
+				perola_text(cr, bd.title, "Nunito Bold", 13*z, texto2, std::min(x0, x1) + 16*z, std::min(y0, y1) + 10*z, std::fabs(x1 - x0) - 32*z);
+		}
+
+		// Wires: movement (blue), image (cream), depth (lilac); the selected chain in pink
+		auto wire_path = [&](const NodeViewWire& wire) {
+			const std::vector<WireCurve> curves = get_wire_curves(scene_, wire);
+			if (curves.empty()) return false;
+			double sx, sy, ax, ay, bx, by;
+			world_to_screen(curves.front().x0, curves.front().y0, sx, sy);
+			cr->move_to(sx, sy);
+			for (const WireCurve& c : curves) {
+				world_to_screen(c.x1, c.y1, ax, ay);
+				world_to_screen(c.x2, c.y2, bx, by);
+				world_to_screen(c.x3, c.y3, sx, sy);
+				cr->curve_to(ax, ay, bx, by, sx, sy);
+			}
+			return true;
+		};
+		cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+		for (int pass = 0; pass < 2; ++pass) {
+			for (size_t i = 0; i < scene_.wires.size(); ++i) {
+				const NodeViewWire& wire = scene_.wires[i];
+				const bool hi = static_cast<int>(i) == selected_wire_idx_ || static_cast<int>(i) == drop_wire_idx_
+					|| (!selected_items_.empty() && (selected_items_.count(wire.src_item_id) || selected_items_.count(wire.dst_item_id)));
+				if ((pass == 0) == hi) continue;
+				if (!wire_path(wire)) continue;
+				if (hi) { Gdk::Cairo::set_source_rgba(cr, rosa); cr->set_line_width(std::max(2.0, 5.0*z)); }
+				else if (wire.kind == "transform") { Gdk::Cairo::set_source_rgba(cr, movimento); cr->set_line_width(std::max(1.5, 3.5*z)); }
+				else if (wire.kind == "z") { Gdk::Cairo::set_source_rgba(cr, profundidade); cr->set_line_width(std::max(1.5, 3.0*z)); }
+				else { Gdk::Cairo::set_source_rgba(cr, texto); cr->set_line_width(std::max(1.5, 3.0*z)); }
+				if (wire.crosses_group_boundary) cr->set_dash(std::vector<double>{ 8*z, 6*z }, 0); else cr->unset_dash();
+				cr->stroke();
+			}
+		}
+		cr->unset_dash();
+		if (drag_mode_ == DRAG_WIRE) {
+			double cur_wx, cur_wy;
+			screen_to_world(drag_cur_sx_, drag_cur_sy_, cur_wx, cur_wy);
+			double ax, ay, bx, by;
+			world_to_screen(drag_port_.wx, drag_port_.wy, ax, ay);
+			world_to_screen(cur_wx, cur_wy, bx, by);
+			if (!drag_port_.is_output) std::swap(ax, bx), std::swap(ay, by);
+			const double mid = 0.5 * std::fabs(bx - ax);
+			cr->move_to(ax, ay);
+			cr->curve_to(ax + mid, ay, bx - mid, by, bx, by);
+			Gdk::Cairo::set_source_rgba(cr, drag_port_.kind == "transform" ? movimento : texto);
+			cr->set_line_width(std::max(1.5, 3.0*z));
+			cr->stroke();
+		}
+
+		// Cards
+		for (const NodeViewItem& it : scene_.items) {
+			double x, y, cw, ch;
+			perola_rect(it, x, y, cw, ch);
+			if (x > w || y > h || x + cw < 0 || y + ch < 0) continue;
+			const bool sel = selected_items_.count(it.id) > 0;
+			const double alpha = it.enabled ? 1.0 : 0.45;
+			cr->push_group();
+			if (it.is_group_box) {
+				// A closed group: a card with its name and how many nodes it holds (double-click opens it)
+				perola_round_rect(cr, x, y, cw, ch, 24*z, 24*z, 24*z, 24*z);
+				Gdk::Cairo::set_source_rgba(cr, controle);
+				cr->fill_preserve();
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : azul_tom);
+				cr->set_line_width(std::max(1.0, (sel ? 3.0 : 2.0)*z));
+				cr->stroke();
+				if (draw_text) {
+					cr->save();
+					cr->translate(x + 18*z, y + 0.5*ch - 11*z);
+					lullaby_icons::draw_line_icon(cr, "node-composite", 22*z, texto);
+					cr->restore();
+					const double lx = x + 52*z, lw = cw - 66*z;
+					perola_text(cr, strprintf(_("Group, %d nodes"), it.member_count), "Nunito SemiBold", 12*z, texto2, lx, y + 0.5*ch - 19*z, lw);
+					perola_text(cr, it.label, "Nunito Bold", 14*z, texto, lx, y + 0.5*ch - 1*z, lw);
+				}
+			} else if (it.is_port_bar) {
+				perola_round_rect(cr, x, y, cw, ch, 20*z, 20*z, 20*z, 20*z);
+				Gdk::Cairo::set_source_rgba(cr, controle);
+				cr->fill_preserve();
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : azul_tom);
+				cr->set_line_width(std::max(1.0, 2.0*z));
+				cr->stroke();
+				if (draw_text)
+					perola_text(cr, it.label, "Nunito Bold", 14*z, texto, x + 16*z, y + 0.5*ch - 10*z, cw - 32*z);
+			} else if (it.type == "display") {
+				cr->save();
+				cr->translate(x, y);
+				cr->scale(cw / 80.0, ch / 80.0);
+				cr->begin_new_path();
+				lullaby_icons::append_svg_path(cr, kPerolaOutput);
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : texto);
+				cr->fill();
+				cr->restore();
+				if (draw_text) {
+					Glib::RefPtr<Pango::Layout> l = area_.create_pango_layout(it.label.empty() || it.label == "Display" ? String(_("Output")) : it.label);
+					Pango::FontDescription fd("Nunito Bold"); fd.set_absolute_size(14*z*PANGO_SCALE);
+					l->set_font_description(fd);
+					int tw, th; l->get_pixel_size(tw, th);
+					Gdk::Cairo::set_source_rgba(cr, tinta);
+					cr->move_to(x + 0.5*(cw - tw), y + 0.5*(ch - th));
+					l->show_in_cairo_context(cr);
+				}
+			} else if (it.type == "drawing" || it.type == "art_layer") {
+				perola_round_rect(cr, x, y, cw, ch, 24*z, 24*z, 24*z, 24*z);
+				Gdk::Cairo::set_source_rgba(cr, controle);
+				cr->fill();
+				// thumbnail, 72 x 72 on paper
+				const double ts = 72*z, tx = x + 10*z, ty = y + 0.5*(ch - ts);
+				perola_round_rect(cr, tx, ty, ts, ts, 16*z, 16*z, 16*z, 16*z);
+				Gdk::Cairo::set_source_rgba(cr, papel);
+				cr->fill_preserve();
+				const auto thumb = thumbs_.find(thumb_layers_[it.id]);
+				if (thumb != thumbs_.end() && thumb->second.image) {
+					cr->save();
+					cr->clip();
+					const double iw = thumb->second.image->get_width(), ih = thumb->second.image->get_height();
+					const double sc = std::min(ts / std::max(1.0, iw), ts / std::max(1.0, ih));
+					cr->translate(tx + 0.5*(ts - iw*sc), ty + 0.5*(ts - ih*sc));
+					cr->scale(sc, sc);
+					cr->set_source(thumb->second.image, 0, 0);
+					cr->paint();
+					cr->restore();
+				}
+				cr->begin_new_path();
+				if (sel) {
+					perola_round_rect(cr, x, y, cw, ch, 24*z, 24*z, 24*z, 24*z);
+					Gdk::Cairo::set_source_rgba(cr, rosa);
+					cr->set_line_width(std::max(1.5, 3.0*z));
+					cr->stroke();
+				}
+				if (draw_text) {
+					const double lx = tx + ts + 12*z, lw = x + cw - lx - 10*z;
+					perola_text(cr, perola_kind(it), "Nunito SemiBold", 12*z, texto2, lx, y + 0.5*ch - 28*z, lw);
+					perola_text(cr, it.label, "Nunito Bold", 15*z, texto, lx, y + 0.5*ch - 11*z, lw);
+					String depth;
+					if (Layer::Handle layer = model_.find_layer_for_node(it.id)) {
+						const double zd = layer->get_param("z_depth").get(Real());
+						depth = synfig::strprintf(_("Z %s"), synfig::strprintf("%.1f", zd).c_str());
+						for (char& c : depth) if (c == '.') c = ',';
+						if (zd < 0 && depth.find('-') != String::npos) depth.replace(depth.find('-'), 1, "\xe2\x88\x92");
+					}
+					perola_text(cr, depth, "Nunito SemiBold", 12*z, texto2, lx, y + 0.5*ch + 8*z, lw);
+				}
+			} else if (it.type == "composite") {
+				perola_round_rect(cr, x, y, cw, ch, 28*z, 28*z, 28*z, 28*z);
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : azul);
+				cr->fill();
+				if (draw_text) {
+					cr->save();
+					cr->translate(x + 0.5*cw - 14*z, y + 0.5*ch - 34*z);
+					lullaby_icons::draw_line_icon(cr, "node-composite", 28*z, sobre_azul);
+					cr->restore();
+					perola_text(cr, perola_kind(it), "Nunito SemiBold", 12*z, sobre_azul, x + 8*z, y + 0.5*ch - 2*z, cw - 16*z, true);
+					perola_text(cr, it.label, "Fredoka", 20*z, sobre_azul, x + 8*z, y + 0.5*ch + 14*z, cw - 16*z, true);
+				}
+			} else if (it.type == "deformer") {
+				perola_round_rect(cr, x, y, cw, ch, 24*z, 24*z, 6*z, 24*z);
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : rosa_tom);
+				cr->fill();
+				const Gdk::RGBA fg = sel ? sobre_azul : sobre_rosa_tom;
+				if (draw_text) {
+					cr->save();
+					cr->translate(x + 14*z, y + 0.5*ch - 13*z);
+					lullaby_icons::draw_line_icon(cr, "node-deformer", 26*z, fg);
+					cr->restore();
+					const double lx = x + 50*z, lw = cw - 64*z;
+					perola_text(cr, perola_kind(it), "Nunito SemiBold", 12*z, fg, lx, y + 0.5*ch - 27*z, lw);
+					perola_text(cr, it.label, "Nunito Bold", 14*z, fg, lx, y + 0.5*ch - 9*z, lw);
+					perola_text(cr, it.sublabel, "Nunito SemiBold", 12*z, fg, lx, y + 0.5*ch + 9*z, lw);
+				}
+			} else if (it.type == "note") {
+				perola_round_rect(cr, x, y, cw, ch, 20*z, 20*z, 20*z, 20*z);
+				cr->set_source_rgb(0.97, 0.81, 0.45);
+				cr->fill();
+				if (draw_text)
+					perola_text(cr, it.sublabel, "Nunito SemiBold", 13*z, tinta, x + 14*z, y + 12*z, cw - 28*z);
+			} else if (it.type == "waypoint") {
+				cr->arc(x + 0.5*cw, y + 0.5*ch, 0.5*cw, 0, 2*M_PI);
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : texto);
+				cr->fill();
+			} else {
+				// Pegs and the other nodes: a pill with an icon, the kind and the name
+				perola_round_rect(cr, x, y, cw, ch, 0.5*ch, 0.5*ch, 0.5*ch, 0.5*ch);
+				Gdk::Cairo::set_source_rgba(cr, sel ? rosa : azul_tom);
+				cr->fill();
+				const Gdk::RGBA fg = sel ? sobre_azul : sobre_azul_tom;
+				if (draw_text) {
+					cr->save();
+					cr->translate(x + 16*z, y + 0.5*ch - 10*z);
+					lullaby_icons::draw_line_icon(cr, it.type == "peg" ? "node-peg" : "node-composite", 20*z, fg);
+					cr->restore();
+					const double lx = x + 46*z, lw = cw - 60*z;
+					perola_text(cr, perola_kind(it), "Nunito SemiBold", 12*z, fg, lx, y + 0.5*ch - 18*z, lw);
+					perola_text(cr, it.label, "Nunito Bold", 14*z, fg, lx, y + 0.5*ch - 1*z, lw);
+				}
+			}
+			cr->pop_group_to_source();
+			cr->paint_with_alpha(alpha);
+		}
+
+		// Ports: cream dots in a ring of the background
+		if (z >= 0.24) {
+			// The design shows the ports in use; the others show on the selected node and
+			// while a wire is dragged
+			std::set<std::string> used;
+			for (const NodeViewWire& wire : scene_.wires) {
+				used.insert(wire.src_item_id + "|1|" + wire.kind + "|" + std::to_string(wire.src_port));
+				used.insert(wire.dst_item_id + "|0|" + wire.kind + "|" + std::to_string(wire.dst_port));
+			}
+			std::vector<PortHit> ports;
+			for (const NodeViewItem& it : scene_.items) {
+				if (it.type == "waypoint") continue;
+				const bool all = drag_mode_ == DRAG_WIRE || selected_items_.count(it.id) > 0 || is_open_end(it);
+				get_item_ports(it, ports);
+				for (const PortHit& port : ports) {
+					if (!all && !used.count(port.item_id + (port.is_output ? "|1|" : "|0|") + port.kind + "|" + std::to_string(port.port_index)))
+						continue;
+					double px, py;
+					world_to_screen(port.wx, port.wy, px, py);
+					if (px < -10 || py < -10 || px > w + 10 || py > h + 10) continue;
+					cr->arc(px, py, 9.0*z, 0, 2*M_PI);
+					Gdk::Cairo::set_source_rgba(cr, faixa);
+					cr->fill();
+					cr->arc(px, py, 6.0*z, 0, 2*M_PI);
+					const bool clicked = has_clicked_port_ && clicked_port_.item_id == port.item_id
+						&& clicked_port_.port_index == port.port_index && clicked_port_.is_output == port.is_output && clicked_port_.kind == port.kind;
+					Gdk::Cairo::set_source_rgba(cr, clicked ? rosa : (port.kind == "transform" ? movimento : texto));
+					cr->fill();
+				}
+			}
+		}
+
+		// The name of a clicked port
+		if (has_clicked_port_ && !clicked_port_label_.empty()) {
+			double px, py;
+			world_to_screen(clicked_port_.wx, clicked_port_.wy, px, py);
+			Glib::RefPtr<Pango::Layout> l = area_.create_pango_layout(clicked_port_label_);
+			Pango::FontDescription fd("Nunito Bold"); fd.set_absolute_size(13*PANGO_SCALE);
+			l->set_font_description(fd);
+			int tw, th; l->get_pixel_size(tw, th);
+			const double bx = px + (clicked_port_.is_output ? 14 : -tw - 38), by = py - 0.5*th - 8;
+			perola_round_rect(cr, bx, by, tw + 24, th + 16, 14, 14, 14, 14);
+			Gdk::Cairo::set_source_rgba(cr, texto);
+			cr->fill();
+			Gdk::Cairo::set_source_rgba(cr, tinta);
+			cr->move_to(bx + 12, by + 8);
+			l->show_in_cairo_context(cr);
+		}
+
+		if (drag_mode_ == DRAG_MARQUEE) {
+			const double mx0 = std::min(drag_start_sx_, drag_cur_sx_), my0 = std::min(drag_start_sy_, drag_cur_sy_);
+			perola_round_rect(cr, mx0, my0, std::fabs(drag_cur_sx_ - drag_start_sx_), std::fabs(drag_cur_sy_ - drag_start_sy_), 8, 8, 8, 8);
+			cr->set_source_rgba(azul.get_red(), azul.get_green(), azul.get_blue(), 0.18);
+			cr->fill_preserve();
+			Gdk::Cairo::set_source_rgba(cr, azul);
+			cr->set_line_width(1.5);
+			cr->stroke();
+		}
+		return true;
+	}
+
 	bool on_draw_canvas(const Cairo::RefPtr<Cairo::Context>& cr)
 	{
+		if (perola_nodes())
+			return draw_perola(cr);
 		const int w = area_.get_allocated_width();
 		const int h = area_.get_allocated_height();
 
@@ -4453,8 +5068,7 @@ private:
 			return true;
 		}
 		if (drag_mode_ == DRAG_PAN) {
-			pan_x_ = pan_start_x_ + (ev->x - drag_start_sx_) / zoom_;
-			pan_y_ = pan_start_y_ + (ev->y - drag_start_sy_) / zoom_;
+			pan_by_screen(ev->x - drag_start_sx_, ev->y - drag_start_sy_, pan_start_x_, pan_start_y_);
 			area_.queue_draw();
 			return true;
 		}
@@ -4677,8 +5291,7 @@ private:
 					zoom_at_screen(zoom_ * std::pow(1.015, -dy), ev->x, ev->y);
 			} else {
 				const double kMacTrackpadPanScale = 1.0;
-				pan_x_ -= (ev->delta_x * kMacTrackpadPanScale) / zoom_;
-				pan_y_ -= (ev->delta_y * kMacTrackpadPanScale) / zoom_;
+				pan_by_screen(-ev->delta_x * kMacTrackpadPanScale, -ev->delta_y * kMacTrackpadPanScale, pan_x_, pan_y_);
 				area_.queue_draw();
 			}
 			return true;
@@ -4694,8 +5307,7 @@ private:
 			const bool is_touchpad = src_dev && gdk_device_get_source(src_dev) == GDK_SOURCE_TOUCHPAD;
 			if (is_touchpad && !zoom_mod) {
 				const double kTrackpadPanPx = 16.0;
-				pan_x_ -= (ev->delta_x * kTrackpadPanPx) / zoom_;
-				pan_y_ -= (ev->delta_y * kTrackpadPanPx) / zoom_;
+				pan_by_screen(-ev->delta_x * kTrackpadPanPx, -ev->delta_y * kTrackpadPanPx, pan_x_, pan_y_);
 				area_.queue_draw();
 				return true;
 			}
@@ -4715,12 +5327,12 @@ private:
 			return true;
 		}
 		if (ev->direction == GDK_SCROLL_LEFT) {
-			pan_x_ += 48.0 / zoom_;
+			pan_by_screen(48.0, 0.0, pan_x_, pan_y_);
 			area_.queue_draw();
 			return true;
 		}
 		if (ev->direction == GDK_SCROLL_RIGHT) {
-			pan_x_ -= 48.0 / zoom_;
+			pan_by_screen(-48.0, 0.0, pan_x_, pan_y_);
 			area_.queue_draw();
 			return true;
 		}
@@ -5906,6 +6518,8 @@ public:
 		content_box_.pack_start(library_box_, false, false, 0);
 		content_box_.pack_start(area_, true, true, 0);
 		pack_start(content_box_, true, true, 0);
+		if (perola_nodes())
+			build_perola_head();
 
 		// Button signals
 		layer_combo_.signal_changed().connect([this]() {

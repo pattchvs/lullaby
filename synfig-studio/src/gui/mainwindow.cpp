@@ -35,6 +35,7 @@
 #include <gui/mainwindow.h>
 
 #include <gtkmm/box.h>
+#include <gtkmm/paned.h>
 #include <gtkmm/button.h>
 #include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
@@ -121,7 +122,10 @@ sync_mode_buttons(const std::string& mode)
 	// bring their own panels
 	if (s_rail) s_rail->set_visible(mode == "animation");
 	if (mode != "animation" && App::main_window) App::main_window->hide_side_panel();
+	if (App::main_window) App::main_window->mode_ = mode;
+	if (App::main_window) App::main_window->signal_mode_changed().emit(mode);
 	if (App::main_window) App::main_window->set_drawing_focus(mode == "drawing");
+	if (App::main_window) App::main_window->mesa().set_rig(mode == "rig");
 }
 
 /* === P R O C E D U R E S ================================================= */
@@ -1092,6 +1096,9 @@ MainWindow::show_side_panel(Dockable& dockable)
 {
 	// Drawing mode keeps the stage alone: tools present their options panel on every start
 	if (drawing_focus_) return;
+	// Rig keeps its side for the Node Properties: tool options open from More Options only
+	if (mode_ == "rig" && dockable.get_name() == "tool_options" && !asked_for_tool_options_) return;
+	asked_for_tool_options_ = false;
 	if (dockable.get_parent() != side_book_)
 		side_book_->add(dockable);
 	dockable.show();
@@ -1108,6 +1115,15 @@ MainWindow::show_side_panel(Dockable& dockable)
 	side_title_->set_text(dockable.get_local_name());
 	side_panel_->show();
 	sync_rail_buttons();
+}
+
+void
+MainWindow::present_tool_options()
+{
+	asked_for_tool_options_ = true;
+	if (App::dock_manager)
+		try { App::dock_manager->find_dockable("tool_options").present(); } catch (...) {}
+	asked_for_tool_options_ = false;
 }
 
 void
@@ -1168,23 +1184,31 @@ MainWindow::show_stage_popover(const std::string& id, Gtk::Widget* anchor)
 void
 MainWindow::set_workspace_rig()
 {
-	sync_mode_buttons("rig");
-	// Rig: stage | parameters and skeleton tools on top, layers and nodes below | timeline and curves
+	// Pérola Rig screen (05): the nodes on the left; the stage over the node's properties on
+	// the right; the mesa below with its two rows (Nodes is its current view)
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%66y"
+		"[vert|%84y"
 			"|[hor|%70x"
-				"|[mainnotebook]"
-				"|[vert|%50y"
-					"|[book|params|tool_options|coordinates|toolbox]"
-					"|[book|layers|node_view|groups|children]"
+				"|[book|node_view]"
+				"|[vert|%46y"
+					"|[mainnotebook]"
+					"|[book|node_props]"
 				"]"
 			"]"
-			"|[book|timeline|curves|value_graph|xsheet|keyframes]"
+			"|[mesa|[book|timeline|xsheet|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 
 	set_workspace_from_template(tpl);
+	sync_mode_buttons("rig");
+	// The stage takes 46% of the right column, as in the design (once the mesa has its rows)
+	Glib::signal_timeout().connect_once([]() {
+		if (!App::main_window) return;
+		if (auto paned = dynamic_cast<Gtk::Paned*>(App::main_window->stage_row().get_parent()))
+			if (paned->get_orientation() == Gtk::ORIENTATION_VERTICAL && paned->get_allocated_height() > 100)
+				paned->set_position(int(paned->get_allocated_height() * 0.46));
+	}, 300);
 }
 
 void
