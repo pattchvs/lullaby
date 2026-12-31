@@ -45,6 +45,8 @@
 #include <gui/transform_prefs.h>
 #include <gui/workarea.h>
 #include <gui/docks/dock_nodeprops.h>
+#include <synfig/gradient.h>
+#include <gui/docks/dock_cameraprops.h>
 #include <synfig/valuenodes/valuenode_bone.h>
 #include <synfigapp/action.h>
 #include <synfigapp/instance.h>
@@ -82,6 +84,14 @@ const ToolDef kTools[] = {
 	{ "cut",       N_("Cutter"),     "cutter",    "tool-cut"       },
 	{ "skeleton",  N_("Skeleton"),   "bone",      "tool-skeleton"  },
 	{ "pivot",     N_("Pivot"),      "pivot",     "tool-pivot"     },
+};
+
+// Compositing (screen 10) puts these between Transform and Pivot, in place of the drawing tools
+const ToolDef kCompositingTools[] = {
+	{ "camera",    N_("Camera"),     "",          "tool-camera"    },
+	{ "light",     N_("Lamp"),      "",          "tool-light"     },
+	{ "mask",      N_("Mask"),       "polygon",   "tool-mask"      },
+	{ "particles", N_("Particles"),  "",          "tool-particles" },
 };
 
 //! The key of an action as the design writes it: "S", "⇧E"
@@ -160,7 +170,10 @@ Mesa::build_tools_row()
 	tools_bar_ = row;
 
 	tools_row_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
-	for (const ToolDef& t : kTools) {
+	std::vector<ToolDef> all(std::begin(kTools), std::end(kTools) - 1);
+	all.insert(all.end(), std::begin(kCompositingTools), std::end(kCompositingTools));
+	all.push_back(*(std::end(kTools) - 1)); // Pivot stays last
+	for (const ToolDef& t : all) {
 		const std::string id = t.id;
 		auto btn = Gtk::manage(new Gtk::ToggleButton());
 		btn->set_relief(Gtk::RELIEF_NONE);
@@ -168,10 +181,12 @@ Mesa::build_tools_row()
 		btn->set_valign(Gtk::ALIGN_CENTER);
 		add_class(*btn, "lb-ferramenta");
 
+		const bool extra = std::find_if(std::begin(kCompositingTools), std::end(kCompositingTools),
+			[&id](const ToolDef& c) { return id == c.id; }) != std::end(kCompositingTools);
 		const std::string accel = id == "select"
 			? "<Actions>/mainwindow/set-tool-select"
 			: "<Actions>/action_group_state_manager/set-state-" + std::string(t.state);
-		const std::string key = key_label(accel);
+		const std::string key = extra ? std::string() : key_label(accel);
 		btn->set_tooltip_text(key.empty() ? Glib::ustring(_(t.label))
 			: Glib::ustring(_(t.label)) + " (" + key + ")");
 
@@ -206,6 +221,8 @@ Mesa::build_tools_row()
 		});
 		tool_buttons_[id] = btn;
 		tools_row_->pack_start(*btn, false, false, 0);
+		if (extra) { btn->show_all_children(); btn->set_no_show_all(true); compositing_tools_.push_back(btn); }
+		else if (id != "select" && id != "transform" && id != "pivot") drawing_tools_.push_back(btn);
 	}
 	row->pack_start(*tools_row_, false, false, 0);
 
@@ -406,6 +423,33 @@ Mesa::build_tools_row()
 		wide_only_.push_back(group);
 		lowered_.push_back(group);
 	}
+	// Compositing: preview quality (Draft: a quarter of the pixels, Half, Full)
+	{
+		quality_box_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 14));
+		auto l = Gtk::manage(new Gtk::Label(_("Preview quality")));
+		add_class(*l, "lb-mesa-rotulo-linha");
+		quality_box_->pack_start(*l, false, false, 0);
+		auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		const char* names[] = { N_("Draft"), N_("Half"), N_("Full") };
+		const char* tips[] = { N_("Fast: the stage shows one pixel in four, each way"),
+		                       N_("The stage shows one pixel in two, each way"),
+		                       N_("The stage shows every pixel") };
+		for (int q = 0; q < 3; ++q) {
+			auto b = Gtk::manage(new Gtk::Button(_(names[q])));
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_focus_on_click(false);
+			b->set_tooltip_text(_(tips[q]));
+			add_class(*b, "lb-segmento");
+			add_class(*b, q == 0 ? "primeiro" : q == 2 ? "ultimo" : "meio");
+			b->signal_clicked().connect([this, q]() { set_preview_quality(q); });
+			quality_buttons_.push_back(b);
+			group->pack_start(*b, false, false, 0);
+		}
+		quality_box_->pack_start(*group, false, false, 0);
+		quality_box_->show_all_children();
+		quality_box_->set_no_show_all(true);
+		right->pack_start(*quality_box_, false, false, 0);
+	}
 	auto more = Gtk::manage(new Gtk::Button());
 	lowered_.push_back(more);
 	more->set_relief(Gtk::RELIEF_NONE);
@@ -579,6 +623,11 @@ Mesa::build_transport_row()
 void
 Mesa::select_tool(const std::string& id)
 {
+	if (id == "camera" || id == "light" || id == "mask" || id == "particles") {
+		compositing_tool(id);
+		return;
+	}
+	pending_tool_.clear(); // a tool of its own: Camera, Light and Particles are no longer lit
 	const ToolDef* def = nullptr;
 	for (const ToolDef& t : kTools) if (id == t.id) def = &t;
 	if (!def) return;
@@ -621,8 +670,12 @@ Mesa::sync_tool(const std::string& state)
 	}
 	std::string active;
 	if (state == "normal") active = select_flavour_ ? "select" : "transform";
+	else if (state == "polygon" && mask_settings_saved_) active = "mask";
 	else if (state == "circle" || state == "polygon" || state == "star" || state == "rectangle") active = "shapes";
 	else for (const ToolDef& t : kTools) if (state == t.state) active = t.id;
+	// Camera, Light and Particles pick their layer and move it with Transform
+	if (state == "normal" && !pending_tool_.empty()) active = pending_tool_;
+	else if (state != "normal") pending_tool_.clear();
 
 	syncing_ = true;
 	for (auto* map : { &tool_buttons_, &draw_buttons_ })
@@ -633,6 +686,7 @@ Mesa::sync_tool(const std::string& state)
 		}
 	syncing_ = false;
 	// Rotation and scale belong to Select and Transform; the bone's influence to Skeleton
+	if (active != "mask" && mask_settings_saved_) restore_mask_settings();
 	active_tool_ = active;
 	update_option_groups();
 }
@@ -671,6 +725,13 @@ void
 Mesa::update_option_groups()
 {
 	const bool skeleton = active_tool_ == "skeleton";
+	if (quality_box_) quality_box_->set_visible(compositing_);
+	if (compositing_) {
+		if (options_box_) options_box_->set_visible(false);
+		if (bone_box_) bone_box_->set_visible(false);
+		if (mirror_group_) mirror_group_->set_visible(false);
+		return;
+	}
 	if (options_box_) options_box_->set_visible(active_tool_ == "select" || active_tool_ == "transform");
 	if (bone_box_) bone_box_->set_visible(skeleton);
 	if (mirror_group_) mirror_group_->set_visible(wide_ && !skeleton);
@@ -719,6 +780,137 @@ Mesa::set_bone_influence(double percent)
 		cv->canvas_interface()->change_value(
 			synfigapp::ValueDesc(synfig::LinkableValueNode::Handle(bone), bone->get_link_index_from_name(name)),
 			synfig::ValueBase(width));
+}
+
+void
+Mesa::set_compositing(bool on)
+{
+	if (on == compositing_) return;
+	compositing_ = on;
+	for (Gtk::Widget* w : drawing_tools_) w->set_visible(!on);
+	for (Gtk::Widget* w : compositing_tools_) w->set_visible(on);
+	if (on) sync_preview_quality();
+	update_option_groups();
+}
+
+void
+Mesa::set_preview_quality(int quality)
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv || !cv->get_work_area()) return;
+	WorkArea* wa = cv->get_work_area();
+	if (quality == 2) wa->set_low_resolution_flag(false);
+	else {
+		wa->set_low_res_pixel_size(quality == 0 ? 4 : 2);
+		wa->set_low_resolution_flag(true);
+	}
+	sync_preview_quality();
+}
+
+void
+Mesa::sync_preview_quality()
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	int q = 2;
+	if (cv && cv->get_work_area() && cv->get_work_area()->get_low_resolution_flag())
+		q = cv->get_work_area()->get_low_res_pixel_size() >= 4 ? 0 : 1;
+	for (int i = 0; i < int(quality_buttons_.size()); ++i) {
+		auto ctx = quality_buttons_[i]->get_style_context();
+		if (i == q) ctx->add_class("ativo"); else ctx->remove_class("ativo");
+	}
+}
+
+void
+Mesa::compositing_tool(const std::string& id)
+{
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (!cv) return;
+	auto select = [cv](const synfig::Layer::Handle& l) {
+		if (!l) return;
+		cv->get_selection_manager()->clear_selected_layers();
+		cv->get_selection_manager()->set_selected_layer(l);
+	};
+	if (id == "mask") {
+		// A polygon that keeps only what is inside it: alpha over, inverted. The polygon
+		// tool's own options come back when another tool is chosen.
+		synfigapp::Settings& s = synfigapp::Main::settings();
+		if (!mask_settings_saved_) {
+			for (const char* key : { "polygon.blend", "polygon.invert", "polygon.layer_polygon", "polygon.layer_region",
+			                         "polygon.layer_outline", "polygon.layer_advanced_outline" })
+				saved_mask_settings_[key] = s.get_value(key);
+			mask_settings_saved_ = true;
+		}
+		s.set_value("polygon.blend", synfig::strprintf("%d", int(synfig::Color::BLEND_ALPHA_OVER)));
+		s.set_value("polygon.invert", "1");
+		s.set_value("polygon.layer_polygon", "1");
+		for (const char* key : { "polygon.layer_region", "polygon.layer_outline", "polygon.layer_advanced_outline" })
+			s.set_value(key, "0");
+		activate_state("polygon");
+		return;
+	}
+	synfig::Layer::Handle layer;
+	if (id == "camera") {
+		layer = Dock_CameraProps::scene_camera(cv->get_canvas());
+		if (!layer) layer = Dock_CameraProps::add_camera(cv);
+	} else if (id == "particles") {
+		layer = Dock_CameraProps::scene_particles(cv);
+		if (!layer) layer = Dock_CameraProps::add_particles(cv);
+		if (App::dock_manager)
+			try {
+				if (auto d = dynamic_cast<Dock_CameraProps*>(&App::dock_manager->find_dockable("camera_props"))) d->show_particles(true);
+			} catch (...) {}
+	} else if (id == "light") {
+		// A soft warm light, added at the middle of the stage, ready to move
+		etl::loose_handle<synfigapp::CanvasInterface> ci = cv->canvas_interface();
+		synfigapp::Action::PassiveGrouper group(ci->get_instance().get(), _("Add Light"));
+		int depth = 0;
+		if (synfig::Layer::Handle sel = cv->get_selection_manager()->get_selected_layer())
+			if (sel->get_canvas() == cv->get_canvas()) depth = std::max(0, sel->get_depth());
+		layer = ci->add_layer_to("radial_gradient", cv->get_canvas(), depth);
+		if (layer) {
+			synfig::Color warm(1.0f, 0.86f, 0.55f, 0.9f), clear = warm;
+			clear.set_a(0);
+			auto set = [&](const char* p, const synfig::ValueBase& v) { ci->change_value(synfigapp::ValueDesc(layer, p), v); };
+			set("gradient", synfig::ValueBase(synfig::Gradient(warm, clear)));
+			set("center", synfig::ValueBase(synfig::Point(0, 0)));
+			set("radius", synfig::ValueBase(synfig::Real(1.5)));
+			set("blend_method", synfig::ValueBase(int(synfig::Color::BLEND_ADD)));
+			if (synfigapp::Action::Handle desc = synfigapp::Action::create("LayerSetDesc")) {
+				desc->set_param("canvas", cv->get_canvas());
+				desc->set_param("canvas_interface", ci);
+				desc->set_param("layer", layer);
+				desc->set_param("new_description", synfig::String(_("Lamp")));
+				ci->get_instance()->perform_action(desc);
+			}
+		}
+	}
+	select(layer);
+	// Move it with Transform; the button of this tool stays lit
+	pending_tool_ = id;
+	activate_state("normal");
+}
+
+void
+Mesa::activate_state(const std::string& state)
+{
+	if (auto sm = App::get_state_manager())
+		if (auto act = sm->get_action_group()->get_action("set-state-" + state)) {
+			act->activate();
+			sync_tool(state);
+			return;
+		}
+	if (App::dock_toolbox) App::dock_toolbox->change_state(state);
+}
+
+void
+Mesa::restore_mask_settings()
+{
+	mask_settings_saved_ = false;
+	auto saved = saved_mask_settings_;
+	// After the polygon tool has written its options on leaving
+	Glib::signal_idle().connect_once([saved]() {
+		for (const auto& kv : saved) synfigapp::Main::settings().set_value(kv.first, kv.second);
+	});
 }
 
 void

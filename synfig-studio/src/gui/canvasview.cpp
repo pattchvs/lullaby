@@ -1534,10 +1534,13 @@ CanvasView::build_stage_overlays()
 	if (App::main_window) {
 		App::main_window->signal_mode_changed().connect(sigc::track_obj(
 			[bottom_left, camera_sub, camera_title, zoom_pill](const std::string& mode) {
-				const bool rig = mode == "rig";
+				const bool rig = mode == "rig", compositing = mode == "compositing";
 				for (Gtk::Widget* w : { bottom_left, camera_sub, zoom_pill })
-					if (w) w->set_visible(!rig);
-				if (camera_title) camera_title->set_text(rig ? _("Camera, with bones") : _("Camera"));
+					if (w) w->set_visible(!rig && !compositing);
+				if (camera_title) {
+					camera_title->set_visible(!compositing);
+					camera_title->set_text(rig ? _("Camera, with bones") : _("Camera"));
+				}
 			}, *this));
 	}
 }

@@ -700,3 +700,29 @@ entry.lb-props-limite:focus { background-color: @lb_campo; border-radius: 12px; 
 button.lb-props-limite-tirar { min-height: 24px; padding: 0 10px; border-radius: 12px; border: none; box-shadow: none; background: transparent; }
 button.lb-props-limite-tirar label { color: @lb_texto_2; font-size: 12px; }
 button.lb-props-limite-tirar:hover { background-color: @lb_controle; }
+
+/* Pérola Compositing screen (10): Effects, Camera and Particles */
+.lb-painel-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; color: @lb_texto; }
+.lb-efeitos-escopo { color: @lb_texto_2; font-size: 14px; }
+.lb-efeitos-vazio { color: @lb_texto_2; font-size: 14px; }
+.lb-efeito { background-color: @lb_controle; border-radius: 24px; }
+.lb-efeito.escolhido { background-color: @lb_azul_tom; }
+button.lb-efeito-escolher { padding: 0; border: none; box-shadow: none; background: transparent; min-height: 64px; }
+.lb-efeito-nome { font-size: 16px; font-weight: 700; color: @lb_texto; }
+.lb-efeito-onde { font-size: 13px; color: @lb_texto_2; }
+.lb-deslizante-nome { color: @lb_texto_2; font-size: 14px; }
+.lb-deslizante-valor { color: @lb_texto; font-size: 14px; font-weight: 700; }
+switch.lb-interruptor { min-width: 52px; min-height: 30px; border-radius: 15px; border: none; box-shadow: 0 0 0 2px @lb_painel; background-color: @lb_controle; padding: 0 4px; font-size: 0; color: transparent; }
+switch.lb-interruptor:checked { background-color: @lb_azul; }
+switch.lb-interruptor slider { min-width: 22px; min-height: 22px; border-radius: 11px; border: none; box-shadow: none; background: @lb_texto_2; margin: 4px 0; }
+switch.lb-interruptor:checked slider { background: @lb_sobre_azul; }
+switch.lb-interruptor image { color: transparent; -gtk-icon-source: none; }
+button.lb-segmento { min-height: 44px; padding: 0 10px; border: none; box-shadow: none; background-color: @lb_controle; border-radius: 8px; }
+button.lb-segmento label { color: @lb_texto; font-size: 14px; font-weight: 600; }
+button.lb-segmento.primeiro { border-radius: 22px 8px 8px 22px; }
+button.lb-segmento.ultimo { border-radius: 8px 22px 22px 8px; }
+button.lb-segmento.ativo { background-color: @lb_azul_tom; border-radius: 22px; padding: 0 14px; }
+button.lb-segmento.ativo label { color: @lb_sobre_azul_tom; font-weight: 700; }
+button.lb-efeitos-adicionar { min-height: 52px; border-radius: 26px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
+button.lb-efeitos-adicionar label, button.lb-efeitos-adicionar image { color: @lb_sobre_azul; font-weight: 700; font-size: 16px; }
+.lb-mesa-rotulo-linha { color: @lb_texto_2; font-size: 14px; }

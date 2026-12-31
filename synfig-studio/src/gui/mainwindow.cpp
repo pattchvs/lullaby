@@ -126,6 +126,7 @@ sync_mode_buttons(const std::string& mode)
 	if (App::main_window) App::main_window->signal_mode_changed().emit(mode);
 	if (App::main_window) App::main_window->set_drawing_focus(mode == "drawing");
 	if (App::main_window) App::main_window->mesa().set_rig(mode == "rig");
+	if (App::main_window) App::main_window->mesa().set_compositing(mode == "compositing");
 }
 
 /* === P R O C E D U R E S ================================================= */
@@ -1025,24 +1026,34 @@ MainWindow::leave_drawing_focus()
 void
 MainWindow::set_workspace_compositing()
 {
-	sync_mode_buttons("compositing");
-	// Harmony Compositing Workspace:
-	// Split Camera View + Large Node View | Right: Layer Properties (Params) + Layers | Bottom: Timeline
+	// Pérola Compositing screen (10): the stage, Effects and Camera beside it; the mesa below
+	// with its time views (Depth first)
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%70y"
-			"|[hor|%78x"
-				"|[hor|%50x|[mainnotebook]|[book|node_view|groups]]"
-				"|[vert|%50y"
-					"|[book|params|tool_options|pal_edit|children|toolbox]"
-					"|[book|layers|canvases|history|meta_data]"
-				"]"
+		"[vert|%62y"
+			"|[hor|%56x"
+				"|[mainnotebook]"
+				"|[hor|%51x|[book|effects]|[book|camera_props]]"
 			"]"
-			"|[book|timeline|value_graph|curves|xsheet|soundwave|timetrack]"
+			"|[mesa|[book|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 
 	set_workspace_from_template(tpl);
+	sync_mode_buttons("compositing");
+	// Effects 424 and Camera 408 wide, as in the design: the split of the two panels
+	Glib::signal_timeout().connect_once([]() {
+		if (!App::dock_manager) return;
+		try {
+			Gtk::Widget& effects = App::dock_manager->find_dockable("effects");
+			for (Gtk::Widget* w = effects.get_parent(); w; w = w->get_parent())
+				if (auto paned = dynamic_cast<Gtk::Paned*>(w)) {
+					if (paned->get_orientation() == Gtk::ORIENTATION_HORIZONTAL && paned->get_allocated_width() > 200)
+						paned->set_position(int(paned->get_allocated_width() * 424.0 / 840.0));
+					break;
+				}
+		} catch (...) {}
+	}, 300);
 }
 
 void

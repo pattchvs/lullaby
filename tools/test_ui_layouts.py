@@ -25,7 +25,8 @@ def test_new_layouts_use_known_panels():
     known = set()
     for old in ("default", "hand_drawn", "compositing", "animating", "scripting"):
         known |= set(books(layout(old)))
-    known.add("node_props")  # the Pérola Rig screen's own panel (docks/dock_nodeprops.cpp)
+    # the Pérola screens' own panels, and one the old Compositing layout had
+    known |= {"node_props", "effects", "camera_props", "children"}
     for new in ("rig", "sound"):
         ids = books(layout(new))
         assert ids and set(ids) <= known, (new, set(ids) - known)
@@ -82,7 +83,8 @@ def test_mesa_is_read_and_written_by_the_layout():
 
 def test_mesa_has_the_twelve_tools_of_the_design():
     mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
-    ids = re.findall(r'\{ "([a-z]+)",\s+N_\("[^"]+"\),\s+"[a-z_]+",\s+"tool-', mesa)
+    tools = mesa[mesa.index("const ToolDef kTools[]"):mesa.index("const ToolDef kCompositingTools[]")]
+    ids = re.findall(r'\{ "([a-z]+)",\s+N_\("[^"]+"\),\s+"[a-z_]+",\s+"tool-', tools)
     assert ids == ["select", "transform", "brush", "pencil", "eraser", "fill", "eyedrop",
                    "text", "shapes", "cut", "skeleton", "pivot"]
     assert '{"v",             "<Actions>/mainwindow/set-tool-select"}' in APP
@@ -184,3 +186,25 @@ def test_rotation_limit_uses_synfig_range_node():
     assert 'convert(cv, synfigapp::ValueDesc(l, "transformation"), "composite")' in props
     assert '"angle")), "range")' in props
     assert '_("Rotation limit")' in props and '"ValueDescDisconnect"' in props
+
+
+def test_compositing_screen_has_effects_camera_and_tools():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    # Compositing (screen 10): the stage, then Effects and Camera beside it, the mesa below
+    assert '"|[hor|%51x|[book|effects]|[book|camera_props]]"' in main
+    assert 'mesa().set_compositing(mode == "compositing")' in main
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "register_dockable(*dock_effects);" in app and "register_dockable(*dock_camera_props);" in app
+    effects = (GUI / "docks" / "dock_effects.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Night Colour")', 'N_("Fog")', 'N_("Soft glow")', 'N_("Vignette")', '"lullaby_glow"',
+                 'N_("Add up")', 'N_("Screen")', 'N_("Multiply")', '"LayerActivate"'):
+        assert text in effects, text
+    camera = (GUI / "docks" / "dock_cameraprops.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Field (FOV)")', 'N_("Tilt")', '"depth_of_field"', 'N_("Aperture")', '"lullaby_particles"',
+                 'N_("Wind")'):
+        assert text in camera, text
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    for text in ('"tool-camera"', '"tool-light"', '"tool-mask"', '"tool-particles"', '_("Preview quality")'):
+        assert text in mesa, text
+    # the slider row of the design is shared
+    assert (GUI / "lullaby_slider.h").exists()
