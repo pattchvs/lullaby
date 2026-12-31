@@ -35,6 +35,21 @@
 
 #ifdef ENABLE_NLS
  #include <libintl.h>
+ // On Windows libintl.h replaces the printf family with macros (libintl_printf...).
+ // That renames methods such as OS::RunPipe::printf and breaks std::snprintf; the core
+ // only needs gettext from it.
+ #ifdef _WIN32
+  #undef printf
+  #undef fprintf
+  #undef sprintf
+  #undef snprintf
+  #undef vprintf
+  #undef vfprintf
+  #undef vsprintf
+  #undef vsnprintf
+  #undef asprintf
+  #undef vasprintf
+ #endif
 #endif
 
 /* === M A C R O S ========================================================= */
