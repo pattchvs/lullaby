@@ -20,12 +20,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <vector>
 
 #include <synfig/context.h>
 #include <synfig/localization.h>
 #include <synfig/paramdesc.h>
+#include <synfig/layers/layer_composite_fork.h>
 #include <synfig/rendering/common/task/taskblend.h>
+#include <synfig/rendering/common/task/taskblur.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
 #include <synfig/transform.h>
 #include <synfig/valuenode.h>
@@ -62,7 +65,10 @@ Layer_LullabyCamera::Layer_LullabyCamera():
 	param_peg_position(ValueBase(Vector(0.0, 0.0))),
 	param_peg_z_pos(ValueBase(Real(0.0))),
 	param_peg_angle(ValueBase(Angle::zero())),
-	param_peg_scale(ValueBase(Real(1.0)))
+	param_peg_scale(ValueBase(Real(1.0))),
+	param_depth_of_field(ValueBase(false)),
+	param_focus_z(ValueBase(Real(0.0))),
+	param_aperture(ValueBase(Real(5.6)))
 {
 	set_z_depth(-10000.0f); // Always sort in front of scene layers in Canvas::get_context()
 	SET_INTERPOLATION_DEFAULTS();
@@ -160,6 +166,9 @@ Layer_LullabyCamera::set_param(const String& param, const ValueBase& value)
 	IMPORT_VALUE(param_peg_z_pos);
 	IMPORT_VALUE(param_peg_angle);
 	IMPORT_VALUE(param_peg_scale);
+	IMPORT_VALUE(param_depth_of_field);
+	IMPORT_VALUE(param_focus_z);
+	IMPORT_VALUE_PLUS(param_aperture, { if (param_aperture.get(Real()) < 0.5) param_aperture.set(Real(0.5)); });
 	return Layer::set_param(param, value);
 }
 
@@ -180,6 +189,9 @@ Layer_LullabyCamera::get_param(const String& param) const
 	EXPORT_VALUE(param_peg_z_pos);
 	EXPORT_VALUE(param_peg_angle);
 	EXPORT_VALUE(param_peg_scale);
+	EXPORT_VALUE(param_depth_of_field);
+	EXPORT_VALUE(param_focus_z);
+	EXPORT_VALUE(param_aperture);
 	EXPORT_NAME();
 	EXPORT_VERSION();
 	return Layer::get_param(param);
@@ -208,6 +220,9 @@ Layer_LullabyCamera::get_param_vocab() const
 	ret.push_back(ParamDesc("peg_z_pos").set_local_name(_("Peg Z")).set_description(_("Parent peg Z offset")));
 	ret.push_back(ParamDesc("peg_angle").set_local_name(_("Peg Angle")).set_description(_("Parent peg rotation")));
 	ret.push_back(ParamDesc("peg_scale").set_local_name(_("Peg Scale")).set_description(_("Parent peg uniform scale")));
+	ret.push_back(ParamDesc("depth_of_field").set_local_name(_("Blur Out of Focus")).set_description(_("Blur the layers that are far from the focus Z")));
+	ret.push_back(ParamDesc("focus_z").set_local_name(_("Focus Z")).set_description(_("The Z depth that stays sharp")));
+	ret.push_back(ParamDesc("aperture").set_local_name(_("Aperture")).set_description(_("f-number: a smaller number blurs more")));
 	return ret;
 }
 
@@ -279,6 +294,46 @@ Layer_LullabyCamera::get_full_bounding_rect(Context context) const
 	return out;
 }
 
+namespace {
+
+//! Stands for "what is already composed below" so that an effect layer can be built over it
+class Layer_ComposedBelow : public Layer
+{
+public:
+	explicit Layer_ComposedBelow(rendering::Task::Handle task): task_(task) { }
+	Rect get_full_bounding_rect(Context) const override { return Rect::full_plane(); }
+	Color get_color(Context, const Point&) const override { return Color::alpha(); }
+protected:
+	rendering::Task::Handle build_rendering_task_vfunc(Context) const override
+		{ return task_ ? task_->clone_recursive() : rendering::Task::Handle(); }
+private:
+	rendering::Task::Handle task_;
+};
+
+//! Layers that change what is below them (filters, tints, blends other than Composite) act
+//! on the scene as the camera sees it, instead of being placed on their own Z plane
+bool acts_on_below(const Layer::Handle& l)
+{
+	static const std::set<String> filters = {
+		"colorcorrect", "clamp", "lumakey", "chromakey", "rotate", "translate", "zoom", "warp",
+		"super_sample", "timeloop", "freetime", "stroboscope", "skeleton_deformation" };
+	if (filters.count(l->get_name())) return true;
+	if (dynamic_cast<const Layer_CompositeFork*>(l.get())) return true;
+	if (const Layer_Composite* c = dynamic_cast<const Layer_Composite*>(l.get()))
+		return c->get_blend_method() != Color::BLEND_COMPOSITE;
+	return false;
+}
+
+} // namespace
+
+Real
+Layer_LullabyCamera::depth_blur_size(Real layer_z, Real focus_z, Real aperture)
+{
+	// At f/5.6 a layer three units away from the focus blurs about a quarter unit (15 px at 60 px a unit)
+	const Real kStrength = 0.5;
+	return kStrength * std::fabs(layer_z - focus_z) / std::max(Real(0.5), aperture);
+}
+
 rendering::Task::Handle
 Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 {
@@ -323,6 +378,16 @@ Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 	// Composite back-to-front (layers.back() is furthest down the stack)
 	for (size_t i = layers.size(); i > 0; --i) {
 		Layer::Handle l = layers[i - 1];
+		if (acts_on_below(l)) {
+			// The effect over everything composed so far, in the frame of the camera
+			CanvasBase over;
+			over.push_back(l);
+			over.push_back(new Layer_ComposedBelow(acc));
+			over.push_back(Layer::Handle());
+			Context over_ctx(over.begin(), context.get_params());
+			if (rendering::Task::Handle t = over_ctx.build_rendering_task()) acc = t;
+			continue;
+		}
 		CanvasBase single;
 		single.push_back(l);
 		single.push_back(Layer::Handle());
@@ -335,15 +400,27 @@ Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 		rendering::TaskTransformationAffine::Handle xf = new rendering::TaskTransformationAffine();
 		xf->transformation->matrix = layer_view_matrix(lz);
 		xf->sub_task() = ltask;
+		rendering::Task::Handle placed = xf;
+		if (param_depth_of_field.get(bool())) {
+			// Out of focus: a Gaussian blur after the layer is placed, so it is the same on every machine
+			const Real size = depth_blur_size(lz, param_focus_z.get(Real()), param_aperture.get(Real()));
+			if (size > 1e-4) {
+				rendering::TaskBlur::Handle blur = new rendering::TaskBlur();
+				blur->blur.size = Vector(size, size);
+				blur->blur.type = rendering::Blur::GAUSSIAN;
+				blur->sub_task() = xf;
+				placed = blur;
+			}
+		}
 
 		if (!acc) {
-			acc = xf;
+			acc = placed;
 		} else {
 			rendering::TaskBlend::Handle blend = new rendering::TaskBlend();
 			blend->amount = 1.0;
 			blend->blend_method = Color::BLEND_COMPOSITE;
 			blend->sub_task_a() = acc;
-			blend->sub_task_b() = xf;
+			blend->sub_task_b() = placed;
 			acc = blend;
 		}
 	}
