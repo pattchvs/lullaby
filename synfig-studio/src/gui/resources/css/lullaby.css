@@ -50,8 +50,8 @@ label.dim-label, .dim-label { color: @lb_texto_2; }
 
 /* Space between panels: the background shows through, like the prototype */
 paned > separator {
-	min-width: 6px;
-	min-height: 6px;
+	min-width: 8px;
+	min-height: 8px;
 	background-image: none;
 	background-color: @lb_fundo;
 	transition: background-color 120ms ease-out;
@@ -403,10 +403,40 @@ scrollbar slider:hover { background-color: @lb_texto_2; }
 .lb-add-view-btn:hover, .lb-add-view-btn:checked, .lb-view-menu-btn:hover { background-color: @lb_controle; }
 
 /* Side rails ------------------------------------------------------------------------ */
-.lb-left-sidebar, .lb-right-sidebar {
+.lb-left-sidebar {
 	background-color: @lb_painel;
 	padding: 6px 4px;
 }
+/* Right rail: 72 wide, a rounded "mesa" card beside the stage */
+.lb-right-sidebar {
+	background-color: @lb_mesa;
+	border-radius: 28px;
+	box-shadow: inset 0 0 0 1px @lb_painel;
+	margin-left: 8px;
+	min-width: 72px;
+}
+
+/* Stage: a rounded card in the canvas colour, without document tabs */
+notebook.lb-stage, notebook.lb-stage > stack {
+	background-color: @lb_canvas;
+	border-radius: 28px;
+}
+notebook.lb-stage > header { background-color: @lb_canvas; border-radius: 28px 28px 0 0; padding: 6px 14px 0 14px; }
+
+/* Side panel beside the stage: title, close button and one panel */
+.lb-side-panel {
+	background-color: @lb_painel;
+	border-radius: 28px;
+	padding: 16px;
+	margin-left: 8px;
+}
+.lb-side-panel .lb-side-title {
+	font-family: Fredoka, Nunito, sans-serif;
+	font-weight: 600;
+	font-size: 24px;
+	color: @lb_texto;
+}
+.lb-side-book, .lb-side-book > stack, .lb-side-panel notebook > stack:not(:only-child) { background-color: transparent; }
 .lb-sidebar-btn { min-width: 32px; min-height: 32px; padding: 2px; border-radius: 16px; background-color: transparent; }
 .lb-sidebar-btn:hover { background-color: @lb_controle; }
 .lb-sidebar-btn:checked { background-color: @lb_azul; color: @lb_sobre_azul; }
@@ -459,3 +489,31 @@ button.image-button, toolbar button, toolbutton > button, .lb-camera-bar button.
 	min-width: 24px;
 	padding: 2px 4px;
 }
+
+/* Stage (Pérola): canvas-coloured card, rulers, overlays ------------------------------ */
+.lb-palco, .lb-palco frame, .lb-palco frame > border, .lb-palco overlay { background-color: @lb_canvas; border: none; }
+.lb-regua { background-color: @lb_canvas_regua; color: @lb_canvas_texto_2; min-height: 22px; min-width: 22px; }
+.lb-palco-titulo { font-size: 16px; font-weight: 700; color: @lb_canvas_texto; }
+.lb-palco-sub { font-size: 13px; font-weight: 500; color: @lb_canvas_texto_2; }
+.lb-palco-nome { font-size: 14px; font-weight: 700; color: @lb_canvas_texto; }
+.lb-palco-cartao { background-color: @lb_canvas_controle; color: @lb_canvas_texto; }
+.lb-onion-card { border-radius: 22px 22px 8px 8px; padding: 10px 14px 8px 14px; min-width: 172px; }
+.lb-onion-card switch { min-width: 48px; min-height: 28px; border-radius: 14px; background-color: @lb_canvas_regua; border: none; }
+.lb-onion-card switch:checked { background-color: @lb_azul; }
+.lb-onion-card switch slider { min-width: 22px; min-height: 22px; border-radius: 11px; background-color: @lb_sobre_azul; border: none; margin: 3px; }
+.lb-onion-card switch image { color: transparent; }
+button.lb-onion-counts { padding: 0; min-height: 22px; background: transparent; border: none; }
+.lb-onion-dot { border-radius: 5px; min-width: 10px; min-height: 10px; }
+.lb-onion-dot.antes { background-color: #EE8A58; }
+.lb-onion-dot.depois { background-color: #6DA9E0; }
+button.lb-palco-botao { min-height: 40px; padding: 0 12px; background-color: @lb_canvas_controle; color: @lb_canvas_texto; border: none; box-shadow: none; font-size: 14px; font-weight: 600; }
+button.lb-palco-botao label { color: @lb_canvas_texto; }
+button.lb-palco-botao:hover { background-color: shade(@lb_canvas_controle, 1.15); }
+button.lb-palco-botao:checked { background-color: @lb_azul; }
+button.lb-palco-botao:checked label { color: @lb_sobre_azul; }
+button.lb-palco-botao.esquerda { border-radius: 8px 8px 8px 20px; }
+button.lb-palco-botao.direita { border-radius: 8px 8px 20px 8px; }
+.lb-zoom-pill { border-radius: 22px; padding: 2px 6px; }
+.lb-zoom-pill button.lb-palco-botao { background: transparent; min-height: 40px; border-radius: 20px; padding: 0 12px; }
+.lb-zoom-pill button.lb-palco-botao:hover { background-color: shade(@lb_canvas_controle, 1.15); }
+.lb-zoom-valor { font-size: 14px; font-weight: 600; color: @lb_canvas_texto; }

@@ -53,6 +53,7 @@
 #include <gui/instance.h>
 #include <gui/resourcehelper.h>
 #include <gui/lullaby_icons.h>
+#include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
 #include <synfigapp/exportpresets.h>
 #include <gui/harmony_icons.h>
@@ -100,6 +101,7 @@ static std::map<std::string, Gtk::ToggleButton*> s_mode_buttons;
 static bool s_mode_syncing = false;
 static Gtk::Label* s_mode_menu_label = nullptr;   // the drop-down shown on narrow windows
 
+static Gtk::Widget* s_rail = nullptr;
 
 static void
 sync_mode_buttons(const std::string& mode)
@@ -113,6 +115,10 @@ sync_mode_buttons(const std::string& mode)
 	s_mode_syncing = false;
 	if (!s_mode_buttons.empty())
 		synfigapp::Main::settings().set_value("pref.workspace_mode", mode);
+	// The right rail belongs to the Animation screen of the design; the other modes
+	// bring their own panels
+	if (s_rail) s_rail->set_visible(mode == "animation");
+	if (mode != "animation" && App::main_window) App::main_window->hide_side_panel();
 }
 
 /* === P R O C E D U R E S ================================================= */
@@ -143,6 +149,68 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	main_dock_book_ = manage(new DockBook());
 	main_dock_book_->allow_empty = true;
 	main_dock_book_->show();
+	main_dock_book_->get_style_context()->add_class("lb-stage");
+	// Document tabs only when more than one scene is open
+	main_dock_book_->set_show_tabs(false);
+	main_dock_book_->set_show_border(false);
+	main_dock_book_->signal_page_added().connect([this](Gtk::Widget*, guint) {
+		main_dock_book_->set_show_tabs(main_dock_book_->get_n_pages() > 1); });
+	main_dock_book_->signal_page_removed().connect([this](Gtk::Widget*, guint) {
+		main_dock_book_->set_show_tabs(main_dock_book_->get_n_pages() > 1); });
+
+	// Stage row: stage | side panel | rail (the rail is packed below, once built)
+	stage_row_ = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	stage_row_->get_style_context()->add_class("lb-stage-row");
+	stage_row_->pack_start(*main_dock_book_, true, true, 0);
+	{
+		side_panel_ = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 8));
+		side_panel_->get_style_context()->add_class("lb-side-panel");
+		side_panel_->set_size_request(264, -1);
+		side_panel_->set_no_show_all(true);
+		// Stop hexpand of the panels inside from reaching the row: only the stage grows
+		side_panel_->set_hexpand(false);
+		Gtk::Box* panel = side_panel_;
+
+		auto head = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		side_title_ = manage(new Gtk::Label());
+		side_title_->get_style_context()->add_class("lb-side-title");
+		side_title_->set_halign(Gtk::ALIGN_START);
+		side_title_->set_ellipsize(Pango::ELLIPSIZE_END);
+		head->pack_start(*side_title_, true, true, 0);
+		auto close = manage(new Gtk::Button());
+		close->get_style_context()->add_class("lb");
+		close->get_style_context()->add_class("icone");
+		close->set_relief(Gtk::RELIEF_NONE);
+		close->set_valign(Gtk::ALIGN_CENTER);
+		close->set_tooltip_text(_("Close panel"));
+		close->add(*lullaby_icons::make_icon("close", 16));
+		close->signal_clicked().connect([this]() { hide_side_panel(); });
+		head->pack_end(*close, false, false, 0);
+		panel->pack_start(*head, false, false, 0);
+
+		side_book_ = manage(new DockBook());
+		side_book_->allow_empty = true;
+		side_book_->set_show_tabs(false);
+		side_book_->set_show_border(false);
+		side_book_->get_style_context()->add_class("lb-side-book");
+		side_book_->signal_page_removed().connect([this](Gtk::Widget*, guint) {
+			if (side_book_->get_n_pages() == 0) hide_side_panel();
+		});
+		side_book_->signal_switch_page().connect([this](Gtk::Widget* w, guint) {
+			if (auto d = dynamic_cast<Dockable*>(w)) side_title_->set_text(d->get_local_name());
+			sync_rail_buttons();
+		});
+		// The panel keeps its width: a wider panel inside is clipped, never pushes the stage
+		auto scroll = manage(new Gtk::ScrolledWindow());
+		scroll->set_policy(Gtk::POLICY_EXTERNAL, Gtk::POLICY_NEVER);
+		scroll->set_propagate_natural_width(false);
+		scroll->add(*side_book_);
+		panel->pack_start(*scroll, true, true, 0);
+		head->show_all();
+		scroll->show_all();
+		stage_row_->pack_start(*side_panel_, false, false, 0);
+	}
+	stage_row_->show();
 
 	class Bin : public Gtk::Bin {
 	public:
@@ -156,7 +224,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	};
 
 	bin_ = manage((Gtk::Bin*)new Bin());
-	bin_->add(*main_dock_book_);
+	bin_->add(*stage_row_);
 	bin_->show();
 
 	auto visible_vbox = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL));
@@ -510,36 +578,29 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			btn->add(*col);
 
 			const std::string dock = item.dock ? item.dock : "";
-			btn->signal_clicked().connect([btn, id, dock]() {
+			btn->signal_clicked().connect([this, btn, id, dock]() {
 				if (!dock.empty()) {
+					if (side_panel_shows(dock)) { hide_side_panel(); return; }
 					if (App::dock_manager)
-						try { App::dock_manager->find_dockable(dock).present(); } catch (...) {}
+						try { show_side_panel(App::dock_manager->find_dockable(dock)); } catch (...) {}
 					return;
 				}
-				CanvasView::LooseHandle cv = App::get_selected_canvas_view();
-				Gtk::Popover* pop = cv ? cv->get_side_popover(id) : nullptr;
-				if (!pop) return;
-				// Borrow the stage popover, then give it back to its toolbar button when it closes
-				Gtk::Widget* owner = pop->get_relative_to();
-				const Gtk::PositionType owner_pos = pop->get_position();
-				pop->set_relative_to(*btn);
-				pop->set_position(Gtk::POS_LEFT);
-				auto conn = std::make_shared<sigc::connection>();
-				*conn = pop->signal_closed().connect([pop, owner, owner_pos, conn]() {
-					conn->disconnect();
-					if (owner) pop->set_relative_to(*owner);
-					pop->set_position(owner_pos);
-				});
-				pop->popup();
+				MainWindow::show_stage_popover(id, btn);
 			});
+			if (!dock.empty()) rail_buttons_[dock] = btn;
 			right_box->pack_start(*btn, false, false, 0);
 		}
 
 		right_scroll->add(*right_box);
 		right_scroll->show_all();
-		main_hbox->pack_end(*right_scroll, false, false, 0);
+		right_scroll->set_hexpand(false);
+		stage_row_->pack_end(*right_scroll, false, false, 0);
+		s_rail = right_scroll;
 	}
 
+	main_hbox->set_margin_start(8);
+	main_hbox->set_margin_end(8);
+	main_hbox->set_margin_bottom(8);
 	main_hbox->show();
 	visible_vbox->pack_end(*main_hbox, true, true, 0);
 	visible_vbox->show();
@@ -624,6 +685,15 @@ MainWindow::init_menus()
 	action_group->add( Gtk::Action::create("workspace-hand-drawn", _("Hand-Drawn")),
 		sigc::ptr_fun(MainWindow::set_workspace_hand_drawn)
 	);
+	// Stage options that live in popovers (the stage has no icon bar in the Pérola design)
+	action_group->add( Gtk::Action::create("show-view-options", _("View Options...")),
+		[]() { MainWindow::show_stage_popover("view"); });
+	action_group->add( Gtk::Action::create("show-onion-options", _("Onion Skin Options...")),
+		[]() { MainWindow::show_stage_popover("onion"); });
+	action_group->add( Gtk::Action::create("show-morph-options", _("Morphing...")),
+		[]() { MainWindow::show_stage_popover("morph"); });
+	action_group->add( Gtk::Action::create("show-workspace-options", _("Workspace Options...")),
+		[]() { MainWindow::show_stage_popover("workspace"); });
 	action_group->add( Gtk::Action::create("workspace-rig", _("Rig")),
 		sigc::ptr_fun(MainWindow::set_workspace_rig)
 	);
@@ -720,6 +790,7 @@ void
 MainWindow::toggle_show_toolbar()
 {
 	App::enable_mainwin_toolbar = !App::enable_mainwin_toolbar;
+	synfigapp::Main::settings().set_value("pref.enable_mainwin_toolbar", App::enable_mainwin_toolbar ? "1" : "0");
 	
 	for (const auto& instance : App::instance_list) {
 		const Instance::CanvasViewList& views = instance->canvas_view_list();
@@ -938,20 +1009,14 @@ void
 MainWindow::set_workspace_default()
 {
 	sync_mode_buttons("animation");
-	// Harmony Default Workspace (Left Tools Sidebar & Right Quick-View Sidebar frame the window):
-	// Center Camera View (74%) | Right top: Tool Properties + Colour + Library + Substitutions | Right bottom: Node View + Sets + Layers + Params
-	// Full-width bottom: Timeline (primary) + Xsheet + Function + Curves + Sound + Keyframes
+	// Pérola Animation screen: the stage row (stage, side panel, rail) on top and the
+	// bottom section across the whole width. Panels left out of the layout open in the
+	// side panel (rail, Window menu).
 	std::string tpl =
 	"[mainwindow|%0X|%0Y|%100x|%92y|"
-		"[vert|%68y"
-			"|[hor|%74x"
-				"|[mainnotebook]"
-				"|[vert|%48y"
-					"|[book|tool_options|pal_edit|children|substitutions|coordinates|navigator|info|toolbox]"
-					"|[book|node_view|groups|layers|params|history|canvases]"
-				"]"
-			"]"
-			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|meta_data|python_console]"
+		"[vert|%61y"
+			"|[mainnotebook]"
+			"|[book|timeline|xsheet|value_graph|curves|soundwave|timetrack|keyframes|breakdown|python_console]"
 		"]"
 	"]";
 
@@ -1048,6 +1113,71 @@ MainWindow::set_workspace_scripting()
 	"]";
 
 	set_workspace_from_template(tpl);
+}
+
+void
+MainWindow::show_side_panel(Dockable& dockable)
+{
+	if (dockable.get_parent() != side_book_)
+		side_book_->add(dockable);
+	dockable.show();
+	side_book_->set_current_page(side_book_->page_num(dockable));
+	side_title_->set_text(dockable.get_local_name());
+	side_panel_->show();
+	sync_rail_buttons();
+}
+
+void
+MainWindow::hide_side_panel()
+{
+	side_panel_->hide();
+	sync_rail_buttons();
+}
+
+bool
+MainWindow::side_panel_shows(const std::string& dock_name) const
+{
+	if (!side_panel_->get_visible()) return false;
+	const Dockable* d = dynamic_cast<const Dockable*>(side_book_->get_nth_page(side_book_->get_current_page()));
+	return d && d->get_name() == dock_name;
+}
+
+void
+MainWindow::sync_rail_buttons()
+{
+	for (auto& kv : rail_buttons_) {
+		auto ctx = kv.second->get_style_context();
+		if (side_panel_shows(kv.first)) ctx->add_class("aberto"); else ctx->remove_class("aberto");
+	}
+}
+
+bool
+MainWindow::show_stage_popover(const std::string& id, Gtk::Widget* anchor)
+{
+	CanvasView::LooseHandle cv = App::get_selected_canvas_view();
+	Gtk::Popover* pop = cv ? cv->get_side_popover(id) : nullptr;
+	if (!pop) return false;
+	// Borrow the popover from its (possibly hidden) toolbar button and give it back on close
+	Gtk::Widget* owner = pop->get_relative_to();
+	const Gtk::PositionType owner_pos = pop->get_position();
+	if (anchor) {
+		pop->set_relative_to(*anchor);
+		pop->set_position(Gtk::POS_LEFT);
+	} else if (Gtk::Widget* stage = cv->get_work_area()) {
+		// From a menu: point at the top middle of the stage
+		pop->set_relative_to(*stage);
+		Gdk::Rectangle r(stage->get_allocated_width() / 2, 8, 1, 1);
+		pop->set_pointing_to(r);
+		pop->set_position(Gtk::POS_BOTTOM);
+	}
+	auto conn = std::make_shared<sigc::connection>();
+	*conn = pop->signal_closed().connect([pop, owner, owner_pos, conn]() {
+		conn->disconnect();
+		if (owner) pop->set_relative_to(*owner);
+		pop->set_position(owner_pos);
+	});
+	pop->popup();
+	return true;
 }
 
 void

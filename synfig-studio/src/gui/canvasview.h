@@ -156,6 +156,11 @@ class CanvasView : public Dockable, public etl::shared_object
 {
 	//! Stage popovers the side rail of the main window can open (camera, particles, sound, library, guides)
 	std::map<std::string, Gtk::Popover*> side_popovers_;
+	//! Classic row under the stage (render, light table, onion, grid...); hidden in Pérola
+	Gtk::Widget* stage_cam_bar_ = nullptr;
+	//! Builds the Pérola overlays on the stage: camera info, onion skin card, safe area and
+	//! field chart buttons, zoom pill
+	void build_stage_overlays();
 	friend class Dock_Layers;
 	friend class Dock_Children;
 	friend class Dock_Keyframes;

@@ -32,6 +32,11 @@
 
 #include <gtkmm/actiongroup.h>
 #include <gtkmm/applicationwindow.h>
+#include <gtkmm/box.h>
+#include <gtkmm/label.h>
+#include <gtkmm/revealer.h>
+#include <map>
+#include <string>
 
 #include <synfig/filesystem_path.h>
 #include <synfig/string.h>
@@ -52,6 +57,15 @@ namespace studio {
 	private:
 		Gtk::Bin *bin_;
 		DockBook *main_dock_book_;
+		//! Stage row of the Pérola design: stage | side panel | rail. The layout places it
+		//! where "[mainnotebook]" is written, so the bottom panels span the whole width.
+		Gtk::Box *stage_row_;
+		//! Side panel: a title, a close button and a book (no tabs) of the panel shown
+		Gtk::Box *side_panel_;
+		Gtk::Label *side_title_;
+		DockBook *side_book_;
+		std::map<std::string, Gtk::Widget*> rail_buttons_;
+		void sync_rail_buttons();
 		Glib::RefPtr<Gtk::ActionGroup> window_action_group;
 
 		//! Constructor Helper - Initializes all of the menus
@@ -93,6 +107,12 @@ namespace studio {
 		const Gtk::Bin& root() const { return *bin_; }
 
 		DockBook& main_dock_book() { return *main_dock_book_; }
+		Gtk::Box& stage_row() { return *stage_row_; }
+		DockBook& side_book() { return *side_book_; }
+		//! Shows a panel (dock name) in the side panel beside the stage
+		void show_side_panel(Dockable& dockable);
+		void hide_side_panel();
+		bool side_panel_shows(const std::string& dock_name) const;
 		const DockBook& main_dock_book() const { return *main_dock_book_; }
 
 		static void set_workspace_default();
@@ -101,6 +121,9 @@ namespace studio {
 		static void set_workspace_animating();
 		static void set_workspace_scripting();
 		static void set_workspace_rig();
+		//! Opens a stage popover (camera, particles, sound, library, guides, onion, view,
+		//! morph, workspace...) of the current scene beside \a anchor, or over the stage
+		static bool show_stage_popover(const std::string& id, Gtk::Widget* anchor = nullptr);
 		static void set_workspace_sound();
 		static void sync_left_toolbar_state(const std::string &state_name);
 		static void set_workspace_from_template(const std::string &tpl);

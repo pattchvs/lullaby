@@ -620,7 +620,7 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 
 		Gtk::Widget *child = App::main_window->root().get_child();
 		App::main_window->root().remove();
-		if (child && child != &App::main_window->main_dock_book())
+		if (child && child != &App::main_window->main_dock_book() && child != &App::main_window->stage_row())
 			delete child;
 		App::main_window->root().add(*widget);
 
@@ -634,9 +634,11 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 	if (x.substr(0, 14) == "[mainnotebook]")
 	{
 		x = x.substr(14);
-		if (App::main_window->main_dock_book().get_parent())
-			App::main_window->main_dock_book().get_parent()->remove(App::main_window->main_dock_book());
-		return &App::main_window->main_dock_book();
+		// The stage row holds the stage (main notebook), the side panel and the rail
+		Gtk::Box& row = App::main_window->stage_row();
+		if (row.get_parent())
+			row.get_parent()->remove(row);
+		return &row;
 	}
 
 	return nullptr;
@@ -681,7 +683,7 @@ void DockManager::write_widget(std::string &x, Gtk::Widget* widget)
 		write_separator(x, false);
 	}
 	else
-	if (widget == &App::main_window->main_dock_book())
+	if (widget == &App::main_window->main_dock_book() || widget == &App::main_window->stage_row())
 	{
 		write_string(x, "[mainnotebook]");
 	}

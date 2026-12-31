@@ -62,6 +62,7 @@
 #include <gtkmm/separatormenuitem.h>
 #include <gtkmm/stock.h>
 #include <gtkmm/stylecontext.h>
+#include <gtkmm/switch.h>
 #include <gtkmm/toolbutton.h>
 #include <gtkmm/toolitem.h>
 
@@ -659,8 +660,12 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	layout_grid->attach(*widget_work_area,   0, 2, 1, 1);
 	layout_grid->attach(*widget_time_bar,    0, 3, 2, 1);
 	layout_grid->show();
+	// The Pérola stage has no icon bars unless View > Toolbar asks for them
+	set_show_toolbars(App::enable_mainwin_toolbar);
 
 	Gtk::EventBox *event_box = manage(new Gtk::EventBox());
+	event_box->get_style_context()->add_class("lb-palco");
+	layout_grid->get_style_context()->add_class("lb-palco");
 	event_box->add(*layout_grid);
 	event_box->show();
 	event_box->signal_button_press_event().connect(sigc::mem_fun(*this,&CanvasView::on_button_press_event));
@@ -1178,6 +1183,9 @@ CanvasView::create_time_bar()
 		cam_bar->pack_end(*cb_scrub,    false, false, 0);
 		cam_bar->pack_end(*cb_snd,      false, false, 0);
 		cam_bar->show_all();
+		cam_bar->set_no_show_all(true);
+		cam_bar->set_visible(App::enable_mainwin_toolbar);
+		stage_cam_bar_ = cam_bar;
 	}
 
 	timebar = Gtk::manage(new Gtk::Grid());
@@ -1225,7 +1233,205 @@ CanvasView::create_work_area()
 	overlay->set_overlay_pass_through(*notice, true);
 	notice->show_all();
 	overlay->show();
+	build_stage_overlays();
 	return overlay;
+}
+
+void
+CanvasView::build_stage_overlays()
+{
+	Gtk::Overlay& stage = work_area->get_stage_overlay();
+	auto add_class = [](Gtk::Widget& w, const char* c) { w.get_style_context()->add_class(c); };
+
+	// Top left: what the stage shows ("Camera") and the scene size and frame rate
+	{
+		auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		box->set_halign(Gtk::ALIGN_START);
+		box->set_valign(Gtk::ALIGN_START);
+		box->set_margin_start(14);
+		box->set_margin_top(12);
+		auto title = Gtk::manage(new Gtk::Label(_("Camera")));
+		title->set_halign(Gtk::ALIGN_START);
+		add_class(*title, "lb-palco-titulo");
+		auto sub = Gtk::manage(new Gtk::Label());
+		sub->set_halign(Gtk::ALIGN_START);
+		add_class(*sub, "lb-palco-sub");
+		box->pack_start(*title, false, false, 0);
+		box->pack_start(*sub, false, false, 0);
+		auto refresh = [this, sub]() {
+			const synfig::RendDesc& rd = get_canvas()->rend_desc();
+			sub->set_text(synfig::strprintf(_("%d × %d, %s fps"), rd.get_w(), rd.get_h(),
+				synfig::strprintf("%g", rd.get_frame_rate()).c_str()));
+		};
+		refresh();
+		canvas_interface()->signal_rend_desc_changed().connect(refresh);
+		box->show_all();
+		stage.add_overlay(*box);
+		stage.set_overlay_pass_through(*box, true);
+	}
+
+	// Bottom left: onion skin card, then the safe area and 12 field chart buttons
+	{
+		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 6));
+		col->set_halign(Gtk::ALIGN_START);
+		col->set_valign(Gtk::ALIGN_END);
+		col->set_margin_start(14);
+		col->set_margin_bottom(12);
+		col->set_size_request(200, -1);
+
+		auto card = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+		add_class(*card, "lb-palco-cartao");
+		add_class(*card, "lb-onion-card");
+		auto row1 = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		auto name = Gtk::manage(new Gtk::Label(_("Onion skin")));
+		name->set_halign(Gtk::ALIGN_START);
+		add_class(*name, "lb-palco-nome");
+		auto sw = Gtk::manage(new Gtk::Switch());
+		sw->set_valign(Gtk::ALIGN_CENTER);
+		sw->set_tooltip_text(_("Show Onion Skin"));
+		row1->pack_start(*name, true, true, 0);
+		row1->pack_end(*sw, false, false, 0);
+
+		// "2 before" and "2 after": open the onion skin options
+		auto counts = Gtk::manage(new Gtk::Button());
+		counts->set_relief(Gtk::RELIEF_NONE);
+		add_class(*counts, "lb-onion-counts");
+		counts->set_tooltip_text(_("Onion Skin Options"));
+		auto crow = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		auto dot = [&](const char* cls) {
+			auto d = Gtk::manage(new Gtk::Box());
+			d->set_size_request(10, 10);
+			d->set_valign(Gtk::ALIGN_CENTER);
+			add_class(*d, "lb-onion-dot");
+			add_class(*d, cls);
+			return d;
+		};
+		auto past = Gtk::manage(new Gtk::Label());
+		auto future = Gtk::manage(new Gtk::Label());
+		add_class(*past, "lb-palco-sub");
+		add_class(*future, "lb-palco-sub");
+		crow->pack_start(*dot("antes"), false, false, 0);
+		crow->pack_start(*past, false, false, 0);
+		crow->pack_end(*future, false, false, 0);
+		crow->pack_end(*dot("depois"), false, false, 0);
+		counts->add(*crow);
+		counts->signal_clicked().connect([this, counts]() {
+			auto it = side_popovers_.find("onion");
+			if (it == side_popovers_.end() || !it->second) return;
+			Gtk::Popover* pop = it->second;
+			Gtk::Widget* owner = pop->get_relative_to();
+			const Gtk::PositionType pos = pop->get_position();
+			pop->set_relative_to(*counts);
+			pop->set_position(Gtk::POS_TOP);
+			auto conn = std::make_shared<sigc::connection>();
+			*conn = pop->signal_closed().connect([pop, owner, pos, conn]() {
+				conn->disconnect();
+				if (owner) pop->set_relative_to(*owner);
+				pop->set_position(pos);
+			});
+			pop->popup();
+		});
+
+		card->pack_start(*row1, false, false, 0);
+		card->pack_start(*counts, false, false, 0);
+
+		auto syncing = std::make_shared<bool>(false);
+		auto refresh = [this, sw, past, future, syncing]() {
+			*syncing = true;
+			sw->set_active(work_area->get_onion_skin());
+			past->set_text(synfig::strprintf(_("%d before"), work_area->get_onion_skins()[0]));
+			future->set_text(synfig::strprintf(_("%d after"), work_area->get_onion_skins()[1]));
+			*syncing = false;
+		};
+		refresh();
+		work_area->signal_onion_skin_changed().connect(refresh);
+		sw->property_active().signal_changed().connect([this, sw, syncing]() {
+			if (*syncing || sw->get_active() == work_area->get_onion_skin()) return;
+			toggle_onion_skin();
+		});
+
+		auto buttons = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		buttons->set_homogeneous(true);
+		auto safe = Gtk::manage(new Gtk::ToggleButton(_("Safe Area")));
+		safe->set_tooltip_text(_("Show the title-safe and action-safe frames"));
+		add_class(*safe, "lb-palco-botao");
+		add_class(*safe, "esquerda");
+		auto field = Gtk::manage(new Gtk::ToggleButton(_("12 Field")));
+		field->set_tooltip_text(_("Show the 12 field chart"));
+		add_class(*field, "lb-palco-botao");
+		add_class(*field, "direita");
+		buttons->pack_start(*safe, true, true, 0);
+		buttons->pack_start(*field, true, true, 0);
+
+		auto vc_sync = std::make_shared<bool>(false);
+		auto vc_refresh = [this, safe, field, vc_sync]() {
+			*vc_sync = true;
+			auto& g = synfigapp::ViewControls::instance().grid();
+			safe->set_active(g.show_safe_area);
+			field->set_active(g.kind == synfigapp::GRID_FIELD_12 && work_area->grid_status());
+			*vc_sync = false;
+		};
+		vc_refresh();
+		synfigapp::ViewControls::instance().signal_changed().connect(sigc::track_obj(vc_refresh, *this));
+		safe->signal_toggled().connect([this, safe, vc_sync]() {
+			if (*vc_sync) return;
+			synfigapp::ViewControls::instance().grid().show_safe_area = safe->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+			work_area->queue_draw();
+		});
+		field->signal_toggled().connect([this, field, vc_sync]() {
+			if (*vc_sync) return;
+			auto& g = synfigapp::ViewControls::instance().grid();
+			g.kind = field->get_active() ? synfigapp::GRID_FIELD_12 : synfigapp::GRID_SQUARE;
+			if (work_area->grid_status() != field->get_active())
+				toggle_show_grid();
+			synfigapp::ViewControls::instance().notify_changed();
+			work_area->queue_draw();
+		});
+
+		col->pack_start(*card, false, false, 0);
+		col->pack_start(*buttons, false, false, 0);
+		col->show_all();
+		stage.add_overlay(*col);
+	}
+
+	// Bottom right: zoom pill (- 36% + Fit)
+	{
+		auto pill = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 2));
+		add_class(*pill, "lb-palco-cartao");
+		add_class(*pill, "lb-zoom-pill");
+		pill->set_halign(Gtk::ALIGN_END);
+		pill->set_valign(Gtk::ALIGN_END);
+		pill->set_margin_end(14);
+		pill->set_margin_bottom(12);
+		auto mk = [&](const Glib::ustring& text, const Glib::ustring& tip) {
+			auto b = Gtk::manage(new Gtk::Button(text));
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_tooltip_text(tip);
+			add_class(*b, "lb-palco-botao");
+			return b;
+		};
+		auto minus = mk("\u2212", _("Zoom Out"));
+		auto pct = Gtk::manage(new Gtk::Label());
+		add_class(*pct, "lb-zoom-valor");
+		pct->set_width_chars(5);
+		auto plus = mk("+", _("Zoom In"));
+		auto fit = mk(_("Fit"), _("Best Fit"));
+		minus->signal_clicked().connect([this]() { work_area->zoom_out(); });
+		plus->signal_clicked().connect([this]() { work_area->zoom_in(); });
+		fit->signal_clicked().connect([this]() { work_area->zoom_fit(); });
+		pill->pack_start(*minus, false, false, 0);
+		pill->pack_start(*pct, false, false, 0);
+		pill->pack_start(*plus, false, false, 0);
+		pill->pack_start(*fit, false, false, 0);
+		auto refresh = [this, pct]() {
+			pct->set_text(synfig::strprintf("%d%%", (int)std::round(work_area->get_zoom() * 100.0)));
+		};
+		refresh();
+		work_area->signal_view_window_changed().connect(refresh);
+		pill->show_all();
+		stage.add_overlay(*pill);
+	}
 }
 
 Gtk::ToolButton*
@@ -1667,6 +1873,7 @@ CanvasView::create_top_toolbar()
 		grid->show_all();
 		onion_options_popover->add(*grid);
 		onion_options_button->set_popover(*onion_options_popover);
+		side_popovers_["onion"] = onion_options_popover;
 		onion_options_button->show();
 
 		Gtk::ToolItem *toolitem = Gtk::manage(new Gtk::ToolItem());
@@ -1896,6 +2103,7 @@ CanvasView::create_top_toolbar()
 		vg->show_all();
 		view_pop->add(*vg);
 		view_btn->set_popover(*view_pop);
+		side_popovers_["view"] = view_pop;
 		view_btn->show();
 
 		Gtk::ToolItem *v_item = Gtk::manage(new Gtk::ToolItem());
@@ -2230,6 +2438,7 @@ CanvasView::create_top_toolbar()
 		mg->show_all();
 		morph_pop->add(*mg);
 		morph_btn->set_popover(*morph_pop);
+		side_popovers_["morph"] = morph_pop;
 		morph_btn->show();
 
 		Gtk::ToolItem *m_item = Gtk::manage(new Gtk::ToolItem());
@@ -2884,6 +3093,7 @@ CanvasView::create_top_toolbar()
 		ig->show_all();
 		imp_pop->add(*ig);
 		imp_btn->set_popover(*imp_pop);
+		side_popovers_["vectorize"] = imp_pop;
 		imp_btn->show();
 
 		Gtk::ToolItem *i_item = Gtk::manage(new Gtk::ToolItem());
@@ -2952,6 +3162,7 @@ CanvasView::create_top_toolbar()
 		eg->show_all();
 		exp_pop->add(*eg);
 		exp_btn->set_popover(*exp_pop);
+		side_popovers_["export"] = exp_pop;
 		exp_btn->show();
 
 		Gtk::ToolItem *e_item = Gtk::manage(new Gtk::ToolItem());
@@ -3046,6 +3257,7 @@ CanvasView::create_top_toolbar()
 		wg->show_all();
 		wsp_pop->add(*wg);
 		wsp_btn->set_popover(*wsp_pop);
+		side_popovers_["workspace"] = wsp_pop;
 		wsp_btn->show();
 
 		Gtk::ToolItem *w_item = Gtk::manage(new Gtk::ToolItem());
@@ -3585,6 +3797,42 @@ CanvasView::init_menus()
 	onion_skin_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-onion-skin"));
 	onion_skin_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-onion-skin-keyframes"));
 	shift_trace_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-shift-trace"));
+
+	// Pérola: the classic row under the stage is gone; its toggles live in View
+	{
+		auto lt = Gtk::ToggleAction::create("toggle-light-table", _("Light Table"), _("Dim the layers that are not being edited"));
+		lt->set_active(synfigapp::ArtLayers::get_light_table_config().enabled);
+		action_group->add(lt, [this, lt]() {
+			synfigapp::ArtLayers::LightTableConfig c = synfigapp::ArtLayers::get_light_table_config();
+			c.enabled = lt->get_active();
+			synfigapp::ArtLayers::set_light_table_config(c);
+			if (work_area) work_area->queue_render();
+		});
+		auto safe = Gtk::ToggleAction::create("toggle-safe-area", _("Safe Area"), _("Show the title-safe and action-safe frames"));
+		safe->set_active(synfigapp::ViewControls::instance().grid().show_safe_area);
+		action_group->add(safe, [this, safe]() {
+			if (synfigapp::ViewControls::instance().grid().show_safe_area == safe->get_active()) return;
+			synfigapp::ViewControls::instance().grid().show_safe_area = safe->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+			if (work_area) work_area->queue_draw();
+		});
+		synfigapp::ViewControls::instance().signal_changed().connect(sigc::track_obj([safe]() {
+			const bool on = synfigapp::ViewControls::instance().grid().show_safe_area;
+			if (safe->get_active() != on) safe->set_active(on);
+		}, *this));
+		auto full = Gtk::ToggleAction::create("toggle-full-render", _("Full Render in the Stage"), _("Off: fast OpenGL preview while you work"));
+		full->set_active(synfigapp::ViewControls::instance().render_mode() == synfigapp::RENDER_NORMAL);
+		action_group->add(full, [this, full]() {
+			synfigapp::ViewControls::instance().set_render_mode(
+				full->get_active() ? synfigapp::RENDER_NORMAL : synfigapp::RENDER_OPENGL_FAST);
+			if (work_area) work_area->queue_render();
+		});
+		action_group->add(Gtk::Action::create("reset-view", _("Reset View"), _("Reset the stage pan, zoom and rotation")), [this]() {
+			synfigapp::ViewControls::instance().transform().rotation_deg = 0.0;
+			synfigapp::ViewControls::instance().notify_changed();
+			if (work_area) work_area->zoom_fit();
+		});
+	}
 	past_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-keyframe-lock-past"));
 	future_keyframes_toggle = Glib::RefPtr<Gtk::ToggleAction>::cast_static(action_group->get_action("toggle-keyframe-lock-future"));
 
@@ -6177,4 +6425,6 @@ CanvasView::set_show_toolbars(bool show)
 	top_toolbar->set_visible(show);
 	right_toolbar->set_visible(show);
 	stopbutton->set_visible(show);
+	if (work_area) work_area->set_show_stage_controls(show);
+	if (stage_cam_bar_) stage_cam_bar_->set_visible(show);
 };

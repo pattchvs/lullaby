@@ -14590,3 +14590,51 @@ msgstr "S_om"
 #: synfig-studio/src/gui/app.cpp
 msgid "_Tools"
 msgstr "_Ferramentas"
+
+msgid "%d × %d, %s fps"
+msgstr "%d × %d, %s fps"
+
+msgid "Onion skin"
+msgstr "Onion skin"
+
+msgid "%d before"
+msgstr "%d antes"
+
+msgid "%d after"
+msgstr "%d depois"
+
+msgid "12 Field"
+msgstr "Campo 12"
+
+msgid "Show the 12 field chart"
+msgstr "Mostrar o campo 12"
+
+msgid "Best Fit"
+msgstr "Ajustar à tela"
+
+msgid "Dim the layers that are not being edited"
+msgstr "Esmaecer as camadas que não estão em edição"
+
+msgid "Full Render in the Stage"
+msgstr "Render completo no palco"
+
+msgid "Off: fast OpenGL preview while you work"
+msgstr "Desligado: prévia rápida em OpenGL enquanto você trabalha"
+
+msgid "Reset the stage pan, zoom and rotation"
+msgstr "Voltar o palco ao enquadramento, zoom e rotação iniciais"
+
+msgid "Close panel"
+msgstr "Fechar painel"
+
+msgid "View Options..."
+msgstr "Opções de exibição..."
+
+msgid "Onion Skin Options..."
+msgstr "Opções de onion skin..."
+
+msgid "Morphing..."
+msgstr "Morphing..."
+
+msgid "Workspace Options..."
+msgstr "Opções do espaço de trabalho..."

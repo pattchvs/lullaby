@@ -134,6 +134,9 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	canvas(canvas_interface->get_canvas()),
 	drawing_area(0),
 	drawing_frame(0),
+	stage_overlay(0),
+	bottom_row(0),
+	stage_vscroll(0),
 	hruler(0),
 	vruler(0),
 	scrollx_adjustment(Gtk::Adjustment::create(0,-4,4,0.01,0.1)),
@@ -230,6 +233,11 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	drawing_frame=manage(new Gtk::Frame);
 	drawing_frame->add(*drawing_area);
 	drawing_frame->show();
+	stage_overlay = manage(new Gtk::Overlay());
+	stage_overlay->add(*drawing_frame);
+	stage_overlay->set_hexpand(true);
+	stage_overlay->set_vexpand(true);
+	stage_overlay->show();
 
 	// Create the vertical and horizontal rulers
 
@@ -281,17 +289,26 @@ WorkArea::WorkArea(etl::loose_handle<synfigapp::CanvasInterface> canvas_interfac
 	hbox->pack_start(*zoomdial, Gtk::PACK_SHRINK,0);
 	hbox->show();
 	hbox->set_hexpand(true);
+	bottom_row = hbox;
+	stage_vscroll = vscrollbar1;
+
+	// Pérola stage: canvas-coloured card, rulers in their own tone
+	get_style_context()->add_class("lb-palco");
+	hruler->get_style_context()->add_class("lb-regua");
+	vruler->get_style_context()->add_class("lb-regua");
 
 	// Layout
 	attach(*menubutton_box, 0, 0, 1, 1);
 	attach_next_to(*hruler, *menubutton_box, Gtk::POS_RIGHT, 1, 1);
 
 	attach_next_to(*vruler, *menubutton_box, Gtk::POS_BOTTOM, 1, 1);
-	attach_next_to(*drawing_frame, *vruler, Gtk::POS_RIGHT, 1, 1);
-	attach_next_to(*vscrollbar1, *drawing_frame, Gtk::POS_RIGHT, 1, 1);
+	attach_next_to(*stage_overlay, *vruler, Gtk::POS_RIGHT, 1, 1);
+	attach_next_to(*vscrollbar1, *stage_overlay, Gtk::POS_RIGHT, 1, 1);
 
 	attach_next_to(*hbox, *vruler, Gtk::POS_BOTTOM, 2, 1);
 
+
+	set_show_stage_controls(App::enable_mainwin_toolbar);
 
 	// Attach signals
 	drawing_area->signal_draw().connect(sigc::mem_fun(*this, &WorkArea::refresh));
@@ -2731,4 +2748,15 @@ WorkArea::set_keyframe_lock_future(bool enabled)
 
 	canvas_view->set_mode(mode);
 	
+}
+
+void
+WorkArea::set_show_stage_controls(bool show)
+{
+	if (menubutton_box) menubutton_box->set_visible(show);
+	if (bottom_row) bottom_row->set_visible(show);
+	if (stage_vscroll) stage_vscroll->set_visible(show);
+	// Without the corner button the rulers have no size of their own: 22 px, as in the design
+	if (hruler) hruler->set_size_request(-1, show ? -1 : 22);
+	if (vruler) vruler->set_size_request(show ? -1 : 22, -1);
 }

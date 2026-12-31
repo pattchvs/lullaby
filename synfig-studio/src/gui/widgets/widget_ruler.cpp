@@ -140,7 +140,7 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 	const Real mark_2_size = 18.0;
 	const Real mark_3_size = 5.0;
 	const Real mark_4_size = 3.0;
-	const int text_size = 8;
+	const int text_size = get_style_context()->has_class("lb-regua") ? 9 : 8; // 9 pt = 12 px
 	const Real text_offset = 5.0;
 
 	Real screen_min = get_screen_min();
@@ -148,9 +148,12 @@ Widget_Ruler::on_draw(const ::Cairo::RefPtr< ::Cairo::Context>& cr)
 
 	Gdk::RGBA color = get_style_context()->get_color(Gtk::STATE_FLAG_NORMAL);
 
-	// Make ruler less visually noisy
-	// TODO: this should probably be done via Gtk styling instead
-	color.set_alpha(0.6);
+	// Pérola rulers (class lb-regua) take their background and text colours from the theme
+	const bool themed = get_style_context()->has_class("lb-regua");
+	if (themed)
+		get_style_context()->render_background(cr, 0, 0, get_width(), get_height());
+	else
+		color.set_alpha(0.6); // make the classic ruler less visually noisy
 
 	Real min_text_mark_distance = fabs(distance_from_screen(min_screen_text_mark_distance));
 	int text_degree = (int)round(ceil(log10(min_text_mark_distance)));

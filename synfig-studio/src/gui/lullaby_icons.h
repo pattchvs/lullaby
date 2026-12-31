@@ -167,6 +167,7 @@ line_icons()
 	static const std::vector<LineIcon> icons = {
 		// top bar
 		{ "chevron-down", 2.6, "M6 9l6 6 6-6" },
+		{ "close",        2.4, "M6 6l12 12M18 6L6 18" },
 		{ "sun",          1.8, "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5" },
 		{ "moon",         1.8, "M20 14.500A8.500 8.500 0 1 1 10.500 4a7 7 0 0 0 9.500 10.500z" },
 		{ "export",       2.0, "M12 15V4M8 8l4-4 4 4M5 14v6h14v-6" },

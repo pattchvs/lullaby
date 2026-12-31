@@ -330,7 +330,7 @@ int studio::App::preview_fps = 12;
 String studio::App::preview_zoom_level = "fit";
 
 bool   studio::App::enable_mainwin_menubar = true;
-bool   studio::App::enable_mainwin_toolbar = true;
+bool   studio::App::enable_mainwin_toolbar = false; // the Pérola stage has no icon bar; View > Toolbar shows it
 String studio::App::ui_language ("os_LANG");
 long   studio::App::ui_handle_tooltip_flag(Duck::STRUCT_DEFAULT);
 
@@ -668,6 +668,11 @@ public:
 				value=strprintf("%i", (int)App::enable_mainwin_menubar);
 				return true;
 			}
+			if(key=="enable_mainwin_toolbar")
+			{
+				value=strprintf("%i", (int)App::enable_mainwin_toolbar);
+				return true;
+			}
 			if(key=="ui_handle_tooltip_flag")
 			{
 				value=strprintf("%ld", (long)App::ui_handle_tooltip_flag);
@@ -890,6 +895,11 @@ public:
 				App::enable_mainwin_menubar = i;
 				return true;
 			}
+			if(key=="enable_mainwin_toolbar")
+			{
+				App::enable_mainwin_toolbar = atoi(value.c_str()) != 0;
+				return true;
+			}
 			if(key=="ui_handle_tooltip_flag")
 			{
 				long l(atol(value.c_str()));
@@ -958,6 +968,7 @@ public:
 		ret.push_back("preview_zoom_level");
 		ret.push_back("use_render_done_sound");
 		ret.push_back("enable_mainwin_menubar");
+		ret.push_back("enable_mainwin_toolbar");
 		ret.push_back("ui_handle_tooltip_flag");
 		ret.push_back("image_editor_path");
 		ret.push_back("brush_undo_mode");
@@ -1114,6 +1125,14 @@ DEFINE_ACTION("increase-low-res-pixel-size", _("Increase Low-Res Pixel Size"))
 DEFINE_ACTION("toggle-background-rendering", _("Toggle Background Rendering"))
 DEFINE_ACTION("toggle-onion-skin",           _("Toggle Onion Skin"))
 DEFINE_ACTION("toggle-onion-skin-keyframes", _("Toggle Onion Skin on Keyframes"))
+DEFINE_ACTION("toggle-light-table",          _("Light Table"))
+DEFINE_ACTION("toggle-safe-area",            _("Safe Area"))
+DEFINE_ACTION("toggle-full-render",          _("Full Render in the Stage"))
+DEFINE_ACTION("reset-view",                  _("Reset View"))
+DEFINE_ACTION("show-view-options",           _("View Options..."))
+DEFINE_ACTION("show-onion-options",          _("Onion Skin Options..."))
+DEFINE_ACTION("show-morph-options",          _("Morphing..."))
+DEFINE_ACTION("show-workspace-options",      _("Workspace Options..."))
 DEFINE_ACTION("toggle-shift-trace",          _("Toggle Shift & Trace"))
 DEFINE_ACTION("toggle-keyframe-lock-past",   _("Toggle Keyframe Lock Past"))
 DEFINE_ACTION("toggle-keyframe-lock-future", _("Toggle Keyframe Lock Future"))
@@ -1322,6 +1341,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "	<menu action='menu-view'>"
 "		<menuitem action='toggle-mainwin-menubar' />"
 "		<menuitem action='toggle-mainwin-toolbar' />"
+"		<menuitem action='show-view-options' />"
+"		<menuitem action='show-onion-options' />"
 "		<separator />"
 "		<menu action='menu-duck-mask'>"
 "			<menuitem action='mask-none-ducks' />"
@@ -1356,6 +1377,9 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='toggle-low-res'/>"
 "		<menuitem action='toggle-background-rendering'/>"
 "		<menuitem action='toggle-onion-skin'/>"
+"		<menuitem action='toggle-light-table'/>"
+"		<menuitem action='toggle-safe-area'/>"
+"		<menuitem action='toggle-full-render'/>"
 "		<menuitem action='toggle-onion-skin-keyframes'/>"
 "		<menuitem action='toggle-shift-trace'/>"
 "		<menuitem action='toggle-keyframe-lock-past'/>"
@@ -1365,6 +1389,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='canvas-zoom-out'/>"
 "		<menuitem action='canvas-zoom-fit'/>"
 "		<menuitem action='canvas-zoom-100'/>"
+"		<menuitem action='reset-view'/>"
 "		<separator name='sep-view3'/>"
 "		<menuitem action='time-zoom-in'/>"
 "		<menuitem action='time-zoom-out'/>"
@@ -1384,6 +1409,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='seek-next-layer-key'/>"
 "		<menuitem action='toggle-animate-range'/>"
 "		<menuitem action='toggle-motion-path'/>"
+"		<menuitem action='show-morph-options'/>"
 "		<separator/>"
 "		<menuitem action='reset-transform'/>"
 "		<menuitem action='reset-all'/>"
@@ -1468,6 +1494,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "			<menuitem action='workspace-compositing' />"
 "			<menuitem action='workspace-sound' />"
 "			<menuitem action='workspace-scripting' />"
+"			<separator />"
+"			<menuitem action='show-workspace-options' />"
 "		</menu>"
 + scripts_menu +
 "		<separator />"
@@ -1901,6 +1929,7 @@ void App::init(const synfig::String& rootpath)
 
 		// Set main window menu and toolbar
 		load_settings("pref.enable_mainwin_menubar");
+		load_settings("pref.enable_mainwin_toolbar");
 
 		load_settings("pref.default_background_layer_type");
 		load_settings("pref.default_background_layer_color");

@@ -45,3 +45,29 @@ def test_each_layout_marks_its_mode():
     for fn, mode in (("default", "animation"), ("hand_drawn", "drawing"), ("rig", "rig"),
                      ("compositing", "compositing"), ("sound", "sound")):
         assert 'sync_mode_buttons("%s")' % mode in layout(fn)
+
+
+def test_animation_layout_is_stage_row_over_bottom_section():
+    # Pérola Animation screen: stage row (stage, side panel, rail) on top, one bottom book
+    body = layout("default")
+    assert re.search(r'"\[vert\|%\d+y"\s*"\|\[mainnotebook\]"\s*"\|\[book\|timeline\|', body), body
+    assert "[hor|" not in body
+
+
+def test_stage_row_is_written_as_mainnotebook():
+    dm = (GUI / "docks" / "dockmanager.cpp").read_text(encoding="utf-8")
+    assert "widget == &App::main_window->stage_row()" in dm
+    assert "Gtk::Box& row = App::main_window->stage_row();" in dm
+
+
+def test_panels_outside_the_layout_open_in_the_side_panel():
+    dockable = (GUI / "docks" / "dockable.cpp").read_text(encoding="utf-8")
+    assert "App::main_window->show_side_panel(*this);" in dockable
+    assert 'side_panel_->set_size_request(264, -1);' in SRC
+
+
+def test_new_view_actions_have_placeholders_and_menu_entries():
+    for action in ("toggle-light-table", "toggle-safe-area", "toggle-full-render", "reset-view",
+                   "show-view-options", "show-onion-options", "show-morph-options", "show-workspace-options"):
+        assert 'DEFINE_ACTION("%s"' % action in APP, action
+        assert "action='%s'" % action in APP, action
