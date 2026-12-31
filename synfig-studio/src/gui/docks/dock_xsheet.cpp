@@ -1396,7 +1396,7 @@ protected:
 		if (visible_cols_.empty()) {
 			auto layout = create_pango_layout(
 				model_.column_count() == 0
-					? _("No Switch Groups in this scene.\nAdd a Switch Group layer (or import lip sync / Harmony rig) to time drawings in the Xsheet.")
+					? _("No Switch Groups in this scene.\nAdd a Switch Group layer (or import a lip sync file) to time drawings in the Xsheet.")
 					: _("No Switch Groups match the current filter."));
 			layout->set_alignment(Pango::ALIGN_CENTER);
 			layout->set_width(std::max(120, w - 32) * PANGO_SCALE);

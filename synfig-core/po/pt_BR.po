@@ -113,7 +113,7 @@ msgstr "Peso"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:892
 msgid "Thin"
-msgstr ""
+msgstr "Fina"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:893
 msgid "Ultralight"
@@ -125,11 +125,11 @@ msgstr "Leve"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:895
 msgid "Book"
-msgstr ""
+msgstr "Book"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:897
 msgid "Medium"
-msgstr ""
+msgstr "Média"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:898
 msgid "Bold"
@@ -145,7 +145,7 @@ msgstr "Pesado"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:901
 msgid "Ultraheavy"
-msgstr ""
+msgstr "Ultrapesada"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:904
 msgid "Horizontal Spacing"
@@ -153,7 +153,7 @@ msgstr "Espaçamento Horizontal"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:905
 msgid "Defines how close the glyphs are horizontally"
-msgstr ""
+msgstr "Define o quanto as letras ficam próximas na horizontal"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:909
 msgid "Vertical Spacing"
@@ -161,7 +161,7 @@ msgstr "Espaçamento Vertical"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:910
 msgid "Defines how close the text lines are vertically"
-msgstr ""
+msgstr "Define o quanto as linhas do texto ficam próximas na vertical"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:914
 #: ../src/modules/lyr_std/shade.cpp:184
@@ -223,7 +223,7 @@ msgstr "Espaçamento"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:943
 msgid "When checked, enables font kerning (If the font supports it)"
-msgstr ""
+msgstr "Quando marcado, usa o kerning da fonte (se a fonte tiver)"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:947
 msgid "Sharpen Edges"
@@ -231,7 +231,7 @@ msgstr "Realçar Bordas"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:948
 msgid "Turn this off if you are animating the text"
-msgstr ""
+msgstr "Desligue se estiver animando o texto"
 
 #: ../src/modules/lyr_freetype/lyr_freetype.cpp:951
 #: ../src/modules/lyr_std/shade.cpp:202
@@ -504,7 +504,7 @@ msgstr "De Dentro para Fora"
 
 #: ../src/modules/lyr_std/insideout.cpp:171
 msgid "Center of the distortion"
-msgstr ""
+msgstr "Centro da distorção"
 
 #: ../src/modules/lyr_std/julia.cpp:61
 msgid "Julia Set"
@@ -610,7 +610,7 @@ msgstr "Suavizar Exterior"
 
 #: ../src/modules/lyr_std/julia.cpp:405
 msgid "When checked, smoothes the coloration outside the set"
-msgstr ""
+msgstr "Quando marcado, suaviza as cores fora do conjunto"
 
 #: ../src/modules/lyr_std/julia.cpp:408
 #: ../src/modules/lyr_std/mandelbrot.cpp:229
@@ -687,7 +687,7 @@ msgstr "Transformar"
 
 #: ../src/modules/lyr_std/rotate.cpp:125
 msgid "Origin of the rotation"
-msgstr ""
+msgstr "Origem da rotação"
 
 #: ../src/modules/lyr_std/rotate.cpp:130
 #: ../src/modules/lyr_std/sphere_distort.cpp:155
@@ -710,7 +710,7 @@ msgstr "Sombra"
 
 #: ../src/modules/lyr_std/shade.cpp:185
 msgid "Size of the shade"
-msgstr ""
+msgstr "Tamanho da sombra"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:76
 #: ../src/modules/lyr_std/sphere_distort.cpp:170
@@ -724,7 +724,7 @@ msgstr "Posição"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:143
 msgid "Center of the sphere distortion"
-msgstr ""
+msgstr "Centro da distorção esférica"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:148
 #: ../src/modules/lyr_std/twirl.cpp:118
@@ -739,11 +739,11 @@ msgstr "Raio"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:151
 msgid "Size of the sphere distortion"
-msgstr ""
+msgstr "Tamanho da distorção esférica"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:157
 msgid "Distortion intensity (Negative values invert the effect)"
-msgstr ""
+msgstr "Intensidade da distorção (valores negativos invertem o efeito)"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:161
 #: ../src/modules/lyr_std/perspective.cpp:1081
@@ -752,7 +752,7 @@ msgstr "Clipe"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:162
 msgid "When checked, the area outside the Radius is not distorted"
-msgstr ""
+msgstr "Quando marcado, a área fora do raio não é distorcida"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:166
 msgid "Distort Type"
@@ -760,7 +760,7 @@ msgstr "Tipo de Distorção"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:167
 msgid "Direction of the distortion"
-msgstr ""
+msgstr "Direção da distorção"
 
 #: ../src/modules/lyr_std/sphere_distort.cpp:171
 msgid "Vertical Bar"
@@ -788,7 +788,7 @@ msgstr "Centro"
 
 #: ../src/modules/lyr_std/stretch.cpp:113
 msgid "Center of the stretch distortion"
-msgstr ""
+msgstr "Centro do esticamento"
 
 #: ../src/modules/lyr_std/stroboscope.cpp:59
 msgid "Stroboscope"
@@ -808,7 +808,7 @@ msgstr "Super Amostra"
 
 #: ../src/modules/lyr_std/supersample.cpp:125
 msgid "Width of the sample area (In pixels)"
-msgstr ""
+msgstr "Largura da área de amostra (em pixels)"
 
 #: ../src/modules/lyr_std/supersample.cpp:128
 #: ../src/tool/printing_functions.cpp:119
@@ -817,7 +817,7 @@ msgstr "Altura"
 
 #: ../src/modules/lyr_std/supersample.cpp:129
 msgid "Height of the sample area (In pixels)"
-msgstr ""
+msgstr "Altura da área de amostra (em pixels)"
 
 #: ../src/modules/lyr_std/supersample.cpp:132
 msgid "Use Parametric"
@@ -825,7 +825,7 @@ msgstr "Usar Paramétrico"
 
 #: ../src/modules/lyr_std/supersample.cpp:133
 msgid "When checked, uses the Parametric Renderer"
-msgstr ""
+msgstr "Quando marcado, usa o renderizador paramétrico"
 
 #: ../src/modules/lyr_std/supersample.cpp:136
 msgid "Be Alpha Safe"
@@ -833,7 +833,7 @@ msgstr "Ser Alfa Seguro"
 
 #: ../src/modules/lyr_std/supersample.cpp:137
 msgid "When checked, avoids alpha artifacts"
-msgstr ""
+msgstr "Quando marcado, evita defeitos na transparência"
 
 #: ../src/modules/lyr_std/timeloop.cpp:63
 msgid "Time Loop"
@@ -875,7 +875,7 @@ msgstr "Apenas para Duração Positiva"
 
 #: ../src/modules/lyr_std/timeloop.cpp:155
 msgid "When checked, loops only positive durations"
-msgstr ""
+msgstr "Quando marcado, repete só durações positivas"
 
 #: ../src/modules/lyr_std/timeloop.cpp:160
 msgid "Symmetrical"
@@ -892,7 +892,7 @@ msgstr "Mover"
 
 #: ../src/modules/lyr_std/translate.cpp:105
 msgid "Origin of the translation"
-msgstr ""
+msgstr "Origem do deslocamento"
 
 #: ../src/modules/lyr_std/twirl.cpp:57
 msgid "Twirl"
@@ -917,7 +917,7 @@ msgstr "Rotações"
 
 #: ../src/modules/lyr_std/twirl.cpp:126
 msgid "Number of rotations of the twirl effect"
-msgstr ""
+msgstr "Número de voltas do redemoinho"
 
 #: ../src/modules/lyr_std/twirl.cpp:132
 msgid "When checked, distorts inside the circle"
@@ -990,7 +990,7 @@ msgstr "Interpolação"
 #: ../src/modules/lyr_std/perspective.cpp:1086
 #: ../src/modules/mod_noise/distort.cpp:215
 msgid "Type of interpolation to use"
-msgstr ""
+msgstr "Tipo de interpolação"
 
 #: ../src/modules/lyr_std/perspective.cpp:1088
 #: ../src/modules/mod_noise/distort.cpp:218
@@ -1218,7 +1218,7 @@ msgstr "Desfoques"
 #: ../src/modules/mod_filter/blur.cpp:142
 #: ../src/modules/mod_filter/radialblur.cpp:116
 msgid "Size of the blur"
-msgstr ""
+msgstr "Tamanho do desfoque"
 
 #: ../src/modules/mod_filter/colorcorrect.cpp:58
 msgid "Color Correct"
@@ -1325,7 +1325,7 @@ msgstr "Desfoque Radial"
 
 #: ../src/modules/mod_filter/radialblur.cpp:110
 msgid "Origin of the blur"
-msgstr ""
+msgstr "Origem do desfoque"
 
 #: ../src/modules/mod_filter/radialblur.cpp:122
 msgid "Fade Out"
@@ -1452,7 +1452,7 @@ msgstr "Tipo de Cúspides"
 #: ../src/modules/mod_geometry/advanced_outline.cpp:767
 #: ../src/modules/mod_geometry/outline.cpp:291
 msgid "Determines cusps type"
-msgstr ""
+msgstr "Define o tipo de bico"
 
 #: ../src/modules/mod_geometry/advanced_outline.cpp:770
 msgid "Sharp"
@@ -1481,7 +1481,7 @@ msgstr "Homogêneo"
 
 #: ../src/modules/mod_geometry/advanced_outline.cpp:780
 msgid "When checked, widthpoints positions are spline length based"
-msgstr ""
+msgstr "Quando marcado, a posição dos pontos de largura segue o comprimento da curva"
 
 #: ../src/modules/mod_geometry/advanced_outline.cpp:784
 msgid "Width Point List"
@@ -1497,7 +1497,7 @@ msgstr "Contorno Tracejado"
 
 #: ../src/modules/mod_geometry/advanced_outline.cpp:792
 msgid "When checked, outline is dashed"
-msgstr ""
+msgstr "Quando marcado, o contorno é tracejado"
 
 #: ../src/modules/mod_geometry/advanced_outline.cpp:795
 msgid "Dash Item List"
@@ -1563,7 +1563,7 @@ msgstr "Final arredondado"
 
 #: ../src/modules/mod_geometry/outline.cpp:305
 msgid "When checked, the width takes the length of the spline to interpolate"
-msgstr ""
+msgstr "Quando marcado, a largura usa o comprimento da curva para interpolar"
 
 #: ../src/modules/mod_geometry/rectangle.cpp:51
 msgid "Rectangle"
@@ -1611,7 +1611,7 @@ msgstr "Manter bisel circular"
 
 #: ../src/modules/mod_geometry/rectangle.cpp:211
 msgid "When checked, the bevel is circular"
-msgstr ""
+msgstr "Quando marcado, o chanfro é circular"
 
 #: ../src/modules/mod_geometry/region.cpp:61
 msgid "Region"
@@ -1666,7 +1666,7 @@ msgstr "Polígono Regular"
 
 #: ../src/modules/mod_geometry/star.cpp:179
 msgid "When checked, draws a regular polygon instead of a star"
-msgstr ""
+msgstr "Quando marcado, desenha um polígono regular em vez de estrela"
 
 #: ../src/modules/mod_gif/trgt_gif.cpp:113
 #, c-format
@@ -1712,7 +1712,7 @@ msgstr "Rotação do gradiente em torno do centro"
 #: ../src/modules/mod_gradient/lineargradient.cpp:174
 #: ../src/modules/mod_gradient/radialgradient.cpp:130
 msgid "When checked, the gradient is looped"
-msgstr ""
+msgstr "Quando marcado, o gradiente se repete"
 
 #: ../src/modules/mod_gradient/curvegradient.cpp:63
 msgid "Curve Gradient"
@@ -1747,7 +1747,7 @@ msgstr "Zigue-Zague"
 #: ../src/modules/mod_gradient/lineargradient.cpp:178
 #: ../src/modules/mod_gradient/radialgradient.cpp:135
 msgid "When checked, the gradient is symmetrical at the center"
-msgstr ""
+msgstr "Quando marcado, o gradiente é simétrico no centro"
 
 #: ../src/modules/mod_gradient/curvegradient.cpp:553
 msgid "Perpendicular"
@@ -1788,7 +1788,7 @@ msgstr "Sentido horário"
 
 #: ../src/modules/mod_gradient/spiralgradient.cpp:136
 msgid "When checked, the spiral turns clockwise"
-msgstr ""
+msgstr "Quando marcado, a espiral gira no sentido horário"
 
 #: ../src/modules/mod_imagemagick/mptr_imagemagick.cpp:106
 #: ../src/modules/mod_imagemagick/mptr_imagemagick.cpp:107
@@ -1861,7 +1861,7 @@ msgstr "O quanto a distorção desloca o contexto"
 
 #: ../src/modules/mod_noise/distort.cpp:206
 msgid "Distance between distortions"
-msgstr ""
+msgstr "Distância entre as distorções"
 
 #: ../src/modules/mod_noise/distort.cpp:210
 #: ../src/modules/mod_noise/noise.cpp:266
@@ -1910,7 +1910,7 @@ msgstr "Turbulento"
 #: ../src/modules/mod_noise/distort.cpp:235
 #: ../src/modules/mod_noise/noise.cpp:295
 msgid "When checked, produces turbulent noise"
-msgstr ""
+msgstr "Quando marcado, gera ruído turbulento"
 
 #: ../src/modules/mod_noise/noise.cpp:58
 msgid "Noise Gradient"
@@ -1939,7 +1939,7 @@ msgstr "Super Amostragem"
 
 #: ../src/modules/mod_noise/noise.cpp:303
 msgid "When checked, the gradient is supersampled"
-msgstr ""
+msgstr "Quando marcado, o gradiente usa superamostragem"
 
 #: ../src/modules/mod_noise/valuenode_random.cpp:243
 #: ../src/synfig/valuenodes/valuenode_add.cpp:215
@@ -2316,7 +2316,7 @@ msgstr "Método de Mistura"
 
 #: ../src/synfig/layers/layer_composite.cpp:99
 msgid "Blending method used to composite on the layers below"
-msgstr ""
+msgstr "Método de mistura com as camadas de baixo"
 
 #: ../src/synfig/layers/layer_duplicate.cpp:62
 msgid "Duplicate"
@@ -2387,7 +2387,7 @@ msgstr "Abertura"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:121
 msgid "Shutter time"
-msgstr ""
+msgstr "Tempo do obturador"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:125
 msgid "Subsamples Factor"
@@ -2395,7 +2395,7 @@ msgstr "Fator de Subamostras"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:126
 msgid "Multiplies the number of subsamples rendered"
-msgstr ""
+msgstr "Multiplica o número de subamostras renderizadas"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:130
 msgid "Subsampling Type"
@@ -2403,7 +2403,7 @@ msgstr "Tipo de Subamostragem"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:131
 msgid "Curve type for weighting subsamples"
-msgstr ""
+msgstr "Tipo de curva do peso das subamostras"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:134
 #: ../src/synfig/valuenodes/valuenode_const.cpp:168
@@ -2420,7 +2420,7 @@ msgstr "Quantidade Inicial da Subamostra"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:141
 msgid "Relative amount of the first subsample (For Linear weighting)"
-msgstr ""
+msgstr "Peso da primeira subamostra (no peso linear)"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:145
 msgid "Subsample End Amount"
@@ -2428,7 +2428,7 @@ msgstr "Quantidade Final da Subamostra"
 
 #: ../src/synfig/layers/layer_motionblur.cpp:146
 msgid "Relative amount of the last subsample (For Linear weighting)"
-msgstr ""
+msgstr "Peso da última subamostra (no peso linear)"
 
 #: ../src/synfig/layers/layer_pastecanvas.cpp:128
 msgid "Position offset"
@@ -2440,7 +2440,7 @@ msgstr "Transformação"
 
 #: ../src/synfig/layers/layer_pastecanvas.cpp:134
 msgid "Offset, Angle, Skew Angle and Scale"
-msgstr ""
+msgstr "Deslocamento, ângulo, inclinação e escala"
 
 #: ../src/synfig/layers/layer_pastecanvas.cpp:138
 msgid "Canvas"
@@ -2464,7 +2464,7 @@ msgstr "Bloquear Seleção"
 
 #: ../src/synfig/layers/layer_pastecanvas.cpp:154
 msgid "When checked, prevents selecting the children using the mouse click"
-msgstr ""
+msgstr "Quando marcado, um clique não seleciona as camadas de dentro"
 
 #: ../src/synfig/layers/layer_pastecanvas.cpp:159
 msgid "Outline Grow"
@@ -2496,7 +2496,7 @@ msgstr "Interno"
 
 #: ../src/synfig/layers/layer_shape.cpp:162
 msgid "Layer Color"
-msgstr ""
+msgstr "Cor da camada"
 
 #: ../src/synfig/layers/layer_shape.cpp:175
 msgid "Feather"
@@ -2617,7 +2617,7 @@ msgstr "Nome da Camada Ativa"
 
 #: ../src/synfig/layers/layer_switch.cpp:95
 msgid "Only the layer with the specified name is visible"
-msgstr ""
+msgstr "Só a camada com esse nome fica visível"
 
 #: ../src/synfig/layers/layer_switch.cpp:100
 msgid "Active Layer Depth"
@@ -3490,17 +3490,17 @@ msgstr "Animado"
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:203
 #, c-format
 msgid "TSV file (line %zu): skipping empty line"
-msgstr ""
+msgstr "Arquivo TSV (linha %zu): linha vazia ignorada"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:209
 #, c-format
 msgid "TSV file (line %zu): no TAB separator"
-msgstr ""
+msgstr "Arquivo TSV (linha %zu): falta o separador TAB"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:245
 #, c-format
 msgid "XML animated file: it only supports Rhubarb Lip Sync files. Found %s"
-msgstr ""
+msgstr "Arquivo XML animado: só arquivos do Rhubarb Lip Sync são aceitos. Encontrado: %s"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:255
 msgid ""
@@ -3520,12 +3520,12 @@ msgstr ""
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:282
 msgid "XML animated file: Can't XML open file"
-msgstr ""
+msgstr "Arquivo XML animado: não foi possível abrir o arquivo"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:284
 #, c-format
 msgid "XML animated file: %s"
-msgstr ""
+msgstr "Arquivo XML animado: %s"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:286
 msgid "XML animated file: Standard Exception: "
@@ -3533,12 +3533,12 @@ msgstr ""
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:288
 msgid "XML animated file: Unknown error"
-msgstr ""
+msgstr "Arquivo XML animado: erro desconhecido"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:402
 #, c-format
 msgid "Cannot open .%s file: %s"
-msgstr ""
+msgstr "Não foi possível abrir o arquivo .%s: %s"
 
 #: ../src/synfig/valuenodes/valuenode_animatedfile.cpp:408
 #, c-format
@@ -5153,7 +5153,7 @@ msgstr "Vão definido para %d unidades"
 #: ../src/tool/optionsprocessor.cpp:520
 #, c-format
 msgid "Frame rate set to %.3f frames per second"
-msgstr ""
+msgstr "Taxa de quadros definida para %.3f quadros por segundo"
 
 #: ../src/tool/optionsprocessor.cpp:528
 #, c-format

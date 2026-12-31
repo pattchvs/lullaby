@@ -1263,17 +1263,17 @@ msgstr "Selecionar"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:421
 msgid "Animation"
-msgstr ""
+msgstr "Animação"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:424
 msgid "Thumbnail preview"
-msgstr ""
+msgstr "Prévia em miniatura"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:426
 msgid ""
 "Turn on/off animation thumbnail preview when you hover your mouse over the "
 "timetrack panel."
-msgstr ""
+msgstr "Mostrar ou não a prévia em miniatura da animação ao passar o mouse sobre a linha do tempo."
 
 #: ../src/gui/dialogs/dialog_setup.cpp:431 ../src/gui/renddesc.cpp:225
 msgid "Other"
@@ -1361,11 +1361,11 @@ msgstr "_Cancelar"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:679
 msgid "Number of threads used"
-msgstr ""
+msgstr "Número de threads usadas"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:682
 msgid "Number of threads change"
-msgstr ""
+msgstr "Mudança no número de threads"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:686
 msgid "Image Sequence Separator String"
@@ -1447,15 +1447,15 @@ msgstr "Valor"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:831
 msgid "Restore default settings"
-msgstr ""
+msgstr "Restaurar configurações padrão"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:832
 msgid "Settings will be restored to default. Are you sure?"
-msgstr ""
+msgstr "As configurações voltarão ao padrão. Tem certeza?"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:835
 msgid "Restore"
-msgstr ""
+msgstr "Restaurar"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:1387
 msgid "Select a new path for brush"
@@ -1495,7 +1495,7 @@ msgstr "Parâmetros da folha de sprite"
 
 #: ../src/gui/dialogs/dialog_spritesheetparam.cpp:41
 msgid "Add into an existing file"
-msgstr ""
+msgstr "Adicionar a um arquivo existente"
 
 #: ../src/gui/dialogs/dialog_spritesheetparam.cpp:44
 msgid "Offset X:"
@@ -1626,7 +1626,7 @@ msgstr "Laço"
 
 #: ../src/gui/dials/framedial.cpp:67
 msgid "Set lower playback bound"
-msgstr ""
+msgstr "Definir início da reprodução"
 
 #: ../src/gui/dials/framedial.cpp:68
 msgid "Enable playback bounds"
@@ -1634,7 +1634,7 @@ msgstr "Habiliter limites para o playback"
 
 #: ../src/gui/dials/framedial.cpp:69
 msgid "Set upper playback bound"
-msgstr ""
+msgstr "Definir fim da reprodução"
 
 #: ../src/gui/dials/jackdial.cpp:59 ../src/gui/canvasview.cpp:816
 #: ../src/gui/preview.cpp:1343
@@ -1899,19 +1899,19 @@ msgstr ""
 
 #: ../src/gui/docks/dock_info.cpp:148
 msgid "Alpha component value of color, i.e. opacity"
-msgstr ""
+msgstr "Componente alfa da cor, ou seja, a opacidade"
 
 #: ../src/gui/docks/dock_info.cpp:162
 msgid "Render Progress:"
-msgstr ""
+msgstr "Progresso do render:"
 
 #: ../src/gui/docks/dock_info.cpp:210 ../src/gui/preview.cpp:478
 msgid "Stop rendering"
-msgstr ""
+msgstr "Parar o render"
 
 #: ../src/gui/docks/dock_info.cpp:211
 msgid "The rendering process will be stopped. Are you sure?"
-msgstr ""
+msgstr "O render será interrompido. Tem certeza?"
 
 #: ../src/gui/docks/dock_info.cpp:214 ../src/gui/iconcontroller.cpp:298
 msgid "Stop"
@@ -2056,7 +2056,7 @@ msgstr "Por favor, escolha um arquivo de áudio"
 #: ../src/gui/docks/dock_soundwave.cpp:371
 #, c-format
 msgid "Audio file not supported: %s"
-msgstr ""
+msgstr "Arquivo de áudio não suportado: %s"
 
 #: ../src/gui/docks/dock_soundwave.cpp:374
 #, c-format
@@ -2096,7 +2096,7 @@ msgstr "Trilha de Tempo"
 
 #: ../src/gui/docks/dock_timetrack.cpp:349 ../src/gui/app.cpp:1003
 msgid "Timetrack (old)"
-msgstr ""
+msgstr "Linha do tempo (antiga)"
 
 #: ../src/gui/docks/dock_timetrack2.cpp:43 ../src/gui/app.cpp:1008
 msgid "Timetrack"
@@ -2118,7 +2118,7 @@ msgstr "Duplicar pontos de passagem\n\nDepois de selecionados, arraste para dupl
 
 #: ../src/gui/docks/dock_timetrack2.cpp:185
 msgid "Shift"
-msgstr ""
+msgstr "Shift"
 
 #: ../src/gui/docks/dock_timetrack2.cpp:186
 msgid ""
@@ -2129,7 +2129,7 @@ msgstr "Escalar pontos de passagem\n\nDepois de selecionar mais de um ponto de p
 
 #: ../src/gui/docks/dock_timetrack2.cpp:189
 msgid "Option"
-msgstr ""
+msgstr "Option"
 
 #: ../src/gui/docks/dock_timetrack2.cpp:191
 msgid "Alt"
@@ -2599,23 +2599,23 @@ msgstr "Camada Esqueleto"
 
 #: ../src/gui/states/state_bone.cpp:348
 msgid "Skeleton Deform Layer"
-msgstr ""
+msgstr "Camada de deformação por esqueleto"
 
 #: ../src/gui/states/state_bone.cpp:358
 msgid "Skeleton Creation"
-msgstr ""
+msgstr "Criação de esqueleto"
 
 #: ../src/gui/states/state_bone.cpp:371
 msgid "Bone Width:"
-msgstr ""
+msgstr "Largura do osso:"
 
 #: ../src/gui/states/state_bone.cpp:383
 msgid "Layer to Create:"
-msgstr ""
+msgstr "Camada a criar:"
 
 #: ../src/gui/states/state_bone.cpp:388
 msgid "Create Layer"
-msgstr ""
+msgstr "Criar camada"
 
 #: ../src/gui/states/state_bone.cpp:481 ../src/gui/iconcontroller.cpp:144
 msgid "Skeleton Tool"
@@ -2623,7 +2623,7 @@ msgstr "Ferramenta Esqueleto"
 
 #: ../src/gui/states/state_bone.cpp:486
 msgid "Clear current Skeleton"
-msgstr ""
+msgstr "Limpar o esqueleto atual"
 
 #: ../src/gui/states/state_brush.cpp:578 ../src/gui/iconcontroller.cpp:149
 msgid "Brush Tool"
@@ -2821,11 +2821,11 @@ msgstr "Ferramenta Conta-gotas"
 
 #: ../src/gui/states/state_eyedrop.cpp:128
 msgid "Click to assign Outline Color"
-msgstr ""
+msgstr "Clique para usar como cor do contorno"
 
 #: ../src/gui/states/state_eyedrop.cpp:130
 msgid "Ctrl + Click to assign Fill Color"
-msgstr ""
+msgstr "Ctrl + clique para usar como cor de preenchimento"
 
 #: ../src/gui/states/state_fill.cpp:162
 msgid "No layer here"
@@ -3596,7 +3596,7 @@ msgstr ""
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1205
 msgid "Copy waypoints"
-msgstr ""
+msgstr "Copiar pontos de passagem"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1216
 msgid ""
@@ -3618,7 +3618,7 @@ msgstr "(Valor não-estático)"
 #: ../src/gui/widgets/widget_waypointmodel.cpp:86
 #: ../src/gui/canvasview.cpp:884 ../src/gui/instance.cpp:1195
 msgid "Clamped"
-msgstr "Preso"
+msgstr "Limitado"
 
 #: ../src/gui/widgets/widget_waypoint.cpp:84
 #: ../src/gui/widgets/widget_waypoint.cpp:102
@@ -4122,7 +4122,7 @@ msgstr "Iniciar Painel de Som..."
 
 #: ../src/gui/app.cpp:1538
 msgid "Init Timetrack (old)..."
-msgstr ""
+msgstr "Iniciar linha do tempo (antiga)..."
 
 #: ../src/gui/app.cpp:1542
 msgid "Init Timetrack..."
@@ -4302,7 +4302,7 @@ msgstr "Vídeo (*.avi, *mp4)"
 
 #: ../src/gui/app.cpp:2474
 msgid "Lipsync (*.pgo, *.tsv, *.xml)"
-msgstr ""
+msgstr "Sincronia labial (*.pgo, *.tsv, *.xml)"
 
 #: ../src/gui/app.cpp:2481 ../src/gui/app.cpp:2646 ../src/gui/app.cpp:2702
 #: ../src/gui/app.cpp:2759 ../src/gui/app.cpp:2885
@@ -4473,11 +4473,11 @@ msgstr "Selecionar uma das versões anteriores do arquivo"
 
 #: ../src/gui/app.cpp:4350
 msgid "Scale to fit Canvas"
-msgstr ""
+msgstr "Ajustar ao tamanho da tela"
 
 #: ../src/gui/app.cpp:4362
 msgid "Check this to scale imported images to Canvas size"
-msgstr ""
+msgstr "Marque para ajustar as imagens importadas ao tamanho da tela"
 
 #: ../src/gui/asyncrenderer.cpp:494
 msgid "Animation couldn't be rendered"
@@ -4586,19 +4586,19 @@ msgstr "Quando ativo, renderiza quadros futuros e passados no plano de fundo"
 
 #: ../src/gui/canvasview.cpp:1249
 msgid "Onion Skin"
-msgstr ""
+msgstr "Pele de cebola"
 
 #: ../src/gui/canvasview.cpp:1250
 msgid "Show Onion Skin when enabled"
-msgstr ""
+msgstr "Mostra a pele de cebola quando ligado"
 
 #: ../src/gui/canvasview.cpp:1260
 msgid "Past Onion Skins"
-msgstr ""
+msgstr "Peles de cebola passadas"
 
 #: ../src/gui/canvasview.cpp:1275
 msgid "Future Onion Skins"
-msgstr ""
+msgstr "Peles de cebola futuras"
 
 #: ../src/gui/canvasview.cpp:1307
 msgid "Stop current operation"
@@ -4611,7 +4611,7 @@ msgstr "Mostrar Grade"
 
 #: ../src/gui/canvasview.cpp:1334
 msgid "Show Grid when enabled"
-msgstr ""
+msgstr "Mostra a grade quando ligado"
 
 #: ../src/gui/canvasview.cpp:1349 ../src/gui/canvasview.cpp:1572
 msgid "Snap to Grid"
@@ -4619,7 +4619,7 @@ msgstr "Ajustar à Grade"
 
 #: ../src/gui/canvasview.cpp:1350
 msgid "Snap to Grid when enabled"
-msgstr ""
+msgstr "Encaixa na grade quando ligado"
 
 #: ../src/gui/canvasview.cpp:1365 ../src/gui/canvasview.cpp:1576
 msgid "Show Guides"
@@ -4627,7 +4627,7 @@ msgstr "Mostrar Guias"
 
 #: ../src/gui/canvasview.cpp:1366
 msgid "Show Guides when enabled"
-msgstr ""
+msgstr "Mostra as guias quando ligado"
 
 #: ../src/gui/canvasview.cpp:1381 ../src/gui/canvasview.cpp:1580
 msgid "Snap to Guides"
@@ -4635,7 +4635,7 @@ msgstr "Ajustar às Guias"
 
 #: ../src/gui/canvasview.cpp:1382
 msgid "Snap to Guides when enabled"
-msgstr ""
+msgstr "Encaixa nas guias quando ligado"
 
 #: ../src/gui/canvasview.cpp:1458 ../src/gui/iconcontroller.cpp:175
 #: ../src/gui/instance.cpp:804
@@ -4754,7 +4754,7 @@ msgstr "_Saída"
 
 #: ../src/gui/canvasview.cpp:3069
 msgid "_Clamped"
-msgstr "_Preso"
+msgstr "_Limitado"
 
 #: ../src/gui/canvasview.cpp:3070
 msgid "_TCB"
@@ -4786,11 +4786,11 @@ msgstr "Selecione os arquivos"
 
 #: ../src/gui/canvasview.cpp:3527
 msgid "You cannot import a file to itself"
-msgstr ""
+msgstr "Não é possível importar um arquivo nele mesmo"
 
 #: ../src/gui/canvasview.cpp:3560
 msgid "Synfig will detect and remove consecutive duplicates (if any)."
-msgstr ""
+msgstr "Synfig vai encontrar e remover quadros repetidos seguidos, se houver."
 
 #: ../src/gui/canvasview.cpp:3561 ../src/gui/canvasview.cpp:3838
 #: ../src/synfigapp/actions/valuedescset.cpp:914
@@ -5406,7 +5406,7 @@ msgstr "Reverter ao salvo"
 #: ../src/gui/instance.cpp:758
 msgid ""
 "You will lose any changes you have made since your last save. Are you sure?"
-msgstr ""
+msgstr "Você vai perder as mudanças feitas desde o último salvamento. Tem certeza?"
 
 #: ../src/gui/instance.cpp:762
 msgid "Revert"
@@ -5592,29 +5592,29 @@ msgstr "Erro: Nenhum binário Python 3 encontrado.\n\nDica: Você pode definir a
 
 #: ../src/gui/pluginmanager.cpp:306
 msgid "Error: Unsupported interpreter"
-msgstr ""
+msgstr "Erro: interpretador não suportado"
 
 #: ../src/gui/pluginmanager.cpp:343
 #, c-format
 msgid "Plugin execution failed: %s"
-msgstr ""
+msgstr "O plugin falhou: %s"
 
 #: ../src/gui/pluginmanager.cpp:353
 msgid "Plugin execution failed"
-msgstr ""
+msgstr "O plugin falhou"
 
 #: ../src/gui/pluginmanager.cpp:383
 msgid "Plugin not found"
-msgstr ""
+msgstr "Plugin não encontrado"
 
 #: ../src/gui/preview.cpp:485
 #: ../src/gui/resources/ui/preview_options.glade.h:1
 msgid "Preview Settings"
-msgstr ""
+msgstr "Configurações da prévia"
 
 #: ../src/gui/preview.cpp:492
 msgid "Erase all rendered frames"
-msgstr ""
+msgstr "Apagar todos os quadros renderizados"
 
 #: ../src/gui/preview.cpp:542 ../src/gui/preview.cpp:546
 #: ../src/gui/preview.cpp:719 ../src/gui/preview.cpp:756
@@ -5859,14 +5859,14 @@ msgstr "Um nome de arquivo é exigido para este destino"
 #, c-format
 msgid ""
 "%d files with the same name already exist. Do you want to replace them?"
-msgstr ""
+msgstr "Já existem %d arquivos com o mesmo nome. Quer substituí-los?"
 
 #: ../src/gui/render.cpp:478
 #, c-format
 msgid ""
 "The files already exist in \"%s\". Replacing them will overwrite their "
 "contents."
-msgstr ""
+msgstr "Os arquivos já existem em \"%s\". Substituir vai apagar o conteúdo deles."
 
 #: ../src/gui/render.cpp:512
 msgid "Unable to create target for "
@@ -6077,7 +6077,7 @@ msgstr "Mesclar Tangentes de '%s'"
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:130
 #, c-format
 msgid "Merge Tangents of %zu vertices: '%s'"
-msgstr ""
+msgstr "Unir tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:139
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:270
@@ -6102,22 +6102,22 @@ msgstr "Não foi possível encontrar a ação \"ValueDescSet\""
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:256
 #, c-format
 msgid "Merge Tangents' Radius of '%s'"
-msgstr ""
+msgstr "Unir raio das tangentes de '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:261
 #, c-format
 msgid "Merge Tangents' Radius of %zu vertices: '%s'"
-msgstr ""
+msgstr "Unir raio das tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:371
 #, c-format
 msgid "Merge Tangents' Angle of '%s'"
-msgstr ""
+msgstr "Unir ângulo das tangentes de '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentmerge.cpp:376
 #, c-format
 msgid "Merge Tangents' Angle of %zu vertices: '%s'"
-msgstr ""
+msgstr "Unir ângulo das tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:60
 msgid "Split Tangents"
@@ -6139,27 +6139,27 @@ msgstr "Dividir Tangentes de '%s'"
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:130
 #, c-format
 msgid "Split Tangents of %zu vertices: '%s'"
-msgstr ""
+msgstr "Separar tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:254
 #, c-format
 msgid "Split Tangents' Radius of '%s'"
-msgstr ""
+msgstr "Separar raio das tangentes de '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:259
 #, c-format
 msgid "Split Tangents' Radius of %zu vertices: '%s'"
-msgstr ""
+msgstr "Separar raio das tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:367
 #, c-format
 msgid "Split Tangents' Angle of '%s'"
-msgstr ""
+msgstr "Separar ângulo das tangentes de '%s'"
 
 #: ../src/synfigapp/actions/blinepointtangentsplit.cpp:372
 #, c-format
 msgid "Split Tangents' Angle of %zu vertices: '%s'"
-msgstr ""
+msgstr "Separar ângulo das tangentes de %zu vértices: '%s'"
 
 #: ../src/synfigapp/actions/canvasadd.cpp:51
 msgid "Add Child Canvas"
@@ -6687,11 +6687,11 @@ msgstr "Fazer Região"
 
 #: ../src/synfigapp/actions/layermakebline.cpp:78
 msgid "Make Curve Gradient"
-msgstr ""
+msgstr "Criar gradiente de curva"
 
 #: ../src/synfigapp/actions/layermakebline.cpp:82
 msgid "Make Plant"
-msgstr ""
+msgstr "Criar planta"
 
 #: ../src/synfigapp/actions/layermakebline.cpp:98
 msgid "Base layer"
@@ -7026,7 +7026,7 @@ msgstr "ValueDesc no Osso para vincular"
 
 #: ../src/synfigapp/actions/valuedescbonesetparent.cpp:51
 msgid "Set as Parent to Active Bone"
-msgstr ""
+msgstr "Definir como pai do osso ativo"
 
 #: ../src/synfigapp/actions/valuedescbonesetparent.cpp:74
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:85
@@ -7093,31 +7093,31 @@ msgstr "Criar Osso Filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:92
 msgid "Origin of the child bone"
-msgstr ""
+msgstr "Origem do osso filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:96
 msgid "Scale of the child bone"
-msgstr ""
+msgstr "Escala do osso filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:100
 msgid "Angle of the child bone"
-msgstr ""
+msgstr "Ângulo do osso filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:104
 msgid "Change the parent of the child bone?"
-msgstr ""
+msgstr "Mudar o pai do osso filho?"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:108
 msgid "Origin Width of the child bone"
-msgstr ""
+msgstr "Largura na origem do osso filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:112
 msgid "Tip Width of the child bone"
-msgstr ""
+msgstr "Largura na ponta do osso filho"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:116
 msgid "Highlight active bone?"
-msgstr ""
+msgstr "Destacar o osso ativo?"
 
 #: ../src/synfigapp/actions/valuedesccreatechildbone.cpp:120
 #: ../src/synfigapp/actions/valuenodesetactivebone.cpp:84
@@ -7579,7 +7579,7 @@ msgstr "Esta ação não pode ser desfeita sob estas circunstâncias."
 
 #: ../src/synfigapp/actions/valuenodesetactivebone.cpp:50
 msgid "Set Active bone"
-msgstr ""
+msgstr "Definir osso ativo"
 
 #: ../src/synfigapp/actions/valuenodesetactivebone.cpp:81
 msgid "ValueDesc on active Bone to be set"
@@ -7920,7 +7920,7 @@ msgstr "Nada foi importado"
 
 #: ../src/synfigapp/canvasinterface.cpp:1104
 msgid "Delete Action Failed."
-msgstr ""
+msgstr "Não foi possível apagar."
 
 #: ../src/synfigapp/canvasinterface.cpp:1275
 #, c-format
@@ -7996,7 +7996,7 @@ msgstr "Ainda não implementado!"
 
 #: ../src/gui/resources/ui/dialog_workspaces.glade.h:1
 msgid "Custom workspaces editor"
-msgstr ""
+msgstr "Editor de espaços de trabalho"
 
 #: ../src/gui/resources/ui/dialog_workspaces.glade.h:3
 msgid "_Rename"
@@ -8142,8 +8142,8 @@ msgstr "Preencher exposição na Xsheet"
 msgid "Paste Xsheet Cells"
 msgstr "Colar células da Xsheet"
 
-msgid "No Switch Groups in this scene.\nAdd a Switch Group layer (or import lip sync / Harmony rig) to time drawings in the Xsheet."
-msgstr "Nenhuma Switch Group nesta cena.\nAdicione uma camada Switch Group (ou importe um lip sync / rig do Harmony) para cronometrar desenhos na Xsheet."
+msgid "No Switch Groups in this scene.\nAdd a Switch Group layer (or import a lip sync file) to time drawings in the Xsheet."
+msgstr "Nenhum grupo switch nesta cena.\nAdicione uma camada Switch Group (ou importe um arquivo de lip sync) para marcar o tempo dos desenhos na Xsheet."
 
 msgid "No Switch Groups match the current filter."
 msgstr "Nenhuma Switch Group corresponde ao filtro atual."
@@ -8209,10 +8209,10 @@ msgid "Shift & Trace: temporarily move and rotate onion skin reference frames on
 msgstr "Shift & Trace: mover e girar temporariamente quadros de referência da pele de cebola na tela (nunca altera o arquivo nem o render final)"
 
 msgid "Onion Skin & Shift & Trace Settings"
-msgstr "Configurações de Pele de Cebola e Shift & Trace"
+msgstr "Configurações da pele de cebola e Shift & Trace"
 
 msgid "Onion Skin Appearance"
-msgstr "Aparência da Pele de Cebola"
+msgstr "Aparência da pele de cebola"
 
 msgid "Tint past / future frames"
 msgstr "Tingir quadros passados / futuros"
@@ -9526,7 +9526,7 @@ msgid "_Animation"
 msgstr "_Animação"
 
 msgid "Previous Keyframe of Selection"
-msgstr "Keyframe anterior da seleção"
+msgstr "Quadro-chave anterior da seleção"
 
 msgid "Next Keyframe of Selection"
 msgstr "Próximo keyframe da seleção"
@@ -9559,7 +9559,7 @@ msgid "Set Ease"
 msgstr "Definir suavização"
 
 msgid "Stop Motion Keyframes"
-msgstr "Keyframes de stop-motion"
+msgstr "Quadros-chave de stop-motion"
 
 msgid "Steps On"
 msgstr "Passos ligados"
@@ -9589,7 +9589,7 @@ msgid "Temporal tension"
 msgstr "Tensão temporal"
 
 msgid "Motion Keyframes"
-msgstr "Keyframes de movimento"
+msgstr "Quadros-chave de movimento"
 
 msgid "Steps On..."
 msgstr "Passos..."
@@ -9741,7 +9741,7 @@ msgid "Show in Graphs"
 msgstr "Mostrar nos gráficos"
 
 msgid "Keyframe at the first frame on the first change"
-msgstr "Keyframe no primeiro quadro na primeira mudança"
+msgstr "Quadro-chave no primeiro quadro na primeira mudança"
 
 msgid "When an edit starts the animation of a value, the first frame of the scene keeps the old value in its own keyframe."
 msgstr "Quando uma edição começa a animação de um valor, o primeiro quadro da cena guarda o valor antigo em um keyframe próprio."
@@ -9750,7 +9750,7 @@ msgid "Constant Z"
 msgstr "Z constante"
 
 msgid "New keyframes of Z Depth hold their value until the next one, so layers change order at once."
-msgstr "Keyframes novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."
+msgstr "Quadros-chave novos da Profundidade Z seguram o valor até o próximo, e as camadas trocam de ordem de uma vez."
 
 msgid "Retime"
 msgstr "Mudar ritmo"
@@ -10676,7 +10676,7 @@ msgid "No keyframes or exposures found in range to copy."
 msgstr "Nenhum keyframe ou exposição encontrado no intervalo para copiar."
 
 msgid "Copied keyframes/exposures (%df..%df)."
-msgstr "Keyframes/exposições copiados (%df..%df)."
+msgstr "Quadros-chave/exposições copiados (%df..%df)."
 
 msgid "There is nothing to paste. Copy keyframes or cells first."
 msgstr "Não há nada para colar. Copie keyframes ou células primeiro."
@@ -13278,7 +13278,7 @@ msgid "Merge Art Layers"
 msgstr "Fundir camadas de arte"
 
 msgid "Onion Skin, Light Table & Shift & Trace Settings"
-msgstr "Configurações de Onion Skin, Mesa de Luz e Shift & Trace"
+msgstr "Configurações da pele de cebola, mesa de luz e Shift & Trace"
 
 msgid "Light Table & Art Layer Preview"
 msgstr "Mesa de Luz e prévia de camadas de arte"
@@ -13387,7 +13387,7 @@ msgid "OpenGL Fast View"
 msgstr "Vista rápida OpenGL"
 
 msgid "Matte View"
-msgstr "Vista Matte"
+msgstr "Vista de máscara"
 
 msgid "Show Strokes"
 msgstr "Mostrar traços"
@@ -13716,7 +13716,7 @@ msgid "Enable Sound in Playback"
 msgstr "Ativar Som na Reprodução"
 
 msgid "Enable Sound Scrubbing"
-msgstr "Ativar Scrubbing de Som"
+msgstr "Ouvir o som ao arrastar a agulha"
 
 msgid "Show Waveforms in Timeline"
 msgstr "Mostrar Formas de Onda na Timeline"
@@ -14018,10 +14018,10 @@ msgid "Toggle Light Table (dim non-active layers)"
 msgstr "Alternar Mesa de Luz (esmaecer camadas inativas)"
 
 msgid "Onion"
-msgstr "Cebola"
+msgstr "Pele de cebola"
 
 msgid "Toggle Onion Skin in Camera View"
-msgstr "Alternar Pele de Cebola na Visualização da Câmera"
+msgstr "Ligar ou desligar a pele de cebola na vista da câmera"
 
 msgid "Toggle Grid / Field Chart in Camera View"
 msgstr "Alternar Grade / Carta de Campo na Visualização da Câmera"
@@ -14039,7 +14039,7 @@ msgid "Enable Sound in Playback (A/V sync)"
 msgstr "Ativar Som na Reprodução (sincronização A/V)"
 
 msgid "Scrub"
-msgstr "Esfregar"
+msgstr "Ouvir ao arrastar"
 
 msgid "Enable Sound Scrubbing when dragging playhead"
 msgstr "Ativar Pré-escuta de Áudio ao arrastar a agulha"
@@ -14060,7 +14060,7 @@ msgid "Preview All Art Layers (uncheck to isolate active Art Layer)"
 msgstr "Visualizar Todas as Camadas de Arte (desmarque para isolar a ativa)"
 
 msgid "+ Key (F6)"
-msgstr "+ Chave (F6)"
+msgstr "+ Quadro-chave (F6)"
 
 msgid "Add Keyframe on selected layers at current frame (F6)"
 msgstr "Adicionar Quadro-Chave nas camadas selecionadas no quadro atual (F6)"
@@ -14352,7 +14352,7 @@ msgid "Hole %d"
 msgstr "Furo %d"
 
 msgid "Onion Skin Options"
-msgstr "Opções de Onion Skin"
+msgstr "Opções da pele de cebola"
 
 msgid "Add a particle effect, or adjust the selected one"
 msgstr "Adicionar um efeito de partículas ou ajustar o selecionado"
@@ -14482,3 +14482,6 @@ msgstr "Nenhum símbolo sem uso."
 
 msgid "Symbols: drawings stored once and reused in many places"
 msgstr "Símbolos: desenhos guardados uma vez e usados em vários lugares"
+
+msgid "Show the title-safe and action-safe frames"
+msgstr "Mostrar as margens seguras de título e de ação"
