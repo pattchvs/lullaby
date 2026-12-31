@@ -637,9 +637,17 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 			delete child;
 		App::main_window->root().add(*widget);
 
-		App::main_window->move(left, top);
-		App::main_window->set_default_size(width, height);
-		App::main_window->resize(width, height);
+		if (App::main_window->get_mapped()) {
+			// A mode switch keeps the window where the user put it: on macOS a full screen window
+			// does not take a move or resize and stopped drawing until it left full screen
+			widget->show();
+			App::main_window->queue_resize();
+			App::main_window->queue_draw();
+		} else {
+			App::main_window->move(left, top);
+			App::main_window->set_default_size(width, height);
+			App::main_window->resize(width, height);
+		}
 
 		return nullptr;
 	}

@@ -37,6 +37,9 @@
 #include <gui/lullaby_render.h>
 #include <gui/lullaby_icons.h>
 #include <synfig/canvas.h>
+#include <cctype>
+#include <gtkmm/flowbox.h>
+#include <gtkmm/scrolledwindow.h>
 #include <synfig/context.h>
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfigapp/action.h>
@@ -74,6 +77,37 @@ Layer::Handle find_switch(const Canvas::Handle& canvas, bool animated_only, int 
 	return Layer::Handle();
 }
 
+//! A switch named like a mouth chart: "Mouth", "boca_1", "Lips", "mth"
+bool looks_like_mouth(const Layer::Handle& l)
+{
+	std::string name = l->get_description();
+	for (char& c : name) c = (char)std::tolower((unsigned char)c);
+	for (const char* word : { "mouth", "boca", "mth", "lip", "labio", "bouche" })
+		if (name.find(word) != std::string::npos) return true;
+	return false;
+}
+
+int drawings_in(const Layer::Handle& sw)
+{
+	Canvas::Handle inner = sw->get_param("canvas").get(Canvas::Handle());
+	return inner ? (int)inner->size() : 0;
+}
+
+//! The mouth chart of a rig: the mouth-named switch with the most drawings, the animated one on a tie
+void find_mouth(const Canvas::Handle& canvas, Layer::Handle& best, int& best_score, int depth = 0)
+{
+	if (!canvas || depth > 12) return;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		const Layer::Handle& l = *it;
+		if (l->get_name() == "switch" && looks_like_mouth(l)) {
+			const int score = drawings_in(l) * 2 + (animated_name(l) ? 1 : 0);
+			if (score > best_score) { best = l; best_score = score; }
+		}
+		if (l->get_param("canvas").is_valid())
+			find_mouth(l->get_param("canvas").get(Canvas::Handle()), best, best_score, depth + 1);
+	}
+}
+
 } // namespace
 
 Time
@@ -98,10 +132,16 @@ Dock_Mouths::lip_sync_switch(etl::loose_handle<CanvasView> cv)
 {
 	if (!cv) return Layer::Handle();
 	if (Layer::Handle sel = cv->get_selection_manager()->get_selected_layer()) {
+		// A switch picked by hand is the chart; a drawing picked on the stage (a hand being posed)
+		// counts only when it is inside a mouth
 		if (sel->get_name() == "switch") return sel;
 		for (Layer::Handle up = sel->get_parent_paste_canvas_layer(); up; up = up->get_parent_paste_canvas_layer())
-			if (up->get_name() == "switch") return up;
+			if (up->get_name() == "switch" && looks_like_mouth(up)) return up;
 	}
+	Layer::Handle mouth;
+	int score = -1;
+	find_mouth(cv->get_canvas(), mouth, score);
+	if (mouth) return mouth;
 	if (Layer::Handle l = find_switch(cv->get_canvas(), true)) return l;
 	return Layer::Handle();
 }
@@ -142,12 +182,19 @@ Dock_Mouths::Dock_Mouths():
 	head->pack_end(*frame_label_, false, false, 0);
 	box_.pack_start(*head, false, false, 0);
 
-	grid_ = Gtk::manage(new Gtk::Grid());
+	// Four mouths a row as in the design, fewer on a narrow window; a long chart scrolls
+	grid_ = Gtk::manage(new Gtk::FlowBox());
 	grid_->set_row_spacing(8);
 	grid_->set_column_spacing(8);
-	grid_->set_row_homogeneous(true);
-	grid_->set_column_homogeneous(true);
-	box_.pack_start(*grid_, true, true, 0);
+	grid_->set_homogeneous(true);
+	grid_->set_min_children_per_line(2);
+	grid_->set_max_children_per_line(4);
+	grid_->set_selection_mode(Gtk::SELECTION_NONE);
+	grid_->set_valign(Gtk::ALIGN_START);
+	scroll_ = Gtk::manage(new Gtk::ScrolledWindow());
+	scroll_->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+	scroll_->add(*grid_);
+	box_.pack_start(*scroll_, true, true, 0);
 	empty_ = Gtk::manage(new Gtk::Label(_("No lip sync in this scene yet. Import a speech line, then Detect Mouths.")));
 	add_class(*empty_, "lb-efeitos-vazio");
 	empty_->set_line_wrap(true);
@@ -210,9 +257,8 @@ Dock_Mouths::rebuild()
 	const std::vector<Layer::Handle> list = mouths(sw);
 	empty_->set_visible(list.empty());
 	hint_->set_visible(!list.empty());
-	grid_->set_visible(!list.empty());
+	scroll_->set_visible(!list.empty());
 	Canvas::Handle canvas = cv ? cv->get_canvas() : Canvas::Handle();
-	int i = 0;
 	for (const Layer::Handle& m : list) {
 		const String name = m->get_description().empty() ? m->get_local_name() : m->get_description();
 		auto card = Gtk::manage(new Gtk::Button());
@@ -264,11 +310,10 @@ Dock_Mouths::rebuild()
 		card->add(*col);
 		card->signal_clicked().connect([this, name]() { pick(name); });
 		card->set_tooltip_text(name);
-		grid_->attach(*card, i % 4, i / 4, 1, 1);
+		grid_->add(*card);
 		cards_.push_back({ name, card });
-		++i;
 	}
-	grid_->show_all();
+	scroll_->show_all();
 	sync_current();
 }
 

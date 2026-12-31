@@ -414,7 +414,9 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			for (const ModeDef& m : kModes) {
 				auto item = manage(new Gtk::MenuItem(_(m.label)));
 				void (*apply)() = m.apply;
-				item->signal_activate().connect([apply]() { apply(); });
+				// After the menu has closed and let go of the pointer: rebuilding the window while the
+				// menu still held it left the window frozen on macOS
+				item->signal_activate().connect([apply]() { Glib::signal_idle().connect_once([apply]() { apply(); }); });
 				list->append(*item);
 			}
 			list->show_all();
