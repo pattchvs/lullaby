@@ -36,6 +36,11 @@ _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
 })
 
 
+def _static_constraint_inverted(element):
+    inverted = element.find("attrs/inverted")
+    return inverted is not None and str(inverted.get("val", "false")).lower() == "true"
+
+
 def _passes_transform(module_type):
     """Deformers hand down the Peg above them, also the ones that are not imported yet."""
     kind = module_type.upper()
@@ -362,6 +367,10 @@ def _collect_network(group_el, prefix=""):
                 if child.tag == "module":
                     name = child.get("name", "")
                     mtype = child.get("type", "")
+                    if mtype == "StaticConstraint" and not _static_constraint_inverted(child):
+                        # A fixed transformation over the one of its parent, e.g. the mirror of
+                        # the back limbs: the same attributes as a Peg, so it is read as one.
+                        mtype = "PEG"
                     full = f"{pfx}{name}" if pfx else name
                     modules[full] = {"name": name, "full_name": full, "type": mtype, "element": child}
                     if mtype == "MULTIPORT_IN":
