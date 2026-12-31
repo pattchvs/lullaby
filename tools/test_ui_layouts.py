@@ -85,3 +85,16 @@ def test_mesa_has_the_twelve_tools_of_the_design():
     assert ids == ["select", "transform", "brush", "pencil", "eraser", "fill", "eyedrop",
                    "text", "shapes", "cut", "skeleton", "pivot"]
     assert '{"v",             "<Actions>/mainwindow/set-tool-select"}' in APP
+
+
+def test_timeline_draws_the_perola_tracks():
+    tl = (GUI / "docks" / "dock_timeline.cpp").read_text(encoding="utf-8")
+    # one curve per layer through its keys, ease half moons, design row sizes
+    assert "void draw_curve(" in tl and "INTERPOLATION_HALT" in tl
+    assert "kRowH = 30, kSelRowH = 48" in tl
+    # the classic toolbar is hidden; its commands live on the header menu
+    assert "void show_header_menu(GdkEventButton* event)" in tl
+    for cmd in ("Centre on Selection", "Sound in Playback", "Scrub Sound", "Expand All",
+                "Collapse All", "Thumbnails", "Unused Drawings..."):
+        assert '_("%s")' % cmd in tl, cmd
+    assert '_("Opacity...")' in tl
