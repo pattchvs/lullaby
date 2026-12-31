@@ -140,6 +140,19 @@ private:
 	void process_filenames(const ProcessFilenamesParams& params, const synfig::NodeHandle& node, bool self = false);
 	void process_filenames_undo(const ProcessFilenamesParams& params);
 
+	//! The undo history as it was at the last backup: a backup of a big scene takes seconds,
+	//! so it is not written again while nothing changed
+	struct BackupMark {
+		const void* top_undo = nullptr;
+		size_t undo_size = 0, redo_size = 0;
+		int action_count = 0;
+		bool operator==(const BackupMark& o) const
+			{ return top_undo == o.top_undo && undo_size == o.undo_size && redo_size == o.redo_size && action_count == o.action_count; }
+	};
+	BackupMark backup_mark_;
+	bool has_backup_mark_ = false;
+	BackupMark current_backup_mark() const;
+
 protected:
 	Instance(synfig::Canvas::Handle, synfig::FileSystem::Handle container);
 

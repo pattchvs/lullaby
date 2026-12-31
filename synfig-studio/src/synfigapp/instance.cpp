@@ -555,7 +555,7 @@ Instance::save_layer(const synfig::Layer::Handle& layer)
 		}
 
 		if ( layer_bitmap->is_surface_modified()
-		  && layer_bitmap->get_param_list().count("filename"))
+		  && layer_bitmap->get_param("filename").is_valid())
 		{
 			ValueBase value = layer_bitmap->get_param("filename");
 			if (value.same_type_as(String())) {
@@ -588,6 +588,9 @@ Instance::backup(bool save_even_if_unchanged)
 {
 	if (!get_action_count() && !save_even_if_unchanged)
 		return true;
+	const BackupMark mark = current_backup_mark();
+	if (!save_even_if_unchanged && has_backup_mark_ && mark == backup_mark_)
+		return true;
 	FileSystemTemporary::Handle temporary_filesystem = FileSystemTemporary::Handle::cast_dynamic(get_canvas()->get_file_system());
 
 	if (!temporary_filesystem) {
@@ -600,7 +603,22 @@ Instance::backup(bool save_even_if_unchanged)
 	if (!save_canvas(get_canvas()->get_identifier(), get_canvas(), false))
 		return false;
 	
-	return temporary_filesystem->save_temporary();
+	if (!temporary_filesystem->save_temporary())
+		return false;
+	backup_mark_ = mark;
+	has_backup_mark_ = true;
+	return true;
+}
+
+Instance::BackupMark
+Instance::current_backup_mark() const
+{
+	BackupMark mark;
+	mark.top_undo = undo_action_stack().empty() ? nullptr : undo_action_stack().front().get();
+	mark.undo_size = undo_action_stack().size();
+	mark.redo_size = redo_action_stack().size();
+	mark.action_count = get_action_count();
+	return mark;
 }
 
 bool
@@ -734,7 +752,7 @@ Instance::generate_new_name(
 	String& out_filename_param )
 {
 	String filename;
-	if (layer->get_param_list().count("filename")) {
+	if (layer->get_param("filename").is_valid()) {
 		ValueBase value = layer->get_param("filename");
 		if (value.same_type_as(String()))
 			filename = filesystem::Path::basename(value.get(String()));

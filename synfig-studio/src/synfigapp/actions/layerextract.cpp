@@ -90,7 +90,7 @@ Action::LayerExtract::is_candidate(const ParamList &x)
 	Layer::Handle layer=x.find("layer")->second.get_layer();
 	if(!layer) return false;
 
-	if (layer->get_param_list().count("filename") != 0)
+	if (layer->get_param("filename").is_valid() != 0)
 	{
 		String filename = layer->get_param("filename").get(String());
 		if ( !CanvasFileNaming::is_embeded(filename)
@@ -108,7 +108,7 @@ Action::LayerExtract::set_param(const synfig::String& name, const Action::Param 
 	{
 		Layer::Handle layer = param.get_layer();
 
-		if (layer->get_param_list().count("filename") != 0)
+		if (layer->get_param("filename").is_valid() != 0)
 		{
 			String filename = layer->get_param("filename").get(String());
 			if ( !CanvasFileNaming::is_embeded(filename)

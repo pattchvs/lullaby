@@ -65,7 +65,7 @@ const std::set<String> kLights = { "solid_color", "linear_gradient", "radial_gra
 
 int blend_of(const Layer::Handle& l)
 {
-	return l->get_param_list().count("blend_method") ? l->get_param("blend_method").get(int()) : -1;
+	return l->get_param("blend_method").is_valid() ? l->get_param("blend_method").get(int()) : -1;
 }
 
 const char* icon_of(const Layer::Handle& l)
@@ -105,7 +105,7 @@ std::vector<Spec> specs_of(const Layer::Handle& l)
 	if (n == "radial_gradient") return { { N_("Strength"), "amount", 0, 1, Spec::AMOUNT }, { N_("Size"), "radius", 20, 1600, Spec::DISTANCE } };
 	if (n == "blur")            return { { N_("Size"), "size", 0, 100, Spec::VECTOR_DISTANCE } };
 	if (n == "solid_color")     return { { N_("Strength"), "amount", 0, 1, Spec::AMOUNT } };
-	if (l->get_param_list().count("amount")) return { { N_("Amount"), "amount", 0, 1, Spec::AMOUNT } };
+	if (l->get_param("amount").is_valid()) return { { N_("Amount"), "amount", 0, 1, Spec::AMOUNT } };
 	return {};
 }
 
@@ -424,7 +424,7 @@ void
 Dock_Effects::sync_blend()
 {
 	Layer::Handle l(chosen_);
-	const bool can = l && l->get_param_list().count("blend_method");
+	const bool can = l && l->get_param("blend_method").is_valid();
 	blend_box_->set_sensitive(can);
 	blend_title_->set_text(l ? strprintf(_("Blend of the %s"), l->get_non_empty_description().c_str()) : _("Blend"));
 	const int b = can ? blend_of(l) : -1;

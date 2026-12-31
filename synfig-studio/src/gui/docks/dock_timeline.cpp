@@ -1241,12 +1241,30 @@ class TimelinePanel : public Gtk::Box
 	{
 		if (!get_mapped() || canvas_view_->is_playing())
 			return false;
+		// Only the rows in view: a big rig has more rows than the cache holds, and a group is
+		// as slow to draw as all it holds
+		std::set<GUID> shown;
+		std::vector<const Row*> in_view;
+		double y = header_h() - vadj_->get_value();
+		const double bottom = area_.get_allocated_height();
 		for (const Row& row : rows_) {
+			const int h = height_of(row);
+			if (y + h > header_h() && y < bottom) {
+				shown.insert(row.layer->get_guid());
+				in_view.push_back(&row);
+			}
+			y += h;
+			if (y >= bottom)
+				break;
+		}
+		for (const Row* in : in_view) {
+			const Row& row = *in;
 			const auto found = layer_thumbs_.find(row.layer->get_guid());
 			if (found != layer_thumbs_.end() && !found->second.dirty)
 				continue;
 			if (found == layer_thumbs_.end() && layer_thumbs_.size() >= kMaxThumbs)
-				layer_thumbs_.clear();
+				for (auto it = layer_thumbs_.begin(); it != layer_thumbs_.end(); )
+					it = shown.count(it->first) ? std::next(it) : layer_thumbs_.erase(it);
 			const int size = 88; // sharp on HiDPI and for the tall row
 			layer_thumbs_[row.layer->get_guid()] = { render_layer_thumbnail(row.layer, size, size), false };
 			area_.queue_draw();

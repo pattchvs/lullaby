@@ -41,6 +41,8 @@ class CanvasView;
 class ExportPanel : public Gtk::Box
 {
 public:
+	//! Narrower on small windows
+	void set_window_width(int width);
 	ExportPanel();
 	~ExportPanel() override;
 

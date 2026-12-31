@@ -76,7 +76,7 @@ Layer::Handle find_sound(const Canvas::Handle& canvas, int depth = 0)
 	if (!canvas || depth > 12) return Layer::Handle();
 	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
 		if ((*it)->get_name() == "sound") return *it;
-		if ((*it)->get_param_list().count("canvas"))
+		if ((*it)->get_param("canvas").is_valid())
 			if (Layer::Handle in = find_sound((*it)->get_param("canvas").get(Canvas::Handle()), depth + 1)) return in;
 	}
 	return Layer::Handle();
