@@ -1136,8 +1136,8 @@ CanvasView::create_time_bar()
 			}
 		});
 
-		Gtk::ToggleButton *cb_mask = Gtk::manage(new Gtk::ToggleButton(_("Mask")));
-		cb_mask->set_tooltip_text(_("Toggle Camera Frame Mask / Safe Area"));
+		Gtk::ToggleButton *cb_mask = Gtk::manage(new Gtk::ToggleButton(_("Safe Area")));
+		cb_mask->set_tooltip_text(_("Show the title-safe and action-safe frames"));
 		cb_mask->set_active(synfigapp::ViewControls::instance().grid().show_safe_area);
 		cb_mask->signal_toggled().connect([this, cb_mask]() {
 			synfigapp::ViewControls::instance().grid().show_safe_area = cb_mask->get_active();

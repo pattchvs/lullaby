@@ -2,6 +2,36 @@
 
 <!-- Aparece em Ajuda > Novidades. Uma seção por versão, a mais nova primeiro, com a versão de LULLABY_VERSION no CMakeLists.txt. CHANGELOG.en.md tem os mesmos itens na mesma ordem. Escreva para quem anima: nomes de menu, não de código. -->
 
+## 0.9.0 · Exportar, vetorizar, símbolos e correções
+
+### Exportar
+- **Arquivo > Exportar vídeo ou imagens**: MP4, MOV (ProRes), WebM, GIF, sequências PNG, TGA, TIFF e PSD, e sprite sheet. Abre o diálogo de render com o formato pronto.
+- Vídeos com som saem com o áudio certo para cada formato, e exportar com som não trava mais.
+
+### Importar
+- **Arquivo > Vetorizar imagem...**: transforma um desenho em formas vetoriais de verdade, com furos (um anel continua com o buraco), agrupadas e prontas para desfazer.
+- Importa também vídeos .m4v, .webm e .mkv.
+
+### Símbolos
+- **Biblioteca > Criar símbolo da seleção**: o desenho fica guardado uma vez no arquivo, e cada cópia mostra o mesmo desenho. **Editar símbolo** abre o símbolo numa aba; a mudança aparece em todas as cópias.
+- Os símbolos continuam símbolos depois de reabrir o arquivo. **Remover símbolos sem uso** apaga do arquivo o que nenhuma camada usa. Tudo pode ser desfeito.
+
+### Vista
+- **Girar a vista** gira o palco inteiro: desenho, alças, grade e guias. Desenhar e arrastar seguem a vista girada.
+- Quando a barra de ferramentas da câmera fica estreita, os botões que não cabem (Câmera, Partículas, Som, Biblioteca...) aparecem no menu ⌄ do fim da barra.
+
+### Partículas
+- As predefinições Chuva, Neve, Enxame e Confete vêm com direção, rotação, cor e tamanho próprios. O painel ajusta a camada de partículas selecionada, e cada ajuste pode ser desfeito.
+
+### Português
+- Os nomes de camadas, parâmetros e avisos agora aparecem traduzidos. Antes, os textos do núcleo ficavam sempre em inglês.
+- Termos revistos: os termos padrão da animação ficam em inglês (keyframe, onion skin, scrub, ease in e ease out, lip sync); Limitado e Área segura no lugar de "Preso" e "Máscara".
+
+### Correções
+- Sair da ferramenta Transformar (tecla T) não fecha mais o programa.
+- O aviso de arquivo antigo aparece uma vez só e em português.
+- Espaço de trabalho mostra só o que funciona: salvamento automático (o mesmo das Preferências), Verificar arquivos (procura em toda a cena) e atalhos.
+
 ## 0.8.2 · Linha do tempo, keyframes e curvas
 
 ### Quadros
@@ -11,13 +41,13 @@
 - Uma **linha vermelha** na régua de tempo mostra onde a cena acaba.
 
 ### Marcadores de cena
-- Os quadros-chave da cena agora são **marcadores com cor, duração e nota**. A régua mostra a cor, uma faixa com a duração e, ao passar o mouse, a nota.
-- O painel Quadros-chave lista os marcadores com cor e nota.
+- Os keyframes da cena agora são **marcadores com cor, duração e nota**. A régua mostra a cor, uma faixa com a duração e, ao passar o mouse, a nota.
+- O painel Keyframes lista os marcadores com cor e nota.
 
 ### Keyframes
 - Novo **menu Animação**. Os comandos valem para todos os valores animados das camadas selecionadas, na faixa de reprodução se ela estiver ligada, ou na cena inteira.
 - Os comandos **avisam o que fizeram**, ou o que falta, em uma mensagem sobre o palco. Vale para o menu Animação, o Xsheet, a Visualização de Nós, os desenhos e o Cortador.
-- **Adicionar Quadro-chave (F6)**: grava todos os valores animados da seleção.
+- **Adicionar keyframe (F6)**: grava todos os valores animados da seleção.
 - **Keyframe anterior e próximo da seleção**: teclas ; e '.
 - **Keyframes de stop-motion** e **Keyframes de movimento**: seguram a pose até o próximo keyframe ou voltam ao movimento.
 - **Passos**: de dois em dois, três em três, quatro em quatro ou qualquer número de quadros, com quadro inicial e final.
@@ -27,9 +57,9 @@
 - Com o modo de animação desligado, editar um valor animado pergunta se você quer **deslocar a animação inteira**.
 - Preferências > Edição: guardar o valor antigo em um keyframe no primeiro quadro, keyframes constantes na Profundidade Z e os padrões de tensão, continuidade e viés.
 
-### Suavização
-- **Suavização rápida, média, lenta ou nenhuma** com um clique, em vários valores de uma vez.
-- Entrada e saída são **independentes**: use os menus Suavização de entrada e Suavização de saída, ou **Definir suavização...** para a força exata.
+### Ease
+- **Ease rápido, médio, lento ou nenhum** com um clique, em vários valores de uma vez.
+- Entrada e saída são **independentes**: use os menus Ease in e Ease out, ou **Definir ease...** para a força exata.
 
 ### Mudar ritmo
 - **Animação > Mudar ritmo...**: escolha quais quadros tocar e em quantos quadros da cena. Uma curva só muda o ritmo de camadas inteiras, e nenhum keyframe de dentro delas sai do lugar.
@@ -43,7 +73,7 @@
 - **Pontos de controle**: botão direito no caminho > Adicionar ponto de controle. Eles moldam a trajetória sem ficar presos a um quadro.
 
 ### Painel Gráficos
-- **Alças de suavização** nos pontos selecionados e campos com a entrada e a saída em quadros.
+- **Alças de ease** nos pontos selecionados e campos com a entrada e a saída em quadros.
 - Botões **Reta**, **Canto** e **Suave**.
 - Botão **Exibir**: filtros de movimento, rotação, escala e inclinação, curva de velocidade, grade, quadro atual e Z constante.
 - Escolha o que o painel mostra: carregar a seleção sozinho, ou carregar, adicionar e remover valores.
@@ -51,7 +81,7 @@
 - Teclado: Alt+seta para os lados escolhe o keyframe, Alt+Shift+seta escolhe a alça e as setas mudam a alça.
 
 ### Painel Coordenadas
-- Painel novo (Janela > Coordenadas) com o keyframe do quadro atual: valor, tempo, interpolação, tensão, continuidade, viés e suavização. Vai ao anterior ou ao próximo, adiciona e remove.
+- Painel novo (Janela > Coordenadas) com o keyframe do quadro atual: valor, tempo, interpolação, tensão, continuidade, viés e ease. Vai ao anterior ou ao próximo, adiciona e remove.
 - **Aplicar na hora**: muda a cena a cada edição ou espera o botão Aplicar.
 
 ### Tipos de valor e funções
