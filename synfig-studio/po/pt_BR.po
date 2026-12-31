@@ -15292,3 +15292,51 @@ msgstr "Versões anteriores"
 
 msgid "Start animating"
 msgstr "Começar a animar"
+
+msgid "Full HD"
+msgstr "Full HD"
+
+msgid "4K"
+msgstr "4K"
+
+msgid "Cinema 2K"
+msgstr "Cinema 2K"
+
+msgid "Square"
+msgstr "Quadrado"
+
+msgid "Today, %s"
+msgstr "Hoje, %s"
+
+msgid "Yesterday"
+msgstr "Ontem"
+
+msgid "%B %-d"
+msgstr "%-d de %B"
+
+msgid "What shall we animate today?"
+msgstr "O que vamos animar hoje?"
+
+msgid "fps"
+msgstr "fps"
+
+msgid "Create Project"
+msgstr "Criar projeto"
+
+msgid "Learn"
+msgstr "Aprender"
+
+msgid "Open File"
+msgstr "Abrir arquivo"
+
+msgid "Continue where you left off"
+msgstr "Continuar de onde parou"
+
+msgid "See All"
+msgstr "Ver tudo"
+
+msgid "New in this version"
+msgstr "Novidades desta versão"
+
+msgid "The scenes you open show here."
+msgstr "As cenas que você abrir aparecem aqui."

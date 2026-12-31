@@ -349,3 +349,34 @@ def test_whats_new_matches_screen_12():
         heads = [l for l in newest.splitlines() if l.startswith("### ")]
         first = newest.split("\n### ")[1].split("\n### ")[0]
         assert len(heads) == 4 and first.count("\n- {") == 3, name
+
+
+def test_welcome_screen_matches_screen_01():
+    welcome = (GUI / "welcome_screen.cpp").read_text(encoding="utf-8")
+    # formats with their sizes, fps row, create; open and learn; recents with thumbnails; highlights; credit
+    for text in ('N_("Full HD"), 1920, 1080', 'N_("4K"), 3840, 2160', 'N_("Cinema 2K"), 2048, 1080',
+                 'N_("Vertical"), 1080, 1920', 'N_("Square"), 1080, 1080', '_("What shall we animate today?")',
+                 '_("Create Project")', '_("Open File")', '_("Learn")', 'N_("Continue where you left off")',
+                 'N_("New in this version")', '_("See All")', '_("Based on Synfig Studio. GPL-3.0 license.")',
+                 "render_layers", "App::new_instance()"):
+        assert text in welcome, text
+    for image in ("welcome-art.png", "welcome-logo.png"):
+        assert (ROOT / "synfig-studio" / "images" / "lullaby" / image).is_file()
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert 'root_stack_->add(*welcome_, "welcome")' in main
+    assert "signal_instance_deleted().connect" in main
+    # the app opens on the welcome screen instead of an empty scene
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "main_window->show_welcome(true);" in app
+
+
+def test_popovers_are_related_after_construction():
+    # gtkmm 3.24's Popover(Widget&) keeps no reference of its own: closing a scene crashed
+    import re
+    for path in GUI.rglob("*"):
+        if path.suffix not in (".cpp", ".h"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert "Gtk::Popover(relative_to)" not in text, path
+        for member in re.findall(r"Gtk::Popover\s+(\w+_);", text):
+            assert not re.search(r"\b" + member + r"\(\s*\*?\w+\s*\)\s*,?\n", text), (path, member)

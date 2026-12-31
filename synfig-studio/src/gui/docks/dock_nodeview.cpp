@@ -5613,10 +5613,12 @@ public:
 		drag_zoom_start_(1.0),
 		space_pressed_(false),
 		active_menu_(nullptr),
-		paste_special_popover_(area_),
 		ps_keep_keys_(_("Keep Keyframes / Animation")),
 		ps_apply_btn_(_("Paste Special"))
 	{
+		// gtkmm 3.24's Popover(relative_to) leaves the C++ side without its own reference, so it
+		// dangles once the widget leaves the window: relate it after construction instead
+		paste_special_popover_.set_relative_to(area_);
 		// Read persisted T8.4 preferences
 		snap_align_enabled_ = synfigapp::Main::settings().get_value("nodeview.snap_to_align", true);
 		navigator_visible_  = synfigapp::Main::settings().get_value("nodeview.navigator_visible", true);

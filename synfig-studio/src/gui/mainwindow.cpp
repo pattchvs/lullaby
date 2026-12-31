@@ -56,6 +56,8 @@
 #include <gui/lullaby_icons.h>
 #include <gui/mesa.h>
 #include <gui/export_panel.h>
+#include <gui/welcome_screen.h>
+#include <gtkmm/stack.h>
 #include <gui/palettecolumn.h>
 #include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
@@ -535,7 +537,18 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	visible_vbox->show();
 	if(!App::enable_mainwin_menubar && visible_menubar) visible_menubar->hide();
 
-	add(*visible_vbox);
+	// The welcome screen (01) fills the window while no scene is open
+	root_stack_ = manage(new Gtk::Stack());
+	root_stack_->set_transition_type(Gtk::STACK_TRANSITION_TYPE_CROSSFADE);
+	root_stack_->add(*visible_vbox, "work");
+	welcome_ = manage(new WelcomeScreen());
+	root_stack_->add(*welcome_, "welcome");
+	root_stack_->show();
+	welcome_->show();
+	root_stack_->set_visible_child("work");
+	add(*root_stack_);
+	App::signal_instance_created().connect(sigc::hide(sigc::mem_fun(*this, &MainWindow::update_welcome)));
+	App::signal_instance_deleted().connect(sigc::hide(sigc::mem_fun(*this, &MainWindow::update_welcome)));
 
 	init_menus();
 	window_action_group = Gtk::ActionGroup::create("mainwindow-window");
@@ -970,6 +983,21 @@ MainWindow::go_to(const std::string& where)
 	if (found != s_mode_buttons.end() && !found->second->get_active()) found->second->set_active(true);
 	if (where == "xsheet" && App::dock_manager)
 		try { App::dock_manager->find_dockable("xsheet").present(); } catch (...) {}
+}
+
+void
+MainWindow::show_welcome(bool show)
+{
+	if (!root_stack_) return;
+	if (show) welcome_->refresh();
+	root_stack_->set_visible_child(show ? "welcome" : "work");
+}
+
+void
+MainWindow::update_welcome()
+{
+	// After the instance list has changed
+	Glib::signal_idle().connect_once([this]() { show_welcome(App::instance_list.empty()); });
 }
 
 bool

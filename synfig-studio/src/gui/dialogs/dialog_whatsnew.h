@@ -31,6 +31,7 @@
 #include <gtkmm/stack.h>
 #include <gtkmm/switch.h>
 #include <gtkmm/window.h>
+#include <cairomm/context.h>
 
 #include <synfig/string.h>
 #include <vector>
@@ -49,6 +50,10 @@ public:
 	//! An item of the changelog: "{icon target} **Title**: text"
 	struct Item { synfig::String icon, target, title, text; };
 	static Item parse_item(const synfig::String& line);
+	//! The highlights of this version (the cards of the first tab)
+	static std::vector<Item> highlights();
+	//! The art of a highlight card ("wave", "xsheet", "nodes") in a 300 x 100 box
+	static void draw_art(const Cairo::RefPtr<Cairo::Context>& cr, const synfig::String& name);
 
 private:
 	explicit Dialog_WhatsNew(Gtk::Window& parent);

@@ -75,6 +75,7 @@ target_sources(synfigstudio
 		"${CMAKE_CURRENT_LIST_DIR}/stage_compare.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/sound_recorder.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/export_panel.cpp"
+		"${CMAKE_CURRENT_LIST_DIR}/welcome_screen.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/palettecolumn.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/helpers.cpp"
 )

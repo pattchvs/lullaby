@@ -1815,8 +1815,9 @@ int App::on_handle_local_options(const Glib::RefPtr<Glib::VariantDict> &options)
 
 void App::on_activate()
 {
-	if (!getenv("SYNFIG_DISABLE_AUTOMATIC_DOCUMENT_CREATION") && !get_selected_instance())
-		new_instance();
+	// No scene given: the welcome screen instead of an empty scene
+	if (!get_selected_instance() && main_window)
+		main_window->show_welcome(true);
 
 	if (get_windows().size() == 0) {
 		add_window(*main_window);

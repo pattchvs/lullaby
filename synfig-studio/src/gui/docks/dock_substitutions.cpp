@@ -349,11 +349,13 @@ public:
 		duplicate_button_(_("Duplicate")),
 		rename_button_(_("Rename")),
 		scale_(Gtk::ORIENTATION_HORIZONTAL),
-		rename_popover_(rename_button_),
 		updating_(false),
 		rescan_(true),
 		show_current_(true)
 	{
+		// gtkmm 3.24's Popover(relative_to) leaves the C++ side without its own reference, so it
+		// dangles once the widget leaves the window: relate it after construction instead
+		rename_popover_.set_relative_to(rename_button_);
 		set_border_width(4);
 		piece_combo_.set_tooltip_text(_("Pieces in the selection"));
 		piece_combo_.signal_changed().connect([this]() {

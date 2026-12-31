@@ -163,7 +163,7 @@ void rounded(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double
 }
 
 //! The art of a highlight card, in its 300 x 100 box
-void draw_art(const Cairo::RefPtr<Cairo::Context>& cr, const String& art)
+void draw_card_art(const Cairo::RefPtr<Cairo::Context>& cr, const String& art)
 {
 	cr->set_line_cap(Cairo::LINE_CAP_ROUND);
 	if (art == "wave") {
@@ -206,6 +206,27 @@ plain_button(const Glib::ustring& text, const char* css)
 } // END of anonymous namespace
 
 Dialog_WhatsNew* Dialog_WhatsNew::instance_ = nullptr;
+
+void
+Dialog_WhatsNew::draw_art(const Cairo::RefPtr<Cairo::Context>& cr, const String& name)
+{
+	draw_card_art(cr, name);
+}
+
+std::vector<Dialog_WhatsNew::Item>
+Dialog_WhatsNew::highlights()
+{
+	// The items under the newest version's first heading
+	std::vector<Item> items;
+	const std::vector<synfigapp::WhatsNew::Section> sections = load_sections();
+	if (sections.empty()) return items;
+	int heading = -1;
+	for (const synfigapp::WhatsNew::Entry& e : sections.front().entries) {
+		if (e.type == synfigapp::WhatsNew::Entry::HEADING) { if (++heading > 0) break; continue; }
+		if (heading == 0 && e.type == synfigapp::WhatsNew::Entry::ITEM) items.push_back(parse_item(e.text));
+	}
+	return items;
+}
 
 Dialog_WhatsNew::Item
 Dialog_WhatsNew::parse_item(const String& line)
@@ -417,7 +438,7 @@ Dialog_WhatsNew::Dialog_WhatsNew(Gtk::Window& parent):
 					const double scale = std::min(w/300.0, h/100.0);
 					cr->translate((w - 300*scale)/2, (h - 100*scale)/2);
 					cr->scale(scale, scale);
-					draw_art(cr, art_name);
+					draw_card_art(cr, art_name);
 					return true;
 				});
 				col->pack_start(*drawing, false, false, 0);

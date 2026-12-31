@@ -96,7 +96,6 @@ class PasteSpecialPopover : public Gtk::Popover
 
 public:
 	explicit PasteSpecialPopover(Gtk::Widget& relative_to):
-		Gtk::Popover(relative_to),
 		exposures_check_(_("Exposures")),
 		drawing_files_check_(_("Copy drawing files")),
 		pos_check_(_("Position")),
@@ -109,6 +108,9 @@ public:
 		additive_check_(_("Additive (Accumulate Pose)")),
 		apply_btn_(_("Paste Special"))
 	{
+		// gtkmm 3.24's Popover(relative_to) leaves the C++ side without its own reference, so it
+		// dangles once the widget leaves the window: relate it after construction instead
+		set_relative_to(relative_to);
 		preset_combo_.append("0", _("All Drawings Attribute"));
 		preset_combo_.append("1", _("Keyframes Only"));
 		preset_combo_.append("2", _("Exposures Only"));
@@ -194,11 +196,13 @@ class CyclePopover : public Gtk::Popover
 
 public:
 	explicit CyclePopover(Gtk::Widget& relative_to):
-		Gtk::Popover(relative_to),
 		cycles_spin_(Gtk::Adjustment::create(2, 1, 200, 1, 5, 0)),
 		additive_check_(_("Additive (Walk / Offset)")),
 		apply_btn_(_("Apply Cycle"))
 	{
+		// gtkmm 3.24's Popover(relative_to) leaves the C++ side without its own reference, so it
+		// dangles once the widget leaves the window: relate it after construction instead
+		set_relative_to(relative_to);
 		cycles_spin_.set_digits(0);
 		mode_combo_.append("0", _("Normal"));
 		mode_combo_.append("1", _("Reverse"));
