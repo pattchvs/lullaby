@@ -60,7 +60,7 @@ Renderer_Background::get_enabled_vfunc()const
 
 void
 Renderer_Background::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/ )
 {
     assert(get_work_area());

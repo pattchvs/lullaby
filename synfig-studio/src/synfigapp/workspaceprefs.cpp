@@ -30,6 +30,9 @@
 #include <direct.h>
 #endif
 
+#include <set>
+#include <synfig/filesystem_path.h>
+#include <synfig/layers/layer_pastecanvas.h>
 #include <synfig/filesystemnative.h>
 #include <synfig/savecanvas.h>
 
@@ -691,22 +694,38 @@ WorkspacePrefsManager::pack_scene_compact(const Canvas::Handle& canvas, const St
 	return save_canvas(FileSystemNative::instance()->get_identifier(compact_path), canvas, false);
 }
 
+static void
+check_files_in(const Canvas::Handle& canvas, const String& base_dir, std::set<String>& seen, CheckFilesReport& rep)
+{
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		if (!(*it)) continue;
+		// Walk into groups, switches and other inline sub-scenes.
+		if (Layer_PasteCanvas::Handle pc = Layer_PasteCanvas::Handle::cast_dynamic(*it)) {
+			if (Canvas::Handle sub = pc->get_sub_canvas())
+				if (sub->is_inline())
+					check_files_in(sub, base_dir, seen, rep);
+		}
+		if (!(*it)->get_param_list().count("filename")) continue;
+		const ValueBase v = (*it)->get_param("filename");
+		if (v.get_type() != type_string) continue;
+		const String fn = v.get(String());
+		if (fn.empty() || !seen.insert(fn).second) continue;
+		++rep.total_references;
+		const filesystem::Path path(fn);
+		const String full = path.is_absolute() ? fn : (filesystem::Path(base_dir) / path).u8string();
+		if (file_exists(full)) ++rep.valid_references;
+		else rep.missing_files.push_back(fn);
+	}
+}
+
 CheckFilesReport
 WorkspacePrefsManager::check_files(const Canvas::Handle& canvas)
 {
 	CheckFilesReport rep;
 	if (!canvas) return rep;
-	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
-		if (!(*it)) continue;
-		const String nm = (*it)->get_name();
-		if (nm == "import" || nm == "sound") {
-			const String fn = (*it)->get_param("filename").get(String());
-			if (fn.empty()) continue;
-			++rep.total_references;
-			if (file_exists(fn)) ++rep.valid_references;
-			else rep.missing_files.push_back(fn);
-		}
-	}
+	std::set<String> seen;
+	const String base_dir = filesystem::Path(canvas->get_file_name()).parent_path().u8string();
+	check_files_in(canvas, base_dir, seen, rep);
 	return rep;
 }
 

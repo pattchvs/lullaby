@@ -186,7 +186,7 @@ Renderer_Dragbox::event_vfunc(GdkEvent* event)
 
 void
 Renderer_Dragbox::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/
 )
 {

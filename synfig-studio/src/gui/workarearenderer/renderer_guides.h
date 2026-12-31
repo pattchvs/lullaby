@@ -46,7 +46,7 @@ public:
 	~Renderer_Guides();
 
 protected:
-	void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& expose_area);
+	void render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& expose_area);
 	bool event_vfunc(GdkEvent* event);
 
 	bool get_enabled_vfunc()const;

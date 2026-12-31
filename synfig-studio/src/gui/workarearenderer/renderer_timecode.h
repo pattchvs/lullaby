@@ -50,7 +50,9 @@ class Renderer_Timecode : public studio::WorkAreaRenderer
 public:
 	~Renderer_Timecode();
 
-	void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable,const Gdk::Rectangle& expose_area);
+	bool is_screen_overlay_vfunc() const override { return true; }
+
+	void render_vfunc(const WorkAreaDrawable& drawable,const Gdk::Rectangle& expose_area);
 
 protected:
 	bool get_enabled_vfunc()const;

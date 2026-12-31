@@ -69,7 +69,7 @@ Renderer_BBox::get_bbox() const
 
 void
 Renderer_BBox::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/
 )
 {

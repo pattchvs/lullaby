@@ -65,7 +65,7 @@ public:
 	virtual ~Renderer_ShiftTrace();
 
 	virtual void render_vfunc(
-		const Glib::RefPtr<Gdk::Window>& drawable,
+		const WorkAreaDrawable& drawable,
 		const Gdk::Rectangle& expose_area );
 
 	virtual bool event_vfunc(GdkEvent* event);

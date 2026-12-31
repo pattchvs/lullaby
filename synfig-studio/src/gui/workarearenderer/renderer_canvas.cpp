@@ -860,7 +860,7 @@ void Renderer_Canvas::get_rendering_error_messages_for_time(const Time& time, st
 
 void
 Renderer_Canvas::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& expose_area )
 {
 	VectorInt window_offset = get_work_area()->get_windows_offset();
@@ -1054,15 +1054,7 @@ Renderer_Canvas::render_vfunc(
 	context->save();
 	context->translate((double)window_offset[0], (double)window_offset[1]);
 
-	// T8.8: View Rotation (Rotate View CW / CCW / Reset / Touch Rotate)
-	const double view_rot_deg = synfigapp::ViewControls::instance().transform().rotation_deg;
-	if (std::fabs(view_rot_deg) > 1e-3) {
-		const double cx = 0.5 * (double)current_frame.width;
-		const double cy = 0.5 * (double)current_frame.height;
-		context->translate(cx, cy);
-		context->rotate(view_rot_deg * 3.14159265358979323846 / 180.0);
-		context->translate(-cx, -cy);
-	}
+	// View rotation is applied by WorkArea::refresh to everything drawn here.
 
 	// put merged tiles to context
 	context->save();

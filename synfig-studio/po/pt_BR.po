@@ -13981,7 +13981,7 @@ msgid "Ready"
 msgstr "Pronto"
 
 msgid "Check Files"
-msgstr "Verificar Arquivos"
+msgstr "Verificar arquivos"
 
 msgid "Read Changed"
 msgstr "Recarregar Alterados"
@@ -14395,3 +14395,32 @@ msgstr "Selecionado: %1"
 
 msgid "Select a particles layer to adjust it."
 msgstr "Selecione uma camada de partículas para ajustá-la."
+
+msgid "Auto-save a backup every"
+msgstr "Salvar uma cópia automática a cada"
+
+msgid "seconds"
+msgstr "segundos"
+
+msgid "Look for imported images and sounds that are missing on disk"
+msgstr "Procurar imagens e sons importados que sumiram do disco"
+
+msgid "This scene uses no image or sound files."
+msgstr "Esta cena não usa arquivos de imagem ou som."
+
+#, c-format
+msgid "All %d files were found."
+msgstr "Todos os %d arquivos foram encontrados."
+
+#, c-format
+msgid "%d of %d files are missing:"
+msgstr "Faltam %d de %d arquivos:"
+
+msgid "Preferences…"
+msgstr "Preferências…"
+
+msgid "Keyboard Shortcuts…"
+msgstr "Atalhos de teclado…"
+
+msgid "Auto-save, missing files, preferences and shortcuts"
+msgstr "Salvamento automático, arquivos faltando, preferências e atalhos"
