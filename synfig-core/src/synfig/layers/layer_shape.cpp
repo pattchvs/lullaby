@@ -218,6 +218,7 @@ Layer_Shape::get_param_vocab()const
 bool
 Layer_Shape::is_inside_contour(const Point& p, bool ignore_feather) const
 {
+	sync();
 	bool invert = param_invert.get(bool(true));
 	Point origin = param_origin.get(Point());
 	rendering::Contour::WindingStyle winding_style = (rendering::Contour::WindingStyle)param_winding_style.get(int());
@@ -313,9 +314,11 @@ void
 Layer_Shape::sync(bool force) const
 {
 	if ( force
+	  || sync_pending_
 	  || !last_sync_time.is_equal(get_time_mark())
 	  || fabs(last_sync_outline_grow - get_outline_grow_mark()) > 1e-8 )
 	{
+		sync_pending_ = false;
 		last_sync_time = get_time_mark();
 		last_sync_outline_grow = get_outline_grow_mark();
 		own_contour();

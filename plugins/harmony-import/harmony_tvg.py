@@ -106,31 +106,55 @@ def _parse_color_value(raw):
     return None
 
 
-def _make_bline_element(points, loop=True):
-    """Build a Synfig <bline type='bline_point'> XML element from normalized vertices.
+def _bline_point(parent, vertex, t1, t2):
+    bp = xml.SubElement(parent, "bline_point")
+    xml.SubElement(bp, "vertex").append(nodes.constant(vertex, "vector"))
+    xml.SubElement(bp, "t1").append(nodes.constant(t1, "vector"))
+    if t2 is not None and t2 != t1:
+        xml.SubElement(bp, "t2").append(nodes.constant(t2, "vector"))
+    xml.SubElement(bp, "width").append(nodes.constant(1.0, "real"))
+    xml.SubElement(bp, "origin").append(nodes.constant(0.5, "real"))
+    return bp
 
-    Each item in `points` is (vertex_xy, t1_xy, t2_xy_or_None).
+
+def _make_bline_element(points, loop=True, static=False):
+    """Build a Synfig spline from normalized vertices: each item is (vertex_xy, t1_xy, t2_xy_or_None).
+
+    A drawing is not animated point by point, so `static=True` writes a plain <list> of points
+    instead of a <bline> of value nodes: a big rig opens in a third of the time and memory. A
+    static list has no loop flag, so a closed one repeats its first point at the end, which
+    draws the same. To move its points on the stage, convert the parameter to a Spline.
     """
+    if static:
+        lst = xml.Element("list")
+        for vertex, t1, t2 in points:
+            _bline_point(lst, vertex, t1, t2)
+        if loop and points:
+            _bline_point(lst, *points[0])
+        return lst
     bline = xml.Element("bline", {"type": "bline_point", "loop": "true" if loop else "false"})
     for vertex, t1, t2 in points:
-        entry = xml.SubElement(bline, "entry")
-        bp = xml.SubElement(entry, "bline_point")
-        xml.SubElement(bp, "vertex").append(nodes.constant(vertex, "vector"))
-        xml.SubElement(bp, "t1").append(nodes.constant(t1, "vector"))
-        if t2 is not None and t2 != t1:
-            xml.SubElement(bp, "t2").append(nodes.constant(t2, "vector"))
-        xml.SubElement(bp, "width").append(nodes.constant(1.0, "real"))
-        xml.SubElement(bp, "origin").append(nodes.constant(0.5, "real"))
+        _bline_point(xml.SubElement(bline, "entry"), vertex, t1, t2)
     return bline
 
 
-def _make_wplist_element(width_points):
-    """Build a Synfig <wplist type='width_point'> XML element from [(pos_0_1, rel_width), ...]."""
+def _make_wplist_element(width_points, static=False):
+    """Build a Synfig width point list from [(pos_0_1, rel_width), ...]; see _make_bline_element."""
+    clamp = lambda pos: max(0.0, min(1.0, float(pos)))
+    if static:
+        lst = xml.Element("list")
+        for pos, width in width_points:
+            wp = xml.SubElement(lst, "width_point")
+            xml.SubElement(wp, "position").append(nodes.constant(clamp(pos), "real"))
+            xml.SubElement(wp, "width").append(nodes.constant(max(0.0, float(width)), "real"))
+            xml.SubElement(wp, "side_before").append(nodes.constant(0, "integer"))
+            xml.SubElement(wp, "side_after").append(nodes.constant(0, "integer"))
+        return lst
     wplist = xml.Element("wplist", {"type": "width_point", "loop": "false"})
     for pos, width in width_points:
         entry = xml.SubElement(wplist, "entry")
         comp = xml.SubElement(entry, "composite", {"type": "width_point"})
-        xml.SubElement(comp, "position").append(nodes.constant(max(0.0, min(1.0, float(pos))), "real"))
+        xml.SubElement(comp, "position").append(nodes.constant(clamp(pos), "real"))
         xml.SubElement(comp, "width").append(nodes.constant(max(0.0, float(width)), "real"))
         xml.SubElement(comp, "side_before").append(nodes.constant(0, "integer"))
         xml.SubElement(comp, "side_after").append(nodes.constant(0, "integer"))
@@ -158,7 +182,7 @@ def _add_region(canvas, name, color_value, points, loop=True, blend_method=None)
     if blend_method is not None:
         layer.set("blend_method", int(blend_method), "integer")
     param = xml.SubElement(layer.element, "param", {"name": "bline"})
-    param.append(_make_bline_element(points, loop=loop))
+    param.append(_make_bline_element(points, loop=loop, static=True))
     return layer
 
 
@@ -169,10 +193,11 @@ def _add_advanced_outline(canvas, name, color_value, points, base_width, loop=Fa
     _set_layer_color(layer, color_value)
     layer.set("width", max(1e-4, float(base_width)), "real")
     bline_param = xml.SubElement(layer.element, "param", {"name": "bline"})
-    bline_param.append(_make_bline_element(points, loop=loop))
+    # A closed outline keeps its value nodes: a repeated point would draw a seam
+    bline_param.append(_make_bline_element(points, loop=loop, static=not loop))
     if width_points:
         wp_param = xml.SubElement(layer.element, "param", {"name": "wplist"})
-        wp_param.append(_make_wplist_element(width_points))
+        wp_param.append(_make_wplist_element(width_points, static=True))
     return layer
 
 

@@ -310,7 +310,9 @@ print(f'<svg viewBox="0 0 320 180"><path id="Shape" d="{d}" fill="{fill}" stroke
     assert regions[0].param("color").ref == Ref("Skin")
     assert outlines[0].param("color").ref == Ref("Outline")
     if mode == "json":
-        assert outlines[0].element.find("param[@name='wplist']/wplist") is not None
+        # Drawings are not animated point by point: plain lists, no value nodes
+        assert outlines[0].element.find("param[@name='wplist']/list/width_point") is not None
+        assert regions[0].element.find("param[@name='bline']/list/bline_point") is not None
 
     out_sif = tmp_path / f"imported_{mode}.sif"
     scene.save(out_sif)
