@@ -45,6 +45,8 @@
 #include <synfig/context.h>
 
 #include "layer_sound.h"
+#include <algorithm>
+#include <synfig/valuenodes/valuenode_animated.h>
 
 #endif
 
@@ -147,5 +149,29 @@ Layer_Sound::fill_sound_processor(SoundProcessor &soundProcessor) const
 
 	Time delay = param_delay.get(Time());
 	Real volume = param_volume.get(Real());
-	soundProcessor.addSound(SoundProcessor::PlayOptions(delay, volume), SoundProcessor::Sound(filename));
+	Time fade_in(0), fade_out(0), crop_end(-1);
+	// An animated volume that rises from silence and falls back to it is played as a fade in
+	// and a fade out; the sound ends where it falls silent. Older files keep a single volume.
+	auto found = dynamic_param_list().find("volume");
+	if (found != dynamic_param_list().end())
+		if (ValueNode_Animated::Handle anim = ValueNode_Animated::Handle::cast_dynamic(ValueNode::Handle(found->second))) {
+			const WaypointList& list = anim->waypoint_list();
+			if (list.size() >= 2) {
+				std::vector<std::pair<Time, Real> > points;
+				for (const Waypoint& w : list) points.push_back({ w.get_time(), w.get_value(w.get_time()).get(Real()) });
+				std::sort(points.begin(), points.end());
+				Real peak = 0;
+				for (const auto& p : points) peak = std::max(peak, p.second);
+				volume = peak;
+				const size_t n = points.size();
+				if (points[0].second <= 1e-6 && points[1].second > 1e-6)
+					fade_in = points[1].first - points[0].first;
+				if (points[n - 1].second <= 1e-6 && points[n - 2].second > 1e-6) {
+					fade_out = points[n - 1].first - points[n - 2].first;
+					crop_end = std::max(Time(0), points[n - 1].first - delay);
+				}
+			}
+		}
+	soundProcessor.addSound(SoundProcessor::PlayOptions(delay, volume, Time(0), crop_end, fade_in, fade_out),
+	                        SoundProcessor::Sound(filename));
 }
