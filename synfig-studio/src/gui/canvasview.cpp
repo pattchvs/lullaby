@@ -102,7 +102,7 @@
 #include <synfigapp/cameramanager.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/drawingguides.h>
-#include <synfigapp/exportmanager.h>
+#include <synfigapp/exportpresets.h>
 #include <synfigapp/importvectorizer.h>
 #include <synfigapp/librarymanager.h>
 #include <synfigapp/morphing.h>
@@ -2856,110 +2856,61 @@ CanvasView::create_top_toolbar()
 		top_toolbar->append(*i_item);
 	}
 
-	{ // T8.13: Export, Render & Games popover (Image Formats, ProRes/Movie Codecs, GIF Dither, Batch Render, Sprite Sheet & Metadata — GTK 4-safe)
+	{ // Export: pick a format, then render it through the real render dialog (File > Render).
 		Gtk::MenuButton *exp_btn = Gtk::manage(new Gtk::MenuButton());
 		exp_btn->set_label(_("Export"));
 		exp_btn->set_relief(Gtk::RELIEF_NONE);
-		exp_btn->set_tooltip_text(_("Export, Render & Games (EXR/PNG16/TGA/TIFF/PSD/SGI/DPX, ProRes/H.264/Alpha, GIF Dither, Batch Farm, Sprite Sheet & Metadata)"));
+		exp_btn->set_tooltip_text(_("Export the scene as a video, an image sequence, a GIF or a sprite sheet"));
 
 		Gtk::Popover *exp_pop = Gtk::manage(new Gtk::Popover(*exp_btn));
 		Gtk::Grid *eg = Gtk::manage(new Gtk::Grid());
-		eg->set_border_width(8);
-		eg->set_row_spacing(5);
-		eg->set_column_spacing(6);
+		eg->set_border_width(10);
+		eg->set_row_spacing(6);
+		eg->set_column_spacing(8);
 		int er = 0;
 
 		Gtk::Label *e_hdr = Gtk::manage(new Gtk::Label());
-		e_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Export, Render & Games")).c_str()));
+		e_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Export")).c_str()));
 		e_hdr->set_halign(Gtk::ALIGN_START);
-		eg->attach(*e_hdr, 0, er++, 3, 1);
+		eg->attach(*e_hdr, 0, er++, 2, 1);
 
-		Gtk::ComboBoxText *e_img_fmt = Gtk::manage(new Gtk::ComboBoxText());
-		e_img_fmt->append("PNG"); e_img_fmt->append("PNGDP4 (16-bit)"); e_img_fmt->append("JPEG");
-		e_img_fmt->append("TGA"); e_img_fmt->append("TIFF"); e_img_fmt->append("PSD");
-		e_img_fmt->append("SGI"); e_img_fmt->append("DPX"); e_img_fmt->append("OpenEXR");
-		e_img_fmt->set_active(1);
+		Gtk::ComboBoxText *e_fmt = Gtk::manage(new Gtk::ComboBoxText());
+		for (const synfigapp::ExportPreset& preset : synfigapp::export_presets())
+			e_fmt->append(preset.id, _(preset.label.c_str()));
+		const std::string last = synfigapp::Main::settings().get_value("export.preset", "mp4_h264");
+		if (!e_fmt->set_active_id(last))
+			e_fmt->set_active(0);
 
-		Gtk::ComboBoxText *e_codec = Gtk::manage(new Gtk::ComboBoxText());
-		e_codec->append("H.264"); e_codec->append("H.265"); e_codec->append("MPEG-4");
-		e_codec->append("Animation (Alpha)"); e_codec->append("ProRes 422"); e_codec->append("ProRes 422 HQ");
-		e_codec->append("ProRes 422 LT"); e_codec->append("ProRes 422 Proxy");
-		e_codec->append("ProRes 4444 (Alpha)"); e_codec->append("ProRes 4444 XQ (Alpha)");
-		e_codec->set_active(0);
-
-		Gtk::ComboBoxText *e_gif_d = Gtk::manage(new Gtk::ComboBoxText());
-		e_gif_d->append(_("None"));
-		e_gif_d->append(_("Diffusion"));
-		e_gif_d->append(_("Pattern"));
-		e_gif_d->set_active(1);
-
-		Gtk::SpinButton *e_qual = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(95, 1, 100, 5, 10), 1, 0));
-		Gtk::SpinButton *e_rate = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(8000, 0, 200000, 500, 2000), 1, 0));
-		Gtk::CheckButton *e_crypto = Gtk::manage(new Gtk::CheckButton(_("EXR Cryptomatte Channels")));
-		Gtk::CheckButton *e_player = Gtk::manage(new Gtk::CheckButton(_("Open in Player After Export")));
-		Gtk::CheckButton *e_audio  = Gtk::manage(new Gtk::CheckButton(_("Include Movie Audio (48kHz Stereo)")));
-		Gtk::Button *b_batch_q = Gtk::manage(new Gtk::Button(_("Send to Batch Render")));
-		Gtk::Label *e_log_lbl  = Gtk::manage(new Gtk::Label(_("Render Log: idle")));
-		e_log_lbl->set_halign(Gtk::ALIGN_START);
-
-		auto sync_exp_ui = [e_img_fmt, e_codec, e_gif_d, e_qual, e_rate, e_crypto, e_player, e_audio, e_log_lbl]() {
-			synfigapp::ExportManager& em = synfigapp::ExportManager::instance();
-			e_img_fmt->set_active(static_cast<int>(em.write_options().format));
-			e_codec->set_active(static_cast<int>(em.movie_options().codec));
-			e_gif_d->set_active(static_cast<int>(em.movie_options().gif_dither));
-			e_qual->set_value(em.write_options().bitmap_quality);
-			e_rate->set_value(em.movie_options().data_rate_kbps);
-			e_crypto->set_active(em.write_options().cryptomatte_channels);
-			e_player->set_active(em.write_options().open_in_player_after_export);
-			e_audio->set_active(em.movie_options().audio_enabled);
-			e_log_lbl->set_text(strprintf(_("Render Log: %d entries, %d queued"),
-				int(em.debug_log().size()), int(em.batch_jobs().size())));
+		Gtk::Label *e_note = Gtk::manage(new Gtk::Label());
+		e_note->set_halign(Gtk::ALIGN_START);
+		e_note->get_style_context()->add_class("dim-label");
+		auto update_note = [e_fmt, e_note]() {
+			const synfigapp::ExportPreset* preset = synfigapp::find_export_preset(e_fmt->get_active_id());
+			if (!preset) return;
+			const Glib::ustring kind = preset->is_movie ? _("One file") : _("One file per frame");
+			const Glib::ustring alpha = preset->keeps_alpha ? _("keeps transparency") : _("no transparency");
+			e_note->set_text(kind + " · " + alpha);
 		};
-		exp_pop->signal_show().connect(sync_exp_ui);
-
-		auto apply_exp_ui = [e_img_fmt, e_codec, e_gif_d, e_qual, e_rate, e_crypto, e_player, e_audio]() {
-			synfigapp::ExportManager& em = synfigapp::ExportManager::instance();
-			const int fi = e_img_fmt->get_active_row_number();
-			if (fi >= 0 && fi <= 8) em.write_options().format = static_cast<synfigapp::ExportImageFormat>(fi);
-			const int ci = e_codec->get_active_row_number();
-			if (ci >= 0 && ci <= 9) em.movie_options().codec = static_cast<synfigapp::MovieCodec>(ci);
-			const int di = e_gif_d->get_active_row_number();
-			if (di >= 0 && di <= 2) em.movie_options().gif_dither = static_cast<synfigapp::GifDitherMode>(di);
-			em.write_options().bitmap_quality = e_qual->get_value_as_int();
-			em.movie_options().data_rate_kbps = e_rate->get_value_as_int();
-			em.write_options().cryptomatte_channels = e_crypto->get_active();
-			em.write_options().open_in_player_after_export = e_player->get_active();
-			em.movie_options().audio_enabled = e_audio->get_active();
-		};
-		e_img_fmt->signal_changed().connect(apply_exp_ui);
-		e_codec->signal_changed().connect(apply_exp_ui);
-		e_gif_d->signal_changed().connect(apply_exp_ui);
-		e_qual->signal_value_changed().connect(apply_exp_ui);
-		e_rate->signal_value_changed().connect(apply_exp_ui);
-		e_crypto->signal_toggled().connect(apply_exp_ui);
-		e_player->signal_toggled().connect(apply_exp_ui);
-		e_audio->signal_toggled().connect(apply_exp_ui);
-
-		b_batch_q->signal_clicked().connect([this, sync_exp_ui]() {
-			if (!get_canvas()) return;
-			synfigapp::ExportManager& em = synfigapp::ExportManager::instance();
-			em.enqueue_batch_job(get_canvas()->get_name().empty() ? String("Scene") : get_canvas()->get_name(), em.write_options());
-			sync_exp_ui();
+		update_note();
+		e_fmt->signal_changed().connect([e_fmt, update_note]() {
+			synfigapp::Main::settings().set_value("export.preset", std::string(e_fmt->get_active_id()));
+			update_note();
 		});
 
-		eg->attach(*Gtk::manage(new Gtk::Label(_("Image Format:"))), 0, er, 1, 1);
-		eg->attach(*e_img_fmt, 1, er++, 2, 1);
-		eg->attach(*Gtk::manage(new Gtk::Label(_("Movie Codec:"))), 0, er, 1, 1);
-		eg->attach(*e_codec,   1, er++, 2, 1);
-		eg->attach(*Gtk::manage(new Gtk::Label(_("GIF Dither:"))), 0, er, 1, 1);
-		eg->attach(*e_gif_d,   1, er++, 2, 1);
-		eg->attach(*Gtk::manage(new Gtk::Label(_("Quality / kbps:"))), 0, er, 1, 1);
-		eg->attach(*e_qual,    1, er, 1, 1); eg->attach(*e_rate, 2, er++, 1, 1);
-		eg->attach(*e_crypto,  0, er++, 3, 1);
-		eg->attach(*e_audio,   0, er++, 3, 1);
-		eg->attach(*e_player,  0, er++, 3, 1);
-		eg->attach(*b_batch_q, 0, er++, 3, 1);
-		eg->attach(*e_log_lbl, 0, er++, 3, 1);
+		Gtk::Button *e_go = Gtk::manage(new Gtk::Button(_("Export...")));
+		e_go->get_style_context()->add_class("suggested-action");
+		e_go->set_tooltip_text(_("Choose the file name and start rendering"));
+		e_go->signal_clicked().connect([this, e_fmt, exp_pop]() {
+			const synfigapp::ExportPreset* preset = synfigapp::find_export_preset(e_fmt->get_active_id());
+			if (!preset) return;
+			exp_pop->popdown();
+			render_settings.present_preset(*preset);
+		});
+
+		eg->attach(*Gtk::manage(new Gtk::Label(_("Format:"))), 0, er, 1, 1);
+		eg->attach(*e_fmt, 1, er++, 1, 1);
+		eg->attach(*e_note, 1, er++, 1, 1);
+		eg->attach(*e_go, 1, er++, 1, 1);
 
 		eg->show_all();
 		exp_pop->add(*eg);
@@ -3506,6 +3457,15 @@ CanvasView::init_menus()
 	};
 
 	action_group = Gtk::ActionGroup::create("canvasview");
+
+	for (const synfigapp::ExportPreset& preset : synfigapp::export_presets()) {
+		const std::string id = preset.id;
+		action_group->add(Gtk::Action::create("export-as-" + id, Glib::ustring(_(preset.label.c_str())) + "..."),
+			[this, id]() {
+				if (const synfigapp::ExportPreset* p = synfigapp::find_export_preset(id))
+					render_settings.present_preset(*p);
+			});
+	}
 
 	for (const auto& item : action_list) {
 		if (!item.icon.empty()) {

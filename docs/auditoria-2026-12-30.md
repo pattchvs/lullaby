@@ -15,7 +15,7 @@ As funções públicas dos 16 motores novos foram contadas: **170 de 457 (37%) n
 
 | Área (tarefa) | Nunca chamadas | O que o usuário vê na prática |
 | --- | ---: | --- |
-| Exportar, render e jogos (T8.13) | 16 de 32 | O painel Exportar só grava opções. EXR, ProRes, GIF, PSD, TGA, DPX, sprite sheet, metadata JSON e fila de lote **não são executados por nenhum botão**. O render de verdade continua sendo o do Synfig. |
+| Exportar, render e jogos (T8.13) — **corrigido no PR fix-export-menu** | 16 de 32 | O painel Exportar só grava opções. EXR, ProRes, GIF, PSD, TGA, DPX, sprite sheet, metadata JSON e fila de lote **não são executados por nenhum botão**. O render de verdade continua sendo o do Synfig. |
 | Importar e vetorizar (T8.12) | 17 de 30 | Importar filmes, imagens, vetores e rodar Pix2vec ou utransform: **nada disso é chamado pela interface**. Só "Distribuir vistas" funciona. |
 | Preferências e scripts (T8.14) | 32 de 43 | Autosave, níveis de desfazer, inverter rolagem, barra plana, empacotar cena e parar script **gravam um valor que nada no programa lê**. Duplicam opções que já existem em Arquivo › Preferências. |
 | Biblioteca e símbolos (T8.9) | 20 de 45 | Criar, duplicar e expandir símbolos funciona. Abrir biblioteca, pastas, miniaturas por item, skins por grupo e busca, não. |
@@ -44,6 +44,10 @@ As funções públicas dos 16 motores novos foram contadas: **170 de 457 (37%) n
 | 9 | Baixa | A barra inferior da câmera fica cortada ("Redefin…") em janelas mais estreitas. |
 | 10 | Baixa | O menu "Espaço de trabalho" aparece como "Espaçodetrabalho" (`_` sobrando na tradução). |
 | 11 | Baixa | As preferências da seção 2 duplicam as de Arquivo › Preferências, com dois valores diferentes para a mesma coisa. |
+
+| 12 | Alta | Os botões de texto que o Gemini pôs na barra da câmera (Exportar, Câmera, Partículas, Som, Biblioteca, Vetorizar, Espaço de trabalho…) não cabem na largura normal e **não aparecem no menu de sobra** (⌄), porque não têm versão de menu. Na prática ficam invisíveis. |
+| 13 | Média | O alvo ffmpeg herdado do Synfig gravava MP4 em 4:4:4 (QuickTime, navegadores e celulares não tocam), ProRes "422" como 4444, e áudio PCM em MP4 e WebM, o que quebrava a exportação com som. |
+| 14 | Baixa | Traduções do render: o botão "Render" aparecia como "Renderizador" e "Module" ficava em inglês. |
 
 Funcionando e verificado na tela: tema escuro, seleção pela barra lateral, menus, animar com o modo animação e salvar (waypoint gravado no quadro 25), Colar especial e Breakdown.
 Desempenho: a versão atual é igual ou mais rápida que a linha de base da T0.3 em todas as cenas do benchmark.
