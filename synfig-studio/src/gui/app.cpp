@@ -999,15 +999,15 @@ init_ui_manager()
 	menus_action_group->add( Gtk::Action::create("menu-canvas",          _("_Scene")));
 	menus_action_group->add( Gtk::Action::create("menu-animation",       _("_Animation")));
 
-	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Insert")));
+	menus_action_group->add( Gtk::Action::create("menu-layer",           _("_Layer")));
 	menus_action_group->add( Gtk::Action::create("menu-value-types",     _("Value Types")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-in",         _("Ease In")));
 	menus_action_group->add( Gtk::Action::create("menu-ease-out",        _("Ease Out")));
 	menus_action_group->add( Gtk::Action::create("menu-layer-new",       _("New Layer")));
-	menus_action_group->add( Gtk::Action::create("menu-toolbox",         _("_Drawing")));
+	menus_action_group->add( Gtk::Action::create("menu-toolbox",         _("_Tools")));
 	menus_action_group->add( Gtk::Action::create("menu-plugins",         _("_Scripts")));
 
-	menus_action_group->add( Gtk::Action::create("menu-window",          _("_Windows")));
+	menus_action_group->add( Gtk::Action::create("menu-window",          _("_Window")));
 
 	menus_action_group->add( Gtk::Action::create("menu-workspace",       _("Work_space")));
 
@@ -1316,6 +1316,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-edit3'/>"
 "		<menuitem action='input-devices' />"
 "		<menuitem action='preferences' />"
+"		<separator/>"
+"		<menu action='menu-toolbox'></menu>"
 "	</menu>"
 "	<menu action='menu-view'>"
 "		<menuitem action='toggle-mainwin-menubar' />"
@@ -1429,8 +1431,6 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='steps-on-4'/>"
 "		<menuitem action='steps-on-n'/>"
 "	</menu>"
-"	<menu action='menu-toolbox'>"
-"	</menu>"
 "	<menu action='menu-layer'>"
 "		<menu action='menu-layer-new'></menu>"
 "		<menuitem action='amount-inc'/>"
@@ -1447,18 +1447,18 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='breakdown-extra-views'/>"
 "	</menu>"
-"	<menu action='menu-plugins'>"
-;
+"";
+	Glib::ustring scripts_menu = "<menu action='menu-plugins'>";
 
 	for ( const auto& plugin : studio::App::plugin_manager.plugins() ) {
 		// TODO: (Plugins) Arrange menu items into groups
 
 		DEFINE_ACTION(plugin.id, plugin.name.get())
-		ui_info_menu += strprintf("	<menuitem action='%s'/>", plugin.id.c_str());
+		scripts_menu += strprintf("<menuitem action='%s'/>", plugin.id.c_str());
 	}
 
+	scripts_menu += "</menu>";
 	ui_info_menu +=
-"	</menu>"
 "	<menu action='menu-window'>"
 "		<menu action='menu-workspace'>"
 "			<menuitem action='workspace-default' />"
@@ -1469,6 +1469,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "			<menuitem action='workspace-sound' />"
 "			<menuitem action='workspace-scripting' />"
 "		</menu>"
++ scripts_menu +
 "		<separator />"
 "		<menuitem action='dialog-flipbook'/>"
 "		<menuitem action='panel-toolbox' />"

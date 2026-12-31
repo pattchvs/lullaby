@@ -3772,7 +3772,7 @@ msgstr "_Editar"
 
 #: ../src/gui/app.cpp:859
 msgid "_View"
-msgstr "_Visualizar"
+msgstr "E_xibir"
 
 #: ../src/gui/app.cpp:860
 msgid "Show/Hide Handles"
@@ -14586,3 +14586,7 @@ msgstr "_Rig"
 #: synfig-studio/src/gui/resources/ui/studio_menubar.xml
 msgid "S_ound"
 msgstr "S_om"
+
+#: synfig-studio/src/gui/app.cpp
+msgid "_Tools"
+msgstr "_Ferramentas"

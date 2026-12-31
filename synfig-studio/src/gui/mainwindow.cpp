@@ -52,6 +52,7 @@
 #include <map>
 #include <gui/instance.h>
 #include <gui/resourcehelper.h>
+#include <gui/lullaby_icons.h>
 #include <synfig/filesystem_path.h>
 #include <synfigapp/exportpresets.h>
 #include <gui/harmony_icons.h>
@@ -97,50 +98,18 @@ static bool s_harmony_left_syncing = false;
 // The mode buttons of the top bar (Drawing, Animation, Rig, Compositing, Sound)
 static std::map<std::string, Gtk::ToggleButton*> s_mode_buttons;
 static bool s_mode_syncing = false;
+static Gtk::Label* s_mode_menu_label = nullptr;   // the drop-down shown on narrow windows
 
-// Line icons of the right rail, drawn in the text colour of the theme (22 x 22)
-static void
-draw_rail_icon(const Cairo::RefPtr<Cairo::Context>& cr, const std::string& id, double r, double g, double b)
-{
-	cr->set_source_rgb(r, g, b);
-	cr->set_line_width(1.6);
-	cr->set_line_cap(Cairo::LINE_CAP_ROUND);
-	cr->set_line_join(Cairo::LINE_JOIN_ROUND);
-	if (id == "color") {             // palette: ring with paint dots
-		cr->arc(11, 11, 8, 0, 2 * M_PI); cr->stroke();
-		const double dots[][2] = { {7.5, 8}, {11, 6}, {14.5, 8}, {15, 12} };
-		for (auto& d : dots) { cr->arc(d[0], d[1], 1.4, 0, 2 * M_PI); cr->fill(); }
-	} else if (id == "library") {    // three squares and a plus
-		cr->rectangle(3.5, 3.5, 6, 6); cr->rectangle(12.5, 3.5, 6, 6); cr->rectangle(3.5, 12.5, 6, 6); cr->stroke();
-		cr->move_to(15.5, 12.5); cr->line_to(15.5, 18.5); cr->move_to(12.5, 15.5); cr->line_to(18.5, 15.5); cr->stroke();
-	} else if (id == "sound") {      // wave bars
-		const double h[] = { 4, 9, 14, 8, 12, 5 };
-		for (int i = 0; i < 6; ++i) { const double x = 3.5 + i * 3; cr->move_to(x, 11 - h[i] / 2); cr->line_to(x, 11 + h[i] / 2); }
-		cr->stroke();
-	} else if (id == "camera") {     // body and lens
-		cr->rectangle(2.5, 6.5, 11, 9); cr->stroke();
-		cr->move_to(13.5, 9.5); cr->line_to(19.5, 6.5); cr->line_to(19.5, 15.5); cr->line_to(13.5, 12.5); cr->close_path(); cr->stroke();
-	} else if (id == "particles") {  // sparkles
-		auto star = [&](double x, double y, double s) {
-			cr->move_to(x - s, y); cr->line_to(x + s, y); cr->move_to(x, y - s); cr->line_to(x, y + s);
-		};
-		star(8, 13, 4); star(15.5, 6.5, 2.5); star(16, 16, 2); cr->stroke();
-	} else if (id == "guides") {     // set square
-		cr->move_to(4, 18); cr->line_to(11, 4); cr->line_to(18, 18); cr->close_path(); cr->stroke();
-		cr->move_to(11, 11); cr->line_to(11, 15); cr->stroke();
-	} else {                         // metadata: circled i
-		cr->arc(11, 11, 8, 0, 2 * M_PI); cr->stroke();
-		cr->move_to(11, 10); cr->line_to(11, 15); cr->stroke();
-		cr->arc(11, 7, 1.1, 0, 2 * M_PI); cr->fill();
-	}
-}
 
 static void
 sync_mode_buttons(const std::string& mode)
 {
 	s_mode_syncing = true;
-	for (auto& kv : s_mode_buttons)
+	for (auto& kv : s_mode_buttons) {
 		kv.second->set_active(kv.first == mode);
+		if (kv.first == mode && s_mode_menu_label)
+			s_mode_menu_label->set_text(kv.second->get_label());
+	}
 	s_mode_syncing = false;
 	if (!s_mode_buttons.empty())
 		synfigapp::Main::settings().set_value("pref.workspace_mode", mode);
@@ -206,13 +175,19 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		auto top_header = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 		top_header->get_style_context()->add_class("lb-topbar");
 
-		try {
-			auto pix = Gdk::Pixbuf::create_from_file(ResourceHelper::get_image_path("topbar-symbol.png"), 28, 28, true);
-			auto logo = manage(new Gtk::Image(pix));
-			logo->set_margin_start(6);
-			logo->set_tooltip_text("Lullaby");
-			top_header->pack_start(*logo, false, false, 0);
-		} catch (...) {}
+		// The Lullaby symbol, from the prototype's SVG, in the theme colours
+		auto logo = manage(new Gtk::DrawingArea());
+		logo->set_size_request(30, 30);
+		logo->set_valign(Gtk::ALIGN_CENTER);
+		logo->set_tooltip_text("Lullaby");
+		logo->signal_draw().connect([logo](const Cairo::RefPtr<Cairo::Context>& cr) {
+			const Gdk::RGBA crescent = App::color_theme == "light"
+				? lullaby_icons::theme_color(*logo, "lb_azul", "#73A7B3")
+				: lullaby_icons::theme_color(*logo, "lb_texto", "#FFF7EE");
+			lullaby_icons::draw_logo(cr, 30, crescent, lullaby_icons::theme_color(*logo, "lb_rosa", "#E596C4"));
+			return true;
+		});
+		top_header->pack_start(*logo, false, false, 0);
 		top_header->pack_start(*visible_menubar, false, false, 0);
 
 		// Scene title and how long ago it was saved
@@ -256,11 +231,15 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 
 		// Export: the same list as File > Export Video or Images
 		auto export_btn = manage(new Gtk::MenuButton());
-		export_btn->set_label(_("Export"));
+		{
+			auto box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			box->pack_start(*lullaby_icons::make_icon("export", 18), false, false, 0);
+			box->pack_start(*manage(new Gtk::Label(_("Export"))), false, false, 0);
+			export_btn->add(*box);
+		}
 		export_btn->get_style_context()->add_class("lb");
 		export_btn->get_style_context()->add_class("principal");
 		export_btn->set_tooltip_text(_("Export the scene as video or images"));
-		export_btn->set_margin_end(6);
 		auto export_menu = manage(new Gtk::Menu());
 		for (const synfigapp::ExportPreset& preset : synfigapp::export_presets()) {
 			auto item = manage(new Gtk::MenuItem(_(preset.label.c_str())));
@@ -273,43 +252,17 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		}
 		export_menu->show_all();
 		export_btn->set_popup(*export_menu);
+		export_btn->set_valign(Gtk::ALIGN_CENTER);
 		top_header->pack_end(*export_btn, false, false, 0);
 
 		// Theme: dark, light, calm, then dark again. The icon shows the current theme.
 		auto theme_btn = manage(new Gtk::Button());
 		theme_btn->get_style_context()->add_class("lb");
 		theme_btn->get_style_context()->add_class("icone");
-		auto theme_icon = manage(new Gtk::DrawingArea());
-		theme_icon->set_size_request(20, 20);
-		theme_icon->signal_draw().connect([theme_icon](const Cairo::RefPtr<Cairo::Context>& cr) {
-			const Gdk::RGBA fg = theme_icon->get_style_context()->get_color(theme_icon->get_state_flags());
-			const double cx = 10, cy = 10;
-			cr->set_source_rgba(fg.get_red(), fg.get_green(), fg.get_blue(), fg.get_alpha());
-			cr->set_line_width(1.8);
-			cr->set_line_cap(Cairo::LINE_CAP_ROUND);
-			if (App::color_theme == "light") {          // sun
-				cr->arc(cx, cy, 4, 0, 2 * M_PI);
-				cr->stroke();
-				for (int i = 0; i < 8; ++i) {
-					const double t = i * M_PI / 4;
-					cr->move_to(cx + 6.5 * cos(t), cy + 6.5 * sin(t));
-					cr->line_to(cx + 8.5 * cos(t), cy + 8.5 * sin(t));
-				}
-				cr->stroke();
-			} else if (App::color_theme == "calm") {    // half-filled circle
-				cr->arc(cx, cy, 7, 0, 2 * M_PI);
-				cr->stroke();
-				cr->arc(cx, cy, 7, M_PI / 2, 3 * M_PI / 2);
-				cr->close_path();
-				cr->fill();
-			} else {                                    // moon
-				cr->arc(cx, cy, 7, 0, 2 * M_PI);
-				cr->arc_negative(cx + 4, cy - 3, 6, 2 * M_PI, 0);
-				cr->set_fill_rule(Cairo::FILL_RULE_EVEN_ODD);
-				cr->fill();
-			}
-			return true;
-		});
+		// Dark shows the sun, light and calm show the moon (as in the prototype)
+		auto theme_icon = lullaby_icons::make_icon([]() {
+			return std::string(App::color_theme == "dark" ? "sun" : "moon");
+		}, 20);
 		theme_btn->add(*theme_icon);
 		auto theme_tip = []() {
 			if (App::color_theme == "light") return String(_("Theme: Light"));
@@ -325,7 +278,9 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			synfigapp::Main::settings().set_value("pref.use_dark_theme", App::use_dark_theme ? "1" : "0");
 			App::apply_gtk_settings();
 			theme_icon->queue_draw();
+			if (auto top = theme_btn->get_toplevel()) top->queue_draw();
 		});
+		theme_btn->set_valign(Gtk::ALIGN_CENTER);
 		top_header->pack_end(*theme_btn, false, false, 0);
 
 		// Modes: each one is a workspace layout
@@ -356,10 +311,51 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			s_mode_buttons[id] = b;
 			modes->pack_start(*b, false, false, 0);
 		}
+		// Narrow windows: one button with the current mode and a list of the others
+		auto mode_menu = manage(new Gtk::MenuButton());
+		mode_menu->get_style_context()->add_class("lb-mode-menu");
+		{
+			auto box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			s_mode_menu_label = manage(new Gtk::Label());
+			box->pack_start(*s_mode_menu_label, false, false, 0);
+			box->pack_start(*lullaby_icons::make_icon("chevron-down", 14), false, false, 0);
+			mode_menu->add(*box);
+			auto list = manage(new Gtk::Menu());
+			for (const ModeDef& m : kModes) {
+				auto item = manage(new Gtk::MenuItem(_(m.label)));
+				void (*apply)() = m.apply;
+				item->signal_activate().connect([apply]() { apply(); });
+				list->append(*item);
+			}
+			list->show_all();
+			mode_menu->set_popup(*list);
+		}
 		sync_mode_buttons(synfigapp::Main::settings().get_value("pref.workspace_mode", "animation"));
+		modes->set_valign(Gtk::ALIGN_CENTER);
 		top_header->pack_end(*modes, false, false, 0);
+		mode_menu->set_valign(Gtk::ALIGN_CENTER);
+		top_header->pack_end(*mode_menu, false, false, 0);
 
 		top_header->show_all();
+
+		// From 1600 px on, the window uses the prototype's wide sizes and shows every mode
+		auto apply_width = [this, modes, mode_menu](int width) {
+			const bool wide = width >= 1600;
+			if (wide) get_style_context()->add_class("lb-largo");
+			else      get_style_context()->remove_class("lb-largo");
+			modes->set_visible(wide);
+			mode_menu->set_visible(!wide);
+		};
+		apply_width(get_width());
+		// Change only when the width crosses 1600 px, and outside the size allocation
+		auto last_wide = std::make_shared<int>(-1);
+		signal_size_allocate().connect([apply_width, last_wide](Gtk::Allocation& a) {
+			const int wide = a.get_width() >= 1600 ? 1 : 0;
+			if (wide == *last_wide) return;
+			*last_wide = wide;
+			const int width = a.get_width();
+			Glib::signal_idle().connect_once([apply_width, width]() { apply_width(width); });
+		});
 		visible_vbox->pack_start(*top_header, false, false, 0);
 	}
 
@@ -501,17 +497,15 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			btn->set_tooltip_text(_(item.tip));
 
 			auto col = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
-			auto icon = manage(new Gtk::DrawingArea());
-			icon->set_size_request(22, 22);
-			icon->set_halign(Gtk::ALIGN_CENTER);
 			const std::string id = item.id;
-			icon->signal_draw().connect([icon, id](const Cairo::RefPtr<Cairo::Context>& cr) {
-				const Gdk::RGBA fg = icon->get_style_context()->get_color(icon->get_state_flags());
-				draw_rail_icon(cr, id, fg.get_red(), fg.get_green(), fg.get_blue());
-				return true;
-			});
+			// Icon in a 44 x 28 pill (blue when its panel is open), label below
+			auto pill = manage(new Gtk::Box());
+			pill->get_style_context()->add_class("lb-rail-pill");
+			pill->set_size_request(44, 28);
+			pill->set_halign(Gtk::ALIGN_CENTER);
+			pill->pack_start(*lullaby_icons::make_icon(id, 20), true, true, 0);
 			auto label = manage(new Gtk::Label(_(item.label)));
-			col->pack_start(*icon, false, false, 0);
+			col->pack_start(*pill, false, false, 0);
 			col->pack_start(*label, false, false, 0);
 			btn->add(*col);
 
