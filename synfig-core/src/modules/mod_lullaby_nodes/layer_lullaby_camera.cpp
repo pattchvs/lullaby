@@ -26,6 +26,7 @@
 #include <synfig/localization.h>
 #include <synfig/paramdesc.h>
 #include <synfig/rendering/common/task/taskblend.h>
+#include <synfig/rendering/common/task/taskblur.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
 #include <synfig/transform.h>
 #include <synfig/valuenode.h>
@@ -62,7 +63,10 @@ Layer_LullabyCamera::Layer_LullabyCamera():
 	param_peg_position(ValueBase(Vector(0.0, 0.0))),
 	param_peg_z_pos(ValueBase(Real(0.0))),
 	param_peg_angle(ValueBase(Angle::zero())),
-	param_peg_scale(ValueBase(Real(1.0)))
+	param_peg_scale(ValueBase(Real(1.0))),
+	param_depth_of_field(ValueBase(false)),
+	param_focus_z(ValueBase(Real(0.0))),
+	param_aperture(ValueBase(Real(5.6)))
 {
 	set_z_depth(-10000.0f); // Always sort in front of scene layers in Canvas::get_context()
 	SET_INTERPOLATION_DEFAULTS();
@@ -160,6 +164,9 @@ Layer_LullabyCamera::set_param(const String& param, const ValueBase& value)
 	IMPORT_VALUE(param_peg_z_pos);
 	IMPORT_VALUE(param_peg_angle);
 	IMPORT_VALUE(param_peg_scale);
+	IMPORT_VALUE(param_depth_of_field);
+	IMPORT_VALUE(param_focus_z);
+	IMPORT_VALUE_PLUS(param_aperture, { if (param_aperture.get(Real()) < 0.5) param_aperture.set(Real(0.5)); });
 	return Layer::set_param(param, value);
 }
 
@@ -180,6 +187,9 @@ Layer_LullabyCamera::get_param(const String& param) const
 	EXPORT_VALUE(param_peg_z_pos);
 	EXPORT_VALUE(param_peg_angle);
 	EXPORT_VALUE(param_peg_scale);
+	EXPORT_VALUE(param_depth_of_field);
+	EXPORT_VALUE(param_focus_z);
+	EXPORT_VALUE(param_aperture);
 	EXPORT_NAME();
 	EXPORT_VERSION();
 	return Layer::get_param(param);
@@ -208,6 +218,9 @@ Layer_LullabyCamera::get_param_vocab() const
 	ret.push_back(ParamDesc("peg_z_pos").set_local_name(_("Peg Z")).set_description(_("Parent peg Z offset")));
 	ret.push_back(ParamDesc("peg_angle").set_local_name(_("Peg Angle")).set_description(_("Parent peg rotation")));
 	ret.push_back(ParamDesc("peg_scale").set_local_name(_("Peg Scale")).set_description(_("Parent peg uniform scale")));
+	ret.push_back(ParamDesc("depth_of_field").set_local_name(_("Blur Out of Focus")).set_description(_("Blur the layers that are far from the focus Z")));
+	ret.push_back(ParamDesc("focus_z").set_local_name(_("Focus Z")).set_description(_("The Z depth that stays sharp")));
+	ret.push_back(ParamDesc("aperture").set_local_name(_("Aperture")).set_description(_("f-number: a smaller number blurs more")));
 	return ret;
 }
 
@@ -279,6 +292,14 @@ Layer_LullabyCamera::get_full_bounding_rect(Context context) const
 	return out;
 }
 
+Real
+Layer_LullabyCamera::depth_blur_size(Real layer_z, Real focus_z, Real aperture)
+{
+	// At f/5.6 a layer three units away from the focus blurs about a quarter unit (15 px at 60 px a unit)
+	const Real kStrength = 0.5;
+	return kStrength * std::fabs(layer_z - focus_z) / std::max(Real(0.5), aperture);
+}
+
 rendering::Task::Handle
 Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 {
@@ -335,15 +356,27 @@ Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 		rendering::TaskTransformationAffine::Handle xf = new rendering::TaskTransformationAffine();
 		xf->transformation->matrix = layer_view_matrix(lz);
 		xf->sub_task() = ltask;
+		rendering::Task::Handle placed = xf;
+		if (param_depth_of_field.get(bool())) {
+			// Out of focus: a Gaussian blur after the layer is placed, so it is the same on every machine
+			const Real size = depth_blur_size(lz, param_focus_z.get(Real()), param_aperture.get(Real()));
+			if (size > 1e-4) {
+				rendering::TaskBlur::Handle blur = new rendering::TaskBlur();
+				blur->blur.size = Vector(size, size);
+				blur->blur.type = rendering::Blur::GAUSSIAN;
+				blur->sub_task() = xf;
+				placed = blur;
+			}
+		}
 
 		if (!acc) {
-			acc = xf;
+			acc = placed;
 		} else {
 			rendering::TaskBlend::Handle blend = new rendering::TaskBlend();
 			blend->amount = 1.0;
 			blend->blend_method = Color::BLEND_COMPOSITE;
 			blend->sub_task_a() = acc;
-			blend->sub_task_b() = xf;
+			blend->sub_task_b() = placed;
 			acc = blend;
 		}
 	}

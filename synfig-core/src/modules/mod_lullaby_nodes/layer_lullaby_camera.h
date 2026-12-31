@@ -40,6 +40,9 @@ private:
 	ValueBase param_peg_z_pos;
 	ValueBase param_peg_angle;
 	ValueBase param_peg_scale;
+	ValueBase param_depth_of_field;       //!< blur the layers away from the focus
+	ValueBase param_focus_z;              //!< the Z that stays sharp
+	ValueBase param_aperture;             //!< f-number: smaller opens more and blurs more
 
 	friend class LullabyCamera_Trans;
 
@@ -63,6 +66,9 @@ public:
 	virtual bool set_param(const String& param, const ValueBase& value) override;
 	virtual ValueBase get_param(const String& param) const override;
 	virtual Vocab get_param_vocab() const override;
+
+	//! Blur size (scene units) of a layer at Z \a layer_z: none at the focus, more far from it and with a wide aperture
+	static Real depth_blur_size(Real layer_z, Real focus_z, Real aperture);
 
 	virtual Layer::Handle hit_check(Context context, const Point& pos) const override;
 	virtual Color get_color(Context context, const Point& pos) const override;

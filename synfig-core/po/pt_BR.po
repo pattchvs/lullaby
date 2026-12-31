@@ -5773,3 +5773,24 @@ msgid ""
 msgstr ""
 "Este arquivo foi salvo numa versão antiga do formato.\n"
 "Se você salvar agora, programas antigos podem não abri-lo direito."
+
+msgid "Glow"
+msgstr "Brilho"
+
+msgid "How far the glow spreads"
+msgstr "Até onde o brilho se espalha"
+
+msgid "Blur Out of Focus"
+msgstr "Desfocar o que está fora do foco"
+
+msgid "Blur the layers that are far from the focus Z"
+msgstr "Desfocar as camadas longe do Z de foco"
+
+msgid "Focus Z"
+msgstr "Z de foco"
+
+msgid "The Z depth that stays sharp"
+msgstr "A profundidade Z que fica nítida"
+
+msgid "f-number: a smaller number blurs more"
+msgstr "Número f: um número menor desfoca mais"
