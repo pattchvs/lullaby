@@ -546,6 +546,7 @@ Mesa::build_transport_row()
 		view_tabs_box_ = tabs;
 		struct View { const char* dock; const char* label; const char* shape; };
 		static const View views[] = {
+			{ "depth_view", N_("Depth"),   "primeiro" },
 			{ "timeline",  N_("Timeline"), "primeiro" },
 			{ "xsheet",    N_("Xsheet"),   "meio"     },
 			{ "node_view", N_("Nodes"),    "meio"     },
@@ -565,6 +566,8 @@ Mesa::build_transport_row()
 			});
 			view_tabs_[dock] = b;
 			tabs->pack_start(*b, false, false, 0);
+			// Depth belongs to Compositing (screen 10)
+			if (dock == "depth_view") { b->show_all_children(); b->set_no_show_all(true); b->hide(); }
 		}
 		row->pack_start(*tabs, false, false, 0);
 	}
@@ -789,6 +792,14 @@ Mesa::set_compositing(bool on)
 	compositing_ = on;
 	for (Gtk::Widget* w : drawing_tools_) w->set_visible(!on);
 	for (Gtk::Widget* w : compositing_tools_) w->set_visible(on);
+	// Depth comes first; Timeline then joins the row in the middle
+	auto depth = view_tabs_.find("depth_view"), timeline = view_tabs_.find("timeline");
+	if (depth != view_tabs_.end()) depth->second->set_visible(on);
+	if (timeline != view_tabs_.end()) {
+		auto ctx = timeline->second->get_style_context();
+		if (on) { ctx->remove_class("primeiro"); ctx->add_class("meio"); }
+		else { ctx->remove_class("meio"); ctx->add_class("primeiro"); }
+	}
 	if (on) sync_preview_quality();
 	update_option_groups();
 }

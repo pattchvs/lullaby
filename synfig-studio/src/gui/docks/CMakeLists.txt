@@ -14,6 +14,7 @@ target_sources(synfigstudio
         "${CMAKE_CURRENT_LIST_DIR}/dock_nodeprops.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_effects.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_cameraprops.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/dock_depthview.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_navigator.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_params.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_pythonconsole.cpp"

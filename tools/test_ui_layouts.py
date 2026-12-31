@@ -208,3 +208,21 @@ def test_compositing_screen_has_effects_camera_and_tools():
         assert text in mesa, text
     # the slider row of the design is shared
     assert (GUI / "lullaby_slider.h").exists()
+
+
+def test_compositing_depth_view_and_before_after_compare():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert '"|[mesa|[book|depth_view|timeline|' in main
+    depth = (GUI / "docks" / "dock_depthview.cpp").read_text(encoding="utf-8")
+    # cards move on Z with a drag; a click puts the camera's focus on the plane
+    for text in ('"z_depth"', '"focus_z"', "PassiveGrouper", "kMaxThumbs", "const double kZNear = 6, kZFar = -4;"):
+        assert text in depth, text
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    assert '{ "depth_view", N_("Depth"),   "primeiro" },' in mesa
+    compare = (GUI / "stage_compare.cpp").read_text(encoding="utf-8")
+    for text in ('_("Without effects")', '_("With effects")', "Dock_Effects::is_effect", "kMaxWidth",
+                 "get_background_pattern()"):
+        assert text in compare, text
+    # one render helper for previews in panels, software only (the same on every machine)
+    render = (GUI / "lullaby_render.h").read_text(encoding="utf-8")
+    assert 'get_renderer("software")' in render

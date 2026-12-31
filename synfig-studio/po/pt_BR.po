@@ -15007,3 +15007,24 @@ msgstr "Desfoque"
 
 msgid "Lamp"
 msgstr "Luz"
+
+msgid "Depth"
+msgstr "Profundidade"
+
+msgid "Drag to change the depth; a click puts the camera's focus here"
+msgstr "Arraste para mudar a profundidade; um clique põe o foco da câmera aqui"
+
+msgid "Change Depth"
+msgstr "Mudar profundidade"
+
+msgid "No camera: Camera in the tools adds one"
+msgstr "Sem câmera: Câmera, nas ferramentas, adiciona uma"
+
+msgid "Without effects"
+msgstr "Sem efeitos"
+
+msgid "With effects"
+msgstr "Com efeitos"
+
+msgid "Drag to compare the scene with and without its effects"
+msgstr "Arraste para comparar a cena com e sem os efeitos"
