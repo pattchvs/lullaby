@@ -14698,3 +14698,18 @@ msgstr "Reproduzir em loop"
 
 msgid "Select Tool"
 msgstr "Ferramenta Selecionar"
+
+msgid "Opacity..."
+msgstr "Opacidade..."
+
+msgid "Centre on Selection"
+msgstr "Centralizar na seleção"
+
+msgid "Sound in Playback"
+msgstr "Som na reprodução"
+
+msgid "Scrub Sound"
+msgstr "Scrub do som"
+
+msgid "Show %s"
+msgstr "Mostrar %s"

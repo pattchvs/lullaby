@@ -54,6 +54,7 @@
 #include <gtkmm/label.h>
 #include <gtkmm/menu.h>
 #include <gtkmm/menubutton.h>
+#include <gtkmm/checkmenuitem.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scale.h>
@@ -68,6 +69,7 @@
 #include <gui/dialogs/dialog_frames.h>
 #include <gui/layerthumbnail.h>
 #include <gui/localization.h>
+#include <gui/lullaby_icons.h>
 #include <gui/macos_pinch.h>
 #include <gui/smoothscroll.h>
 #include <gui/timemodel.h>
@@ -81,6 +83,8 @@
 #include <synfigapp/layerkeys.h>
 #include <synfig/layers/layer_switch.h>
 
+#include <synfig/valuenodes/valuenode_animated.h>
+#include <synfig/transformation.h>
 #include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
@@ -99,8 +103,9 @@ using namespace studio;
 
 namespace {
 
-const int kHeaderH = 22, kIndent = 8;
-const int kRowH = 24, kThumbRowH = 52;
+const int kHeaderH = 24, kIndent = 12;
+const int kRowH = 30, kSelRowH = 48, kThumbRowH = 52; // Pérola: 36 and 60 on wide windows
+const int kLayerThumb = 24, kSelLayerThumb = 40;
 const int kThumbW = 64, kThumbH = 42;
 const int kEdge = 5;              // pixels at each side of the end of an exposure
 const double kMinEdgeZoom = 8.0;  // pixels of a frame; under it the ends are too close to grab
@@ -245,6 +250,8 @@ class TimelinePanel : public Gtk::Box
 	std::vector<Row> rows_;
 	std::map<GUID, bool> open_;      //!< groups that were opened or closed here
 	std::set<GUID> with_thumbs_;
+	std::set<Layer::Handle> selected_cache_;  //!< selected layers, for the row heights
+	std::map<GUID, Thumb> layer_thumbs_;      //!< small picture of each layer, beside its name
 	std::map<Layer::Handle, String> colors_;
 	std::map<std::pair<GUID, String>, Thumb> thumbs_;
 	std::set<Layer::Handle> unconnected_; //!< used only by loose nodes
@@ -252,7 +259,9 @@ class TimelinePanel : public Gtk::Box
 	int hidden_ = synfigapp::Main::settings().get_value("timeline.hidden", 0);
 
 	double zoom_ = synfigapp::Main::settings().get_value("timeline.zoom", 12.0); //!< pixels of a frame
-	int names_w_ = synfigapp::Main::settings().get_value("timeline.names_width", 260);
+	//! Width of the names; until the user drags it, the design's: 292 px, 384 px on wide windows
+	int names_w_user_ = synfigapp::Main::settings().get_value("timeline.names_width", -1);
+	int names_w_ = names_w_user_ > 0 ? names_w_user_ : 292;
 	bool resizing_names_ = false, resize_cursor_ = false;
 	Edge edge_;          //!< under the pointer, or being dragged
 	int drag_end_ = -1;  //!< new last frame while an edge is dragged
@@ -272,19 +281,27 @@ class TimelinePanel : public Gtk::Box
 	Glib::RefPtr<Gtk::Adjustment> hadj_, vadj_;
 	Gtk::Scrollbar hscroll_, vscroll_;
 	Gtk::Menu menu_;
+	Gtk::Menu header_menu_;
 	Gtk::Popover opacity_popover_;
 	Gtk::SpinButton opacity_spin_;
 	Layer::Handle opacity_layer_;
 	studio::PasteSpecialPopover paste_special_popover_;
 	studio::CyclePopover cycle_popover_;
 
-	sigc::connection conn_refresh_, conn_thumbs_, conn_waves_;
+	sigc::connection conn_refresh_, conn_thumbs_, conn_waves_, conn_layer_thumbs_;
 	std::vector<sigc::connection> connections_;
 
 	CanvasInterface& ci() const { return *canvas_view_->canvas_interface(); }
 	int frame_now() const { return model_.frame_of_time(ci().get_time()); }
 	bool has_thumbs(const Row& row) const { return row.column >= 0 && with_thumbs_.count(row.layer->get_guid()); }
-	int height_of(const Row& row) const { return has_thumbs(row) ? kThumbRowH : kRowH; }
+	bool wide() const { return area_.get_allocated_width() >= 1500; }
+	bool is_selected(const Row& row) const { return selected_cache_.count(row.layer) > 0; }
+	int height_of(const Row& row) const
+	{
+		if (has_thumbs(row)) return kThumbRowH;
+		if (is_selected(row)) return wide() ? 60 : kSelRowH;
+		return wide() ? 36 : kRowH;
+	}
 	double x_of(int frame) const { return names_w_ + (frame - model_.first_frame())*zoom_ - hadj_->get_value(); }
 	int frame_at(double x) const
 	{
@@ -307,6 +324,18 @@ class TimelinePanel : public Gtk::Box
 		return -1;
 	}
 
+	//! Selected rows are taller: keep their set and the scroll range up to date
+	void sync_selected()
+	{
+		const std::vector<Layer::Handle> sel = selected_layers();
+		std::set<Layer::Handle> now(sel.begin(), sel.end());
+		if (now != selected_cache_) {
+			selected_cache_.swap(now);
+			update_scroll();
+		}
+		area_.queue_draw();
+	}
+
 	void queue_refresh(bool rescan)
 	{
 		rescan_ = rescan_ || rescan;
@@ -317,6 +346,10 @@ class TimelinePanel : public Gtk::Box
 
 	void refresh()
 	{
+		{
+			const std::vector<Layer::Handle> sel = selected_layers();
+			selected_cache_ = std::set<Layer::Handle>(sel.begin(), sel.end());
+		}
 		if (rescan_) {
 			rescan_ = false;
 			model_.refresh();
@@ -492,6 +525,8 @@ class TimelinePanel : public Gtk::Box
 
 	void update_scroll()
 	{
+		if (names_w_user_ <= 0)
+			names_w_ = wide() ? 384 : 292;
 		double height = 0.0;
 		for (const Row& row : rows_)
 			height += height_of(row);
@@ -605,6 +640,10 @@ class TimelinePanel : public Gtk::Box
 
 	void on_layer_changed(const Layer::Handle& layer, const String& param)
 	{
+		for (Layer::Handle l = layer; l; l = Layer::Handle(l->get_parent_paste_canvas_layer())) {
+			const auto found = layer_thumbs_.find(l->get_guid());
+			if (found != layer_thumbs_.end()) found->second.dirty = true;
+		}
 		queue_refresh(param == "graph_xml" || (param == "filename" && layer && layer->get_name() == "sound"));
 		if (thumbs_.empty() || param == "layer_name" || param == "drawing")
 			return;
@@ -703,47 +742,208 @@ class TimelinePanel : public Gtk::Box
 		}
 	}
 
-	void draw_keys(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& text, double width)
+	//! A number to plot for a value: the curve of a layer shows how its animation moves
+	static bool scalar_of(const ValueBase& v, double& out)
 	{
-		std::set<int> frames;
+		const Type& t = v.get_type();
+		if (t == type_real) { out = v.get(Real()); return true; }
+		if (t == type_angle) { out = Angle::deg(v.get(Angle())).get(); return true; }
+		if (t == type_integer) { out = v.get(int()); return true; }
+		if (t == type_bool) { out = v.get(bool()) ? 1.0 : 0.0; return true; }
+		if (t == type_time) { out = double(v.get(Time())); return true; }
+		if (t == type_vector) { out = v.get(Vector())[1]; return true; }
+		if (t == type_transformation) {
+			const Transformation tr = v.get(Transformation());
+			out = tr.offset[1] + 0.01*Angle::deg(tr.angle).get() + tr.scale[0] - 1.0;
+			return true;
+		}
+		if (t == type_color) { const Color c = v.get(Color()); out = c.get_r() + c.get_g() + c.get_b() + c.get_a(); return true; }
+		return false;
+	}
+
+	//! The animated parameter whose curve the row shows: the one with most keys
+	ValueNode::Handle curve_node(const Row& row, std::set<int>& frames) const
+	{
+		ValueNode::Handle best;
+		size_t best_count = 0;
 		for (const auto& param : row.layer->dynamic_param_list()) {
 			if (param.first == "layer_name" || param.first == "drawing" || param.first == "canvas")
 				continue;
-			for (const TimePoint& point : param.second->get_times())
-				frames.insert(model_.frame_of_time(point.get_time()));
+			const auto& times = param.second->get_times();
+			std::set<int> these;
+			for (const TimePoint& point : times)
+				these.insert(model_.frame_of_time(point.get_time()));
+			frames.insert(these.begin(), these.end());
+			double dummy;
+			if (these.size() > best_count && scalar_of((*param.second)(Time(0)), dummy)) {
+				best = param.second;
+				best_count = these.size();
+			}
 		}
+		return best;
+	}
+
+	//! Per-layer curve (Pérola): the value of the layer's animation through time, with
+	//! its keys as dots and its eases as half moons
+	void draw_curve(const Cairo::RefPtr<Cairo::Context>& cr, const Row& row, double y, int h, const Gdk::RGBA& color, bool selected, double width)
+	{
+		std::set<int> frames;
+		const ValueNode::Handle node = curve_node(row, frames);
 		if (frames.empty())
 			return;
-		const double size = row.column >= 0 ? 2.8 : 3.8;
-		const double center = row.column >= 0 ? y + h - 5.5 : y + h*0.5;
+		const float fps = canvas_view_->get_canvas()->rend_desc().get_frame_rate();
+		const int f0 = *frames.begin(), f1 = *frames.rbegin();
+		const double top = y + (selected ? 12.0 : 7.0), bottom = y + h - (selected ? 12.0 : 7.0);
+		const double cx_off = zoom_*0.5;
 
-		// Harmony motion-keyframe connecting line between consecutive keyframes
-		if (frames.size() >= 2) {
-			const double x_first = std::max(double(names_w_), x_of(*frames.begin()) + zoom_*0.5);
-			const double x_last  = std::min(width, x_of(*frames.rbegin()) + zoom_*0.5);
-			if (x_last > x_first) {
-				cr->set_source_rgba(0.10, 0.10, 0.10, 0.72);
-				cr->set_line_width(1.6);
-				cr->move_to(x_first, center);
-				cr->line_to(x_last, center);
-				cr->stroke();
-				cr->set_line_width(1.0);
+		// Sample the value at each frame of the keyed range (or at every few pixels)
+		std::vector<std::pair<double, double> > pts; // x, value
+		double lo = 1e300, hi = -1e300;
+		if (node && f1 > f0) {
+			const int step = std::max(1, int(std::floor(3.0/zoom_)));
+			for (int f = f0; ; f += step) {
+				if (f > f1) f = f1;
+				double v = 0.0;
+				scalar_of((*node)(Time(f/double(fps))), v);
+				pts.emplace_back(x_of(f) + cx_off, v);
+				lo = std::min(lo, v); hi = std::max(hi, v);
+				if (f == f1) break;
+			}
+		}
+		const bool flat = pts.empty() || hi - lo < 1e-9;
+		auto y_of = [&](double v) { return flat ? (top + bottom)*0.5 : bottom - (v - lo)/(hi - lo)*(bottom - top); };
+
+		set_color(cr, color, 1.0);
+		cr->set_line_width(selected ? 3.0 : 2.0);
+		cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+		cr->set_line_join(Cairo::LINE_JOIN_ROUND);
+		if (pts.size() >= 2) {
+			cr->move_to(pts[0].first, y_of(pts[0].second));
+			for (size_t i = 1; i < pts.size(); ++i)
+				cr->line_to(pts[i].first, y_of(pts[i].second));
+			cr->stroke();
+		} else if (frames.size() >= 2) {
+			cr->move_to(x_of(f0) + cx_off, y_of(0));
+			cr->line_to(x_of(f1) + cx_off, y_of(0));
+			cr->stroke();
+		}
+
+		// Ease handles: a half moon beside each key that eases in or out
+		const ValueNode_Animated::Handle anim = ValueNode_Animated::Handle::cast_dynamic(node);
+		if (anim) {
+			const double r = selected ? 6.0 : 4.0;
+			for (const Waypoint& w : anim->waypoint_list()) {
+				const int f = model_.frame_of_time(w.get_time());
+				double v = 0.0;
+				scalar_of(w.get_value(w.get_time()), v);
+				const double kx = x_of(f) + cx_off, ky = y_of(v);
+				auto moon = [&](int dir, int other_frame) {
+					if (other_frame == INT_MIN) return;
+					const double mx = kx + dir*std::max(r*2.5, std::fabs(x_of(other_frame) - x_of(f))*0.35);
+					double mv = 0.0;
+					scalar_of((*node)(Time((f + dir*std::fabs(mx - kx)/zoom_)/double(fps))), mv);
+					const double my = y_of(mv);
+					set_color(cr, Gdk::RGBA("#FFFFFF"), 0.95);
+					if (dir > 0) cr->arc(mx, my, r*0.9, -M_PI*0.5, M_PI*0.5);
+					else cr->arc(mx, my, r*0.9, M_PI*0.5, M_PI*1.5);
+					cr->close_path();
+					cr->fill();
+				};
+				int prev = INT_MIN, next = INT_MIN;
+				for (int other : frames) { if (other < f) prev = other; if (other > f && next == INT_MIN) next = other; }
+				if (w.get_before() == INTERPOLATION_HALT) moon(-1, prev);
+				if (w.get_after() == INTERPOLATION_HALT) moon(+1, next);
 			}
 		}
 
-		// Classic Harmony black-centered keyframe markers with crisp light outline
-		for (int frame : frames) {
-			const double x = x_of(frame) + zoom_*0.5;
-			if (x < names_w_ - size || x > width + size)
+		// Keys: white dots; the key under the playhead is pink on the selected layer
+		const int now = frame_now();
+		for (int f : frames) {
+			const double kx = x_of(f) + cx_off;
+			if (kx < names_w_ - 10 || kx > width + 10)
 				continue;
-			cr->arc(x, center, size, 0.0, 2.0 * M_PI);
-			cr->set_source_rgba(0.08, 0.08, 0.08, 0.95);
-			cr->fill_preserve();
-			set_color(cr, text, row.column >= 0 ? 0.75 : 0.90);
-			cr->set_line_width(0.9);
-			cr->stroke();
+			double v = 0.0;
+			if (node) scalar_of((*node)(Time(f/double(fps))), v);
+			const double ky = y_of(v);
+			const double r = selected ? 7.0 : 4.5;
+			cr->arc(kx, ky, r, 0.0, 2.0*M_PI);
+			if (selected && f == now) {
+				cr->set_source_rgb(0.898, 0.588, 0.769); // lb_rosa
+				cr->fill_preserve();
+				cr->set_source_rgb(0.063, 0.141, 0.165);   // lb_sobre_azul
+				cr->set_line_width(2.0);
+				cr->stroke();
+			} else {
+				cr->set_source_rgb(1.0, 1.0, 1.0);
+				cr->fill();
+			}
 		}
 		cr->set_line_width(1.0);
+	}
+
+	//! Colour of a row: its track colour, or one of the design's track colours by place
+	Gdk::RGBA row_color(const Row& row, int index) const
+	{
+		static const char* const kTrackColors[] = { "#7FB6DC", "#F0B035", "#F4A6A6", "#F7CE72", "#D09A75", "#9BD3AE", "#B9A3E3" };
+		const String name = color_of(row);
+		if (!name.empty()) return Gdk::RGBA(name);
+		return Gdk::RGBA(kTrackColors[index % (sizeof(kTrackColors)/sizeof(kTrackColors[0]))]);
+	}
+
+	//! The small picture beside a layer's name (rendered lazily, a few at a time)
+	Cairo::RefPtr<Cairo::ImageSurface> layer_thumb(const Row& row)
+	{
+		const auto found = layer_thumbs_.find(row.layer->get_guid());
+		if (found != layer_thumbs_.end() && !found->second.dirty)
+			return found->second.image;
+		if (!conn_layer_thumbs_.connected())
+			conn_layer_thumbs_ = Glib::signal_timeout().connect([this]() { return draw_next_layer_thumb(); }, 30, Glib::PRIORITY_LOW);
+		return found != layer_thumbs_.end() ? found->second.image : Cairo::RefPtr<Cairo::ImageSurface>();
+	}
+
+	bool draw_next_layer_thumb()
+	{
+		if (!get_mapped() || canvas_view_->is_playing())
+			return false;
+		for (const Row& row : rows_) {
+			const auto found = layer_thumbs_.find(row.layer->get_guid());
+			if (found != layer_thumbs_.end() && !found->second.dirty)
+				continue;
+			if (found == layer_thumbs_.end() && layer_thumbs_.size() >= kMaxThumbs)
+				layer_thumbs_.clear();
+			const int size = kSelLayerThumb*2; // sharp on HiDPI and for the tall row
+			layer_thumbs_[row.layer->get_guid()] = { render_layer_thumbnail(row.layer, size, size), false };
+			area_.queue_draw();
+			return true;
+		}
+		return false;
+	}
+
+	static void rounded_rect(const Cairo::RefPtr<Cairo::Context>& cr, double x, double y, double w, double h, double rl, double rr)
+	{
+		cr->begin_new_sub_path();
+		cr->arc(x + w - rr, y + rr, rr, -M_PI*0.5, 0.0);
+		cr->arc(x + w - rr, y + h - rr, rr, 0.0, M_PI*0.5);
+		cr->arc(x + rl, y + h - rl, rl, M_PI*0.5, M_PI);
+		cr->arc(x + rl, y + rl, rl, M_PI, M_PI*1.5);
+		cr->close_path();
+	}
+
+	//! Layout of the name column of a row (Pérola)
+	struct NameGeom { double dot, thumb, thumb_size, name, eye, lock, z_right; };
+	NameGeom name_geom(const Row& row) const
+	{
+		const bool sel = is_selected(row);
+		const double indent = row.depth*kIndent;
+		NameGeom g;
+		g.dot = (sel ? 34.0 : 24.0) + indent;
+		g.thumb = g.dot + 12.0;
+		g.thumb_size = sel ? kSelLayerThumb : kLayerThumb;
+		g.name = g.thumb + g.thumb_size + 12.0;
+		g.eye = names_w_ - 114.0;
+		g.lock = names_w_ - 72.0;
+		g.z_right = names_w_ - 14.0;
+		return g;
 	}
 
 	bool on_area_draw(const Cairo::RefPtr<Cairo::Context>& cr)
@@ -751,11 +951,16 @@ class TimelinePanel : public Gtk::Box
 		const double width = area_.get_allocated_width(), height = area_.get_allocated_height();
 		const Glib::RefPtr<Gtk::StyleContext> style = area_.get_style_context();
 		const Gdk::RGBA text = style->get_color(area_.get_state_flags());
+		Gdk::RGBA text2("#C2D2D6"), azul("#73A7B3"), sobre_azul("#10242A"), azul_tom("#2F5E6B"), sobre_azul_tom("#E3F3F6"), rosa("#E596C4"), painel("#1B323A");
+		style->lookup_color("lb_texto_2", text2);
+		style->lookup_color("lb_azul", azul);
+		style->lookup_color("lb_sobre_azul", sobre_azul);
+		style->lookup_color("lb_azul_tom", azul_tom);
+		style->lookup_color("lb_sobre_azul_tom", sobre_azul_tom);
+		style->lookup_color("lb_rosa", rosa);
+		style->lookup_color("lb_painel", painel);
 		style->render_background(cr, 0, 0, width, height);
 		cr->set_line_width(1.0);
-
-		const std::vector<Layer::Handle> selected = selected_layers();
-		const int step = zoom_ >= 24.0 ? 1 : zoom_ >= 6.0 ? 5 : 10;
 
 		cr->save();
 		cr->rectangle(0, kHeaderH, width, height - kHeaderH);
@@ -765,17 +970,21 @@ class TimelinePanel : public Gtk::Box
 			const Row& row = rows_[i];
 			const int h = height_of(row);
 			if (y + h > kHeaderH && (row.column < 0 || row.column < model_.column_count())) {
-				// Harmony alternating row shading
-				if (i % 2 == 1) {
-					cr->set_source_rgba(1.0, 1.0, 1.0, 0.025);
-					cr->rectangle(0, y, width, h);
+				const bool sel = is_selected(row);
+				const Gdk::RGBA color = row_color(row, i);
+				const double alpha = row.layer->active() ? 1.0 : 0.4;
+
+				// Track: tinted by the layer colour; the selected one in blue
+				if (sel) {
+					set_color(cr, azul_tom, 1.0);
+					cr->rectangle(names_w_, y, width - names_w_, h);
 					cr->fill();
-				}
-				const String color_name = color_of(row);
-				const Gdk::RGBA color(color_name.empty() ? kDefaultColor : color_name);
-				if (std::find(selected.begin(), selected.end(), row.layer) != selected.end()) {
-					cr->set_source_rgba(0.29, 0.56, 0.89, 0.28); // Harmony blue row highlight
-					cr->rectangle(0, y, width, h);
+				} else {
+					set_color(cr, painel, 1.0);
+					cr->rectangle(names_w_ + 2.0, y + 2.0, width - names_w_ - 10.0, h - 4.0);
+					cr->fill();
+					set_color(cr, color, 0.12);
+					cr->rectangle(names_w_ + 2.0, y + 2.0, width - names_w_ - 10.0, h - 4.0);
 					cr->fill();
 				}
 				cr->save();
@@ -785,177 +994,164 @@ class TimelinePanel : public Gtk::Box
 					draw_exposures(cr, row, i, y, h, color, text, width);
 				else if (!waves_.empty())
 					draw_wave(cr, row, y, h, color, width);
-				draw_keys(cr, row, y, h, text, width);
+				draw_curve(cr, row, y, h, sel ? Gdk::RGBA("#F4A9A8") : color, sel, width);
 				cr->restore();
 
-				const double x = 4.0 + row.depth*kIndent;
-				const double alpha = row.layer->active() ? 1.0 : 0.4;
-				if (!color_name.empty()) {
-					set_color(cr, color, 0.8);
-					cr->rectangle(0, y + 1.0, 3.0, h - 2.0);
+				// Name column
+				const NameGeom g = name_geom(row);
+				const Gdk::RGBA fg = sel ? sobre_azul : text;
+				if (sel) {
+					set_color(cr, azul, 1.0);
+					rounded_rect(cr, 8.0, y, names_w_ - 8.0, h, h*0.5, 0.0);
 					cr->fill();
 				}
-				set_color(cr, text, alpha);
+				const double cy = y + h*0.5;
 				if (row.is_group) {
-					const double cy = y + h*0.5;
-					if (row.is_open) {
-						cr->move_to(x + 2.0, cy - 2.5);
-						cr->line_to(x + 10.0, cy - 2.5);
-						cr->line_to(x + 6.0, cy + 3.5);
-					} else {
-						cr->move_to(x + 3.5, cy - 4.0);
-						cr->line_to(x + 9.5, cy);
-						cr->line_to(x + 3.5, cy + 4.0);
-					}
+					set_color(cr, fg, alpha);
+					const double ax = g.dot - 14.0;
+					if (row.is_open) { cr->move_to(ax - 4.0, cy - 2.5); cr->line_to(ax + 4.0, cy - 2.5); cr->line_to(ax, cy + 3.0); }
+					else { cr->move_to(ax - 2.0, cy - 4.0); cr->line_to(ax + 3.5, cy); cr->line_to(ax - 2.0, cy + 4.0); }
 					cr->fill();
 				}
-				// Harmony Eyeball visibility toggle
+				set_color(cr, sel ? sobre_azul : color, alpha);
+				cr->arc(g.dot, cy, 3.5, 0.0, 2.0*M_PI);
+				cr->fill();
+				// picture of the layer on a cream tile
 				{
-					const double ex = x + 20.0;
-					const double cy = y + h*0.5;
-					const bool vis = row.layer->active();
-					set_color(cr, text, vis ? 0.88 : 0.28);
-					cr->set_line_width(1.15);
-					cr->move_to(ex - 5.0, cy);
-					cr->curve_to(ex - 2.2, cy - 3.6, ex + 2.2, cy - 3.6, ex + 5.0, cy);
-					cr->curve_to(ex + 2.2, cy + 3.6, ex - 2.2, cy + 3.6, ex - 5.0, cy);
-					cr->stroke();
-					if (vis) {
-						cr->arc(ex, cy, 1.8, 0.0, 2.0*M_PI);
-						cr->fill();
-					} else {
-						cr->move_to(ex - 4.2, cy + 3.2);
-						cr->line_to(ex + 4.2, cy - 3.2);
-						cr->stroke();
+					const double ts = g.thumb_size, tx = g.thumb, ty = cy - ts*0.5;
+					cr->save();
+					rounded_rect(cr, tx, ty, ts, ts, ts*0.25, ts*0.25);
+					cr->set_source_rgba(1.0, 0.969, 0.933, alpha); // lb_texto (cream)
+					cr->fill_preserve();
+					cr->clip();
+					const Cairo::RefPtr<Cairo::ImageSurface> img = layer_thumb(row);
+					if (img && img->get_width() > 0) {
+						const double sc = ts/double(std::max(img->get_width(), img->get_height()));
+						cr->translate(tx, ty);
+						cr->scale(sc, sc);
+						cr->set_source(img, 0, 0);
+						cr->paint_with_alpha(alpha);
 					}
-					cr->set_line_width(1.0);
+					cr->restore();
 				}
-				// Lock toggle (padlock) right beside the eyeball
+				// name
 				{
+					Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(row.layer->get_non_empty_description());
+					Pango::FontDescription font = layout->get_context()->get_font_description();
+					font.set_weight(sel ? Pango::WEIGHT_BOLD : Pango::WEIGHT_SEMIBOLD);
+					font.set_size(int((sel ? 12.5 : 10.5)*Pango::SCALE)); // 16 and 14 px
+					layout->set_font_description(font);
+					const double w = g.eye - 18.0 - g.name;
+					layout->set_width(int(std::max(10.0, w)*Pango::SCALE));
+					layout->set_ellipsize(Pango::ELLIPSIZE_END);
+					int tw, th;
+					layout->get_pixel_size(tw, th);
+					set_color(cr, fg, alpha);
+					cr->move_to(g.name, cy - th*0.5);
+					layout->show_in_cairo_context(cr);
+				}
+				// eye and lock, from the design's icons
+				{
+					cr->save();
+					cr->translate(g.eye - 9.0, cy - 9.0);
+					Gdk::RGBA c = fg; c.set_alpha(row.layer->active() ? 1.0 : 0.35);
+					lullaby_icons::draw_line_icon(cr, "eye", 18, c);
+					cr->restore();
 					const bool locked = LayerKeys::is_effectively_locked(row.layer);
-					const double lx = x + 31.0;
-					const double cy = y + h*0.5;
-					if (locked)
-						cr->set_source_rgba(0.95, 0.72, 0.28, 0.95);
-					else
-						set_color(cr, text, 0.25);
-					// Shackle
-					cr->set_line_width(1.2);
-					cr->arc(lx + 3.5, cy - 2.0, 2.4, M_PI, 2.0*M_PI);
-					cr->stroke();
-					// Lock body
-					cr->rectangle(lx + 0.5, cy - 1.5, 6.0, 5.0);
-					if (locked)
-						cr->fill();
-					else
-						cr->stroke();
+					cr->save();
+					cr->translate(g.lock - 8.0, cy - 8.0);
+					Gdk::RGBA lc = fg; lc.set_alpha(locked ? 1.0 : 0.85);
+					lullaby_icons::draw_line_icon(cr, locked ? "lock" : "unlock", 16, lc);
+					cr->restore();
 				}
-				// Harmony layer-type color badge pill (P=Peg, D=Drawing, S=Sound, C=Camera, E=Effect)
+				// Z depth
 				{
-					const String lname = row.layer->get_name();
-					char badge = 'L';
-					double br = 0.42, bg = 0.48, bb = 0.56;
-					if (lname == "sound") {
-						badge = 'S'; br = 0.24; bg = 0.72; bb = 0.44;
-					} else if (row.column >= 0 || lname == "switch" || lname == "lullaby_drawing_clone") {
-						badge = 'D'; br = 0.29; bg = 0.56; bb = 0.89;
-					} else if (lname == "lullaby_camera") {
-						badge = 'C'; br = 0.88; bg = 0.54; bb = 0.18;
-					} else if (row.is_group || lname == "group" || lname == "paste_canvas") {
-						badge = 'P'; br = 0.48; bg = 0.36; bb = 0.76;
-					} else if (lname.find("blur") != String::npos || lname.find("filter") != String::npos || lname.find("deform") != String::npos || lname.find("color") != String::npos) {
-						badge = 'E'; br = 0.24; bg = 0.66; bb = 0.68;
-					}
-					const double bx = x + 42.0;
-					const double by = y + (h - 13.0) * 0.5;
-					cr->set_source_rgba(br, bg, bb, alpha * 0.92);
-					cr->rectangle(bx, by, 13.0, 13.0);
-					cr->fill();
-					cr->set_source_rgba(0.96, 0.96, 0.96, alpha);
-					cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
-					cr->set_font_size(8.5);
-					char bstr[2] = { badge, 0 };
-					cr->move_to(bx + 3.2, by + 10.0);
-					cr->show_text(bstr);
+					const ValueBase z = row.layer->get_param("z_depth");
+					String zt = z.get_type() == type_real ? strprintf("%.1f", z.get(Real())) : String();
+					const char* dp = localeconv()->decimal_point;
+					if (dp && *dp == ',') for (char& ch : zt) if (ch == '.') ch = ',';
+					set_color(cr, fg, alpha);
+					draw_text(cr, zt, g.z_right - 32.0, y, 32.0, h, true);
 				}
-				set_color(cr, text, alpha);
-				draw_text(cr, row.layer->get_non_empty_description(), x + 59.0, y, names_w_ - 46.0 - x - 59.0, h);
-				const ValueBase amount = row.layer->get_param("amount");
-				if (amount.get_type() == type_real)
-					draw_text(cr, strprintf("%d%%", int(std::round(amount.get(Real())*100.0))), names_w_ - 44.0, y, 40.0, h, true);
 			}
-			set_color(cr, text, 0.12);
-			cr->move_to(0, y + h - 0.5);
-			cr->line_to(width, y + h - 0.5);
-			cr->stroke();
 			y += h;
 		}
 		cr->restore();
 
-		// Header and current frame — Harmony classic red playhead (#D94343) + red scene end bracket
-		cr->save();
-		cr->set_source_rgba(0.20, 0.20, 0.20, 0.96);
-		cr->rectangle(0, 0, names_w_, kHeaderH);
-		cr->fill();
-		set_color(cr, text, 0.75);
-		draw_text(cr, _("Layers"), 8.0, 0.0, names_w_ - 16.0, kHeaderH);
-		cr->restore();
+		// Header: "Layers" and "Z" over the names, the ruler over the tracks
+		set_color(cr, text2, 1.0);
+		draw_text(cr, _("Layers"), 16.0, 0.0, names_w_ - 60.0, kHeaderH);
+		draw_text(cr, "Z", names_w_ - 46.0, 0.0, 32.0, kHeaderH, true);
 
 		cr->save();
 		cr->rectangle(names_w_, 0, width - names_w_, height);
 		cr->clip();
-		cr->set_source_rgba(0.20, 0.20, 0.20, 0.92);
-		cr->rectangle(names_w_, 0, width - names_w_, kHeaderH);
-		cr->fill();
-		// Harmony red end-of-scene stop bracket on ruler
+		const etl::handle<TimeModel> tm = canvas_view_->time_model();
+		const bool range = tm->get_play_bounds_enabled();
+		const int range_lo = range ? model_.frame_of_time(tm->get_play_bounds_lower()) : 0;
+		const int range_hi = range ? model_.frame_of_time(tm->get_play_bounds_upper()) : -1;
+		if (range) {
+			const double x0 = x_of(range_lo), x1 = x_of(range_hi) + zoom_;
+			set_color(cr, azul_tom, 1.0);
+			rounded_rect(cr, x0 - 14.0, 1.0, (x1 - x0) + 28.0, kHeaderH - 2.0, (kHeaderH - 2.0)*0.5, (kHeaderH - 2.0)*0.5);
+			cr->fill();
+		}
+		// numbers: a step that keeps them about 60 px apart
+		int step = 1;
 		{
-			const double end_x = std::floor(x_of(model_.last_frame() + 1)) + 0.5;
-			if (end_x >= names_w_ && end_x <= width) {
-				cr->set_source_rgb(0.85, 0.26, 0.26);
-				cr->set_line_width(2.0);
-				cr->move_to(end_x - 5.0, 2.0);
-				cr->line_to(end_x, 2.0);
-				cr->line_to(end_x, kHeaderH - 2.0);
-				cr->line_to(end_x - 5.0, kHeaderH - 2.0);
-				cr->stroke();
-				cr->set_line_width(1.0);
-			}
+			// steps that divide a second: 6, 12, 24 at 24 fps; 5, 10, 25 at 25 fps
+			const int fps = std::max(1, int(std::round(canvas_view_->get_canvas()->rend_desc().get_frame_rate())));
+			std::vector<int> steps;
+			for (int d = 1; d <= fps; ++d) if (fps % d == 0) steps.push_back(d);
+			for (int m = 2; m <= 64; m *= 2) steps.push_back(fps*m);
+			for (int s : steps) { step = s; if (s*zoom_ >= 56.0) break; }
 		}
 		const int now = frame_now();
-		const double px = x_of(now);
-		cr->set_source_rgba(0.85, 0.26, 0.26, 0.18);
-		cr->rectangle(px, kHeaderH, std::max(2.0, zoom_), height - kHeaderH);
-		cr->fill();
-		// Crisp red playhead head & vertical needle
-		cr->set_source_rgb(0.85, 0.26, 0.26);
-		cr->rectangle(px, 0, std::max(6.0, zoom_), kHeaderH - 4.0);
-		cr->fill();
-		cr->set_line_width(1.5);
-		cr->move_to(std::floor(px + std::max(2.0, zoom_) * 0.5) + 0.5, kHeaderH - 4.0);
-		cr->line_to(std::floor(px + std::max(2.0, zoom_) * 0.5) + 0.5, height);
-		cr->stroke();
-		cr->set_line_width(1.0);
+		auto number = [&](int frame, const Gdk::RGBA& c) {
+			const double x = x_of(frame) + zoom_*0.5;
+			Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(std::to_string(frame));
+			Pango::FontDescription font = layout->get_context()->get_font_description();
+			font.set_size(int(9*Pango::SCALE)); // 12 px
+			layout->set_font_description(font);
+			int tw, th;
+			layout->get_pixel_size(tw, th);
+			set_color(cr, c, 1.0);
+			cr->move_to(x - tw*0.5, (kHeaderH - th)*0.5);
+			layout->show_in_cairo_context(cr);
+		};
 		for (int frame = frame_at(names_w_); frame <= frame_at(width); ++frame) {
-			const double x = std::floor(x_of(frame)) + 0.5;
-			const bool major = frame%step == 0;
-			if (!major && zoom_ < 6.0)
+			const bool in_range = range && frame >= range_lo && frame <= range_hi;
+			const bool label = frame % step == 0 || (range && (frame == range_lo || frame == range_hi));
+			if (!label || std::abs(frame - now) * zoom_ < 34.0)
 				continue;
-			set_color(cr, text, major ? 0.5 : 0.2);
-			cr->move_to(x, kHeaderH - (major ? 8.0 : 4.0));
-			cr->line_to(x, kHeaderH);
+			if (range && frame % step == 0 && frame != range_lo && frame != range_hi
+			 && (std::abs(frame - range_lo) * zoom_ < 30.0 || std::abs(frame - range_hi) * zoom_ < 30.0))
+				continue;
+			number(frame, in_range ? sobre_azul_tom : text2);
+		}
+		// Playhead: pink needle and a pill with the frame number
+		{
+			const double px = std::floor(x_of(now) + zoom_*0.5) + 0.5;
+			set_color(cr, rosa, 1.0);
+			cr->set_line_width(2.0);
+			cr->move_to(px, kHeaderH*0.5);
+			cr->line_to(px, height);
 			cr->stroke();
-			if (major) {
-				set_color(cr, text, 0.9);
-				draw_text(cr, std::to_string(frame), x + 2.0, 0, 40.0, kHeaderH - 6.0);
-			}
+			Glib::RefPtr<Pango::Layout> layout = area_.create_pango_layout(std::to_string(now));
+			Pango::FontDescription font = layout->get_context()->get_font_description();
+			font.set_size(int(10.5*Pango::SCALE));
+			font.set_weight(Pango::WEIGHT_BOLD);
+			layout->set_font_description(font);
+			int tw, th;
+			layout->get_pixel_size(tw, th);
+			const double pw = std::max(40.0, tw + 20.0);
+			rounded_rect(cr, px - pw*0.5, 0.0, pw, kHeaderH, kHeaderH*0.5, kHeaderH*0.5);
+			cr->fill();
+			set_color(cr, sobre_azul, 1.0);
+			cr->move_to(px - tw*0.5, (kHeaderH - th)*0.5);
+			layout->show_in_cairo_context(cr);
 		}
 		cr->restore();
-		set_color(cr, text, 0.3);
-		cr->move_to(names_w_ - 0.5, 0);
-		cr->line_to(names_w_ - 0.5, height);
-		cr->move_to(0, kHeaderH - 0.5);
-		cr->line_to(width, kHeaderH - 0.5);
-		cr->stroke();
 		return true;
 	}
 
@@ -1000,6 +1196,10 @@ class TimelinePanel : public Gtk::Box
 			resizing_names_ = true;
 			return true;
 		}
+		if (event->y < kHeaderH && event->button == 3) {
+			show_header_menu(event);
+			return true;
+		}
 		if (event->y < kHeaderH) {
 			scrubbing_ = event->button == 1 && event->x > names_w_;
 			if (scrubbing_)
@@ -1021,11 +1221,10 @@ class TimelinePanel : public Gtk::Box
 		if (event->button != 1)
 			return true;
 		if (event->x < names_w_) {
-			const double x = event->x - 4.0 - row.depth*kIndent;
-			if (x < 13.0) {
-				if (row.is_group)
-					set_open(row.layer, !row.is_open, false);
-			} else if (x < 27.0) {
+			const NameGeom g = name_geom(row);
+			if (row.is_group && event->x < g.dot - 4.0) {
+				set_open(row.layer, !row.is_open, false);
+			} else if (std::fabs(event->x - g.eye) < 14.0) {
 				Action::Handle action = Action::create("LayerActivate");
 				action->set_param("canvas", Canvas::Handle(row.layer->get_canvas()));
 				action->set_param("canvas_interface", canvas_view_->canvas_interface());
@@ -1033,18 +1232,8 @@ class TimelinePanel : public Gtk::Box
 				action->set_param("new_status", !row.layer->active());
 				if (action->is_ready())
 					ci().get_instance()->perform_action(action);
-			} else if (x < 40.0) {
+			} else if (std::fabs(event->x - g.lock) < 14.0) {
 				LayerKeys::set_layers_locked(canvas_view_->canvas_interface(), { row.layer }, !row.layer->is_hit_locked());
-			} else if (event->x > names_w_ - 44.0 && row.layer->get_param("amount").get_type() == type_real) {
-				if (LayerKeys::is_effectively_locked(row.layer)) {
-					ci().get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
-					return true;
-				}
-				opacity_layer_ = row.layer;
-				opacity_spin_.set_value(row.layer->get_param("amount").get(Real())*100.0);
-				opacity_popover_.set_pointing_to(Gdk::Rectangle(names_w_ - 44, int(top), 40, height_of(row)));
-				opacity_popover_.popup();
-				opacity_spin_.grab_focus();
 			} else {
 				select(row.layer, event->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK));
 			}
@@ -1101,6 +1290,7 @@ class TimelinePanel : public Gtk::Box
 		if (resizing_names_) {
 			resizing_names_ = false;
 			synfigapp::Main::settings().set_value("timeline.names_width", names_w_);
+			names_w_user_ = names_w_;
 		}
 		if (drag_end_ >= 0) {
 			const int end = drag_end_;
@@ -1470,6 +1660,62 @@ class TimelinePanel : public Gtk::Box
 			});
 	}
 
+	void ask_opacity(const Row& row, double y)
+	{
+		if (LayerKeys::is_effectively_locked(row.layer)) {
+			ci().get_ui_interface()->warning(_("The layer is locked. Unlock it before editing."));
+			return;
+		}
+		double top = 0.0;
+		row_at(y, &top);
+		opacity_layer_ = row.layer;
+		opacity_spin_.set_value(row.layer->get_param("amount").get(Real())*100.0);
+		opacity_popover_.set_pointing_to(Gdk::Rectangle(names_w_ - 44, int(top), 40, height_of(row)));
+		opacity_popover_.popup();
+		opacity_spin_.grab_focus();
+	}
+
+	//! Right click on the header: what the classic toolbar held
+	void show_header_menu(GdkEventButton* event)
+	{
+		for (Gtk::Widget* child : header_menu_.get_children())
+			header_menu_.remove(*child);
+		auto add = [this](const Glib::ustring& text, const std::function<void()>& run) {
+			Gtk::MenuItem* item = Gtk::manage(new Gtk::MenuItem(text));
+			item->signal_activate().connect(run);
+			header_menu_.append(*item);
+		};
+		auto check = [this](const Glib::ustring& text, bool on, const std::function<void(bool)>& run) {
+			Gtk::CheckMenuItem* item = Gtk::manage(new Gtk::CheckMenuItem(text));
+			item->set_active(on);
+			item->signal_toggled().connect([item, run]() { run(item->get_active()); });
+			header_menu_.append(*item);
+		};
+		add(_("Centre on Selection"), [this]() { center_on_selection(); });
+		header_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		check(_("Sound in Playback"), synfigapp::SoundManager::instance().is_playback_sound_enabled(),
+			[](bool on) { synfigapp::SoundManager::instance().set_playback_sound_enabled(on); });
+		check(_("Scrub Sound"), synfigapp::SoundManager::instance().is_sound_scrubbing_enabled(),
+			[](bool on) { synfigapp::SoundManager::instance().set_sound_scrubbing_enabled(on); });
+		header_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(_("Expand All"), [this]() { set_open(Layer::Handle(), true, true); });
+		add(_("Collapse All"), [this]() { set_open(Layer::Handle(), false, true); });
+		check(_("Thumbnails"), all_thumbs_.get_active(), [this](bool on) { all_thumbs_.set_active(on); });
+		header_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		const std::pair<Hidden, const char*> filters[] = {
+			{ HIDE_GROUPS, N_("Groups") }, { HIDE_EFFECTS, N_("Effects") }, { HIDE_SOUND, N_("Sound") },
+			{ HIDE_WAVEFORMS, N_("Waveforms") }, { HIDE_UNCONNECTED, N_("Unconnected Nodes") },
+		};
+		for (const auto& f : filters) {
+			const Hidden what = f.first;
+			check(synfig::strprintf(_("Show %s"), _(f.second)), !(hidden_ & what), [this, what](bool on) { set_hidden(what, !on); });
+		}
+		header_menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		add(_("Unused Drawings..."), [this]() { ask_unused(); });
+		header_menu_.show_all();
+		header_menu_.popup_at_pointer((GdkEvent*)event);
+	}
+
 	void show_menu(const Row& row, GdkEventButton* event)
 	{
 		for (Gtk::Widget* child : menu_.get_children())
@@ -1484,6 +1730,9 @@ class TimelinePanel : public Gtk::Box
 		const String color = color_of(row);
 		const bool thumbs = has_thumbs(row);
 		const bool colored = row.column >= 0 || colors_.count(layer) || NodeViewModel::find_graph_layer_of(layer);
+		const double event_y = event ? event->y : 0.0;
+		if (layer && layer->get_param("amount").get_type() == type_real)
+			add(_("Opacity..."), true, [this, row, event_y]() { ask_opacity(row, event_y); });
 		add(_("Change Track Color..."), colored, [this, color]() { ask_color(color); });
 		add(_("Default Track Color"), colored, [this]() { set_track_color(String()); });
 		if (layer && layer->get_name() == "lullaby_curve_deform") {
@@ -1641,6 +1890,9 @@ public:
 		for (Gtk::Widget* widget : std::vector<Gtk::Widget*>{ b_add_kf, b_center, b_snd_play, b_snd_scrub, &open_all_, &close_all_, &all_thumbs_, &show_, &unused_ })
 			toolbar_.pack_start(*widget, Gtk::PACK_SHRINK);
 		pack_start(toolbar_, Gtk::PACK_SHRINK);
+		// Pérola: no toolbar; its commands are on the header's right-click menu and in the mesa
+		toolbar_.set_no_show_all(true);
+		toolbar_.set_visible(App::enable_mainwin_toolbar);
 
 		area_.set_can_focus();
 		area_.set_hexpand();
@@ -1695,7 +1947,7 @@ public:
 		auto full = [this]() { queue_refresh(true); };
 		auto redraw = [this]() { queue_refresh(false); };
 		connections_.push_back(canvas_view_->time_model()->signal_time_changed().connect([this]() { area_.queue_draw(); }));
-		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect([this]() { area_.queue_draw(); }));
+		connections_.push_back(canvas_view_->signal_layer_selection_changed().connect([this]() { sync_selected(); }));
 		connections_.push_back(interface->signal_layer_inserted().connect(sigc::hide(sigc::hide(full))));
 		connections_.push_back(interface->signal_layer_removed().connect(sigc::hide(full)));
 		connections_.push_back(interface->signal_layer_moved().connect(sigc::hide(sigc::hide(sigc::hide(full)))));
@@ -1719,6 +1971,7 @@ public:
 		conn_refresh_.disconnect();
 		conn_thumbs_.disconnect();
 		conn_waves_.disconnect();
+		conn_layer_thumbs_.disconnect();
 		for (sigc::connection& connection : connections_)
 			connection.disconnect();
 	}
