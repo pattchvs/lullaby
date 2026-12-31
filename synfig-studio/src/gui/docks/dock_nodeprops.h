@@ -67,11 +67,21 @@ private:
 	sigc::connection time_connection_;
 	sigc::connection changed_connection_;
 	bool syncing_ = false;
+	bool force_ = false; //!< refresh also the field being typed in
 
 	synfig::Layer::Handle layer() const;
 	void refresh();
 	void link_drawing();
 	void reset_pose();
+
+	Gtk::Entry* limit_min_ = nullptr;
+	Gtk::Entry* limit_max_ = nullptr;
+	Gtk::DrawingArea* limit_gauge_ = nullptr;
+	Gtk::Button* limit_off_ = nullptr;
+	double limit_fraction_ = -1; //!< where the current turn is between the two ends; -1 without a limit
+	//! Set one end of the rotation limit; the first one converts the angle into a Range
+	void set_limit_end(bool is_min, double degrees);
+	void remove_limit();
 };
 
 } // namespace studio
