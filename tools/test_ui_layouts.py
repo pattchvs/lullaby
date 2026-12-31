@@ -245,7 +245,7 @@ def test_sound_screen_has_mouths_and_speech_panels():
         assert text in speech, text
     # fades are waypoints of the volume, and the sound layer plays them
     core = (ROOT / "synfig-core" / "src" / "synfig" / "layers" / "layer_sound.cpp").read_text(encoding="utf-8")
-    assert "PlayOptions(delay, volume, Time(0), crop_end, fade_in, fade_out)" in core
+    assert "PlayOptions(delay + crop_start, volume, crop_start, crop_end, fade_in, fade_out)" in core
 
 
 def test_rhubarb_lookup_matches_the_lip_sync_plugin():
