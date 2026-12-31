@@ -26,6 +26,7 @@
 #ifndef __SYNFIG_LULLABY_NODE_GRAPH_H
 #define __SYNFIG_LULLABY_NODE_GRAPH_H
 
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -138,6 +139,18 @@ struct LullabyGraphPort
 	bool has_anchor(const String& node) const;
 };
 
+struct LullabyGraphNode;
+
+//! How much room a node takes in LullabyNodeGraph::auto_layout, in model units: across its layer (x)
+//! and along the flow (y).
+struct LullabyLayoutSizes
+{
+	std::function<void(const LullabyGraphNode&, Real& across, Real& along)> size;
+	Real gap_across; //!< free space between siblings
+	Real gap_along;  //!< free space between layers, for the wires
+	LullabyLayoutSizes(): gap_across(36.0), gap_along(30.0) {}
+};
+
 //! Visual backdrop panel organizing nodes inside a group (Harmony <backdrop>).
 struct LullabyGraphBackdrop
 {
@@ -238,8 +251,13 @@ public:
 	//! Call after changing the links of `old`: stored outputs follow a node put in their wire, and ports of removed nodes go away.
 	void update_ports(const LullabyNodeGraph& old);
 
+	typedef LullabyLayoutSizes LayoutSizes;
+
+
 	//! Assign clean top-to-bottom layered coordinates to nodes in `scope_group` (or all nodes if `all_groups` is true).
-	void auto_layout(const String& scope_group = String(), bool all_groups = false);
+	//! Siblings keep the gaps of `sizes` (112 x 36 units each by default), wires cross as little as it can
+	//! manage, and the backdrops of the group are fitted again around the nodes they held.
+	void auto_layout(const String& scope_group = String(), bool all_groups = false, const LayoutSizes& sizes = LayoutSizes());
 
 	//! Serialize this graph into canonical `<lullaby_graph version="1">...</lullaby_graph>` XML.
 	String to_xml() const;

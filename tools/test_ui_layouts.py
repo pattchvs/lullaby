@@ -396,3 +396,10 @@ def test_brand_uses_the_perola_logo_and_splash():
         assert text in splash, text
     app = (GUI / "app.cpp").read_text(encoding="utf-8")
     assert app.index("register_bundled_fonts();\n\n\tSplash splash_screen;") > 0
+
+
+def test_xsheet_follows_the_playhead():
+    xsheet = (GUI / "docks" / "dock_xsheet.cpp").read_text(encoding="utf-8")
+    handler = xsheet[xsheet.index("void on_canvas_time_changed()"):]
+    handler = handler[:handler.index("\n\t}\n")]
+    assert "vadj_->set_value(" in handler and "frame_of_time" in handler

@@ -5066,13 +5066,13 @@ NodeViewModel::ungroup(const String& group_path)
 }
 
 bool
-NodeViewModel::auto_layout_current_group()
+NodeViewModel::auto_layout_current_group(const LullabyNodeGraph::LayoutSizes& sizes)
 {
 	if (!active_layer_)
 		return false;
 
 	LullabyNodeGraph updated = graph_;
-	updated.auto_layout(current_group_, false);
+	updated.auto_layout(current_group_, false, sizes);
 	for (LullabyGraphLink& l : updated.links)
 		l.bends.erase(current_group_);
 	return commit_graph(updated, _("Auto Layout Node View"));

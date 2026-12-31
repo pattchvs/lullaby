@@ -523,6 +523,26 @@ static void perola_card_size(const NodeViewItem& it, double label_w, double& w, 
 	else { w = std::max(110.0, std::min(240.0, label_w + 92.0)); h = 56; }
 }
 
+//! Arrange keeps the cards of the design apart: the room of each card, back in model units
+static LullabyNodeGraph::LayoutSizes perola_layout_sizes()
+{
+	LullabyNodeGraph::LayoutSizes sizes;
+	if (!perola_nodes())
+		return sizes;
+	sizes.size = [](const LullabyGraphNode& n, Real& across, Real& along) {
+		NodeViewItem it;
+		it.type = n.type;
+		it.is_group_box = false;
+		double w = 0, h = 0;
+		perola_card_size(it, 7.5 * (n.name.empty() ? n.id : n.name).size(), w, h);
+		across = h / kPerolaB;
+		along = w / kPerolaA;
+	};
+	sizes.gap_across = 36.0 / kPerolaB;
+	sizes.gap_along = 90.0 / kPerolaA;
+	return sizes;
+}
+
 static const char* kPerolaOutput = "M40.0 1.0L42.2 1.4L44.4 2.6L46.3 4.3L48.0 6.0L49.7 7.5L51.5 8.5L53.4 8.9L55.7 8.8L58.1 8.6L60.7 8.6L63.1 9.0L65.1 10.1L66.5 11.9L67.4 14.2L67.8 16.7L68.0 19.2L68.3 21.4L69.0 23.2L70.3 24.8L72.1 26.2L74.1 27.6L76.1 29.2L77.6 31.1L78.4 33.2L78.4 35.5L77.6 37.8L76.3 40.0L74.8 42.0L73.7 43.9L73.0 45.8L73.0 47.8L73.4 50.0L74.1 52.4L74.6 54.9L74.5 57.3L73.8 59.5L72.3 61.2L70.2 62.5L67.8 63.3L65.4 64.0L63.3 64.7L61.6 65.7L60.2 67.2L59.2 69.2L58.1 71.4L56.9 73.6L55.3 75.5L53.3 76.6L51.1 77.0L48.7 76.6L46.3 75.7L44.1 74.7L42.0 73.8L40.0 73.5L38.0 73.8L35.9 74.7L33.7 75.7L31.3 76.6L28.9 77.0L26.7 76.6L24.7 75.5L23.1 73.6L21.9 71.4L20.8 69.2L19.8 67.2L18.4 65.7L16.7 64.7L14.6 64.0L12.2 63.3L9.8 62.5L7.7 61.2L6.2 59.5L5.5 57.3L5.4 54.9L5.9 52.4L6.6 50.0L7.0 47.8L7.0 45.8L6.3 43.9L5.2 42.0L3.7 40.0L2.4 37.8L1.6 35.5L1.6 33.2L2.4 31.1L3.9 29.2L5.9 27.6L7.9 26.2L9.7 24.8L11.0 23.2L11.7 21.4L12.0 19.2L12.2 16.7L12.6 14.2L13.5 11.9L14.9 10.1L16.9 9.0L19.3 8.6L21.9 8.6L24.3 8.8L26.6 8.9L28.5 8.5L30.3 7.5L32.0 6.0L33.7 4.3L35.6 2.6L37.8 1.4Z";
 
 static const double kThumbW = 56.0;
@@ -3612,7 +3632,7 @@ private:
 		auto arrange = Gtk::manage(new Gtk::Button(_("Arrange")));
 		arrange->set_tooltip_text(_("Place the nodes again from left to right"));
 		arrange->signal_clicked().connect([this]() {
-			if (model_.auto_layout_current_group()) { refresh_scene(); fit_view(); }
+			if (model_.auto_layout_current_group(perola_layout_sizes())) { refresh_scene(); fit_view(); }
 		});
 		auto fit = Gtk::manage(new Gtk::Button(_("Fit")));
 		fit->set_tooltip_text(_("Show all nodes (F; Shift+F fits selection; O centres on selection)"));
