@@ -832,7 +832,7 @@ msgstr "GTK+ %d.%d.%d\n"
 #: ../src/gui/dialogs/about.cpp:248
 #, c-format
 msgid "Apple LLVM version %s\n"
-msgstr ""
+msgstr "Apple LLVM versão %s\n"
 
 #: ../src/gui/dialogs/about.cpp:250
 #, c-format
@@ -1883,19 +1883,19 @@ msgstr "A:"
 msgid ""
 "Red component value of color\n"
 "The value after gamma correction, if different, is given in brackets"
-msgstr ""
+msgstr "Componente vermelho da cor\nO valor após a correção de gama, se for diferente, aparece entre colchetes"
 
 #: ../src/gui/docks/dock_info.cpp:146
 msgid ""
 "Green component value of color\n"
 "The value after gamma correction, if different, is given in brackets"
-msgstr ""
+msgstr "Componente verde da cor\nO valor após a correção de gama, se for diferente, aparece entre colchetes"
 
 #: ../src/gui/docks/dock_info.cpp:147
 msgid ""
 "Blue component value of color\n"
 "The value after gamma correction, if different, is given in brackets"
-msgstr ""
+msgstr "Componente azul da cor\nO valor após a correção de gama, se for diferente, aparece entre colchetes"
 
 #: ../src/gui/docks/dock_info.cpp:148
 msgid "Alpha component value of color, i.e. opacity"
@@ -1996,11 +1996,11 @@ msgstr "Atraso:"
 
 #: ../src/gui/docks/dock_soundwave.cpp:207
 msgid "Couldn't remove deleted layer sound from Sound Panel list"
-msgstr ""
+msgstr "Não foi possível tirar o som da camada apagada da lista do painel de som"
 
 #: ../src/gui/docks/dock_soundwave.cpp:234
 msgid "Couldn't set new layer sound parameter values to Sound Panel list"
-msgstr ""
+msgstr "Não foi possível passar os parâmetros de som da nova camada para a lista do painel de som"
 
 #: ../src/gui/docks/dock_soundwave.cpp:253
 #, c-format
@@ -2063,14 +2063,14 @@ msgstr "Arquivo de áudio não suportado: %s"
 msgid ""
 "Error loading audio file: %s\n"
 "\t%s"
-msgstr ""
+msgstr "Erro ao carregar o áudio: %s\n\t%s"
 
 #: ../src/gui/docks/dock_soundwave.cpp:376
 #, c-format
 msgid ""
 "Error loading audio file: %s\n"
 "\tReason unknown"
-msgstr ""
+msgstr "Erro ao carregar o áudio: %s\n\tMotivo desconhecido"
 
 #: ../src/gui/docks/dock_soundwave.cpp:438
 msgid "No audio"
@@ -2587,11 +2587,11 @@ msgstr "Não é possível remover o vértice, erro interno, por favor comunique 
 #: ../src/gui/states/state_bone.cpp:240 ../src/gui/states/state_bone.cpp:288
 #: ../src/gui/states/state_bone.cpp:1011
 msgid "NewSkeleton"
-msgstr ""
+msgstr "NovoEsqueleto"
 
 #: ../src/gui/states/state_bone.cpp:245 ../src/gui/states/state_bone.cpp:1018
 msgid "NewSkeletonDeformation"
-msgstr ""
+msgstr "NovaDeformacaoDeEsqueleto"
 
 #: ../src/gui/states/state_bone.cpp:347 ../src/gui/iconcontroller.cpp:234
 msgid "Skeleton Layer"
@@ -3555,15 +3555,15 @@ msgstr "<empty>"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:91
 msgid "TreeView must use model based on LayerParamTreeStore"
-msgstr ""
+msgstr "A lista precisa usar um modelo baseado em LayerParamTreeStore"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:117
 msgid "No canvas_view for timetrack"
-msgstr ""
+msgstr "Sem vista de cena para a trilha de tempo"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:128
 msgid "Params treeview widget doesn't exist"
-msgstr ""
+msgstr "A lista de parâmetros não existe"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:242
 #: ../src/gui/widgets/widget_timetrack.cpp:1208
@@ -3572,7 +3572,7 @@ msgstr "Escalar pontos de passagem"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:952
 msgid "ValueDesc invalid! Internal error"
-msgstr ""
+msgstr "ValueDesc inválido! Erro interno"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:976
 #: ../src/gui/widgets/widget_timetrack.cpp:1202
@@ -3585,14 +3585,14 @@ msgstr "item inválido"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1014
 msgid "couldn't find row info for path: internal error"
-msgstr ""
+msgstr "não foi possível achar a linha do caminho: erro interno"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1072
 #, c-format
 msgid ""
 "%s :\n"
 "\tcouldn't find row info for path: internal error"
-msgstr ""
+msgstr "%s :\n\tnão foi possível achar a linha do caminho: erro interno"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1205
 msgid "Copy waypoints"
@@ -3602,11 +3602,11 @@ msgstr "Copiar pontos de passagem"
 msgid ""
 "no undo-action set when on_modifier_keys_changed() is called while dragging "
 "waypoints: internal error"
-msgstr ""
+msgstr "sem ação de desfazer ao chamar on_modifier_keys_changed() arrastando waypoints: erro interno"
 
 #: ../src/gui/widgets/widget_timetrack.cpp:1238
 msgid "can't find action group: internal error"
-msgstr ""
+msgstr "grupo de ações não encontrado: erro interno"
 
 #: ../src/gui/widgets/widget_waypoint.cpp:72
 msgid "(Non-static value)"
@@ -3957,7 +3957,7 @@ msgstr "Alternar renderização de plano de fundo"
 
 #: ../src/gui/app.cpp:952
 msgid "Toggle Onion Skin"
-msgstr "Alternar Papel Vegetal"
+msgstr "Alternar onion skin"
 
 #: ../src/gui/app.cpp:966 ../src/gui/iconcontroller.cpp:301
 msgid "Seek to Next Keyframe"
@@ -4685,7 +4685,7 @@ msgstr "Habilitar renderização em plano de fundo"
 
 #: ../src/gui/canvasview.cpp:1592
 msgid "Show Onion Skin"
-msgstr "Mostrar Papel Vegetal"
+msgstr "Mostrar onion skin"
 
 #: ../src/gui/canvasview.cpp:1644
 msgid "Zoom In on Timeline"
@@ -5273,7 +5273,7 @@ msgstr "Alternar ajustar guia"
 
 #: ../src/gui/iconcontroller.cpp:331
 msgid "Toggle onion skin"
-msgstr "Alternar papel vegetal"
+msgstr "Alternar onion skin"
 
 #: ../src/gui/iconcontroller.cpp:333
 msgid "Toggle background rendering"
@@ -15343,3 +15343,615 @@ msgstr "As cenas que você abrir aparecem aqui."
 
 msgid "Version %s"
 msgstr "Versão %s"
+
+msgid "_Play"
+msgstr "_Reproduzir"
+
+msgid "Best _Fit"
+msgstr "_Ajustar à tela"
+
+msgid "_Normal Size"
+msgstr "Tamanho _normal"
+
+msgid "Normal Size"
+msgstr "Tamanho normal"
+
+msgid "Zoom _In"
+msgstr "_Aproximar"
+
+msgid "Zoom _Out"
+msgstr "_Reduzir"
+
+msgid "Show Rulers"
+msgstr "Mostrar réguas"
+
+msgid "Onion Skin on Keyframes"
+msgstr "Onion skin nos keyframes"
+
+msgid "Lock Past Keyframes"
+msgstr "Travar keyframes anteriores"
+
+msgid "Lock Future Keyframes"
+msgstr "Travar keyframes seguintes"
+
+msgid "  (Disabled)"
+msgstr "  (Desativado)"
+
+msgid "  (No active nodes evaluated)"
+msgstr "  (Nenhum nó ativo avaliado)"
+
+msgid " (Group • %d nodes)\nClick ▶ or double-click to enter"
+msgstr " (Grupo • %d nós)\nClique em ▶ ou dê dois cliques para entrar"
+
+msgid "%d/%d nodes  •  %d%%"
+msgstr "%d/%d nós  •  %d%%"
+
+msgid "<b>Rotate Guide</b>"
+msgstr "<b>Girar guia</b>"
+
+msgid "Add Bone"
+msgstr "Adicionar osso"
+
+msgid "Add clipboard color"
+msgstr "Adicionar cor da área de transferência"
+
+msgid "Add current fill color\nto the palette"
+msgstr "Adicionar a cor de preenchimento\nà paleta"
+
+msgid "Add hex color from clipboard"
+msgstr "Adicionar cor hexadecimal da área de transferência"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "Angle:"
+msgstr "Ângulo:"
+
+msgid "Any file (*.*)"
+msgstr "Qualquer arquivo (*.*)"
+
+msgid "Apply palette color"
+msgstr "Aplicar cor da paleta"
+
+msgid "Apply to selected layer"
+msgstr "Aplicar à camada selecionada"
+
+msgid "AsyncRenderer: "
+msgstr "Render assíncrono: "
+
+msgid "Audio (*.ogg, *.mp3, *.wav, *.flac, *.aac, *.m4a, *.opus)"
+msgstr "Áudio (*.ogg, *.mp3, *.wav, *.flac, *.aac, *.m4a, *.opus)"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Bone"
+msgstr "Osso"
+
+msgid "Brush Undo Mode"
+msgstr "Modo de desfazer do pincel"
+
+msgid "Brushes"
+msgstr "Pincéis"
+
+msgid "By Layer Default"
+msgstr "Padrão da camada"
+
+msgid "Category:Reference"
+msgstr "Categoria:Referência"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Change"
+msgstr "Alterar"
+
+msgid "Change Waypoint Interpolation"
+msgstr "Alterar interpolação do waypoint"
+
+msgid "Change resource file %s to %s"
+msgstr "Trocar o arquivo de recurso %s por %s"
+
+msgid "Change resource file path"
+msgstr "Alterar caminho do arquivo de recurso"
+
+msgid "Change the resource file"
+msgstr "Trocar o arquivo de recurso"
+
+msgid "Change waypoint interpolation to %s"
+msgstr "Alterar interpolação do waypoint para %s"
+
+msgid "Checkpointing (balanced)"
+msgstr "Pontos de controle (equilibrado)"
+
+msgid "Clear redo history on new action"
+msgstr "Limpar o histórico de refazer a cada nova ação"
+
+msgid "Click to assign Fill Color"
+msgstr "Clique para definir a cor de preenchimento"
+
+msgid "Color name already exists"
+msgstr "O nome da cor já existe"
+
+msgid "Color name already exists."
+msgstr "O nome da cor já existe."
+
+msgid "Copy Hex"
+msgstr "Copiar hex"
+
+msgid "Copy hex color code"
+msgstr "Copiar código hexadecimal da cor"
+
+msgid "Copyright (c) 2001-2026\nSynfig developers & contributors"
+msgstr "Copyright (c) 2001-2026\nDesenvolvedores e colaboradores do Synfig"
+
+msgid "Couldn't create a temporary file"
+msgstr "Não foi possível criar um arquivo temporário"
+
+msgid "Couldn't export value node %s"
+msgstr "Não foi possível exportar o nó de valor %s"
+
+msgid "Couldn't find valuenode ID (%s). This shouldn't happen"
+msgstr "Não foi possível achar o ID do nó de valor (%s). Isso não deveria acontecer"
+
+msgid "Create"
+msgstr "Criar"
+
+msgid "Create Image Layer"
+msgstr "Criar camada de imagem"
+
+msgid "Create Skeleton"
+msgstr "Criar esqueleto"
+
+msgid "Create image layer"
+msgstr "Criar camada de imagem"
+
+msgid "Ctrl + Click to assign Outline Color"
+msgstr "Ctrl + clique para definir a cor de contorno"
+
+msgid "Cu_t"
+msgstr "Recor_tar"
+
+msgid "Current color name: %s"
+msgstr "Nome da cor atual: %s"
+
+msgid "Curve"
+msgstr "Curva"
+
+msgid "Cusp After: Flat"
+msgstr "Cúspide depois: plana"
+
+msgid "Cusp After: Inner Rounded"
+msgstr "Cúspide depois: arredondada por dentro"
+
+msgid "Cusp After: Interpolate"
+msgstr "Cúspide depois: interpolar"
+
+msgid "Cusp After: Off-Peak"
+msgstr "Cúspide depois: fora do pico"
+
+msgid "Cusp After: Peak"
+msgstr "Cúspide depois: pico"
+
+msgid "Cusp After: Rounded"
+msgstr "Cúspide depois: arredondada"
+
+msgid "Cusp After: Squared"
+msgstr "Cúspide depois: quadrada"
+
+msgid "Cusp Before: Flat"
+msgstr "Cúspide antes: plana"
+
+msgid "Cusp Before: Inner Rounded"
+msgstr "Cúspide antes: arredondada por dentro"
+
+msgid "Cusp Before: Interpolate"
+msgstr "Cúspide antes: interpolar"
+
+msgid "Cusp Before: Off-Peak"
+msgstr "Cúspide antes: fora do pico"
+
+msgid "Cusp Before: Peak"
+msgstr "Cúspide antes: pico"
+
+msgid "Cusp Before: Rounded"
+msgstr "Cúspide antes: arredondada"
+
+msgid "Cusp Before: Squared"
+msgstr "Cúspide antes: quadrada"
+
+msgid "Default Blend Method"
+msgstr "Método de mistura padrão"
+
+msgid "Default Opacity"
+msgstr "Opacidade padrão"
+
+msgid "Degree"
+msgstr "Grau"
+
+msgid "Disable"
+msgstr "Desativar"
+
+msgid "Do you really want to change resource to an inexisting file?"
+msgstr "Quer mesmo trocar o recurso por um arquivo que não existe?"
+
+msgid "Do you want to add the color again"
+msgstr "Quer adicionar a cor de novo"
+
+msgid "Documentation for Synfig Studio is available on the website:\n\nhttps://synfig.readthedocs.io/en/latest/index.html"
+msgstr "A documentação do Synfig Studio, base do Lullaby, está no site:\n\nhttps://synfig.readthedocs.io/en/latest/index.html"
+
+msgid "Done: %d file(s) written"
+msgstr "Pronto: %d arquivo(s) gravado(s)"
+
+msgid "Edit preview defaults"
+msgstr "Editar padrões da prévia"
+
+msgid "Enable"
+msgstr "Ativar"
+
+msgid "Enable Preview Defaults"
+msgstr "Ativar padrões da prévia"
+
+msgid "Error on loading brush config file: %s"
+msgstr "Erro ao carregar a configuração de pincéis: %s"
+
+msgid "Error reading file %s: %s"
+msgstr "Erro ao ler o arquivo %s: %s"
+
+msgid "Error setting the new active bone"
+msgstr "Erro ao definir o novo osso ativo"
+
+msgid "Expected a ValueNode_Bone"
+msgstr "Esperava um ValueNode_Bone"
+
+msgid "Expected a ValueNode_Composite with a BonePair"
+msgstr "Esperava um ValueNode_Composite com um BonePair"
+
+msgid "Failed to detect Python 3 executable:\n Error: %s"
+msgstr "Não foi possível achar o Python 3:\n Erro: %s"
+
+msgid "File not found"
+msgstr "Arquivo não encontrado"
+
+msgid "Filter"
+msgstr "Filtro"
+
+msgid "Find (Ctrl+F)…"
+msgstr "Procurar (Ctrl+F)…"
+
+msgid "Fixed"
+msgstr "Fixo"
+
+msgid "Font Family:"
+msgstr "Família da fonte:"
+
+msgid "GPU Preview"
+msgstr "Prévia na GPU"
+
+msgid "Glade file could not be found!"
+msgstr "O arquivo Glade não foi encontrado!"
+
+msgid "Guide Editor"
+msgstr "Editor de guias"
+
+msgid "H:"
+msgstr "H:"
+
+msgid "Height:"
+msgstr "Altura:"
+
+msgid "High"
+msgstr "Alta"
+
+msgid "Icon theme"
+msgstr "Tema de ícones"
+
+msgid "Images (*.bmp,*.jpg,*.jpeg,*.png,*.svg,*.lst)"
+msgstr "Imagens (*.bmp,*.jpg,*.jpeg,*.png,*.svg,*.lst)"
+
+msgid "Insert a new canvas"
+msgstr "Inserir uma nova cena"
+
+msgid "Internal error: Dock Manager or Workspace Handler not set"
+msgstr "Erro interno: gerenciador de painéis ou de espaços de trabalho não definido"
+
+msgid "Internal error: Widget_SoundWave: trying to read more bytes than buffer size: %i x %zu"
+msgstr "Erro interno: Widget_SoundWave: lendo mais bytes que o tamanho do buffer: %i x %zu"
+
+msgid "Internal error: duck: It is a BLine Vertex, but it has not a BLine link"
+msgstr "Erro interno: alça: é um vértice de BLine, mas não tem ligação com a BLine"
+
+msgid "Internal error: duckmatic: It is a BLine Vertex, but it has not a BLine link"
+msgstr "Erro interno: duckmatic: é um vértice de BLine, mas não tem ligação com a BLine"
+
+msgid "Internal error: layer dynamic parameter list element could not be null"
+msgstr "Erro interno: um item da lista de parâmetros dinâmicos da camada não pode ser nulo"
+
+msgid "Left"
+msgstr "Esquerda"
+
+msgid "Missing main dialog"
+msgstr "Falta a janela principal"
+
+msgid "New MetaData Entry"
+msgstr "Novo item de metadados"
+
+msgid "New color name"
+msgstr "Novo nome da cor"
+
+msgid "No canvas set"
+msgstr "Nenhuma cena definida"
+
+msgid "Not yet fully implemented"
+msgstr "Ainda não está completo"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "Open Destination Folder"
+msgstr "Abrir pasta de destino"
+
+msgid "Open Rendered File"
+msgstr "Abrir arquivo renderizado"
+
+msgid "Open file '%s'"
+msgstr "Abrir arquivo '%s'"
+
+msgid "Opens a console that shows some Synfig Studio output"
+msgstr "Abre um console com parte da saída do programa"
+
+msgid "Option --console is valid on MS Windows only"
+msgstr "A opção --console só vale no Windows"
+
+msgid "Parsing error on reading file %s: %s"
+msgstr "Erro de leitura no arquivo %s: %s"
+
+msgid "Please choose a replacement file"
+msgstr "Escolha um arquivo para substituir"
+
+msgid "Please enter the name of the key"
+msgstr "Digite o nome da chave"
+
+msgid "Plug-ins Path"
+msgstr "Pasta de plugins"
+
+msgid "Radian"
+msgstr "Radiano"
+
+msgid "Redo Last Stroke"
+msgstr "Refazer último traço"
+
+msgid "Redraw (low memory, slower)"
+msgstr "Redesenhar (pouca memória, mais lento)"
+
+msgid "Remove selected canvas"
+msgstr "Remover cena selecionada"
+
+msgid "Rename selected canvas"
+msgstr "Renomear cena selecionada"
+
+msgid "Replacement file does not exist: %s"
+msgstr "O arquivo substituto não existe: %s"
+
+msgid "Reset zoom to 100% (1)"
+msgstr "Voltar o zoom a 100% (1)"
+
+msgid "Resize - "
+msgstr "Redimensionar - "
+
+msgid "Resize..."
+msgstr "Redimensionar..."
+
+msgid "Revert document as it was last saved"
+msgstr "Voltar o documento à última versão salva"
+
+msgid "Right"
+msgstr "Direita"
+
+msgid "Rotate Ducks"
+msgstr "Girar alças"
+
+msgid "Rotate Guide"
+msgstr "Girar guia"
+
+msgid "Round"
+msgstr "Redondo"
+
+msgid "S:"
+msgstr "S:"
+
+msgid "Search nodes across all groups and press Enter to jump"
+msgstr "Procure nós em todos os grupos e tecle Enter para ir até eles"
+
+msgid "Select Parent Layer"
+msgstr "Selecionar camada mãe"
+
+msgid "Set Colors"
+msgstr "Definir cores"
+
+msgid "Set Interpolation to Inner Rounded"
+msgstr "Interpolação arredondada por dentro"
+
+msgid "Set Interpolation to Off-Peak"
+msgstr "Interpolação fora do pico"
+
+msgid "Set Layer Colors (%d)"
+msgstr "Definir cores das camadas (%d)"
+
+msgid "Set Layer Gradients (%d)"
+msgstr "Definir gradientes das camadas (%d)"
+
+msgid "Set Palette Color Name"
+msgstr "Definir nome da cor da paleta"
+
+msgid "Set as Fill Color"
+msgstr "Usar como cor de preenchimento"
+
+msgid "Show Onion Skin on Keyframes when enabled, on Frames when disabled"
+msgstr "Mostra o onion skin nos keyframes quando ligado, nos quadros quando desligado"
+
+msgid "Show WidthPoint Position Handles"
+msgstr "Mostrar alças de posição dos pontos de largura"
+
+msgid "Surface Saving (high memory, fast)"
+msgstr "Salvar superfícies (muita memória, rápido)"
+
+msgid "Switch to Rightmost Tab"
+msgstr "Ir para a última aba"
+
+msgid "Switch to Tab "
+msgstr "Ir para a aba "
+
+msgid "Switch to Tab %i"
+msgstr "Ir para a aba %i"
+
+msgid "Synfig Studio -- starting up application..."
+msgstr "Lullaby -- iniciando o programa..."
+
+msgid "Synfig Studio is already running"
+msgstr "O Lullaby já está aberto"
+
+msgid "The color already exists in the palette."
+msgstr "A cor já está na paleta."
+
+msgid "There is a folder with the same name '%s'.\nPlease choose another name"
+msgstr "Já existe uma pasta com o nome '%s'.\nEscolha outro nome"
+
+msgid "This color is currently unnamed"
+msgstr "Esta cor ainda não tem nome"
+
+msgid "This plugin requires layer(s) to be selected.\nSelect one or more layers and re-run the plugin."
+msgstr "Este plugin precisa de camadas selecionadas.\nSelecione uma ou mais camadas e rode o plugin de novo."
+
+msgid "This valuenode will be copied to target file and will be independent."
+msgstr "Este nó de valor será copiado para o arquivo de destino e ficará independente."
+
+msgid "This valuenode will be linked to original file and will depend on such file."
+msgstr "Este nó de valor ficará ligado ao arquivo original e dependerá dele."
+
+msgid "Timetrack: Unknown error"
+msgstr "Trilha de tempo: erro desconhecido"
+
+msgid "Timetrack: trying to fetch waypoints of not-mapped parameter: %s [%f]"
+msgstr "Trilha de tempo: buscando waypoints de um parâmetro não mapeado: %s [%f]"
+
+msgid "Toggle Keyframe Lock Future"
+msgstr "Alternar trava de keyframes seguintes"
+
+msgid "Toggle Keyframe Lock Past"
+msgstr "Alternar trava de keyframes anteriores"
+
+msgid "Toggle Onion Skin on Keyframes"
+msgstr "Alternar onion skin nos keyframes"
+
+msgid "Toggle Rulers Show"
+msgstr "Alternar réguas"
+
+msgid "Toolbox: I was nailed!"
+msgstr "Caixa de ferramentas: fui fechada!"
+
+msgid "Transformation"
+msgstr "Transformação"
+
+msgid "Trying to get hex code from an invalid index for the palette: %i"
+msgstr "Código hexadecimal pedido de um índice inválido da paleta: %i"
+
+msgid "Unable to animate a specific valuedesc"
+msgstr "Não foi possível animar este valor"
+
+msgid "Unable to create BLine layer"
+msgstr "Não foi possível criar a camada de BLine"
+
+msgid "Unable to create file for %s: %s"
+msgstr "Não foi possível criar o arquivo de %s: %s"
+
+msgid "Unable to create target for %s"
+msgstr "Não foi possível criar o destino de %s"
+
+msgid "Unable to open %s%s"
+msgstr "Não foi possível abrir %s%s"
+
+msgid "Unable to open container:\n%s\n"
+msgstr "Não foi possível abrir o contêiner:\n%s\n"
+
+msgid "Unknown build date"
+msgstr "Data de compilação desconhecida"
+
+msgid "Unknown error on reading file %s"
+msgstr "Erro desconhecido ao ler o arquivo %s"
+
+msgid "Unknown exception"
+msgstr "Exceção desconhecida"
+
+msgid "Unknown value node type (%s) to search into it. Ignoring it."
+msgstr "Tipo de nó de valor desconhecido (%s) na busca. Ignorado."
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "User Interface failed to be load"
+msgstr "A interface não carregou"
+
+msgid "V:"
+msgstr "V:"
+
+msgid "Video Bit Rate (kbps):"
+msgstr "Taxa de bits do vídeo (kbps):"
+
+msgid "View Document Dependencies..."
+msgstr "Ver dependências do documento..."
+
+msgid "Width:"
+msgstr "Largura:"
+
+msgid "X / Y:"
+msgstr "X / Y:"
+
+msgid "Zoom level"
+msgstr "Nível de zoom"
+
+msgid "\"%s\" appears to already be open!"
+msgstr "\"%s\" parece já estar aberto!"
+
+msgid "_Advanced..."
+msgstr "_Avançado..."
+
+msgid "_Color"
+msgstr "_Cor"
+
+msgid "_Copy"
+msgstr "_Copiar"
+
+msgid "_Delete"
+msgstr "_Apagar"
+
+msgid "_Edit Guide"
+msgstr "_Editar guia"
+
+msgid "_Open"
+msgstr "_Abrir"
+
+msgid "_Paste"
+msgstr "C_olar"
+
+msgid "_Quit"
+msgstr "_Sair"
+
+msgid "_Rotation Angle"
+msgstr "Ângulo de _rotação"
+
+msgid "_Save"
+msgstr "_Salvar"
+
+msgid "link width and height"
+msgstr "ligar largura e altura"
+
+msgid "no icon for value type: \"%s\""
+msgstr "sem ícone para o tipo de valor: \"%s\""
+
+msgid "state icon name not defined: %s"
+msgstr "nome do ícone da ferramenta não definido: %s"
