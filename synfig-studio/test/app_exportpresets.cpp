@@ -27,6 +27,7 @@
 #include <synfig/canvas.h>
 #include <synfig/filesystem_path.h>
 #include <synfig/layer.h>
+#include <synfig/os.h>
 #include <synfig/target.h>
 #include <synfig/targetparam.h>
 #include <synfig/valuenode.h>
@@ -91,6 +92,18 @@ static bool tool_available(const std::string& name)
 	return !Glib::find_program_in_path(name).empty();
 }
 
+// The ffmpeg target on Windows only runs the ffmpeg.exe shipped next to the program
+// (the package puts it there; a plain build folder may not have it).
+static bool ffmpeg_available()
+{
+#ifdef _WIN32
+	const synfig::filesystem::Path exe = synfig::OS::get_binary_path().parent_path() / synfig::filesystem::Path("ffmpeg.exe");
+	return Glib::file_test(exe.u8string(), Glib::FILE_TEST_EXISTS);
+#else
+	return tool_available("ffmpeg") || tool_available("avconv");
+#endif
+}
+
 int main(int argc, char* argv[])
 {
 	synfigapp::Main main_app(exe_root_path(argc > 0 ? argv[0] : nullptr));
@@ -112,7 +125,7 @@ int main(int argc, char* argv[])
 
 	int rendered = 0, skipped = 0;
 	for (const synfigapp::ExportPreset& p : presets) {
-		if (p.target == "ffmpeg" && !tool_available("ffmpeg")) { ++skipped; std::cout << "SKIP " << p.id << " (no ffmpeg)\n"; continue; }
+		if (p.target == "ffmpeg" && !ffmpeg_available()) { ++skipped; std::cout << "SKIP " << p.id << " (no ffmpeg)\n"; continue; }
 		if (p.target == "imagemagick" && !tool_available("convert") && !tool_available("magick")) {
 			++skipped; std::cout << "SKIP " << p.id << " (no ImageMagick)\n"; continue;
 		}
@@ -145,7 +158,7 @@ int main(int argc, char* argv[])
 	}
 
 	// Movies with a sound layer: MP4 and WebM must pick an audio codec their container takes.
-	if (tool_available("ffmpeg")) {
+	if (ffmpeg_available()) {
 		const std::string wav = Glib::build_filename(out_dir, "tone.wav");
 		write_wav(wav, 0.5);
 		for (const char* id : { "mp4_h264", "webm_alpha", "mov_prores" }) {

@@ -40,9 +40,9 @@ synfigapp::export_presets()
 		{ "png_seq",     N_("PNG image sequence"),                   "png",             ".png",  "none",       -1,    false, true  },
 		{ "exr_seq",     N_("OpenEXR image sequence"),               "openexr",         ".exr",  "none",       -1,    false, true  },
 		{ "jpeg_seq",    N_("JPEG image sequence"),                  "jpeg",            ".jpg",  "none",       -1,    false, false },
-		{ "tga_seq",     N_("TGA image sequence"),                   "imagemagick",     ".tga",  "none",       -1,    false, true  },
-		{ "tiff_seq",    N_("TIFF image sequence"),                  "imagemagick",     ".tif",  "none",       -1,    false, true  },
-		{ "psd_seq",     N_("PSD image sequence"),                   "imagemagick",     ".psd",  "none",       -1,    false, true  },
+		{ "tga_seq",     N_("TGA image sequence"),                   "magick++",        ".tga",  "image-sequence",       -1,    false, true  },
+		{ "tiff_seq",    N_("TIFF image sequence"),                  "magick++",        ".tif",  "image-sequence",       -1,    false, true  },
+		{ "psd_seq",     N_("PSD image sequence"),                   "magick++",        ".psd",  "image-sequence",       -1,    false, true  },
 		{ "spritesheet", N_("PNG sprite sheet (games)"),             "png-spritesheet", ".png",  "none",       -1,    true,  true  },
 	};
 	return presets;

@@ -114,6 +114,9 @@ MagickCore::Image* copy_image_list(Container& container)
 
 magickpp_trgt::~magickpp_trgt()
 {
+	if (images.empty())
+		return;
+
 	MagickCore::ExceptionInfo* exceptionInfo = MagickCore::AcquireExceptionInfo();
 
 	try
@@ -218,6 +221,8 @@ magickpp_trgt::~magickpp_trgt()
 bool
 magickpp_trgt::is_multiple_files() const
 {
+	if (stream_sequence)
+		return desc.get_frame_end() > desc.get_frame_start();
 	return images.size() > 1 && !check_can_adjoin(images.front(), filename);
 }
 
@@ -264,6 +269,22 @@ void
 magickpp_trgt::end_frame()
 {
 	Magick::Image image(width, height, "RGBA", Magick::CharPixel, buffer_pointer);
+	if (stream_sequence) {
+		// One file per frame, written now: memory stays at one frame however long the scene is.
+		filesystem::Path name = filename;
+		if (is_multiple_files())
+			name.add_suffix(sequence_separator + strprintf("%04d", desc.get_frame_start() + frame_index));
+		++frame_index;
+		try {
+			image.adjoin(false);
+			image.write(name.u8string());
+		} catch (Magick::Warning& warning) {
+			synfig::warning("exception '%s'", warning.what());
+		} catch (Magick::Error& error) {
+			synfig::error("exception '%s'", error.what());
+		}
+		return;
+	}
 	if (is_gif && transparent && images.size() > 1)
 		images.back().gifDisposeMethod(Magick::BackgroundDispose);
 	images.push_back(image);

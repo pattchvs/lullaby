@@ -65,6 +65,8 @@ private:
 	std::vector<synfig::Color> color_buffer;
 	std::vector<Magick::Image> images;
 	synfig::String sequence_separator;
+	bool stream_sequence; //!< write each frame to its own file as soon as it is done
+	int frame_index;
 
 public:
 
@@ -77,7 +79,9 @@ public:
 		previous_row_buffer_pointer(nullptr),
 		transparent(),
 		is_gif(false),
-		sequence_separator(params.sequence_separator)
+		sequence_separator(params.sequence_separator),
+		stream_sequence(params.video_codec == "image-sequence"),
+		frame_index(0)
 	{
 		// todo(ice0): fix portable build
 		Magick::InitializeMagick(nullptr);
