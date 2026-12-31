@@ -3772,7 +3772,7 @@ msgstr "_Editar"
 
 #: ../src/gui/app.cpp:859
 msgid "_View"
-msgstr "_Visualizar"
+msgstr "E_xibir"
 
 #: ../src/gui/app.cpp:860
 msgid "Show/Hide Handles"
@@ -14493,3 +14493,148 @@ msgstr "Tema: calmo"
 #: synfig-studio/src/gui/mainwindow.cpp
 msgid "Switch between the dark, light and calm themes"
 msgstr "Alternar entre os temas escuro, claro e calmo"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Rig"
+msgstr "Rig"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Saved"
+msgstr "Salvo"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Not saved"
+msgstr "Não salvo"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Unsaved changes"
+msgstr "Alterações não salvas"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Saved just now"
+msgstr "Salvo agora"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+#, c-format
+msgid "Saved %ld min ago"
+msgstr "Salvo há %ld min"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Export the scene as video or images"
+msgstr "Exportar a cena como vídeo ou imagens"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "click for the next theme"
+msgstr "clique para o próximo tema"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Big stage, colours and drawings at hand"
+msgstr "Palco grande, cores e desenhos à mão"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Stage, layers and a wide timeline"
+msgstr "Palco, camadas e uma linha do tempo larga"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Skeleton, parameters and nodes"
+msgstr "Esqueleto, parâmetros e nós"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Stage beside the node view"
+msgstr "Palco ao lado da visualização de nós"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Sound wave, timeline and lip sync"
+msgstr "Onda de som, linha do tempo e lip sync"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Metadata"
+msgstr "Metadados"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Colours and palettes"
+msgstr "Cores e paletas"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Symbols of this scene"
+msgstr "Símbolos desta cena"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Sound of the scene"
+msgstr "Som da cena"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Camera moves"
+msgstr "Movimentos de câmera"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Rain, snow and other particles"
+msgstr "Chuva, neve e outras partículas"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Guides and grid"
+msgstr "Guias e grade"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Notes and data saved with the scene"
+msgstr "Notas e dados salvos com a cena"
+
+#: synfig-studio/src/gui/resources/ui/studio_menubar.xml
+msgid "_Rig"
+msgstr "_Rig"
+
+#: synfig-studio/src/gui/resources/ui/studio_menubar.xml
+msgid "S_ound"
+msgstr "S_om"
+
+#: synfig-studio/src/gui/app.cpp
+msgid "_Tools"
+msgstr "_Ferramentas"
+
+msgid "%d × %d, %s fps"
+msgstr "%d × %d, %s fps"
+
+msgid "Onion skin"
+msgstr "Onion skin"
+
+msgid "%d before"
+msgstr "%d antes"
+
+msgid "%d after"
+msgstr "%d depois"
+
+msgid "12 Field"
+msgstr "Campo 12"
+
+msgid "Show the 12 field chart"
+msgstr "Mostrar o campo 12"
+
+msgid "Best Fit"
+msgstr "Ajustar à tela"
+
+msgid "Dim the layers that are not being edited"
+msgstr "Esmaecer as camadas que não estão em edição"
+
+msgid "Full Render in the Stage"
+msgstr "Render completo no palco"
+
+msgid "Off: fast OpenGL preview while you work"
+msgstr "Desligado: prévia rápida em OpenGL enquanto você trabalha"
+
+msgid "Reset the stage pan, zoom and rotation"
+msgstr "Voltar o palco ao enquadramento, zoom e rotação iniciais"
+
+msgid "Close panel"
+msgstr "Fechar painel"
+
+msgid "View Options..."
+msgstr "Opções de exibição..."
+
+msgid "Onion Skin Options..."
+msgstr "Opções de onion skin..."
+
+msgid "Morphing..."
+msgstr "Morphing..."
+
+msgid "Workspace Options..."
+msgstr "Opções do espaço de trabalho..."

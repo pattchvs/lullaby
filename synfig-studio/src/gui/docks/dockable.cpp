@@ -42,6 +42,7 @@
 #endif
 
 #include <gui/app.h>
+#include <gui/mainwindow.h>
 #include <gui/docks/dockmanager.h>
 #include <gui/docks/dockbook.h>
 #include <gui/docks/dockdialog.h>
@@ -277,6 +278,9 @@ Dockable::present()
 	if (parent) {
 		parent->set_current_page(parent->page_num(*this));
 		parent->present();
+	} else if (App::main_window) {
+		// Pérola: a panel that is not in the layout opens in the side panel beside the stage
+		App::main_window->show_side_panel(*this);
 	} else {
 		show();
 

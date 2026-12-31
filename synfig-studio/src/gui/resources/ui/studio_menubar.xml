@@ -617,8 +617,16 @@
 						    <attribute name="action">win.workspace-animating</attribute>
 						</item>
 						<item>
+						    <attribute name="label" translatable="yes">_Rig</attribute>
+						    <attribute name="action">win.workspace-rig</attribute>
+						</item>
+						<item>
 						    <attribute name="label" translatable="yes">_Compositing</attribute>
 						    <attribute name="action">win.workspace-compositing</attribute>
+						</item>
+						<item>
+						    <attribute name="label" translatable="yes">S_ound</attribute>
+						    <attribute name="action">win.workspace-sound</attribute>
 						</item>
 						<item>
 						    <attribute name="label" translatable="yes">_Scripting</attribute>

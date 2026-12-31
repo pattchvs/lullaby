@@ -243,7 +243,7 @@ int main(int argc, char** argv)
 		CHECK(light_css.find("#FFF7EE") != String::npos); // cream background
 
 		// Shared chrome classes used by the code (topbar, camera bar, O/L/C/U, rails, toolbox)
-		for (const char* cls : {".lb-topbar", ".lb-workspace-combo", ".lb-camera-bar", ".lb-art-bar",
+		for (const char* cls : {".lb-topbar", ".lb-scene-title", ".lb-rail-btn", ".lb-camera-bar", ".lb-art-bar",
 		                        ".lb-art-btn", ".lb-add-view-btn", ".lb-view-menu-btn", ".lb-left-sidebar",
 		                        ".lb-right-sidebar", ".lb-sidebar-btn", ".lb-toolbox", ".lb-view-toolbar"})
 			CHECK(main_css.find(cls) != String::npos);

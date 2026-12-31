@@ -238,7 +238,9 @@ Dock_Layers::init_canvas_view_vfunc(CanvasView::LooseHandle canvas_view)
 	//if(canvas_view->get_canvas()->rend_desc().get_time_start()==canvas_view->get_canvas()->rend_desc().get_time_end())
 	//	canvas_view->hide_timebar();
 	layer_tree_store->rebuild();
-	present();
+	// Bring the panel to the front only where the layout has it; never open it by itself
+	if (get_parent())
+		present();
 }
 
 void

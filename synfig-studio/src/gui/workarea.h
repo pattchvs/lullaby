@@ -48,6 +48,7 @@
 #include <synfigapp/onion_shift_trace.h>
 
 #include <gui/dials/zoomdial.h>
+#include <gtkmm/overlay.h>
 #include <gui/duckmatic.h>
 #include <gui/instance.h>
 #include <gui/widgets/widget_ruler.h>
@@ -160,6 +161,11 @@ private:
 	Gtk::Button* menubutton_box;
 	Gtk::DrawingArea *drawing_area;
 	Gtk::Frame *drawing_frame;
+	//! Holds the drawing frame; the stage overlays (camera info, onion skin, zoom) go on it
+	Gtk::Overlay *stage_overlay;
+	//! Row under the stage: scroll bar and zoom field (hidden in the Pérola design)
+	Gtk::Box *bottom_row;
+	Gtk::Widget *stage_vscroll;
 	Widget_Ruler *hruler;
 	Widget_Ruler *vruler;
 	Glib::RefPtr<Gtk::Adjustment> scrollx_adjustment;
@@ -520,6 +526,9 @@ public:
 	void zoom_norm();
 	void zoom_edit();
 	float get_zoom()const { return zoom; } // zoom is declared in Duckmatic
+	Gtk::Overlay& get_stage_overlay() { return *stage_overlay; }
+	//! Shows the rulers' corner button, the scroll bars and the zoom field (the classic stage)
+	void set_show_stage_controls(bool show);
 	void set_zoom(float z);
 
 	void set_progress_callback(synfig::ProgressCallback *x)	{ progresscallback=x; }
