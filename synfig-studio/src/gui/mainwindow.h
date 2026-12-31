@@ -74,10 +74,18 @@ namespace studio {
 		Gtk::Box* rail_box_ = nullptr;
 		std::function<void(int)> apply_width_;
 		sigc::signal<void, bool> signal_wide_panel_;
+		sigc::signal<void, const std::string&> signal_mode_changed_;
 		Gtk::Widget* top_bar_ = nullptr;
 		Gtk::Widget* palette_column_ = nullptr;
 		bool drawing_focus_ = false;
 		std::string mode_before_drawing_;
+		bool asked_for_tool_options_ = false;
+	public:
+		//! The mode of the top bar ("drawing", "animation", "rig"...)
+		std::string mode_;
+		//! Open the Tool Options panel, also where tools don't open it themselves (Rig)
+		void present_tool_options();
+	private:
 		void sync_rail_buttons();
 		Glib::RefPtr<Gtk::ActionGroup> window_action_group;
 
@@ -133,6 +141,8 @@ namespace studio {
 		void leave_drawing_focus();
 		//! The Xsheet stands beside the stage (true) or not: the stage shows its compact toggles
 		sigc::signal<void, bool>& signal_wide_panel() { return signal_wide_panel_; }
+		//! The mode of the top bar changed ("drawing", "animation", "rig"...)
+		sigc::signal<void, const std::string&>& signal_mode_changed() { return signal_mode_changed_; }
 		bool side_panel_shows(const std::string& dock_name) const;
 		const DockBook& main_dock_book() const { return *main_dock_book_; }
 

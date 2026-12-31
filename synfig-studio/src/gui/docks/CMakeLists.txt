@@ -11,6 +11,7 @@ target_sources(synfigstudio
         "${CMAKE_CURRENT_LIST_DIR}/dock_layergroups.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_layers.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_metadata.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/dock_nodeprops.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_navigator.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_params.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/dock_pythonconsole.cpp"

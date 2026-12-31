@@ -1260,6 +1260,7 @@ CanvasView::build_stage_overlays()
 
 	// Top left: what the stage shows ("Camera") and the scene size and frame rate
 	Gtk::Widget* camera_sub = nullptr;
+	Gtk::Label* camera_title = nullptr;
 	{
 		auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
 		box->set_halign(Gtk::ALIGN_START);
@@ -1267,6 +1268,7 @@ CanvasView::build_stage_overlays()
 		box->set_margin_start(14);
 		box->set_margin_top(12);
 		auto title = Gtk::manage(new Gtk::Label(_("Camera")));
+		camera_title = title;
 		title->set_halign(Gtk::ALIGN_START);
 		add_class(*title, "lb-palco-titulo");
 		auto sub = Gtk::manage(new Gtk::Label());
@@ -1489,8 +1491,10 @@ CanvasView::build_stage_overlays()
 	}
 
 	// Bottom right: zoom pill (- 36% + Fit)
+	Gtk::Widget* zoom_pill = nullptr;
 	{
 		auto pill = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 2));
+		zoom_pill = pill;
 		add_class(*pill, "lb-palco-cartao");
 		add_class(*pill, "lb-zoom-pill");
 		pill->set_halign(Gtk::ALIGN_END);
@@ -1524,6 +1528,17 @@ CanvasView::build_stage_overlays()
 		work_area->signal_view_window_changed().connect(refresh);
 		pill->show_all();
 		stage.add_overlay(*pill);
+	}
+
+	// Rig screen (05): a small stage with only its title and the rulers
+	if (App::main_window) {
+		App::main_window->signal_mode_changed().connect(sigc::track_obj(
+			[bottom_left, camera_sub, camera_title, zoom_pill](const std::string& mode) {
+				const bool rig = mode == "rig";
+				for (Gtk::Widget* w : { bottom_left, camera_sub, zoom_pill })
+					if (w) w->set_visible(!rig);
+				if (camera_title) camera_title->set_text(rig ? _("Camera, with bones") : _("Camera"));
+			}, *this));
 	}
 }
 

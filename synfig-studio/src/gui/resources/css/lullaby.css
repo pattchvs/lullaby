@@ -659,3 +659,39 @@ button.lb-paleta-mais:hover { background-color: shade(@lb_controle, 1.15); }
 .lb-mesa:not(.largo) button.lb-mesa-pilula.desenho { min-height: 40px; padding: 0 14px; border-radius: 20px; }
 .lb-mesa:not(.largo) .lb-desenho-valor { font-size: 14px; }
 .lb-mesa:not(.largo) .lb-mesa-desenho .lb-mesa-rotulo { font-size: 12px; }
+
+/* Pérola node view (screen 05) */
+.lb-nos-cabeca { padding: 0 12px 0 22px; background-color: @lb_mesa; }
+.lb-nos-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; color: @lb_texto; }
+.lb-nos-filtro { padding: 0 16px; border-radius: 22px; background-color: @lb_campo; color: @lb_texto_2; }
+.lb-nos-filtro entry { background: none; border: none; box-shadow: none; min-height: 0; padding: 0; color: @lb_texto; font-size: 14px; font-weight: 600; }
+.lb-nos-legenda { font-size: 13px; color: @lb_texto_2; }
+button.lb-nos-botao { min-height: 44px; padding: 0 16px; border: none; box-shadow: none; background-color: @lb_controle; color: @lb_texto; border-radius: 8px; }
+button.lb-nos-botao label { font-size: 14px; font-weight: 600; color: @lb_texto; }
+button.lb-nos-botao.primeiro { border-radius: 22px 8px 8px 22px; }
+button.lb-nos-botao.ultimo { border-radius: 8px 22px 22px 8px; }
+button.lb-nos-botao.redondo { min-width: 44px; padding: 0; border-radius: 22px; }
+button.lb-nos-botao:hover { background-color: shade(@lb_controle, 1.15); }
+button.lb-nos-adicionar { min-height: 44px; padding: 0 18px; border-radius: 22px; border: none; box-shadow: none; background-color: @lb_azul; color: @lb_sobre_azul; }
+button.lb-nos-adicionar label { font-weight: 700; color: @lb_sobre_azul; }
+button.lb-nos-adicionar:hover { background-color: shade(@lb_azul, 1.08); }
+
+/* Pérola Rig screen (05): Node Properties */
+.lb-props-tipo { font-size: 13px; color: @lb_texto_2; }
+.lb-props-nome { font-family: Fredoka, Nunito, sans-serif; font-size: 24px; font-weight: 600; color: @lb_texto; }
+.lb-props-vazio { font-size: 14px; color: @lb_texto_2; }
+.lb-props-rotulo { font-size: 13px; color: @lb_texto_2; }
+entry.lb-props-campo { min-height: 48px; border-radius: 16px; border: none; box-shadow: none; background-color: @lb_campo; color: @lb_texto; font-size: 16px; font-weight: 700; padding: 0 14px; }
+button.lb-props-acao { min-height: 48px; padding: 0 14px; border: none; box-shadow: none; background-color: @lb_controle; border-radius: 8px; }
+button.lb-props-acao label { color: @lb_texto; font-size: 14px; font-weight: 600; }
+button.lb-props-acao.primeiro { border-radius: 24px 8px 8px 24px; }
+button.lb-props-acao.ultimo { border-radius: 8px 24px 24px 8px; }
+button.lb-props-acao:hover { background-color: shade(@lb_controle, 1.15); }
+.lb-nos-vazio-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 22px; font-weight: 600; color: @lb_texto; }
+.lb-nos-vazio-texto { font-size: 14px; color: @lb_texto_2; }
+.lb-nos-trilha { margin-left: 4px; }
+.lb-nos-trilha label { color: @lb_texto_2; font-size: 15px; }
+.lb-nos-trilha button { min-height: 36px; padding: 0 12px; border-radius: 18px; border: none; box-shadow: none; background: transparent; }
+.lb-nos-trilha button label { color: @lb_texto_2; font-weight: 600; }
+.lb-nos-trilha button:hover { background-color: @lb_controle; }
+.lb-nos-trilha button.atual label { color: @lb_texto; font-weight: 700; }

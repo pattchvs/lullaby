@@ -14758,3 +14758,94 @@ msgstr "Adicionar cor"
 
 msgid "%d px"
 msgstr "%d px"
+
+msgid "Filter nodes"
+msgstr "Filtrar nós"
+
+msgid "Movement"
+msgstr "Movimento"
+
+msgid "Selection"
+msgstr "Seleção"
+
+msgid "Arrange"
+msgstr "Organizar"
+
+msgid "Place the nodes again from left to right"
+msgstr "Arrumar os nós de novo, da esquerda para a direita"
+
+msgid "Deformer"
+msgstr "Deformador"
+
+msgid "Effect"
+msgstr "Efeito"
+
+msgid "Z %s"
+msgstr "Z %s"
+
+msgid "%s, child of %s"
+msgstr "%s, filho de %s"
+
+msgid "Position Z"
+msgstr "Posição Z"
+
+msgid "New Bone"
+msgstr "Novo osso"
+
+msgid "Link Drawing"
+msgstr "Vincular desenho"
+
+msgid "Choose the Skeleton tool and draw a bone on the stage"
+msgstr "Escolher a ferramenta Esqueleto e desenhar um osso no palco"
+
+msgid "Make the selected drawing follow the active bone"
+msgstr "Fazer o desenho selecionado seguir o osso ativo"
+
+msgid "Put the selected node back in place: no move, no turn, full size"
+msgstr "Voltar o nó selecionado ao lugar: sem movimento, sem giro, tamanho inteiro"
+
+msgid "Right-click a bone on the stage and choose Make Active Bone first"
+msgstr "Antes, clique com o botão direito num osso no palco e escolha Tornar osso ativo"
+
+msgid "Choose a node to see its place, turn and size."
+msgstr "Escolha um nó para ver o lugar, o giro e o tamanho dele."
+
+msgid "Camera, with bones"
+msgstr "Câmera, com ossos"
+
+msgid "Add node"
+msgstr "Adicionar nó"
+
+msgid "Reset pose"
+msgstr "Zerar pose"
+
+msgid "Influence"
+msgstr "Influência"
+
+msgid "Link to bone"
+msgstr "Vincular"
+
+msgid "How far the active bone bends the drawing around it, in parts of its length"
+msgstr "Até onde o osso ativo dobra o desenho em volta dele, em partes do comprimento"
+
+msgid "Start a new chain: the next bone you draw on the stage has no parent"
+msgstr "Começar uma nova cadeia: o próximo osso desenhado no palco não tem pai"
+
+msgid "Set Bone Influence"
+msgstr "Mudar influência do osso"
+
+msgid "This scene has no nodes yet"
+msgstr "Esta cena ainda não tem nós"
+
+msgid "Nodes show how drawings, pegs and effects connect. Make them from the layers of the scene; you can go back to layers at any time."
+msgstr "Os nós mostram como desenhos, pegs e efeitos se ligam. Crie os nós a partir das camadas da cena; dá para voltar às camadas quando quiser."
+
+msgid "Make nodes from the layers"
+msgstr "Criar nós das camadas"
+
+#, c-format
+msgid "Group, %d nodes"
+msgstr "Grupo, %d nós"
+
+msgid "Scene"
+msgstr "Cena"

@@ -563,6 +563,17 @@ Gtk::Widget* DockManager::read_widget(std::string &x)
 			}			
 		} while (read_separator(x));
 
+		// Pérola: a book with one panel shows no tabs (the mesa has tabs of its own)
+		if (book && !App::enable_mainwin_toolbar) {
+			auto update = [book]() {
+				if (dynamic_cast<Mesa*>(book->get_parent())) return;
+				book->set_show_tabs(book->get_n_pages() > 1);
+			};
+			book->signal_page_added().connect(sigc::hide(sigc::hide(update)));
+			book->signal_page_removed().connect(sigc::hide(sigc::hide(update)));
+			book->signal_parent_changed().connect(sigc::hide(update));
+			update();
+		}
 		return book;
 	}
 	else
