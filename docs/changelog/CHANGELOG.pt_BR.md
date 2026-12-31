@@ -2,6 +2,36 @@
 
 <!-- Aparece em Ajuda > Novidades. Uma seção por versão, a mais nova primeiro, com a versão de LULLABY_VERSION no CMakeLists.txt. CHANGELOG.en.md tem os mesmos itens na mesma ordem. Escreva para quem anima: nomes de menu, não de código. -->
 
+## 0.9.0 · Exportar, vetorizar, símbolos e correções
+
+### Exportar
+- **Arquivo > Exportar vídeo ou imagens**: MP4, MOV (ProRes), WebM, GIF, sequências PNG, TGA, TIFF e PSD, e sprite sheet. Abre o diálogo de render com o formato pronto.
+- Vídeos com som saem com o áudio certo para cada formato, e exportar com som não trava mais.
+
+### Importar
+- **Arquivo > Vetorizar imagem...**: transforma um desenho em formas vetoriais de verdade, com furos (um anel continua com o buraco), agrupadas e prontas para desfazer.
+- Importa também vídeos .m4v, .webm e .mkv.
+
+### Símbolos
+- **Biblioteca > Criar símbolo da seleção**: o desenho fica guardado uma vez no arquivo, e cada cópia mostra o mesmo desenho. **Editar símbolo** abre o símbolo numa aba; a mudança aparece em todas as cópias.
+- Os símbolos continuam símbolos depois de reabrir o arquivo. **Remover símbolos sem uso** apaga do arquivo o que nenhuma camada usa. Tudo pode ser desfeito.
+
+### Vista
+- **Girar a vista** gira o palco inteiro: desenho, alças, grade e guias. Desenhar e arrastar seguem a vista girada.
+- Quando a barra de ferramentas da câmera fica estreita, os botões que não cabem (Câmera, Partículas, Som, Biblioteca...) aparecem no menu ⌄ do fim da barra.
+
+### Partículas
+- As predefinições Chuva, Neve, Enxame e Confete vêm com direção, rotação, cor e tamanho próprios. O painel ajusta a camada de partículas selecionada, e cada ajuste pode ser desfeito.
+
+### Português
+- Os nomes de camadas, parâmetros e avisos agora aparecem traduzidos. Antes, os textos do núcleo ficavam sempre em inglês.
+- Termos revistos: pele de cebola, quadro-chave, Limitado, Ouvir ao arrastar, Área segura.
+
+### Correções
+- Sair da ferramenta Transformar (tecla T) não fecha mais o programa.
+- O aviso de arquivo antigo aparece uma vez só e em português.
+- Espaço de trabalho mostra só o que funciona: salvamento automático (o mesmo das Preferências), Verificar arquivos (procura em toda a cena) e atalhos.
+
 ## 0.8.2 · Linha do tempo, keyframes e curvas
 
 ### Quadros

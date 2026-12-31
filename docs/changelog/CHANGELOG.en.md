@@ -2,6 +2,36 @@
 
 <!-- Shown in Help > What's New. One section per version, the newest first, with the version of LULLABY_VERSION in CMakeLists.txt. CHANGELOG.pt_BR.md has the same entries in the same order. Write for people who animate: menu names, not code. -->
 
+## 0.9.0 · Export, vectorize, symbols and fixes
+
+### Export
+- **File > Export Video or Images**: MP4, MOV (ProRes), WebM, GIF, PNG, TGA, TIFF and PSD sequences, and sprite sheets. It opens the render dialog with the format set.
+- Movies with sound get the right audio for each format, and exporting with sound no longer hangs.
+
+### Import
+- **File > Vectorize Image...**: turns a drawing into real vector shapes, holes included (a ring keeps its hole), grouped and undoable.
+- Video import also takes .m4v, .webm and .mkv.
+
+### Symbols
+- **Library > Make Symbol from Selection**: the drawing is stored once in the file and every copy shows it. **Edit Symbol** opens the symbol in its own tab; the change shows in every copy.
+- Symbols stay symbols after the file is reopened. **Remove Unused Symbols** deletes from the file what no layer uses. Everything can be undone.
+
+### View
+- **Rotate View** turns the whole stage: drawing, handles, grid and guides. Drawing and dragging follow the rotated view.
+- When the camera toolbar is too narrow, the buttons that do not fit (Camera, Particles, Sound, Library...) appear in the ⌄ menu at its end.
+
+### Particles
+- The Rain, Snow, Swarm and Confetti presets bring their own direction, rotation, colour and size. The popover adjusts the selected particles layer, and every change can be undone.
+
+### Portuguese
+- Layer and parameter names and warnings now show translated; the core's text used to stay in English.
+- Reviewed terms: onion skin, keyframe, Clamped, Scrub, Safe Area.
+
+### Fixes
+- Leaving the Transform tool (T key) no longer closes the program.
+- The old-file warning shows once and translated.
+- Workspace only shows what works: auto-save (the same as in Preferences), Check Files (looks through the whole scene) and shortcuts.
+
 ## 0.8.2 · Timeline, keyframes and curves
 
 ### Frames
