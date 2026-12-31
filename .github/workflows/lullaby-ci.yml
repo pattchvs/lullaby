@@ -59,6 +59,9 @@ jobs:
           restore-keys: ccache-linux-
       - name: Install dependencies
         run: ./1-setup-linux-native.sh
+      # Lip sync works out of the box: Rhubarb goes into the plugins before CMake copies them
+      - name: Rhubarb
+        run: python3 packaging/fetch-rhubarb.py linux
       - name: Build and test
         env:
           CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -192,6 +195,9 @@ jobs:
           restore-keys: ccache-windows-
       - name: Install dependencies
         run: ./1-setup-windows-msys2.sh
+      - name: Rhubarb
+        shell: pwsh
+        run: python packaging/fetch-rhubarb.py windows
       - name: Build and test
         run: |
           export CCACHE_DIR="$(cygpath -u "$GITHUB_WORKSPACE")/.ccache"
@@ -230,6 +236,8 @@ jobs:
         run: |
           brew update
           ./1-setup-osx-brew.sh
+      - name: Rhubarb
+        run: python3 packaging/fetch-rhubarb.py macos
       - name: Build and test
         env:
           CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -272,6 +280,7 @@ jobs:
           chmod +x renderer.sh
           LULLABY_SCREENSHOT="import -window root" xvfb-run -a -s "-screen 0 1600x900x24" \
             scripts/smoke-test.sh "$PWD/renderer.sh" "$PWD/squashfs-root/AppRun" smoke
+          squashfs-root/usr/share/synfig/plugins/lipsync-audio/bin/linux/rhubarb --version
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -299,6 +308,7 @@ jobs:
         run: |
           LULLABY_SCREENSHOT="powershell -File packaging/windows/screenshot.ps1" \
             scripts/smoke-test.sh /c/Lullaby/bin/lullaby-render.exe /c/Lullaby/bin/lullaby.exe smoke
+          /c/Lullaby/share/synfig/plugins/lipsync-audio/bin/windows/rhubarb.exe --version
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -329,6 +339,10 @@ jobs:
           # If the renderer hangs, show where and stop it.
           (sleep 120; if pgrep -x lullaby-render; then sample lullaby-render 3 -mayDie | head -150; pkill -9 -x lullaby-render; fi) &
           LULLABY_SCREENSHOT="screencapture -x" scripts/smoke-test.sh "$PWD/renderer.sh" "$app" smoke
+          # x86_64 only: runs through Rosetta 2 when the runner has it
+          rhubarb=$(find /Applications/Lullaby.app -path '*lipsync-audio/bin/macos/rhubarb' | head -1)
+          test -x "$rhubarb"
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then "$rhubarb" --version; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

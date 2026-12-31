@@ -270,3 +270,14 @@ def test_real_rhubarb_30_second_wav(tmp_path):
     assert [c.name for c in mouth.canvas.children] == list(lipsync.SHAPES)
     if "LULLABY_RENDER" in os.environ:
         _render_frame(target, 0, tmp_path / "r0.png")
+
+
+def test_pocketsphinx_without_its_model_says_so(tmp_path):
+    # The packages carry only the phonetic recognizer's files
+    import lipsync
+    wav = tmp_path / "line.wav"
+    _write_wav(wav, 0.5)
+    fake = _make_fake_rhubarb(tmp_path, "0.00\tX\n")
+    with pytest.raises(lipsync.PluginError, match="en-us.lm.bin"):
+        lipsync.run_rhubarb(wav, executable=fake, recognizer="pocketSphinx")
+    assert lipsync.run_rhubarb(wav, executable=fake, recognizer="phonetic")[0].shape == "X"

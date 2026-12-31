@@ -176,6 +176,16 @@ def run_rhubarb(audio_path, executable=None, recognizer="phonetic", dialog_file=
         raise ValueError(f"Unknown recognizer {recognizer!r}; use one of {', '.join(RECOGNIZERS)}")
 
     binary = Path(executable) if executable else find_rhubarb()
+    # The packages carry only the phonetic recognizer's files (it works for any language)
+    if recognizer == "pocketSphinx" and not (binary.parent / "res" / "sphinx" / "en-us.lm.bin").is_file():
+        raise PluginError(tr(
+            "The pocketSphinx recognizer needs Rhubarb's English model (res/sphinx/en-us.lm.bin), "
+            "which Lullaby does not bundle. Use the phonetic recognizer, or install the full Rhubarb "
+            "and set LULLABY_RHUBARB.",
+            "O reconhecedor pocketSphinx precisa do modelo de inglês do Rhubarb (res/sphinx/en-us.lm.bin), "
+            "que o Lullaby não traz. Use o reconhecedor phonetic, ou instale o Rhubarb completo e "
+            "defina LULLABY_RHUBARB.",
+        ))
     command = [str(binary), "-r", recognizer, "-f", "tsv", "--extendedShapes", "GHX", "-q"]
     if dialog_file:
         dialog = Path(dialog_file)
