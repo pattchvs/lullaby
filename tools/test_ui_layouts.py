@@ -403,3 +403,14 @@ def test_xsheet_follows_the_playhead():
     handler = xsheet[xsheet.index("void on_canvas_time_changed()"):]
     handler = handler[:handler.index("\n\t}\n")]
     assert "vadj_->set_value(" in handler and "frame_of_time" in handler
+
+
+def test_curves_show_the_selected_layers_and_the_side_title_follows_the_tool():
+    # The Animation mode has no Parameters panel: Curves falls back to the selected layers
+    curves = (GUI / "docks" / "dock_curves.cpp").read_text(encoding="utf-8")
+    assert "LayerKeys::animated_values(layer)" in curves
+    assert "signal_layer_selection_changed().connect" in curves
+    window = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert window.count("follow_side_title(") >= 3
+    assert "side_title_->set_text(dockable.get_local_name());" in window
+    assert "side_title_connection_.disconnect();" in window

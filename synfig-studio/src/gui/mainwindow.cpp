@@ -212,7 +212,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			if (side_book_->get_n_pages() == 0) hide_side_panel();
 		});
 		side_book_->signal_switch_page().connect([this](Gtk::Widget* w, guint) {
-			if (auto d = dynamic_cast<Dockable*>(w)) side_title_->set_text(d->get_local_name());
+			if (auto d = dynamic_cast<Dockable*>(w)) follow_side_title(*d);
 			sync_rail_buttons();
 		});
 		// The panel keeps its width: a wider panel inside is clipped, never pushes the stage
@@ -575,7 +575,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 	set_type_hint(Gdk::WindowTypeHint(synfigapp::Main::settings().get_value("pref.mainwindow_hints", Gdk::WindowTypeHint())));
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() { side_title_connection_.disconnect(); }
 
 void
 MainWindow::show_dialog_input()
@@ -1200,7 +1200,7 @@ MainWindow::show_side_panel(Dockable& dockable)
 	if (!wide && mesa_) mesa_->on_side_panel_hidden();
 	signal_wide_panel_.emit(wide);
 	side_book_->set_current_page(side_book_->page_num(dockable));
-	side_title_->set_text(dockable.get_local_name());
+	follow_side_title(dockable);
 	side_panel_->show();
 	sync_rail_buttons();
 }
@@ -1539,3 +1539,15 @@ MainWindow::on_dockable_unregistered(Dockable* dockable)
 	}
 }
 /* === E N T R Y P O I N T ================================================= */
+
+void
+MainWindow::follow_side_title(Dockable& dockable)
+{
+	side_title_->set_text(dockable.get_local_name());
+	// The tool options change their name with the tool
+	side_title_connection_.disconnect();
+	Dockable* shown = &dockable;
+	side_title_connection_ = dockable.signal_icon_changed().connect([this, shown]() {
+		side_title_->set_text(shown->get_local_name());
+	});
+}

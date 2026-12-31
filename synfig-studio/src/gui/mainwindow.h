@@ -74,6 +74,8 @@ namespace studio {
 		Gtk::Box *side_panel_;
 		Gtk::Widget *side_head_;
 		Gtk::Label *side_title_;
+		sigc::connection side_title_connection_; //!< follows the name of the panel shown, e.g. the tool
+		void follow_side_title(Dockable& dockable);
 		DockBook *side_book_;
 		std::map<std::string, Gtk::Widget*> rail_buttons_;
 		std::vector<Gtk::Widget*> rail_pills_, rail_btns_;
