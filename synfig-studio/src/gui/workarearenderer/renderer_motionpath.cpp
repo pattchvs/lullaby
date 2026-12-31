@@ -160,7 +160,7 @@ Renderer_MotionPath::find_key(const ValueDesc& path, const Point& pos, Time& tim
 }
 
 void
-Renderer_MotionPath::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& /*expose_area*/)
+Renderer_MotionPath::render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& /*expose_area*/)
 {
 	if (!get_enabled_vfunc())
 		return;

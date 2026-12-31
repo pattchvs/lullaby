@@ -114,7 +114,7 @@ Renderer_ShiftTrace::compute_handle_screen_positions(
 
 void
 Renderer_ShiftTrace::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/ )
 {
 	if (!get_enabled_vfunc())

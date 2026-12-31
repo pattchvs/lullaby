@@ -215,6 +215,11 @@ public:
 	// Import files through Library (templates, images, sound) & Remove Unused Files
 	synfig::Layer::Handle import_file_through_library(CanvasInterface& ci, const synfig::String& filepath);
 	size_t remove_unused_symbols(const synfig::Canvas::Handle& root_canvas);
+	//! Deletes, as one undoable step, the exported symbol canvases of the scene that no layer
+	//! uses any more (in the main scene or inside other symbols). Returns how many.
+	int remove_unused_symbol_canvases(CanvasInterface& ci);
+	//! The symbol canvas a layer shows: a group whose canvas is exported in this scene's file.
+	static synfig::Canvas::Handle symbol_canvas_of(const synfig::Layer::Handle& layer);
 
 	// Skinning View (Global skins & per-group skins)
 	void define_skin(const SkinDef& skin);

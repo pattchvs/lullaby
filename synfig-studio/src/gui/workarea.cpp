@@ -53,6 +53,7 @@
 #include <gui/macos_pinch.h>
 #include <gui/smoothscroll.h>
 #include <gui/transform_prefs.h>
+#include <synfigapp/viewcontrols.h>
 #include <synfigapp/layerkeys.h>
 #include <gui/workarearenderer/workarearenderer.h>
 #include <gui/workarearenderer/renderer_background.h>
@@ -1332,8 +1333,51 @@ WorkArea::on_key_release_event(GdkEventKey* event)
 	SYNFIG_EXCEPTION_GUARD_END_BOOL(true)
 }
 
+void
+WorkArea::rotate_screen_point(double& x, double& y, double degrees) const
+{
+	const double cx = 0.5 * drawing_area->get_width();
+	const double cy = 0.5 * drawing_area->get_height();
+	const double a = degrees * PI / 180.0;
+	const double c = std::cos(a), s = std::sin(a);
+	const double dx = x - cx, dy = y - cy;
+	x = cx + dx * c - dy * s;
+	y = cy + dx * s + dy * c;
+}
+
 bool
 WorkArea::on_drawing_area_event(GdkEvent *event)
+{
+	// With a rotated view the picture is turned on screen, so pointer positions are turned
+	// back before tools, ducks and renderers see them.
+	const double rotation = synfigapp::ViewControls::instance().transform().rotation_deg;
+	if (std::fabs(rotation) < 1e-3)
+		return handle_drawing_area_event(event);
+
+	GdkEvent* ev = gdk_event_copy(event);
+	switch (ev->type) {
+	case GDK_MOTION_NOTIFY:
+		rotate_screen_point(ev->motion.x, ev->motion.y, -rotation);
+		break;
+	case GDK_BUTTON_PRESS:
+	case GDK_2BUTTON_PRESS:
+	case GDK_3BUTTON_PRESS:
+	case GDK_BUTTON_RELEASE:
+		rotate_screen_point(ev->button.x, ev->button.y, -rotation);
+		break;
+	case GDK_SCROLL:
+		rotate_screen_point(ev->scroll.x, ev->scroll.y, -rotation);
+		break;
+	default:
+		break;
+	}
+	const bool result = handle_drawing_area_event(ev);
+	gdk_event_free(ev);
+	return result;
+}
+
+bool
+WorkArea::handle_drawing_area_event(GdkEvent *event)
 {
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
 	synfig::Point mouse_pos;
@@ -1567,7 +1611,7 @@ WorkArea::on_drawing_area_event(GdkEvent *event)
 									get_canvas_view()->rebuild_ducks();
 
 									// reprocess the mouse click
-									return on_drawing_area_event(event);
+									return handle_drawing_area_event(event);
 								}
 								return true;
 							}
@@ -2244,7 +2288,7 @@ WorkArea::get_window_rect() const
 }
 
 bool
-WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &/*cr*/)
+WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &cr)
 {
 	SYNFIG_EXCEPTION_GUARD_BEGIN()
 
@@ -2260,15 +2304,36 @@ WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &/*cr*/)
 	last_focus_point=focus_point;
 
 	// Draw out the renderables
-	{
-		for (const auto& workarea_renderer : renderer_set_) {
-			if (workarea_renderer->get_enabled()) {
-				workarea_renderer->render_vfunc(
-					draw_area_window,
-					Gdk::Rectangle(0, 0, draw_area_window->get_width(), draw_area_window->get_height())
-				);
-			}
-		}
+	const int area_w = draw_area_window->get_width();
+	const int area_h = draw_area_window->get_height();
+	const Gdk::Rectangle area(0, 0, area_w, area_h);
+	const double rotation = synfigapp::ViewControls::instance().transform().rotation_deg;
+	if (std::fabs(rotation) < 1e-3) {
+		const WorkAreaDrawable drawable(draw_area_window);
+		for (const auto& workarea_renderer : renderer_set_)
+			if (workarea_renderer->get_enabled())
+				workarea_renderer->render_vfunc(drawable, area);
+	} else if (cr) {
+		// Rotated view: draw everything that belongs to the scene offscreen, then paint it
+		// turned around the centre of the drawing area. Screen overlays stay upright.
+		Cairo::RefPtr<Cairo::Surface> offscreen = draw_area_window->create_similar_surface(
+			Cairo::CONTENT_COLOR_ALPHA, std::max(1, area_w), std::max(1, area_h));
+		const WorkAreaDrawable rotated(offscreen, area_w, area_h);
+		for (const auto& workarea_renderer : renderer_set_)
+			if (workarea_renderer->get_enabled() && !workarea_renderer->is_screen_overlay_vfunc())
+				workarea_renderer->render_vfunc(rotated, area);
+		offscreen->flush();
+		cr->save();
+		cr->translate(0.5 * area_w, 0.5 * area_h);
+		cr->rotate(rotation * PI / 180.0);
+		cr->translate(-0.5 * area_w, -0.5 * area_h);
+		cr->set_source(offscreen, 0.0, 0.0);
+		cr->paint();
+		cr->restore();
+		const WorkAreaDrawable drawable(draw_area_window);
+		for (const auto& workarea_renderer : renderer_set_)
+			if (workarea_renderer->get_enabled() && workarea_renderer->is_screen_overlay_vfunc())
+				workarea_renderer->render_vfunc(drawable, area);
 	}
 
 	// If we are in animate mode, draw a red border around the screen

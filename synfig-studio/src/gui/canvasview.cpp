@@ -66,6 +66,7 @@
 #include <gtkmm/toolitem.h>
 
 #include <gui/app.h>
+#include <gui/autorecover.h>
 #include <gui/dialogs/dialog_canvasdependencies.h>
 #include <gui/dialogs/dialog_ease.h>
 #include <gui/dialogs/dialog_frames.h>
@@ -2669,140 +2670,106 @@ CanvasView::create_top_toolbar()
 		Gtk::MenuButton *lib_btn = Gtk::manage(new Gtk::MenuButton());
 		lib_btn->set_label(_("Library"));
 		lib_btn->set_relief(Gtk::RELIEF_NONE);
-		lib_btn->set_tooltip_text(_("Library, Symbols, Editing Stack, Templates & Skinning View"));
+		lib_btn->set_tooltip_text(_("Symbols: drawings stored once and reused in many places"));
 
 		Gtk::Popover *lib_pop = Gtk::manage(new Gtk::Popover(*lib_btn));
 		Gtk::Grid *lg = Gtk::manage(new Gtk::Grid());
 		lg->set_border_width(8);
 		lg->set_row_spacing(5);
 		lg->set_column_spacing(6);
+		lg->set_column_homogeneous(true);
 		int lr = 0;
 
 		Gtk::Label *l_hdr = Gtk::manage(new Gtk::Label());
-		l_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Library & Symbols")).c_str()));
+		l_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Symbols")).c_str()));
 		l_hdr->set_halign(Gtk::ALIGN_START);
-		lg->attach(*l_hdr, 0, lr++, 3, 1);
+		lg->attach(*l_hdr, 0, lr++, 2, 1);
 
-		Gtk::Label *l_crumb = Gtk::manage(new Gtk::Label(_("Editing Stack: Top")));
-		l_crumb->set_halign(Gtk::ALIGN_START);
-
-		Gtk::Button *b_new_sym   = Gtk::manage(new Gtk::Button(_("New Symbol")));
-		Gtk::Button *b_from_sel  = Gtk::manage(new Gtk::Button(_("Symbol from Layer")));
-		Gtk::Button *b_dup_sym   = Gtk::manage(new Gtk::Button(_("Duplicate Symbol")));
-		Gtk::Button *b_exp_sym   = Gtk::manage(new Gtk::Button(_("Expand Symbol")));
+		// A symbol is a group whose content is stored once in the file (an exported canvas):
+		// every copy shows the same drawing, and editing it changes all copies.
+		Gtk::Button *b_from_sel  = Gtk::manage(new Gtk::Button(_("Make Symbol from Selection")));
+		b_from_sel->set_tooltip_text(_("Move the selected layers into a new symbol and put one copy of it in their place"));
+		Gtk::Button *b_new_sym   = Gtk::manage(new Gtk::Button(_("New Empty Symbol")));
+		Gtk::Button *b_dup_sym   = Gtk::manage(new Gtk::Button(_("Add Another Copy")));
+		b_dup_sym->set_tooltip_text(_("Add a copy of the selected symbol that stays linked to it"));
 		Gtk::Button *b_enter_sym = Gtk::manage(new Gtk::Button(_("Edit Symbol")));
-		Gtk::Button *b_leave_sym = Gtk::manage(new Gtk::Button(_("Leave Symbol")));
+		b_enter_sym->set_tooltip_text(_("Open the selected symbol in its own tab; changes show in every copy"));
+		Gtk::Button *b_exp_sym   = Gtk::manage(new Gtk::Button(_("Turn into Plain Group")));
+		b_exp_sym->set_tooltip_text(_("Replace the selected copy with an ordinary group that can be changed on its own"));
+		Gtk::Button *b_unused    = Gtk::manage(new Gtk::Button(_("Remove Unused Symbols")));
+		Gtk::Label *l_status = Gtk::manage(new Gtk::Label());
+		l_status->set_halign(Gtk::ALIGN_START);
+		l_status->set_line_wrap(true);
+		l_status->set_max_width_chars(40);
 
-		Gtk::ComboBoxText *l_vmode = Gtk::manage(new Gtk::ComboBoxText());
-		l_vmode->append(_("List"));
-		l_vmode->append(_("Thumbnails"));
-		l_vmode->append(_("Details"));
-		l_vmode->set_active(1);
-
-		Gtk::Button *b_gen_th = Gtk::manage(new Gtk::Button(_("Generate Thumbnails")));
-		Gtk::Button *b_del_th = Gtk::manage(new Gtk::Button(_("Delete Thumbnails")));
-		Gtk::Button *b_unused = Gtk::manage(new Gtk::Button(_("Remove Unused")));
-		Gtk::Button *b_refr   = Gtk::manage(new Gtk::Button(_("Refresh Library")));
-
-		Gtk::CheckButton *l_new_drw = Gtk::manage(new Gtk::CheckButton(_("Always Create New Drawings")));
-		Gtk::ComboBoxText *l_pal_m  = Gtk::manage(new Gtk::ComboBoxText());
-		l_pal_m->append(_("Link Original Palette"));
-		l_pal_m->append(_("Copy Palette to Scene"));
-		l_pal_m->append(_("Reuse Existing Palette"));
-		l_pal_m->set_active(1);
-
-		Gtk::Entry *l_skin_ent = Gtk::manage(new Gtk::Entry());
-		l_skin_ent->set_placeholder_text(_("Skin name"));
-		Gtk::Button *b_apply_skin = Gtk::manage(new Gtk::Button(_("Apply Skin")));
-
-		auto sync_lib_ui = [l_crumb, l_vmode, l_new_drw, l_pal_m]() {
-			synfigapp::LibraryManager& lm = synfigapp::LibraryManager::instance();
-			l_crumb->set_text(strprintf("%s %s", _("Editing Stack:"), lm.editing_breadcrumb().c_str()));
-			l_vmode->set_active(static_cast<int>(lm.view_mode()));
-			l_new_drw->set_active(lm.template_preferences().always_create_new_drawings);
-			l_pal_m->set_active(static_cast<int>(lm.template_preferences().palette_mode));
+		auto selected_symbol = [this]() -> synfig::Layer::Handle {
+			if (!get_selection_manager()) return synfig::Layer::Handle();
+			synfig::Layer::Handle sel = get_selection_manager()->get_selected_layer();
+			return synfigapp::LibraryManager::symbol_canvas_of(sel) ? sel : synfig::Layer::Handle();
+		};
+		auto sync_lib_ui = [selected_symbol, b_dup_sym, b_enter_sym, b_exp_sym, l_status]() {
+			const bool has = bool(selected_symbol());
+			b_dup_sym->set_sensitive(has);
+			b_enter_sym->set_sensitive(has);
+			b_exp_sym->set_sensitive(has);
+			l_status->set_text(has ? "" : _("Select a copy of a symbol to edit, copy or ungroup it."));
 		};
 		lib_pop->signal_show().connect(sync_lib_ui);
 
-		b_new_sym->signal_clicked().connect([this, sync_lib_ui]() {
+		b_new_sym->signal_clicked().connect([this, l_status]() {
 			if (!canvas_interface()) return;
-			synfigapp::LibraryManager::instance().create_empty_symbol(*canvas_interface(), "Symbol");
+			synfig::Layer::Handle l = synfigapp::LibraryManager::instance().create_empty_symbol(*canvas_interface(), _("Symbol"));
+			if (l && get_selection_manager()) {
+				get_selection_manager()->clear_selected_layers();
+				get_selection_manager()->set_selected_layer(l);
+			}
+			l_status->set_text(l ? _("Empty symbol added. Use Edit Symbol to draw in it.") : _("Could not create the symbol."));
+		});
+		b_from_sel->signal_clicked().connect([this, l_status, sync_lib_ui]() {
+			if (!canvas_interface() || !get_selection_manager()) return;
+			synfigapp::SelectionManager::LayerList sel = get_selection_manager()->get_selected_layers();
+			if (sel.empty()) { l_status->set_text(_("Select the layers to turn into a symbol.")); return; }
+			std::vector<synfig::Layer::Handle> v(sel.begin(), sel.end());
+			const String nm = sel.front()->get_description().empty() ? String(_("Symbol")) : sel.front()->get_description();
+			synfig::Layer::Handle l = synfigapp::LibraryManager::instance().create_symbol_from_layers(*canvas_interface(), v, nm);
+			if (l) {
+				get_selection_manager()->clear_selected_layers();
+				get_selection_manager()->set_selected_layer(l);
+			}
+			sync_lib_ui();
+			l_status->set_text(l ? _("Symbol created.") : _("Could not create the symbol."));
+		});
+		b_dup_sym->signal_clicked().connect([this, selected_symbol]() {
+			synfig::Layer::Handle sel = selected_symbol();
+			if (!sel || !canvas_interface()) return;
+			synfig::Layer::Handle l = synfigapp::LibraryManager::instance().duplicate_selected_symbol(*canvas_interface(), sel, false);
+			if (l && get_selection_manager()) {
+				get_selection_manager()->clear_selected_layers();
+				get_selection_manager()->set_selected_layer(l);
+			}
+		});
+		b_enter_sym->signal_clicked().connect([this, selected_symbol, lib_pop]() {
+			synfig::Layer::Handle sel = selected_symbol();
+			if (!sel || !get_instance()) return;
+			lib_pop->popdown();
+			get_instance()->focus(synfigapp::LibraryManager::symbol_canvas_of(sel));
+		});
+		b_exp_sym->signal_clicked().connect([this, selected_symbol, sync_lib_ui]() {
+			synfig::Layer::Handle sel = selected_symbol();
+			if (!sel || !canvas_interface()) return;
+			synfigapp::LibraryManager::instance().expand_symbol(*canvas_interface(), sel, true);
 			sync_lib_ui();
 		});
-		b_from_sel->signal_clicked().connect([this, sync_lib_ui]() {
-			if (!canvas_interface() || !get_selection_manager()) return;
-			Layer::Handle sel = get_selection_manager()->get_selected_layer();
-			if (!sel) return;
-			std::vector<Layer::Handle> v(1, sel);
-			synfigapp::LibraryManager::instance().create_symbol_from_layers(*canvas_interface(), v, sel->get_description().empty() ? "Symbol" : sel->get_description());
-			sync_lib_ui();
-		});
-		b_dup_sym->signal_clicked().connect([this]() {
-			if (!canvas_interface() || !get_selection_manager()) return;
-			Layer::Handle sel = get_selection_manager()->get_selected_layer();
-			if (sel) synfigapp::LibraryManager::instance().duplicate_selected_symbol(*canvas_interface(), sel, false);
-		});
-		b_exp_sym->signal_clicked().connect([this]() {
-			if (!canvas_interface() || !get_selection_manager()) return;
-			Layer::Handle sel = get_selection_manager()->get_selected_layer();
-			if (sel) synfigapp::LibraryManager::instance().expand_symbol(*canvas_interface(), sel, false);
-		});
-		b_enter_sym->signal_clicked().connect([this, sync_lib_ui]() {
-			if (!canvas_interface() || !get_selection_manager()) return;
-			Layer::Handle sel = get_selection_manager()->get_selected_layer();
-			synfigapp::LibraryManager::instance().execute_command(synfigapp::LIB_CMD_EDIT_SYMBOL, *canvas_interface(), sel);
-			sync_lib_ui();
-		});
-		b_leave_sym->signal_clicked().connect([sync_lib_ui]() {
-			synfigapp::LibraryManager::instance().leave_symbol();
-			sync_lib_ui();
-		});
-		l_vmode->signal_changed().connect([l_vmode]() {
-			const int idx = l_vmode->get_active_row_number();
-			if (idx >= 0 && idx <= 2)
-				synfigapp::LibraryManager::instance().set_view_mode(static_cast<synfigapp::LibraryViewMode>(idx));
-		});
-		b_gen_th->signal_clicked().connect([this]() {
-			if (canvas_interface())
-				synfigapp::LibraryManager::instance().execute_command(synfigapp::LIB_CMD_GENERATE_THUMBS, *canvas_interface());
-		});
-		b_del_th->signal_clicked().connect([this]() {
-			if (canvas_interface())
-				synfigapp::LibraryManager::instance().execute_command(synfigapp::LIB_CMD_DELETE_THUMBS, *canvas_interface());
-		});
-		b_unused->signal_clicked().connect([this]() {
-			if (get_canvas())
-				synfigapp::LibraryManager::instance().remove_unused_symbols(get_canvas());
-		});
-		b_refr->signal_clicked().connect([]() {
-			synfigapp::LibraryManager::instance().refresh_all_libraries();
-		});
-		l_new_drw->signal_toggled().connect([l_new_drw]() {
-			synfigapp::LibraryManager::instance().template_preferences().always_create_new_drawings = l_new_drw->get_active();
-		});
-		l_pal_m->signal_changed().connect([l_pal_m]() {
-			const int idx = l_pal_m->get_active_row_number();
-			if (idx >= 0 && idx <= 2)
-				synfigapp::LibraryManager::instance().template_preferences().palette_mode = static_cast<synfigapp::TemplatePaletteMode>(idx);
-		});
-		b_apply_skin->signal_clicked().connect([this, l_skin_ent]() {
+		b_unused->signal_clicked().connect([this, l_status]() {
 			if (!canvas_interface()) return;
-			const String sn = l_skin_ent->get_text();
-			if (!sn.empty())
-				synfigapp::LibraryManager::instance().apply_global_skin(*canvas_interface(), sn);
+			const int n = synfigapp::LibraryManager::instance().remove_unused_symbol_canvases(*canvas_interface());
+			l_status->set_text(n ? strprintf(_("Removed %d unused symbols."), n) : String(_("No unused symbols.")));
 		});
 
-		lg->attach(*l_crumb,     0, lr++, 3, 1);
-		lg->attach(*b_new_sym,   0, lr, 1, 1); lg->attach(*b_from_sel,  1, lr++, 2, 1);
-		lg->attach(*b_dup_sym,   0, lr, 1, 1); lg->attach(*b_exp_sym,   1, lr++, 2, 1);
-		lg->attach(*b_enter_sym, 0, lr, 1, 1); lg->attach(*b_leave_sym, 1, lr++, 2, 1);
-		lg->attach(*Gtk::manage(new Gtk::Label(_("View:"))), 0, lr, 1, 1);
-		lg->attach(*l_vmode,     1, lr++, 2, 1);
-		lg->attach(*b_gen_th,    0, lr, 1, 1); lg->attach(*b_del_th,    1, lr++, 2, 1);
-		lg->attach(*b_refr,      0, lr, 1, 1); lg->attach(*b_unused,    1, lr++, 2, 1);
-		lg->attach(*l_new_drw,   0, lr++, 3, 1);
-		lg->attach(*l_pal_m,     0, lr++, 3, 1);
-		lg->attach(*l_skin_ent,  0, lr, 2, 1); lg->attach(*b_apply_skin, 2, lr++, 1, 1);
+		lg->attach(*b_from_sel,  0, lr, 1, 1); lg->attach(*b_new_sym, 1, lr++, 1, 1);
+		lg->attach(*b_enter_sym, 0, lr, 1, 1); lg->attach(*b_dup_sym, 1, lr++, 1, 1);
+		lg->attach(*b_exp_sym,   0, lr, 1, 1); lg->attach(*b_unused,  1, lr++, 1, 1);
+		lg->attach(*l_status,    0, lr++, 2, 1);
 
 		lg->show_all();
 		lib_pop->add(*lg);
@@ -2993,7 +2960,7 @@ CanvasView::create_top_toolbar()
 		Gtk::MenuButton *wsp_btn = Gtk::manage(new Gtk::MenuButton());
 		wsp_btn->set_label(_("Workspace"));
 		wsp_btn->set_relief(Gtk::RELIEF_NONE);
-		wsp_btn->set_tooltip_text(_("Workspace Preferences, Shortcuts, Preview Quality, Scene Tools & Scripts Manager"));
+		wsp_btn->set_tooltip_text(_("Auto-save, missing files, preferences and shortcuts"));
 
 		Gtk::Popover *wsp_pop = Gtk::manage(new Gtk::Popover(*wsp_btn));
 		Gtk::Grid *wg = Gtk::manage(new Gtk::Grid());
@@ -3003,108 +2970,73 @@ CanvasView::create_top_toolbar()
 		int wr = 0;
 
 		Gtk::Label *w_hdr = Gtk::manage(new Gtk::Label());
-		w_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Workspace & Scripts")).c_str()));
+		w_hdr->set_markup(strprintf("<b>%s</b>", Glib::Markup::escape_text(_("Workspace")).c_str()));
 		w_hdr->set_halign(Gtk::ALIGN_START);
-		wg->attach(*w_hdr, 0, wr++, 3, 1);
+		wg->attach(*w_hdr, 0, wr++, 2, 1);
 
-		Gtk::ComboBoxText *w_pset = Gtk::manage(new Gtk::ComboBoxText());
-		w_pset->append(_("Basic"));
-		w_pset->append(_("Compositing"));
-		w_pset->append(_("Cutout"));
-		w_pset->append(_("Paperless"));
-		w_pset->append(_("Rigging"));
-		w_pset->set_active(0);
+		// Only settings the program really uses. Auto-save is the same setting as in
+		// Preferences (AutoRecover), so it is saved with the other preferences.
+		Gtk::CheckButton *w_asav_on = Gtk::manage(new Gtk::CheckButton(_("Auto-save a backup every")));
+		Gtk::SpinButton *w_asav = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(15, 1, 3600, 1, 10), 1, 0));
+		Gtk::Label *w_asav_unit = Gtk::manage(new Gtk::Label(_("seconds")));
+		Gtk::Box *w_asav_box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
+		w_asav_box->pack_start(*w_asav_on, false, false);
+		w_asav_box->pack_start(*w_asav, false, false);
+		w_asav_box->pack_start(*w_asav_unit, false, false);
+		wg->attach(*w_asav_box, 0, wr++, 2, 1);
 
-		Gtk::ComboBoxText *w_ogl = Gtk::manage(new Gtk::ComboBoxText());
-		w_ogl->append(_("Default"));
-		w_ogl->append(_("Quality"));
-		w_ogl->append(_("Performance"));
-		w_ogl->set_active(0);
-
-		Gtk::SpinButton *w_undo = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(200, 10, 5000, 10, 50), 1, 0));
-		Gtk::SpinButton *w_asav = Gtk::manage(new Gtk::SpinButton(Gtk::Adjustment::create(10, 1, 120, 1, 5), 1, 0));
-		Gtk::CheckButton *w_flat = Gtk::manage(new Gtk::CheckButton(_("Flat Tool Toolbar")));
-		Gtk::CheckButton *w_inv  = Gtk::manage(new Gtk::CheckButton(_("Invert Touch Scroll")));
-		Gtk::CheckButton *w_pack = Gtk::manage(new Gtk::CheckButton(_("Auto-Pack Compact Scene (.sfg)")));
-		Gtk::Entry *w_sc_q       = Gtk::manage(new Gtk::Entry());
-		w_sc_q->set_placeholder_text(_("Search shortcuts..."));
-		Gtk::Label *w_status     = Gtk::manage(new Gtk::Label(_("Ready")));
-		w_status->set_halign(Gtk::ALIGN_START);
-
-		Gtk::Button *b_check = Gtk::manage(new Gtk::Button(_("Check Files")));
-		Gtk::Button *b_rchg  = Gtk::manage(new Gtk::Button(_("Read Changed")));
-		Gtk::Button *b_stop  = Gtk::manage(new Gtk::Button(_("Stop Script (Esc)")));
-
-		auto sync_wsp_ui = [w_pset, w_ogl, w_undo, w_asav, w_flat, w_inv, w_pack]() {
-			synfigapp::WorkspacePrefsManager& wm = synfigapp::WorkspacePrefsManager::instance();
-			w_pset->set_active(static_cast<int>(wm.active_preference_set()));
-			w_ogl->set_active(std::min(2, static_cast<int>(wm.preview_prefs().ogl_preset)));
-			w_undo->set_value(wm.levels_of_undo());
-			w_asav->set_value(wm.autosave().interval_minutes);
-			w_flat->set_active(wm.flat_tool_toolbar());
-			w_inv->set_active(wm.touch_gestures().invert_scroll);
-			w_pack->set_active(wm.scene_settings().auto_pack_compact);
+		auto syncing = std::make_shared<bool>(false);
+		auto sync_wsp_ui = [w_asav_on, w_asav, syncing]() {
+			if (!App::auto_recover) return;
+			*syncing = true;
+			w_asav_on->set_active(App::auto_recover->get_enabled());
+			w_asav->set_value(std::max(1, App::auto_recover->get_timeout_ms() / 1000));
+			w_asav->set_sensitive(App::auto_recover->get_enabled());
+			*syncing = false;
 		};
 		wsp_pop->signal_show().connect(sync_wsp_ui);
+		auto apply_asav = [w_asav_on, w_asav, syncing]() {
+			if (*syncing || !App::auto_recover) return;
+			App::auto_recover->set_timeout_ms(w_asav->get_value_as_int() * 1000);
+			App::auto_recover->set_enabled(w_asav_on->get_active());
+			w_asav->set_sensitive(w_asav_on->get_active());
+		};
+		w_asav_on->signal_toggled().connect(apply_asav);
+		w_asav->signal_value_changed().connect(apply_asav);
 
-		w_pset->signal_changed().connect([w_pset, sync_wsp_ui]() {
-			const int idx = w_pset->get_active_row_number();
-			if (idx >= 0 && idx <= 4) {
-				synfigapp::WorkspacePrefsManager::instance().apply_preference_set(static_cast<synfigapp::PreferenceSet>(idx));
-				sync_wsp_ui();
-			}
-		});
-		w_ogl->signal_changed().connect([w_ogl]() {
-			const int idx = w_ogl->get_active_row_number();
-			if (idx >= 0 && idx <= 2)
-				synfigapp::WorkspacePrefsManager::instance().apply_opengl_preview_preset(static_cast<synfigapp::OpenGLPreviewPreset>(idx));
-		});
-		w_undo->signal_value_changed().connect([w_undo]() {
-			synfigapp::WorkspacePrefsManager::instance().set_levels_of_undo(w_undo->get_value_as_int());
-		});
-		w_asav->signal_value_changed().connect([w_asav]() {
-			synfigapp::WorkspacePrefsManager::instance().autosave().interval_minutes = w_asav->get_value_as_int();
-		});
-		w_flat->signal_toggled().connect([w_flat]() {
-			synfigapp::WorkspacePrefsManager::instance().set_flat_tool_toolbar(w_flat->get_active());
-		});
-		w_inv->signal_toggled().connect([w_inv]() {
-			synfigapp::WorkspacePrefsManager::instance().touch_gestures().invert_scroll = w_inv->get_active();
-		});
-		w_pack->signal_toggled().connect([w_pack]() {
-			synfigapp::WorkspacePrefsManager::instance().scene_settings().auto_pack_compact = w_pack->get_active();
-		});
-		w_sc_q->signal_changed().connect([w_sc_q, w_status]() {
-			const std::vector<synfigapp::ShortcutEntry> found = synfigapp::WorkspacePrefsManager::instance().search_shortcuts(w_sc_q->get_text());
-			w_status->set_text(strprintf(_("%d shortcuts matched"), int(found.size())));
-		});
+		Gtk::Button *b_check = Gtk::manage(new Gtk::Button(_("Check Files")));
+		b_check->set_tooltip_text(_("Look for imported images and sounds that are missing on disk"));
+		Gtk::Label *w_status = Gtk::manage(new Gtk::Label());
+		w_status->set_halign(Gtk::ALIGN_START);
+		w_status->set_line_wrap(true);
+		w_status->set_max_width_chars(40);
 		b_check->signal_clicked().connect([this, w_status]() {
 			if (!get_canvas()) return;
 			const synfigapp::CheckFilesReport r = synfigapp::WorkspacePrefsManager::check_files(get_canvas());
-			w_status->set_text(strprintf(_("Files: %d/%d valid (%d missing)"), r.valid_references, r.total_references, int(r.missing_files.size())));
+			if (r.total_references == 0) {
+				w_status->set_text(_("This scene uses no image or sound files."));
+				return;
+			}
+			if (r.missing_files.empty()) {
+				w_status->set_text(strprintf(_("All %d files were found."), r.total_references));
+				return;
+			}
+			String text = strprintf(_("%d of %d files are missing:"), int(r.missing_files.size()), r.total_references);
+			for (size_t i = 0; i < r.missing_files.size() && i < 6; ++i)
+				text += "\n" + synfig::filesystem::Path(r.missing_files[i]).filename().u8string();
+			if (r.missing_files.size() > 6)
+				text += "\n…";
+			w_status->set_text(text);
 		});
-		b_rchg->signal_clicked().connect([this, w_status]() {
-			if (!get_canvas()) return;
-			const int n = synfigapp::WorkspacePrefsManager::instance().read_changed_drawings(get_canvas());
-			w_status->set_text(strprintf(_("Reloaded %d changed drawings"), n));
-		});
-		b_stop->signal_clicked().connect([w_status]() {
-			synfigapp::WorkspacePrefsManager::instance().request_stop_script();
-			w_status->set_text(_("Script stop requested"));
-		});
+		wg->attach(*b_check, 0, wr, 1, 1);
 
-		wg->attach(*Gtk::manage(new Gtk::Label(_("Preference Set:"))), 0, wr, 1, 1);
-		wg->attach(*w_pset,  1, wr++, 2, 1);
-		wg->attach(*Gtk::manage(new Gtk::Label(_("Preview Preset:"))), 0, wr, 1, 1);
-		wg->attach(*w_ogl,   1, wr++, 2, 1);
-		wg->attach(*Gtk::manage(new Gtk::Label(_("Undo / Auto-Save:"))), 0, wr, 1, 1);
-		wg->attach(*w_undo,  1, wr, 1, 1); wg->attach(*w_asav, 2, wr++, 1, 1);
-		wg->attach(*w_flat,  0, wr++, 3, 1);
-		wg->attach(*w_inv,   0, wr++, 3, 1);
-		wg->attach(*w_pack,  0, wr++, 3, 1);
-		wg->attach(*w_sc_q,  0, wr++, 3, 1);
-		wg->attach(*b_check, 0, wr, 1, 1); wg->attach(*b_rchg, 1, wr, 1, 1); wg->attach(*b_stop, 2, wr++, 1, 1);
-		wg->attach(*w_status, 0, wr++, 3, 1);
+		Gtk::Button *b_prefs = Gtk::manage(new Gtk::Button(_("Preferences…")));
+		b_prefs->signal_clicked().connect([wsp_pop]() { wsp_pop->popdown(); App::show_setup(); });
+		wg->attach(*b_prefs, 1, wr++, 1, 1);
+		Gtk::Button *b_keys = Gtk::manage(new Gtk::Button(_("Keyboard Shortcuts…")));
+		b_keys->signal_clicked().connect([wsp_pop]() { wsp_pop->popdown(); App::window_shortcuts(); });
+		wg->attach(*b_keys, 1, wr++, 1, 1);
+		wg->attach(*w_status, 0, wr++, 2, 1);
 
 		wg->show_all();
 		wsp_pop->add(*wg);

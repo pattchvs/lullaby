@@ -33,6 +33,8 @@
 #include <sigc++/sigc++.h>
 #include <gdkmm/rectangle.h>
 #include <gdkmm/window.h>
+#include <cairomm/context.h>
+#include <cairomm/surface.h>
 
 #include <synfig/handle.h>
 #include <synfig/vector.h>
@@ -47,6 +49,28 @@
 
 namespace studio {
 class WorkArea;
+
+//! Where a work area renderer draws: the work area's window, or an offscreen surface of
+//! the same size when the view is rotated (the work area then paints it rotated).
+class WorkAreaDrawable
+{
+	Glib::RefPtr<Gdk::Window> window_;
+	Cairo::RefPtr<Cairo::Surface> surface_;
+	int width_ = 0, height_ = 0;
+public:
+	explicit WorkAreaDrawable(const Glib::RefPtr<Gdk::Window>& window):
+		window_(window), width_(window ? window->get_width() : 0), height_(window ? window->get_height() : 0) { }
+	WorkAreaDrawable(const Cairo::RefPtr<Cairo::Surface>& surface, int width, int height):
+		surface_(surface), width_(width), height_(height) { }
+
+	Cairo::RefPtr<Cairo::Context> create_cairo_context() const
+		{ return surface_ ? Cairo::Context::create(surface_) : window_->create_cairo_context(); }
+	int get_width() const { return width_; }
+	int get_height() const { return height_; }
+	//! Lets renderers keep writing drawable->create_cairo_context()
+	const WorkAreaDrawable* operator->() const { return this; }
+	explicit operator bool() const { return surface_ || window_; }
+};
 
 class WorkAreaRenderer : public etl::shared_object, public sigc::trackable
 {
@@ -91,9 +115,12 @@ public:
 	void set_work_area(WorkArea* work_area_);
 
 	virtual void render_vfunc(
-		const Glib::RefPtr<Gdk::Window>& window,
+		const WorkAreaDrawable& window,
 		const Gdk::Rectangle& expose_area
 	);
+
+	//! True for overlays fixed to the screen (time code, error notice): they are not rotated with the view.
+	virtual bool is_screen_overlay_vfunc() const { return false; }
 
 	virtual bool event_vfunc(
 		GdkEvent* event

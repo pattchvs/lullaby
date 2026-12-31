@@ -72,7 +72,7 @@ protected:
 	bool get_enabled_vfunc()const;
 
 	//! Redraw the drag box
-	void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable,const Gdk::Rectangle& expose_area);
+	void render_vfunc(const WorkAreaDrawable& drawable,const Gdk::Rectangle& expose_area);
 	//! Catch some mouse events to select objects (handles) in the workarea
 	bool event_vfunc(GdkEvent* event);
 };

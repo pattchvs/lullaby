@@ -62,7 +62,7 @@ namespace studio {
 		void enable_overlay(bool enabled = true);
 
 	protected:
-		void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& expose_area) override;
+		void render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& expose_area) override;
 		bool get_enabled_vfunc() const override;
 	};
 

@@ -76,7 +76,7 @@ private:
 public:
 	Renderer_MotionPath();
 
-	void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& expose_area) override;
+	void render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& expose_area) override;
 	bool event_vfunc(GdkEvent* event) override;
 
 protected:

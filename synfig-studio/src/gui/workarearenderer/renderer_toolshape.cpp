@@ -38,7 +38,7 @@ Renderer_ToolShape::set(const ItemList& items)
 }
 
 void
-Renderer_ToolShape::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& /*expose_area*/)
+Renderer_ToolShape::render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& /*expose_area*/)
 {
 	Cairo::RefPtr<Cairo::Context> cr = drawable->create_cairo_context();
 	cr->set_line_cap(Cairo::LINE_CAP_ROUND);

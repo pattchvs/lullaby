@@ -266,7 +266,7 @@ public:
 
 	// just paint already rendered tiles at window
 	void render_vfunc(
-		const Glib::RefPtr<Gdk::Window>& drawable,
+		const WorkAreaDrawable& drawable,
 		const Gdk::Rectangle& expose_area );
 
 	Cairo::RefPtr<Cairo::ImageSurface> get_thumb(const synfig::Time &time);

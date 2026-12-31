@@ -231,8 +231,21 @@ int main(int argc, char* argv[])
 		l_miss->set_param("filename", ValueBase(tmp_dir + "/missing_file_xyz.png"));
 		ci->layer_add_action(l_miss);
 
+		// A missing file inside a group, given relative to the scene, is found too.
+		Layer::Handle grp = ci->layer_create("group", canvas);
+		ci->layer_add_action(grp);
+		Canvas::Handle inner = grp->get_param("canvas").get(Canvas::Handle());
+		CHECK(inner);
+		if (inner) {
+			Layer::Handle l_snd = ci->layer_create("sound", inner);
+			if (l_snd) {
+				l_snd->set_param("filename", ValueBase(String("sounds/missing_voice_xyz.wav")));
+				ci->layer_add_action(l_snd);
+			}
+		}
+
 		const CheckFilesReport rep = WorkspacePrefsManager::check_files(canvas);
-		CHECK(rep.total_references == 2 && rep.valid_references == 1 && rep.missing_files.size() == 1);
+		CHECK(rep.total_references == 3 && rep.valid_references == 1 && rep.missing_files.size() == 2);
 
 		// First read records mtime baseline
 		CHECK(wm.read_changed_drawings(canvas) == 0);

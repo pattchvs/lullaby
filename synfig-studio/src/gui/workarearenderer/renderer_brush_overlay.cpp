@@ -129,7 +129,7 @@ Renderer_BrushOverlay::get_enabled_vfunc() const
 
 void
 Renderer_BrushOverlay::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/)
 {
 	if (!get_work_area() || !overlay_enabled || !overlay_surface.is_valid()) {

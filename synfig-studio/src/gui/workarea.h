@@ -550,6 +550,10 @@ private:
 	bool on_key_press_event(GdkEventKey* event);
 	bool on_key_release_event(GdkEventKey* event);
 	bool on_drawing_area_event(GdkEvent* event);
+	//! The event handling itself, with coordinates already in the unrotated view
+	bool handle_drawing_area_event(GdkEvent* event);
+	//! Turns a point on screen by the view rotation around the centre of the drawing area
+	void rotate_screen_point(double& x, double& y, double degrees) const;
 	bool on_hruler_event(GdkEvent* event);
 	bool on_vruler_event(GdkEvent* event);
 	void on_duck_selection_single(const Duck::Handle& duck_guid);

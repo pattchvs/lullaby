@@ -35,7 +35,9 @@ class Renderer_FrameError : public studio::WorkAreaRenderer
 public:
 	~Renderer_FrameError();
 
-	void render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& expose_area);
+	bool is_screen_overlay_vfunc() const override { return true; }
+
+	void render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& expose_area);
 };
 
 }; // END of namespace studio

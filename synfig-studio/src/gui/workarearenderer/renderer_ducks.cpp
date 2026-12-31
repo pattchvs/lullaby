@@ -147,7 +147,7 @@ struct ScreenDuck
 // TODO immense function !! break into parts and clean
 void
 Renderer_Ducks::render_vfunc(
-	const Glib::RefPtr<Gdk::Window>& drawable,
+	const WorkAreaDrawable& drawable,
 	const Gdk::Rectangle& /*expose_area*/)
 {
 	assert(get_work_area());

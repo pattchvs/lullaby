@@ -46,7 +46,7 @@ studio::Renderer_FrameError::~Renderer_FrameError()
 {
 }
 
-void Renderer_FrameError::render_vfunc(const Glib::RefPtr<Gdk::Window>& drawable, const Gdk::Rectangle& /*expose_area*/)
+void Renderer_FrameError::render_vfunc(const WorkAreaDrawable& drawable, const Gdk::Rectangle& /*expose_area*/)
 {
 	if (!get_work_area())
 		return;
