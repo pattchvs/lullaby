@@ -48,7 +48,6 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/soundmanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/librarymanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/importvectorizer.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/exportmanager.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/workspaceprefs.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/whatsnew.cpp"
 )
