@@ -133,3 +133,22 @@ def test_wide_and_compact_sizes_of_the_design():
     assert "signal_wide_panel().connect" in cv
     ruler = (GUI / "widgets" / "widget_ruler.cpp").read_text(encoding="utf-8")
     assert "themed ? 60.0 : 50.0" in ruler
+
+
+def test_drawing_mode_is_the_focus_screen():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    # Drawing: stage, the colours beside it and the drawing bar; Tab goes in and out
+    assert "void\nMainWindow::set_drawing_focus(bool on)" in main
+    assert "key_event->keyval == GDK_KEY_Tab" in main
+    assert "palette_column_ = manage(new PaletteColumn());" in main
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Size")', 'N_("Opacity")', '_("Show All")', '_("Onion skin")'):
+        assert text in mesa, text
+    assert 'for (const char* want : { "pencil", "brush", "eraser", "fill", "eyedrop" })' in mesa
+    column = (GUI / "palettecolumn.cpp").read_text(encoding="utf-8")
+    # the scalloped disc of the current colour comes from the design, read without the locale
+    assert "double\nread_number(const char*& p)" in column and "std::strtod(" not in column
+    palette = (GUI / "modules" / "mod_palette" / "dock_paledit.cpp").read_text(encoding="utf-8")
+    assert '"#D94F45", "#F7E7CF", "#F0B035"' in palette
+    work = (GUI / "workarea.cpp").read_text(encoding="utf-8")
+    assert "WorkArea::set_focus_mode(bool focus)" in work

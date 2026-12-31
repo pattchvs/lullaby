@@ -167,6 +167,8 @@ private:
 	Gtk::Box *bottom_row;
 	Gtk::Widget *stage_vscroll;
 	Widget_Ruler *hruler;
+	bool focus_mode_ = false;
+	std::vector<Gtk::Widget*> hidden_for_focus_;
 	Widget_Ruler *vruler;
 	Glib::RefPtr<Gtk::Adjustment> scrollx_adjustment;
 	Glib::RefPtr<Gtk::Adjustment> scrolly_adjustment;
@@ -529,6 +531,8 @@ public:
 	Gtk::Overlay& get_stage_overlay() { return *stage_overlay; }
 	//! Shows the rulers' corner button, the scroll bars and the zoom field (the classic stage)
 	void set_show_stage_controls(bool show);
+	//! Drawing mode: no rulers and no stage cards, the frame fitted to the bigger stage
+	void set_focus_mode(bool focus);
 	void set_zoom(float z);
 
 	void set_progress_callback(synfig::ProgressCallback *x)	{ progresscallback=x; }

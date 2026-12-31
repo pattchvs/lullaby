@@ -14746,3 +14746,15 @@ msgstr "Virar a camada selecionada da esquerda para a direita"
 
 msgid "Put the pivot of the selected layer back at its origin"
 msgstr "Voltar o pivô da camada selecionada para a origem"
+
+msgid "Show All"
+msgstr "Mostrar tudo"
+
+msgid "Show the whole window again (Tab)"
+msgstr "Mostrar a janela inteira de novo (Tab)"
+
+msgid "Add colour"
+msgstr "Adicionar cor"
+
+msgid "%d px"
+msgstr "%d px"

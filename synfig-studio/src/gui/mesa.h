@@ -49,6 +49,12 @@ public:
 	//! The prototype's two sizes: wide (1920) and compact (1366)
 	void set_wide(bool wide);
 
+	//! Drawing mode (screen 06): one bar with the drawing tools, size, opacity and frame
+	void set_drawing(bool drawing);
+	bool is_drawing() const { return drawing_; }
+	//! "Show All" (Tab) of the drawing bar
+	sigc::signal<void>& signal_show_all() { return signal_show_all_; }
+
 private:
 	Gtk::Box* tools_row_ = nullptr;
 	Gtk::Box* options_box_ = nullptr;
@@ -73,6 +79,17 @@ private:
 	Gtk::Box* counter_ = nullptr;
 	Gtk::Box* view_tabs_box_ = nullptr;
 	bool wide_ = false;
+	bool drawing_ = false;
+	Gtk::Box* drawing_bar_ = nullptr;
+	std::map<std::string, Gtk::ToggleButton*> draw_buttons_; //!< tools of the drawing bar
+	Gtk::Label* draw_frame_ = nullptr;
+	Gtk::Label* size_value_ = nullptr;
+	Gtk::Label* opacity_value_ = nullptr;
+	Gtk::Widget* size_slider_ = nullptr;
+	Gtk::Widget* opacity_slider_ = nullptr;
+	Gtk::Box* sliders_box_ = nullptr;
+	Gtk::ToggleButton* draw_onion_ = nullptr;
+	sigc::signal<void> signal_show_all_;
 	bool collapsed_ = false;      //!< the Xsheet is beside the stage: only the two rows show
 	int saved_position_ = -1;     //!< of the split above, before collapsing
 	bool select_flavour_ = false; //!< Select (V) is the transform tool without its box
@@ -82,6 +99,8 @@ private:
 
 	void build_tools_row();
 	void build_transport_row();
+	void build_drawing_row();
+	void refresh_drawing();
 	void on_canvas_view_focus(etl::loose_handle<CanvasView> view);
 	void refresh_time();
 	bool on_timer();

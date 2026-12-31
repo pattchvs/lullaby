@@ -59,6 +59,8 @@ class Dock_PalEdit : public Dockable
 	Glib::RefPtr<Gtk::ActionGroup> action_group;
 
 	synfig::Palette palette_;
+	size_t default_size_ = 0;  //!< colours after this one were added to the default palette
+	size_t design_colours_ = 0; //!< the first colours of the default palette are the design's
 
 	Gtk::Table table;
 
@@ -96,6 +98,9 @@ public:
 	static Dock_PalEdit* get_instance() { return instance; }
 	void set_palette(const synfig::Palette& x);
 	const synfig::Palette& get_palette()const { return palette_; }
+	//! How many colours at the start of the palette are the design's (0 once another palette loads)
+	size_t get_design_colours()const { return design_colours_; }
+	size_t get_default_size()const { return default_size_; }
 
 	int size()const;
 

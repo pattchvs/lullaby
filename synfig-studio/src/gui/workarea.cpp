@@ -2764,6 +2764,32 @@ WorkArea::set_keyframe_lock_future(bool enabled)
 }
 
 void
+WorkArea::set_focus_mode(bool focus)
+{
+	if (focus == focus_mode_) return;
+	focus_mode_ = focus;
+	if (hruler) hruler->set_visible(!focus);
+	if (vruler) vruler->set_visible(!focus);
+	if (focus) {
+		hidden_for_focus_.clear();
+		for (Gtk::Widget* child : stage_overlay->get_children())
+			if (child != stage_overlay->get_child() && child->get_visible()) {
+				child->hide();
+				hidden_for_focus_.push_back(child);
+			}
+	} else {
+		for (Gtk::Widget* child : hidden_for_focus_) child->show();
+		hidden_for_focus_.clear();
+	}
+	// Fit the frame again once the stage has its new size
+	Glib::signal_timeout().connect_once([this]() {
+		if (!drawing_area || w <= 0 || h <= 0) return;
+		const float fit = std::min(drawing_area->get_width()*zoom/w, drawing_area->get_height()*zoom/h)*0.96f;
+		if (fit > 0) { set_zoom(fit); set_focus_point(Point(0, 0)); }
+	}, 120);
+}
+
+void
 WorkArea::set_show_stage_controls(bool show)
 {
 	if (menubutton_box) menubutton_box->set_visible(show);

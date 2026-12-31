@@ -74,6 +74,10 @@ namespace studio {
 		Gtk::Box* rail_box_ = nullptr;
 		std::function<void(int)> apply_width_;
 		sigc::signal<void, bool> signal_wide_panel_;
+		Gtk::Widget* top_bar_ = nullptr;
+		Gtk::Widget* palette_column_ = nullptr;
+		bool drawing_focus_ = false;
+		std::string mode_before_drawing_;
 		void sync_rail_buttons();
 		Glib::RefPtr<Gtk::ActionGroup> window_action_group;
 
@@ -122,6 +126,11 @@ namespace studio {
 		//! Shows a panel (dock name) in the side panel beside the stage
 		void show_side_panel(Dockable& dockable);
 		void hide_side_panel();
+		//! Drawing mode: only the stage, the colours and the drawing bar (Tab toggles it)
+		void set_drawing_focus(bool on);
+		bool get_drawing_focus() const { return drawing_focus_; }
+		void apply_drawing_focus_to_stage();
+		void leave_drawing_focus();
 		//! The Xsheet stands beside the stage (true) or not: the stage shows its compact toggles
 		sigc::signal<void, bool>& signal_wide_panel() { return signal_wide_panel_; }
 		bool side_panel_shows(const std::string& dock_name) const;

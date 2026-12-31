@@ -629,3 +629,33 @@ button.lb-mesa-botao label { color: @lb_texto; font-size: 14px; }
 button.lb-mesa-botao.primeiro { border-radius: 20px 8px 8px 20px; }
 button.lb-mesa-botao.ultimo { border-radius: 8px 20px 20px 8px; }
 button.lb-mesa-botao:hover { background-color: shade(@lb_controle, 1.15); }
+
+/* Pérola Drawing screen (06): colours beside the stage and the drawing bar */
+.lb-paleta-coluna { background-color: @lb_painel; border-radius: 28px; padding: 14px 0; min-width: 96px; }
+.lb-paleta-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 20px; font-weight: 600; color: @lb_texto; }
+button.lb-paleta-cor, button.lb-paleta-cor:hover, button.lb-paleta-cor:active { padding: 0; min-width: 56px; min-height: 56px; border: none; box-shadow: none; background: none; }
+button.lb-paleta-mais { min-width: 48px; min-height: 48px; padding: 0; border-radius: 24px; border: none; box-shadow: none; background-color: @lb_controle; color: @lb_texto; }
+button.lb-paleta-mais:hover { background-color: shade(@lb_controle, 1.15); }
+.lb-mesa-desenho { padding: 0 14px 0 12px; }
+.lb-mesa button.lb-ferramenta.desenho { min-width: 92px; min-height: 64px; border-radius: 32px; }
+.lb-mesa button.lb-ferramenta.desenho.ativa, .lb-mesa button.lb-ferramenta.desenho:checked { min-width: 130px; }
+.lb-mesa button.lb-ferramenta.desenho .lb-ferramenta-nome { font-size: 13px; }
+.lb-desenho-valor { font-size: 16px; font-weight: 700; color: @lb_texto; }
+.lb-mesa-desenho .lb-mesa-rotulo { font-size: 14px; }
+.lb-desenho-quadro { min-height: 48px; padding: 0 16px; border-radius: 8px; background-color: @lb_rosa; color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 26px; }
+.lb-mesa button.lb-passo.desenho { min-width: 48px; min-height: 48px; }
+.lb-mesa button.lb-passo.desenho.primeiro { border-radius: 24px 8px 8px 24px; }
+.lb-mesa button.lb-passo.desenho.ultimo { border-radius: 8px 24px 24px 8px; }
+.lb-mesa button.lb-mesa-pilula.desenho { min-height: 48px; padding: 0 18px; border-radius: 24px; }
+.lb-mesa button.lb-mesa-pilula.desenho:checked { background-color: @lb_azul_tom; }
+.lb-mesa button.lb-mesa-pilula.desenho:checked label { color: @lb_sobre_azul_tom; }
+/* Drawing bar on compact windows (under 1600 px) */
+.lb-mesa:not(.largo) .lb-mesa-desenho { padding: 0 10px 0 8px; }
+.lb-mesa:not(.largo) button.lb-ferramenta.desenho { min-width: 70px; min-height: 52px; border-radius: 26px; }
+.lb-mesa:not(.largo) button.lb-ferramenta.desenho.ativa, .lb-mesa:not(.largo) button.lb-ferramenta.desenho:checked { min-width: 92px; }
+.lb-mesa:not(.largo) button.lb-ferramenta.desenho .lb-ferramenta-nome { font-size: 12px; }
+.lb-mesa:not(.largo) button.lb-passo.desenho { min-width: 40px; min-height: 40px; }
+.lb-mesa:not(.largo) .lb-desenho-quadro { min-height: 40px; padding: 0 12px; font-size: 22px; }
+.lb-mesa:not(.largo) button.lb-mesa-pilula.desenho { min-height: 40px; padding: 0 14px; border-radius: 20px; }
+.lb-mesa:not(.largo) .lb-desenho-valor { font-size: 14px; }
+.lb-mesa:not(.largo) .lb-mesa-desenho .lb-mesa-rotulo { font-size: 12px; }

@@ -22,6 +22,9 @@
 
 #include <glibmm/main.h>
 #include <glibmm/markup.h>
+#include <synfigapp/main.h>
+#include <gdkmm/general.h>
+#include <gtkmm/gesturedrag.h>
 #include <gtkmm/accelmap.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/overlay.h>
@@ -40,6 +43,7 @@
 #include <gui/statemanager.h>
 #include <gui/timemodel.h>
 #include <gui/transform_prefs.h>
+#include <gui/workarea.h>
 
 #include <synfig/transformation.h>
 #include <synfigapp/canvasinterface.h>
@@ -111,6 +115,7 @@ Mesa::Mesa():
 	lullaby_icons::round_corners(*this, 28);
 	build_tools_row();
 	build_transport_row();
+	build_drawing_row();
 	// 8 px under the two rows when the time views are away (screen 04)
 	bottom_space_ = Gtk::manage(new Gtk::Box());
 	bottom_space_->set_size_request(-1, 8);
@@ -118,6 +123,8 @@ Mesa::Mesa():
 	show_all();
 	bottom_space_->set_no_show_all(true);
 	bottom_space_->hide();
+	drawing_bar_->set_no_show_all(true);
+	drawing_bar_->hide();
 
 	App::signal_canvas_view_focus().connect(sigc::mem_fun(*this, &Mesa::on_canvas_view_focus));
 	Glib::signal_timeout().connect(sigc::mem_fun(*this, &Mesa::on_timer), 200);
@@ -554,11 +561,12 @@ Mesa::sync_tool(const std::string& state)
 	else for (const ToolDef& t : kTools) if (state == t.state) active = t.id;
 
 	syncing_ = true;
-	for (auto& kv : tool_buttons_) {
-		kv.second->set_active(kv.first == active);
-		auto ctx = kv.second->get_style_context();
-		if (kv.first == active) ctx->add_class("ativa"); else ctx->remove_class("ativa");
-	}
+	for (auto* map : { &tool_buttons_, &draw_buttons_ })
+		for (auto& kv : *map) {
+			kv.second->set_active(kv.first == active);
+			auto ctx = kv.second->get_style_context();
+			if (kv.first == active) ctx->add_class("ativa"); else ctx->remove_class("ativa");
+		}
 	syncing_ = false;
 	// Rotation and scale belong to Select and Transform
 	options_box_->set_visible(active == "select" || active == "transform");
@@ -603,6 +611,11 @@ Mesa::set_wide(bool wide)
 	if (play_icon_) play_icon_->set_size_request(wide ? 60 : 48, wide ? 60 : 48);
 	if (counter_) counter_->set_size_request(wide ? 148 : 112, -1);
 	if (view_tabs_box_) view_tabs_box_->set_margin_start(wide ? 12 : 0);
+	// The drawing bar: screen 06 is 1920 wide; on small windows it keeps to the compact sizes
+	if (drawing_bar_) drawing_bar_->set_size_request(-1, wide ? 88 : 64);
+	if (size_slider_) size_slider_->set_size_request(wide ? 190 : 110, 40);
+	if (opacity_slider_) opacity_slider_->set_size_request(wide ? 150 : 90, 40);
+	if (sliders_box_) sliders_box_->set_spacing(wide ? 32 : 14);
 	// Wide: the key follows the name ("Pincel H"); compact: it sits in the corner
 	for (const ToolLabels& t : tool_labels_) {
 		if (wide && !t.key_text.empty())
@@ -626,6 +639,291 @@ Mesa::set_wide(bool wide)
 		w->set_valign(wide ? Gtk::ALIGN_END : Gtk::ALIGN_CENTER);
 	}
 	if (options_box_) options_box_->get_parent()->set_valign(Gtk::ALIGN_CENTER);
+}
+
+namespace {
+
+//! The design's slider: a 20 px pill track, the value in blue and a 6 x 40 cream handle
+class PillSlider : public Gtk::DrawingArea
+{
+public:
+	PillSlider(int width, double value) : value_(value)
+	{
+		set_size_request(width, 40);
+		set_valign(Gtk::ALIGN_CENTER);
+		add_events(Gdk::BUTTON_PRESS_MASK | Gdk::BUTTON_RELEASE_MASK | Gdk::POINTER_MOTION_MASK);
+		drag_ = Gtk::GestureDrag::create(*this);
+		drag_->signal_drag_begin().connect([this](double x, double) { start_x_ = x; move_to(x, false); });
+		drag_->signal_drag_update().connect([this](double dx, double) { move_to(start_x_ + dx, false); });
+		drag_->signal_drag_end().connect([this](double dx, double) { move_to(start_x_ + dx, true); });
+	}
+	double get_value() const { return value_; }
+	void set_value(double v) { value_ = std::max(0.0, std::min(1.0, v)); queue_draw(); }
+	//! The value moved; the flag is true when the drag ends
+	sigc::signal<void, bool>& signal_changed() { return signal_changed_; }
+
+protected:
+	bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr) override
+	{
+		auto ctx = get_style_context();
+		auto colour = [&](const char* name, const char* fallback) {
+			Gdk::RGBA c;
+			if (!ctx->lookup_color(name, c)) c.set(fallback);
+			return c;
+		};
+		const double w = get_allocated_width(), h = get_allocated_height();
+		const double top = (h - 20) / 2;
+		auto pill = [&](double x0, double x1, double rl, double rr) {
+			cr->begin_new_sub_path();
+			cr->arc(x1 - rr, top + rr, rr, -M_PI/2, 0);
+			cr->arc(x1 - rr, top + 20 - rr, rr, 0, M_PI/2);
+			cr->arc(x0 + rl, top + 20 - rl, rl, M_PI/2, M_PI);
+			cr->arc(x0 + rl, top + rl, rl, M_PI, 3*M_PI/2);
+			cr->close_path();
+		};
+		Gdk::RGBA track = colour("lb_controle", "#29454E"), fill = colour("lb_azul", "#73A7B3"),
+		          knob = colour("lb_texto", "#FFF7EE");
+		pill(0, w, 10, 10);
+		Gdk::Cairo::set_source_rgba(cr, track);
+		cr->fill();
+		const double hx = 3 + value_ * (w - 6);
+		const double fill_w = std::max(0.0, hx - 0.02*w);
+		if (fill_w > 10) {
+			pill(0, fill_w, 10, 4);
+			Gdk::Cairo::set_source_rgba(cr, fill);
+			cr->fill();
+		}
+		cr->begin_new_sub_path();
+		cr->arc(hx, top - 10 + 3, 3, M_PI, 2*M_PI);
+		cr->arc(hx, top + 30 - 3, 3, 0, M_PI);
+		cr->close_path();
+		Gdk::Cairo::set_source_rgba(cr, knob);
+		cr->fill();
+		return true;
+	}
+
+private:
+	double value_;
+	double start_x_ = 0;
+	Glib::RefPtr<Gtk::GestureDrag> drag_;
+	sigc::signal<void, bool> signal_changed_;
+
+	void move_to(double x, bool final)
+	{
+		const double w = std::max(1, get_allocated_width() - 6);
+		set_value((x - 3) / w);
+		signal_changed_.emit(final);
+	}
+};
+
+const double kMaxStroke = 40.0; //!< px at the end of the Size slider (12 px sits at 28%)
+
+} // namespace
+
+void
+Mesa::build_drawing_row()
+{
+	// Screen 06: [drawing tools] [Size, Opacity] [< frame >, Onion skin, Show All Tab]
+	auto bar = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	add_class(*bar, "lb-mesa-desenho");
+	bar->set_size_request(-1, 88);
+	drawing_bar_ = bar;
+
+	auto tools = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	tools->set_valign(Gtk::ALIGN_CENTER);
+	for (const char* want : { "pencil", "brush", "eraser", "fill", "eyedrop" }) {
+		for (const ToolDef& t : kTools) {
+			if (std::string(t.id) != want) continue;
+			const std::string id = t.id;
+			auto btn = Gtk::manage(new Gtk::ToggleButton());
+			btn->set_relief(Gtk::RELIEF_NONE);
+			btn->set_focus_on_click(false);
+			btn->set_valign(Gtk::ALIGN_CENTER);
+			add_class(*btn, "lb-ferramenta");
+			add_class(*btn, "desenho");
+			const std::string key = key_label("<Actions>/action_group_state_manager/set-state-" + std::string(t.state));
+			btn->set_tooltip_text(key.empty() ? Glib::ustring(_(t.label)) : Glib::ustring(_(t.label)) + " (" + key + ")");
+			auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+			col->set_valign(Gtk::ALIGN_CENTER);
+			col->pack_start(*lullaby_icons::make_icon(t.icon, 25), false, false, 0);
+			auto name = Gtk::manage(new Gtk::Label());
+			add_class(*name, "lb-ferramenta-nome");
+			name->set_markup(Glib::Markup::escape_text(_(t.label)) + (key.empty() ? "" :
+				" <span weight=\"normal\" alpha=\"80%\">" + Glib::Markup::escape_text(key) + "</span>"));
+			col->pack_start(*name, false, false, 0);
+			btn->add(*col);
+			btn->signal_toggled().connect([this, btn, id]() {
+				if (syncing_) return;
+				if (!btn->get_active()) { syncing_ = true; btn->set_active(true); syncing_ = false; return; }
+				select_tool(id);
+			});
+			draw_buttons_[id] = btn;
+			tools->pack_start(*btn, false, false, 0);
+		}
+	}
+	bar->pack_start(*tools, false, false, 0);
+
+	// Size (the width of new lines and brush strokes) and Opacity (of new strokes)
+	auto sliders = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 32));
+	sliders->set_halign(Gtk::ALIGN_CENTER);
+	sliders->set_valign(Gtk::ALIGN_CENTER);
+	auto slider_group = [&](const char* label, int width, PillSlider*& slider, Gtk::Label*& value) {
+		auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 12));
+		auto l = Gtk::manage(new Gtk::Label(_(label)));
+		add_class(*l, "lb-mesa-rotulo");
+		box->pack_start(*l, false, false, 0);
+		slider = Gtk::manage(new PillSlider(width, 0.0));
+		slider->set_tooltip_text(_(label));
+		box->pack_start(*slider, false, false, 0);
+		value = Gtk::manage(new Gtk::Label());
+		add_class(*value, "lb-desenho-valor");
+		value->set_size_request(48, -1);
+		value->set_xalign(0);
+		box->pack_start(*value, false, false, 0);
+		sliders->pack_start(*box, false, false, 0);
+	};
+	PillSlider* size = nullptr;
+	PillSlider* opacity = nullptr;
+	slider_group(N_("Size"), 190, size, size_value_);
+	slider_group(N_("Opacity"), 150, opacity, opacity_value_);
+	size_slider_ = size;
+	opacity_slider_ = opacity;
+	sliders_box_ = sliders;
+	size->signal_changed().connect([this, size](bool) {
+		const double px = std::max(1.0, std::round(size->get_value() * kMaxStroke));
+		synfigapp::Main::set_bline_width(synfig::Distance(px, synfig::Distance::SYSTEM_PIXELS));
+		size_value_->set_text(synfig::strprintf(_("%d px"), (int)px));
+	});
+	synfigapp::Main::signal_bline_width_changed().connect(sigc::mem_fun(*this, &Mesa::refresh_drawing));
+	const double start_opacity = synfigapp::Main::settings().get_value("brush.opacity", 1.0);
+	opacity->set_value(start_opacity);
+	opacity_value_->set_text(synfig::strprintf("%d%%", (int)std::round(start_opacity*100)));
+	opacity->signal_changed().connect([this, opacity](bool final) {
+		const double v = std::round(opacity->get_value() * 100) / 100;
+		opacity_value_->set_text(synfig::strprintf("%d%%", (int)std::round(v*100)));
+		if (!final) return;
+		// Brush strokes read it as they start; the Pencil reads it when chosen
+		synfigapp::Main::settings().set_value("brush.opacity", v);
+		etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+		const bool pencil = cv && std::string(cv->get_smach().get_state_name()) == "draw";
+		if (pencil) cv->get_smach().egress();
+		synfigapp::Main::settings().set_value("draw.opacity", v);
+		if (pencil) select_tool("pencil");
+	});
+	bar->pack_start(*sliders, true, true, 0);
+
+	// Frame: previous, number, next; then Onion skin and Show All
+	auto right = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 14));
+	right->set_valign(Gtk::ALIGN_CENTER);
+	auto stepper = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+	auto step = [&](const char* icon, const char* tip, const char* action, const char* shape) {
+		auto b = Gtk::manage(new Gtk::Button());
+		b->set_relief(Gtk::RELIEF_NONE);
+		b->set_focus_on_click(false);
+		add_class(*b, "lb-passo");
+		add_class(*b, "desenho");
+		add_class(*b, shape);
+		b->set_tooltip_text(_(tip));
+		b->add(*lullaby_icons::make_icon(icon, 20));
+		const std::string a = action;
+		b->signal_clicked().connect([a]() {
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			if (cv) cv->activate_action(a);
+		});
+		return b;
+	};
+	stepper->pack_start(*step("prev-frame", N_("Previous Frame"), "seek-prev-frame", "primeiro"), false, false, 0);
+	draw_frame_ = Gtk::manage(new Gtk::Label("0"));
+	add_class(*draw_frame_, "lb-desenho-quadro");
+	stepper->pack_start(*draw_frame_, false, false, 0);
+	stepper->pack_start(*step("next-frame", N_("Next Frame"), "seek-next-frame", "ultimo"), false, false, 0);
+	right->pack_start(*stepper, false, false, 0);
+
+	draw_onion_ = Gtk::manage(new Gtk::ToggleButton(_("Onion skin")));
+	draw_onion_->set_relief(Gtk::RELIEF_NONE);
+	draw_onion_->set_focus_on_click(false);
+	add_class(*draw_onion_, "lb-mesa-pilula");
+	add_class(*draw_onion_, "desenho");
+	draw_onion_->set_tooltip_text(_("Show Onion Skin"));
+	draw_onion_->signal_toggled().connect([this]() {
+		if (syncing_) return;
+		etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+		if (cv && cv->get_work_area() && cv->get_work_area()->get_onion_skin() != draw_onion_->get_active())
+			cv->activate_action("toggle-onion-skin");
+	});
+	right->pack_start(*draw_onion_, false, false, 0);
+
+	auto all = Gtk::manage(new Gtk::Button());
+	all->set_relief(Gtk::RELIEF_NONE);
+	all->set_focus_on_click(false);
+	add_class(*all, "lb-mesa-pilula");
+	add_class(*all, "desenho");
+	all->set_tooltip_text(_("Show the whole window again (Tab)"));
+	{
+		auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+		box->pack_start(*lullaby_icons::make_icon("fullscreen", 20), false, false, 0);
+		auto l = Gtk::manage(new Gtk::Label());
+		l->set_markup(Glib::Markup::escape_text(_("Show All")) + " <span alpha=\"80%\">Tab</span>");
+		box->pack_start(*l, false, false, 0);
+		all->add(*box);
+	}
+	all->signal_clicked().connect([this]() { signal_show_all_.emit(); });
+	right->pack_start(*all, false, false, 0);
+	bar->pack_end(*right, false, false, 0);
+
+	pack_start(*bar, false, false, 0);
+	refresh_drawing();
+}
+
+void
+Mesa::refresh_drawing()
+{
+	if (!size_slider_) return;
+	const double px = synfigapp::Main::get_bline_width().get(synfig::Distance::SYSTEM_PIXELS, synfig::RendDesc());
+	static_cast<PillSlider*>(size_slider_)->set_value(std::min(1.0, px / kMaxStroke));
+	size_value_->set_text(synfig::strprintf(_("%d px"), (int)std::round(px)));
+	etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+	if (draw_onion_ && cv && cv->get_work_area()) {
+		syncing_ = true;
+		draw_onion_->set_active(cv->get_work_area()->get_onion_skin());
+		syncing_ = false;
+	}
+}
+
+void
+Mesa::set_drawing(bool drawing)
+{
+	if (drawing == drawing_) return;
+	drawing_ = drawing;
+	if (tools_bar_) tools_bar_->set_visible(!drawing);
+	if (transport_bar_) transport_bar_->set_visible(!drawing);
+	drawing_bar_->set_visible(drawing);
+	if (drawing) {
+		refresh_drawing();
+		bool drawing_tool = false;
+		for (auto& kv : draw_buttons_) drawing_tool = drawing_tool || kv.second->get_active();
+		if (!drawing_tool) Glib::signal_idle().connect_once([this]() { if (drawing_) select_tool("brush"); });
+	}
+	if (content_) content_->set_visible(!drawing && !collapsed_);
+	bottom_space_->set_visible(false);
+	// The split above leaves the bar its natural height
+	if (auto paned = dynamic_cast<Gtk::Paned*>(get_parent())) {
+		if (drawing) {
+			if (!collapsed_) saved_position_ = paned->get_position();
+			Glib::signal_idle().connect_once([this, paned]() {
+				int min_h = 0, nat_h = 0;
+				get_preferred_height(min_h, nat_h);
+				paned->set_position(paned->get_allocated_height() - min_h - paned->get_handle_window()->get_height());
+				// The handle's input window is wider than the gap it draws: take up the rest
+				Glib::signal_timeout().connect_once([this, paned, min_h]() {
+					const int extra = get_allocated_height() - min_h;
+					if (drawing_ && extra != 0) paned->set_position(paned->get_position() + extra);
+				}, 60);
+			});
+		} else if (saved_position_ > 0 && !collapsed_) {
+			paned->set_position(saved_position_);
+		}
+	}
 }
 
 void
@@ -684,6 +982,7 @@ Mesa::sync_view_tabs()
 void
 Mesa::on_canvas_view_focus(etl::loose_handle<CanvasView> view)
 {
+	if (drawing_) Glib::signal_idle().connect_once([this]() { refresh_drawing(); });
 	time_connection_.disconnect();
 	bounds_connection_.disconnect();
 	if (view) {
@@ -706,6 +1005,7 @@ Mesa::refresh_time()
 	etl::handle<TimeModel> tm = cv->time_model();
 	const float fps = tm->get_frame_rate();
 	frame_->set_text(synfig::strprintf("%d", frame_of(tm->get_time(), fps)));
+	if (draw_frame_) draw_frame_->set_text(frame_->get_text());
 	frame_total_->set_text(synfig::strprintf(_("of %d"), frame_of(tm->get_upper(), fps)));
 	if (tm->get_play_bounds_enabled()) {
 		range_->set_text(synfig::strprintf(_("Range %d to %d"),

@@ -288,6 +288,7 @@ Dock_PalEdit::Dock_PalEdit():
 					sp.push_back(synfig::PaletteItem(cur->swatches[i].color, cur->swatches[i].name));
 				if (!sp.empty()) {
 					palette_ = sp;
+					design_colours_ = default_size_ = 0;
 					refresh();
 				}
 			}
@@ -304,6 +305,7 @@ Dock_PalEdit::Dock_PalEdit():
 					sp.push_back(synfig::PaletteItem(cur->swatches[i].color, cur->swatches[i].name));
 				if (!sp.empty()) {
 					palette_ = sp;
+					design_colours_ = default_size_ = 0;
 					refresh();
 				}
 			}
@@ -579,6 +581,7 @@ Dock_PalEdit::on_open_pressed()
 
 		try	{
 			palette_=synfig::Palette::load_from_file(filename);
+			design_colours_ = default_size_ = 0;
 		} catch (const std::string& err) {
 			App::get_ui_interface()->error(err);
 			break;
@@ -892,9 +895,18 @@ Dock_PalEdit::apply_color_to_selected_layer(int i) const
 void
 Dock_PalEdit::set_default_palette()
 {
+	// Lullaby: the colours of the Pérola design (screen 06) first, then Synfig's ramps
+	palette_.clear();
+	static const char* kDesign[] = { "#D94F45", "#F7E7CF", "#F0B035", "#D8922A", "#CF8C5E", "#B87449",
+	                                 "#35211F", "#3B2E4A", "#D9483B", "#A93228", "#E6EAE8", "#5E94A3" };
+	for (const char* hex : kDesign) {
+		Gdk::RGBA rgba(hex);
+		palette_.push_back(App::get_selected_canvas_gamma().apply(
+			Color(rgba.get_red(), rgba.get_green(), rgba.get_blue(), 1.0)));
+	}
+	design_colours_ = palette_.size();
 	int width=12;
 
-	palette_.clear();
 
 	// Greys
 	palette_.push_back(Color::alpha());
@@ -965,6 +977,7 @@ Dock_PalEdit::set_default_palette()
 	}
 	*/
 	refresh();
+	default_size_ = palette_.size();
 }
 
 int
