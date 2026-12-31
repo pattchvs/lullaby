@@ -72,6 +72,7 @@ target_sources(synfigstudio
 		"${CMAKE_CURRENT_LIST_DIR}/layerthumbnail.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/mainwindow.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/mesa.cpp"
+		"${CMAKE_CURRENT_LIST_DIR}/stage_compare.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/palettecolumn.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/helpers.cpp"
 )

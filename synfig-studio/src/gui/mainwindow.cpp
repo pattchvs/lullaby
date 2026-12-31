@@ -1035,7 +1035,7 @@ MainWindow::set_workspace_compositing()
 				"|[mainnotebook]"
 				"|[hor|%51x|[book|effects]|[book|camera_props]]"
 			"]"
-			"|[mesa|[book|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
+			"|[mesa|[book|depth_view|timeline|xsheet|node_view|curves|value_graph|soundwave|timetrack|keyframes|breakdown|python_console]]"
 		"]"
 	"]";
 

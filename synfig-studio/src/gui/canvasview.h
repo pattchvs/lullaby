@@ -33,6 +33,7 @@
 /* === H E A D E R S ======================================================= */
 
 #include <map>
+#include <memory>
 #include <set>
 
 #ifdef WITH_JACK
@@ -266,6 +267,7 @@ public:
 
 private:
 	WorkArea *work_area;
+	std::unique_ptr<class StageCompare> stage_compare_; //!< Compositing's before/after split
 
 	synfig::SoundProcessor soundProcessor;
 
