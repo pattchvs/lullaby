@@ -286,7 +286,7 @@ public:
 
 		mode_combo.append(_("Current Drawing"));
 		mode_combo.append(_("Selected Layers"));
-		mode_combo.set_tooltip_text(_("Set the pivots of the drawings before you animate: a drawing that is already turned changes place, as in Harmony."));
+		mode_combo.set_tooltip_text(_("Set the pivots of the drawings before you animate: a drawing that is already turned changes place."));
 		mode_combo.set_active(settings.get_value("pivot.mode", 0.0) > 0.5 ? 1 : 0);
 		use_combo.append(_("Drawing Layer"));
 		use_combo.append(_("Parent Peg"));
