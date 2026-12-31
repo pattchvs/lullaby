@@ -36,6 +36,7 @@
 
 #include "trgt_ffmpeg.h"
 
+#include <algorithm>
 #include <synfig/filesystemnative.h>
 #include <synfig/general.h>
 #include <synfig/localization.h>
@@ -264,11 +265,30 @@ ffmpeg_trgt::init(ProgressCallback* cb = nullptr)
 		}
 		vargs.push_back("-pix_fmt");
 		vargs.push_back("yuva420p");
+	} else if (video_codec == "prores_ks" || video_codec == "prores") {
+		// Without this ProRes follows the RGB input and writes 4444; 4:2:2 10-bit is ProRes 422.
+		vargs.push_back("-pix_fmt");
+		vargs.push_back("yuv422p10le");
+	} else if (video_codec == "libx264" || video_codec == "libx265" || video_codec == "mpeg4"
+	        || video_codec == "libvpx-vp8" || video_codec == "libvpx-vp9") {
+		// 4:2:0 is the only layout that every player decodes (QuickTime, browsers, phones);
+		// it needs even sizes, so pad an odd width or height by one pixel.
+		vargs.push_back("-pix_fmt");
+		vargs.push_back("yuv420p");
+		vargs.push_back("-vf");
+		vargs.push_back("pad=ceil(iw/2)*2:ceil(ih/2)*2");
 	}
 	if (with_sound) {
+		std::string ext = filename.extension().u8string();
+		std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
 		vargs.push_back("-acodec");
-		// MPEG-1 cannot work with 'le' audio, it requires 'be'
-		vargs.push_back(video_codec == "mpeg1video" ? "pcm_s16be" : "pcm_s16le");
+		if (ext == ".mp4" || ext == ".m4v")
+			vargs.push_back("aac"); // the MP4 container does not take PCM
+		else if (ext == ".webm")
+			vargs.push_back("libopus"); // WebM takes only Vorbis or Opus
+		else
+			// MPEG-1 cannot work with 'le' audio, it requires 'be'
+			vargs.push_back(video_codec == "mpeg1video" ? "pcm_s16be" : "pcm_s16le");
 	}
 	vargs.push_back("-y");
 	vargs.push_back("-t");

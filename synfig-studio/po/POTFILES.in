@@ -311,6 +311,7 @@ src/gui/workarearenderer/workarearenderer.cpp
 src/gui/workarearenderer/workarearenderer.h
 # FIXME: Split these out into a libsynfigapp domain
 src/synfigapp/action.cpp
+src/synfigapp/exportpresets.cpp
 src/synfigapp/action.h
 src/synfigapp/action_param.cpp
 src/synfigapp/action_param.h

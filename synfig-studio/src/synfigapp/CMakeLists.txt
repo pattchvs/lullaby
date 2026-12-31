@@ -34,6 +34,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/motionspline.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/waypointease.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/breakdown.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/exportpresets.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/pastespecial.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/previewcache.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/brushmanager.cpp"

@@ -168,6 +168,7 @@
 #include <synfigapp/action.h>
 #include <synfigapp/actions/layerpaint.h>
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/exportpresets.h>
 #include <synfigapp/main.h>
 #include <synfigapp/settings.h>
 
@@ -967,6 +968,7 @@ init_ui_manager()
 
 	menus_action_group->add( Gtk::Action::create("menu-file",            _("_File")));
 	menus_action_group->add( Gtk::Action::create("menu-open-recent",     _("Open Recent")));
+	menus_action_group->add( Gtk::Action::create("menu-export-as",       _("Export Video or Images")));
 
 	menus_action_group->add( Gtk::Action::create("menu-edit",            _("_Edit")));
 
@@ -1022,6 +1024,8 @@ DEFINE_ACTION("revert",         Gtk::Stock::REVERT_TO_SAVED)
 DEFINE_ACTION("import",         _("Import..."))
 DEFINE_ACTION("import-sequence",_("Import Sequence..."))
 DEFINE_ACTION("render",         _("Render..."))
+for (const synfigapp::ExportPreset& preset : synfigapp::export_presets())
+	DEFINE_ACTION("export-as-" + preset.id, Glib::ustring(_(preset.label.c_str())) + "...")
 DEFINE_ACTION("preview",        _("Preview..."))
 DEFINE_ACTION("close-document", _("Close Document"))
 DEFINE_ACTION("show-dependencies", _("View Document Dependencies..."))
@@ -1234,6 +1238,11 @@ for (int i = 1; i <= 8; ++i) {
 DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 
 //Layout the actions in the main menu (caret menu, right click on canvas menu) and toolbar:
+	Glib::ustring export_as_menu = "<menu action='menu-export-as'>";
+	for (const synfigapp::ExportPreset& preset : synfigapp::export_presets())
+		export_as_menu += "<menuitem action='export-as-" + preset.id + "' />";
+	export_as_menu += "</menu>";
+
 	Glib::ustring ui_info_menu =
 "	<menu action='menu-file'>"
 "		<menuitem action='new' />"
@@ -1252,6 +1261,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator name='sep-file4'/>"
 "		<menuitem action='preview' />"
 "		<menuitem action='render' />"
++ export_as_menu +
 "		<separator name='sep-file5'/>"
 "		<menuitem action='close-document' />"
 "		<separator name='sep-file6'/>"

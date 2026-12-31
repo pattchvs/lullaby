@@ -54,6 +54,7 @@
 #include <gui/docks/dock_info.h>
 #include <gui/localization.h>
 #include <gui/progresslogger.h>
+#include <synfigapp/exportpresets.h>
 
 #include <map>
 
@@ -292,6 +293,21 @@ void
 RenderSettings::on_rend_desc_changed()
 {
 	widget_rend_desc.set_rend_desc(canvas_interface_->get_canvas()->rend_desc());
+}
+
+void
+RenderSettings::present_preset(const synfigapp::ExportPreset& preset)
+{
+	// Selecting the target also sets the target's own extension; the preset's wins.
+	comboboxtext_target.set_active_id(preset.target);
+	set_target(preset.target);
+	filesystem::Path filename(entry_filename.get_text());
+	filename.replace_extension(preset.extension);
+	entry_filename.set_text(filename.u8string());
+	tparam.video_codec = preset.video_codec;
+	tparam.bitrate = preset.bitrate_kbps;
+	toggle_single_frame.set_active(false);
+	present();
 }
 
 void

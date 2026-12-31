@@ -1075,7 +1075,7 @@ msgstr "Edição"
 #: ../src/gui/dialogs/dialog_setup.cpp:96 ../src/gui/canvasview.cpp:1168
 #: ../src/gui/render.cpp:211
 msgid "Render"
-msgstr "Renderizador"
+msgstr "Renderizar"
 
 #: ../src/gui/dialogs/dialog_setup.cpp:97
 msgid "System"
@@ -14261,3 +14261,66 @@ msgstr "Tema: escuro"
 
 msgid "Theme: Light"
 msgstr "Tema: claro"
+
+msgid "Export the scene as a video, an image sequence, a GIF or a sprite sheet"
+msgstr "Exportar a cena como vídeo, sequência de imagens, GIF ou sprite sheet"
+
+msgid "Format:"
+msgstr "Formato:"
+
+msgid "One file"
+msgstr "Um arquivo"
+
+msgid "One file per frame"
+msgstr "Um arquivo por quadro"
+
+msgid "keeps transparency"
+msgstr "mantém a transparência"
+
+msgid "no transparency"
+msgstr "sem transparência"
+
+msgid "Choose the file name and start rendering"
+msgstr "Escolher o nome do arquivo e começar a renderizar"
+
+msgid "Video MP4 (H.264)"
+msgstr "Vídeo MP4 (H.264)"
+
+msgid "Video MOV (ProRes 422)"
+msgstr "Vídeo MOV (ProRes 422)"
+
+msgid "Video WebM with transparency (VP9)"
+msgstr "Vídeo WebM com transparência (VP9)"
+
+msgid "Animated GIF"
+msgstr "GIF animado"
+
+msgid "PNG image sequence"
+msgstr "Sequência de imagens PNG"
+
+msgid "OpenEXR image sequence"
+msgstr "Sequência de imagens OpenEXR"
+
+msgid "JPEG image sequence"
+msgstr "Sequência de imagens JPEG"
+
+msgid "TGA image sequence"
+msgstr "Sequência de imagens TGA"
+
+msgid "TIFF image sequence"
+msgstr "Sequência de imagens TIFF"
+
+msgid "PSD image sequence"
+msgstr "Sequência de imagens PSD"
+
+msgid "PNG sprite sheet (games)"
+msgstr "Sprite sheet PNG (jogos)"
+
+msgid "Export Video or Images"
+msgstr "Exportar vídeo ou imagens"
+
+msgid "Show Dependencies..."
+msgstr "Mostrar dependências..."
+
+msgid "_Module"
+msgstr "_Formato"

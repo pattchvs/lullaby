@@ -54,6 +54,8 @@
 
 /* === C L A S S E S & S T R U C T S ======================================= */
 
+namespace synfigapp { struct ExportPreset; }
+
 namespace studio
 {
 class AsyncRenderer;
@@ -94,6 +96,9 @@ class RenderSettings : public Gtk::Dialog
 
 public:
 	RenderSettings(Gtk::Window& parent,etl::handle<synfigapp::CanvasInterface> canvas_interface);
+
+	//! Show the dialog with the target, file extension and codec of an Export preset already chosen.
+	void present_preset(const synfigapp::ExportPreset& preset);
 	~RenderSettings();
 	void set_entry_filename();
 
