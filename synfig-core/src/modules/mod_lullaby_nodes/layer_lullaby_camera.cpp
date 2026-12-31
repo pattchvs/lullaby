@@ -20,11 +20,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <vector>
 
 #include <synfig/context.h>
 #include <synfig/localization.h>
 #include <synfig/paramdesc.h>
+#include <synfig/layers/layer_composite_fork.h>
 #include <synfig/rendering/common/task/taskblend.h>
 #include <synfig/rendering/common/task/taskblur.h>
 #include <synfig/rendering/common/task/tasktransformation.h>
@@ -292,6 +294,38 @@ Layer_LullabyCamera::get_full_bounding_rect(Context context) const
 	return out;
 }
 
+namespace {
+
+//! Stands for "what is already composed below" so that an effect layer can be built over it
+class Layer_ComposedBelow : public Layer
+{
+public:
+	explicit Layer_ComposedBelow(rendering::Task::Handle task): task_(task) { }
+	Rect get_full_bounding_rect(Context) const override { return Rect::full_plane(); }
+	Color get_color(Context, const Point&) const override { return Color::alpha(); }
+protected:
+	rendering::Task::Handle build_rendering_task_vfunc(Context) const override
+		{ return task_ ? task_->clone_recursive() : rendering::Task::Handle(); }
+private:
+	rendering::Task::Handle task_;
+};
+
+//! Layers that change what is below them (filters, tints, blends other than Composite) act
+//! on the scene as the camera sees it, instead of being placed on their own Z plane
+bool acts_on_below(const Layer::Handle& l)
+{
+	static const std::set<String> filters = {
+		"colorcorrect", "clamp", "lumakey", "chromakey", "rotate", "translate", "zoom", "warp",
+		"super_sample", "timeloop", "freetime", "stroboscope", "skeleton_deformation" };
+	if (filters.count(l->get_name())) return true;
+	if (dynamic_cast<const Layer_CompositeFork*>(l.get())) return true;
+	if (const Layer_Composite* c = dynamic_cast<const Layer_Composite*>(l.get()))
+		return c->get_blend_method() != Color::BLEND_COMPOSITE;
+	return false;
+}
+
+} // namespace
+
 Real
 Layer_LullabyCamera::depth_blur_size(Real layer_z, Real focus_z, Real aperture)
 {
@@ -344,6 +378,16 @@ Layer_LullabyCamera::build_rendering_task_vfunc(Context context) const
 	// Composite back-to-front (layers.back() is furthest down the stack)
 	for (size_t i = layers.size(); i > 0; --i) {
 		Layer::Handle l = layers[i - 1];
+		if (acts_on_below(l)) {
+			// The effect over everything composed so far, in the frame of the camera
+			CanvasBase over;
+			over.push_back(l);
+			over.push_back(new Layer_ComposedBelow(acc));
+			over.push_back(Layer::Handle());
+			Context over_ctx(over.begin(), context.get_params());
+			if (rendering::Task::Handle t = over_ctx.build_rendering_task()) acc = t;
+			continue;
+		}
 		CanvasBase single;
 		single.push_back(l);
 		single.push_back(Layer::Handle());

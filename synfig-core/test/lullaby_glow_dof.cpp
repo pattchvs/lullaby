@@ -11,6 +11,7 @@
 */
 /* ========================================================================= */
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <vector>
@@ -183,6 +184,33 @@ int main(int /*argc*/, const char* argv[])
 		// the focus on the card: sharp again
 		camera->set_param("focus_z", ValueBase(Real(3.0)));
 		CHECK(same(render_at_time(canvas, Time(0), W, H), sharp), "a layer at the focus stays sharp");
+	}
+
+	// 3. Under a camera, an effect acts on what is below it (a tint multiplies the card)
+	{
+		Canvas::Handle canvas = make_canvas(W, H);
+		Layer::Handle camera = Layer::create("lullaby_camera");
+		Layer::Handle card = rectangle(Point(-0.8, 0.6), Point(0.8, -0.6), Color(1, 1, 1, 1));
+		Layer::Handle tint = Layer::create("solid_color");
+		Layer::Handle glow = Layer::create("lullaby_glow");
+		CHECK(camera && card && tint && glow, "camera, card, tint and glow");
+		if (!camera || !card || !tint || !glow) return 1;
+		tint->set_param("color", ValueBase(Color(0.2f, 0.4f, 1.0f, 1)));
+		tint->set_param("blend_method", ValueBase(int(Color::BLEND_MULTIPLY)));
+		canvas->push_back(camera);
+		canvas->push_back(tint);
+		canvas->push_back(card);
+		const std::vector<Color> px = render_at_time(canvas, Time(0), W, H);
+		const Color mid = px[(H/2)*W + W/2];
+		CHECK(mid.get_r() < 0.5f && mid.get_b() > 0.8f, "the tint multiplies the card under the camera");
+		CHECK(px[2*W + 2].get_a() < 0.05f, "outside the card stays empty");
+		// a glow under the camera spreads past the card's edge (Screen lights what is there: a night sky)
+		canvas->erase(std::find(canvas->begin(), canvas->end(), tint));
+		canvas->push_back(rectangle(Point(-4, 3), Point(4, -3), Color(0, 0, 0, 1)));
+		canvas->insert(std::next(canvas->begin()), glow);
+		const std::vector<Color> lit = render_at_time(canvas, Time(0), W, H);
+		const int edge = W/2 + int(0.8 / 6.0 * W) + 6;
+		CHECK(lit[(H/2)*W + edge].get_r() > 0.05f, "the glow spreads past the card under the camera");
 	}
 
 	if (g_failures) {
