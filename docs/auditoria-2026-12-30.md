@@ -49,6 +49,9 @@ As funções públicas dos 16 motores novos foram contadas: **170 de 457 (37%) n
 | 13 | Média | O alvo ffmpeg herdado do Synfig gravava MP4 em 4:4:4 (QuickTime, navegadores e celulares não tocam), ProRes "422" como 4444, e áudio PCM em MP4 e WebM, o que quebrava a exportação com som. |
 | 14 | Baixa | Traduções do render: o botão "Render" aparecia como "Renderizador" e "Module" ficava em inglês. |
 
+| 15 | **Crítica** | Sair da ferramenta Transformar (a padrão) derrubava o programa: duas janelinhas de opções eram destruídas duas vezes. Bastava apertar T no canvas. **Corrigido no PR fix-import-menu.** |
+| 16 | Alta | O "vetorizador" da T8.12 não vetorizava: para cada mancha de tinta desenhava só o retângulo em volta, e de cabeça para baixo. **Trocado por rastreamento de contorno de verdade no PR fix-import-menu.** |
+
 Funcionando e verificado na tela: tema escuro, seleção pela barra lateral, menus, animar com o modo animação e salvar (waypoint gravado no quadro 25), Colar especial e Breakdown.
 Desempenho: a versão atual é igual ou mais rápida que a linha de base da T0.3 em todas as cenas do benchmark.
 

@@ -46,6 +46,7 @@
 #include <glibmm/markup.h>
 #include <glibmm/uriutils.h>
 
+#include <gtkmm/filechoosernative.h>
 #include <gtkmm/eventbox.h>
 #include <gtkmm/frame.h>
 #include <gtkmm/overlay.h>
@@ -3457,6 +3458,34 @@ CanvasView::init_menus()
 	};
 
 	action_group = Gtk::ActionGroup::create("canvasview");
+
+	action_group->add(Gtk::Action::create("vectorize-image", _("Vectorize Image..."),
+			_("Turn a scanned or drawn image into editable outline layers")),
+		[this]() {
+			// Non-modal chooser (GTK 4 has no Dialog::run); kept alive until it answers.
+			static Glib::RefPtr<Gtk::FileChooserNative> chooser;
+			chooser = Gtk::FileChooserNative::create(_("Vectorize Image"), *App::main_window,
+				Gtk::FILE_CHOOSER_ACTION_OPEN, _("Vectorize"), _("Cancel"));
+			Glib::RefPtr<Gtk::FileFilter> images = Gtk::FileFilter::create();
+			images->set_name(_("Images"));
+			for (const char* pat : { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.tif", "*.tiff", "*.tga", "*.psd" })
+				images->add_pattern(pat);
+			chooser->add_filter(images);
+			chooser->signal_response().connect([this](int response) {
+				if (response == Gtk::RESPONSE_ACCEPT && chooser) {
+					const std::string file = chooser->get_filename();
+					if (!canvas_interface()) return;
+					const auto layers = synfigapp::ImportVectorizer::instance().vectorize_image_file(*canvas_interface(), file);
+					if (layers.empty())
+						show_notice(_("No line art was found in this image, or it could not be read."));
+					else
+						show_notice(Glib::ustring::compose(_("Vectorized into %1 outline layers."), layers.size()));
+				}
+				// Never destroy the chooser inside its own signal: drop it once GTK is idle.
+				Glib::signal_idle().connect_once([]() { chooser.reset(); });
+			});
+			chooser->show();
+		});
 
 	for (const synfigapp::ExportPreset& preset : synfigapp::export_presets()) {
 		const std::string id = preset.id;

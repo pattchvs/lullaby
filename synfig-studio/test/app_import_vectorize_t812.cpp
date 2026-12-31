@@ -329,7 +329,7 @@ int main(int argc, char* argv[])
 		s_vec.vectorize_preset_name = "Black and White";
 		std::vector<String> files1(1, f_tga);
 		const std::vector<Layer::Handle> vec_layers = iv.import_images(*ci, files1, s_vec);
-		CHECK(!vec_layers.empty() && vec_layers[0]->get_name() == "outline");
+		CHECK(!vec_layers.empty() && vec_layers[0]->get_name() == "group");
 		CHECK(iv.remembered_import_settings().target_kind == IMPORT_AS_TOONBOOM_VECTOR);
 
 		// Import as Toon Boom Bitmap Drawing (lullaby_raster_anim) wrapped in a Symbol
