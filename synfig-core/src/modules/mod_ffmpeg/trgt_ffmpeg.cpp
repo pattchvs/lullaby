@@ -61,7 +61,7 @@ bool
 ffmpeg_trgt::does_video_codec_support_alpha_channel(const synfig::String &video_codec) const
 {
 	const std::vector<const char*> valid_codecs = {
-		"libvpx-vp8", "libvpx-vp9", "hap"
+		"libvpx-vp8", "libvpx-vp9", "hap", "prores_4444"
 	};
 	return std::find(valid_codecs.begin(), valid_codecs.end(), video_codec) != valid_codecs.end();
 }
@@ -70,7 +70,8 @@ ffmpeg_trgt::ffmpeg_trgt(const synfig::filesystem::Path& Filename, const synfig:
 	imagecount(0),
 	multi_image(false),
 	filename(Filename),
-	bitrate()
+	bitrate(),
+	with_sound_(params.with_sound)
 {
 	// Set default video codec and bitrate if they weren't given.
 	if (params.video_codec == "none")
@@ -162,7 +163,7 @@ ffmpeg_trgt::init(ProgressCallback* cb = nullptr)
 	const std::vector<const char*> image_only_extensions{".gif", ".mng"};
 	const bool does_file_format_support_audio = std::find(image_only_extensions.begin(), image_only_extensions.end(), extension) == image_only_extensions.end();
 
-	if (!does_file_format_support_audio) {
+	if (!does_file_format_support_audio || !with_sound_) {
 		with_sound = false;
 	} else if(!SoundProcessor::subsys_init()) {
 		if (cb) cb->error(_("Unable to initialize Sound subsystem"));
@@ -226,7 +227,8 @@ ffmpeg_trgt::init(ProgressCallback* cb = nullptr)
 
 	const bool use_alpha = get_alpha_mode() == TARGET_ALPHA_MODE_KEEP;
 
-	std::string video_codec_real = (video_codec == "libx264-lossless" ? "libx264" : video_codec);
+	std::string video_codec_real = (video_codec == "libx264-lossless" ? "libx264"
+		: video_codec == "prores_4444" ? "prores_ks" : video_codec);
 
 	OS::RunArgs vargs;
 	if (with_sound) {
@@ -258,6 +260,12 @@ ffmpeg_trgt::init(ProgressCallback* cb = nullptr)
 		vargs.push_back(use_alpha ? "yuva420p" : "yuv420p");
 		vargs.push_back("-qp");
 		vargs.push_back("0");
+	} else if (video_codec == "prores_4444") {
+		// ProRes 4444 keeps the alpha channel (MOV with transparency)
+		vargs.push_back("-profile:v");
+		vargs.push_back("4444");
+		vargs.push_back("-pix_fmt");
+		vargs.push_back(use_alpha ? "yuva444p10le" : "yuv444p10le");
 	} else if (use_alpha){
 		if (video_codec == "hap") {
 			vargs.push_back("-format");

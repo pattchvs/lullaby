@@ -301,3 +301,30 @@ def test_sound_recorder_isolates_each_system():
     for text in ('"pulse"', '"avfoundation"', '"dshow"', "#if defined(_WIN32)", "#elif defined(__APPLE__)"):
         assert text in rec, text
     assert "sound_recorder.cpp" in (GUI / "CMakeLists.txt").read_text(encoding="utf-8")
+
+
+def test_export_panel_matches_screen_07():
+    panel = (GUI / "export_panel.cpp").read_text(encoding="utf-8")
+    # four kinds, their formats, size, range, destination, sound, transparency, progress, ready
+    for text in ('N_("Video")', 'N_("GIF")', 'N_("Sequence")', 'N_("Sprite sheet")',
+                 '"mp4_h264"', '"mov_prores"', '"webm_alpha"', '"png_seq"', '"exr_seq"', '"tga_seq"',
+                 '"tiff_seq"', '"psd_seq"', '"spritesheet"', "{ 1920, 1080 }, { 1280, 720 }, { 3840, 2160 }",
+                 'N_("Size")', 'N_("Range")', 'N_("Destination")', 'N_("Include sound")', 'N_("Transparent background")',
+                 '_("You can keep animating while it exports.")', '_("File ready")', '"prores_4444"',
+                 "params.with_sound", "TARGET_ALPHA_MODE_FILL", "new AsyncRenderer(target, nullptr)"):
+        assert text in panel, text
+    # the sheet target keeps everything in memory: the panel checks its size first
+    assert "pixels > 10000000.0" in panel
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    assert "show_export_panel(!export_panel_->get_visible())" in main and "mesa().show_tools(false);" in main
+    css = (GUI / "resources" / "css" / "lullaby.css").read_text(encoding="utf-8")
+    for text in (".lb-exportar {", "button.lb-exportar-tipo.ativo", ".lb-exportar-rodando", ".lb-exportar-pronto"):
+        assert text in css, text
+    assert ".run()" not in panel
+
+
+def test_movie_target_can_leave_the_sound_out():
+    core = ROOT / "synfig-core" / "src"
+    assert "bool with_sound = true;" in (core / "synfig" / "targetparam.h").read_text(encoding="utf-8")
+    ffmpeg = (core / "modules" / "mod_ffmpeg" / "trgt_ffmpeg.cpp").read_text(encoding="utf-8")
+    assert "!with_sound_" in ffmpeg and '"yuva444p10le"' in ffmpeg

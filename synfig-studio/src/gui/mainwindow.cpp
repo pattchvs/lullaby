@@ -55,6 +55,7 @@
 #include <gui/resourcehelper.h>
 #include <gui/lullaby_icons.h>
 #include <gui/mesa.h>
+#include <gui/export_panel.h>
 #include <gui/palettecolumn.h>
 #include <gui/workarea.h>
 #include <synfig/filesystem_path.h>
@@ -120,7 +121,7 @@ sync_mode_buttons(const std::string& mode)
 		synfigapp::Main::settings().set_value("pref.workspace_mode", mode);
 	// The right rail belongs to the Animation screen of the design; the other modes
 	// bring their own panels
-	if (s_rail) s_rail->set_visible(mode == "animation");
+	if (s_rail) s_rail->set_visible(mode == "animation" && !(App::main_window && App::main_window->export_open()));
 	if (mode != "animation" && App::main_window) App::main_window->hide_side_panel();
 	if (App::main_window) App::main_window->mode_ = mode;
 	if (App::main_window) App::main_window->signal_mode_changed().emit(mode);
@@ -319,29 +320,20 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		Glib::signal_timeout().connect_seconds(update_title, 1);
 		App::signal_instance_selected().connect([update_title](etl::handle<Instance>) { update_title(); });
 
-		// Export: the same list as File > Export Video or Images
-		auto export_btn = manage(new Gtk::MenuButton());
+		// Export: opens the Export panel (screen 07); File > Export As keeps the full dialog
+		auto export_btn = manage(new Gtk::Button());
 		{
 			auto box = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 			box->pack_start(*lullaby_icons::make_icon("export", 18), false, false, 0);
 			box->pack_start(*manage(new Gtk::Label(_("Export"))), false, false, 0);
 			export_btn->add(*box);
 		}
+		export_btn->set_relief(Gtk::RELIEF_NONE);
+		export_btn->set_focus_on_click(false);
 		export_btn->get_style_context()->add_class("lb");
 		export_btn->get_style_context()->add_class("principal");
 		export_btn->set_tooltip_text(_("Export the scene as video or images"));
-		auto export_menu = manage(new Gtk::Menu());
-		for (const synfigapp::ExportPreset& preset : synfigapp::export_presets()) {
-			auto item = manage(new Gtk::MenuItem(_(preset.label.c_str())));
-			const std::string path = "/menubar-main/menu-file/menu-export-as/export-as-" + preset.id;
-			item->signal_activate().connect([path]() {
-				if (auto action = App::ui_manager()->get_action(path))
-					action->activate();
-			});
-			export_menu->append(*item);
-		}
-		export_menu->show_all();
-		export_btn->set_popup(*export_menu);
+		export_btn->signal_clicked().connect([this]() { show_export_panel(!export_panel_->get_visible()); });
 		export_btn->set_valign(Gtk::ALIGN_CENTER);
 		top_header->pack_end(*export_btn, false, false, 0);
 
@@ -464,6 +456,10 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 
 	// 2. Center Dockable Workspace Area (Camera View + Right Side Panels + Bottom Timeline)
 	main_hbox->pack_start(*bin_, true, true, 0);
+	export_panel_ = manage(new ExportPanel());
+	export_panel_->set_no_show_all(true);
+	export_panel_->signal_close().connect([this]() { show_export_panel(false); });
+	main_hbox->pack_end(*export_panel_, false, false, 0);
 
 	// 3. Right rail: colour, library, sound, camera, particles, guides, metadata.
 	//    Colour and metadata open their panels; the others open the stage's popover beside the rail.
@@ -954,6 +950,27 @@ MainWindow::sync_left_toolbar_state(const std::string &state_name)
 			kv.second->set_active(active);
 	}
 	s_harmony_left_syncing = false;
+}
+
+bool
+MainWindow::export_open() const { return export_panel_ && export_panel_->get_visible(); }
+
+void
+MainWindow::show_export_panel(bool show)
+{
+	if (!export_panel_ || show == export_panel_->get_visible()) return;
+	if (show) {
+		// The panel takes the right side: the rail and the side panel make room
+		hide_side_panel();
+		if (s_rail) s_rail->hide();
+		mesa().show_tools(false);
+		export_panel_->refresh();
+		export_panel_->show();
+	} else {
+		export_panel_->hide();
+		mesa().show_tools(true);
+		if (s_rail) s_rail->set_visible(synfigapp::Main::settings().get_value("pref.workspace_mode", "animation") == "animation");
+	}
 }
 
 void

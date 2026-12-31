@@ -64,6 +64,8 @@ public:
 	void set_compositing(bool on);
 	//! Sound screen (11): the sound tools, the start and length of the sound, Import Sound
 	void set_sound(bool on);
+	//! The Export panel (07) leaves the mesa without its tools row
+	void show_tools(bool show) { if (tools_bar_) tools_bar_->set_visible(show); }
 
 	//! "Show All" (Tab) of the drawing bar
 	sigc::signal<void>& signal_show_all() { return signal_show_all_; }

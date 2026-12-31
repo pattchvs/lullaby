@@ -61,6 +61,8 @@ struct TargetParam
 	int columns;
 	bool append;
 	Direction dir;
+	//! Movie targets mix the scene's sound into the file (Export's Include Sound)
+	bool with_sound = true;
 };
 
 }; // END of namespace synfig
