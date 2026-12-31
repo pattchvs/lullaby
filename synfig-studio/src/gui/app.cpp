@@ -69,6 +69,11 @@
 #include <gtkmm/settings.h>
 #if GTK_CHECK_VERSION(3, 20, 0)
 #include <gtkmm/shortcutswindow.h>
+#include <pango/pangocairo.h>
+#if !PANGO_VERSION_CHECK(1, 56, 0) && defined(WITH_FONTCONFIG) && !defined(_WIN32) && !defined(__APPLE__)
+#include <fontconfig/fontconfig.h>
+#include <pango/pangofc-fontmap.h>
+#endif
 #endif
 #include <gtkmm/stock.h>
 #include <gtkmm/textview.h>
@@ -295,6 +300,8 @@ bool   studio::App::resize_imported_images       = false;
 bool   studio::App::animation_thumbnail_preview  = true;
 bool   studio::App::enable_experimental_features = false;
 bool   studio::App::use_dark_theme               = true;
+synfig::String studio::App::color_theme          = "dark";
+static void register_bundled_fonts();
 String studio::App::icon_theme_name              = "";
 bool   studio::App::show_file_toolbar            = true;
 String studio::App::custom_filename_prefix       (DEFAULT_FILENAME_PREFIX);
@@ -528,6 +535,11 @@ public:
 				value=strprintf("%i",(int)App::use_dark_theme);
 				return true;
 			}
+			if(key=="color_theme")
+			{
+				value=App::color_theme;
+				return true;
+			}
 			if(key=="icon_theme_name")
 			{
 				value=strprintf("%s", App::get_raw_icon_theme_name().c_str());
@@ -742,6 +754,14 @@ public:
 			{
 				int i(atoi(value.c_str()));
 				App::use_dark_theme=i;
+				// Older settings only knew dark or light
+				if (!i) App::color_theme = "light";
+				else if (App::color_theme == "light") App::color_theme = "dark";
+				return true;
+			}
+			if(key=="color_theme")
+			{
+				App::set_color_theme(value);
 				return true;
 			}
 			if(key=="icon_theme_name")
@@ -914,6 +934,7 @@ public:
 		ret.push_back("animation_thumbnail_preview");
 		ret.push_back("enable_experimental_features");
 		ret.push_back("use_dark_theme");
+		ret.push_back("color_theme");
 		ret.push_back("icon_theme_name");
 		ret.push_back("show_file_toolbar");
 		ret.push_back("brushes_path");
@@ -1860,10 +1881,12 @@ void App::init(const synfig::String& rootpath)
 		// values, like "enable_experimental_features".
 		studio_init_cb.task(_("Loading Basic Settings..."));
 
+		register_bundled_fonts();
 		load_settings("pref.use_dark_theme");
+		load_settings("pref.color_theme");
 		load_settings("pref.harmony_dark_theme_v1");
 		if (_preferences.get_value("harmony_dark_theme_v1", "0") != "1")
-			App::use_dark_theme = true;
+			App::set_color_theme("dark");
 
 		App::apply_gtk_settings();
 
@@ -2058,7 +2081,7 @@ void App::init(const synfig::String& rootpath)
 			MainWindow::set_workspace_default();
 		// One-time migration: enforce Harmony Dark Mode after full settings load for existing installs
 		if (_preferences.get_value("harmony_dark_theme_v1", "0") != "1") {
-			App::use_dark_theme = true;
+			App::set_color_theme("dark");
 			_preferences.set_value("use_dark_theme", "1");
 			_preferences.set_value("harmony_dark_theme_v1", "1");
 			App::apply_gtk_settings();
@@ -2535,6 +2558,53 @@ App::load_language_settings()
 	}
 }
 
+
+// The interface fonts (Fredoka, Nunito) ship with the program, so the design looks the
+// same whether or not they are installed. Each platform's font backend is told about
+// them here, in one place.
+
+static void
+register_bundled_fonts()
+{
+	const std::string dir = ResourceHelper::get_font_path();
+	std::vector<std::string> files;
+	try {
+		Glib::Dir d(dir);
+		for (const std::string& name : d)
+			if (name.size() > 4 && name.compare(name.size() - 4, 4, ".ttf") == 0)
+				files.push_back(Glib::build_filename(dir, name));
+	} catch (const Glib::Error&) {
+		synfig::warning("Interface fonts not found in %s", dir.c_str());
+		return;
+	}
+#if PANGO_VERSION_CHECK(1, 56, 0)
+	// Works with every Pango backend (fontconfig, Windows, macOS).
+	PangoFontMap* map = pango_cairo_font_map_get_default();
+	for (const std::string& f : files) {
+		GError* err = nullptr;
+		if (!pango_font_map_add_font_file(map, f.c_str(), &err)) {
+			synfig::warning("Could not load font %s: %s", f.c_str(), err ? err->message : "");
+			if (err) g_error_free(err);
+		}
+	}
+#elif defined(WITH_FONTCONFIG) && !defined(_WIN32) && !defined(__APPLE__)
+	// Older Pango on Linux: add the folder to fontconfig, then let Pango reload.
+	FcConfigAppFontAddDir(FcConfigGetCurrent(), reinterpret_cast<const FcChar8*>(dir.c_str()));
+	PangoFontMap* map = pango_cairo_font_map_get_default();
+	if (PANGO_IS_FC_FONT_MAP(map))
+		pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map));
+#else
+	synfig::warning("This Pango is too old to load the interface fonts; using system fonts");
+#endif
+}
+
+void
+App::set_color_theme(const synfig::String& theme)
+{
+	color_theme = (theme == "light" || theme == "calm") ? theme : synfig::String("dark");
+	use_dark_theme = color_theme != "light";
+}
+
 void
 App::apply_gtk_settings()
 {
@@ -2544,7 +2614,8 @@ App::apply_gtk_settings()
 	const std::string theme_name = Glib::getenv("SYNFIG_GTK_THEME");
 	gtk_settings->property_gtk_theme_name() = theme_name.empty() ? "Adwaita" : theme_name;
 
-	// dark theme
+	// dark theme (the calm theme is dark too)
+	App::use_dark_theme = App::color_theme != "light";
 	gtk_settings->property_gtk_application_prefer_dark_theme() = App::use_dark_theme;
 
 	// enable menu icons
@@ -2554,7 +2625,7 @@ App::apply_gtk_settings()
 	auto screen   = Gdk::Screen::get_default();
 
 	// Brand colors; one provider, reloaded when the user switches between light and dark.
-	// Load at USER+1 so Harmony dark/light styles take precedence over synfig.css / synfig.mac.css on macOS.
+	// Load at USER+1 so the Lullaby themes take precedence over synfig.css / synfig.mac.css on macOS.
 	static Glib::RefPtr<Gtk::CssProvider> colors;
 	if (theme_name.empty()) {
 		if (!colors) {
@@ -2562,7 +2633,7 @@ App::apply_gtk_settings()
 			Gtk::StyleContext::add_provider_for_screen(screen, colors, GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
 		}
 		try {
-			colors->load_from_path(ResourceHelper::get_css_path(App::use_dark_theme ? "lullaby-dark.css" : "lullaby-light.css"));
+			colors->load_from_path(ResourceHelper::get_css_path("lullaby-" + App::color_theme + ".css"));
 		} catch (Glib::Error &e) {
 			synfig::warning("%s", e.what().c_str());
 		}

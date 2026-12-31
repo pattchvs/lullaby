@@ -14485,3 +14485,11 @@ msgstr "Símbolos: desenhos guardados uma vez e usados em vários lugares"
 
 msgid "Show the title-safe and action-safe frames"
 msgstr "Mostrar as margens seguras de título e de ação"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Theme: Calm"
+msgstr "Tema: calmo"
+
+#: synfig-studio/src/gui/mainwindow.cpp
+msgid "Switch between the dark, light and calm themes"
+msgstr "Alternar entre os temas escuro, claro e calmo"

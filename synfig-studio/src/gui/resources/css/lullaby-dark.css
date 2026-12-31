@@ -1,14 +1,49 @@
-/* Toon Boom Harmony-inspired Dark StyleSheet (neutral grey for accurate color work) */
+/* Lullaby "Pérola" design, Dark theme: colour tokens.
+   GTK 3.24 and GTK 4. The shared look is in lullaby.css. */
 @import url("lullaby.css");
 
-@define-color lullaby_bg #383838;
-@define-color lullaby_panel #2B2B2B;
-@define-color lullaby_base #232323;
-@define-color lullaby_control #484848;
-@define-color lullaby_hover #565656;
-@define-color lullaby_border #1C1C1C;
-@define-color lullaby_text #E4E4E4;
-@define-color lullaby_dim #9E9E9E;
-@define-color lullaby_accent #4A90E2;
-@define-color lullaby_accent_fg #FFFFFF;
-@define-color lullaby_playhead #D94343;
+@define-color lb_fundo #0C181C;
+@define-color lb_mesa #172B32;
+@define-color lb_painel #1B323A;
+@define-color lb_controle #29454E;
+@define-color lb_faixa #0F1E23;
+@define-color lb_campo #0F1E23;
+@define-color lb_borda #1B323A;
+@define-color lb_texto #FFF7EE;
+@define-color lb_texto_2 #C2D2D6;
+@define-color lb_azul #73A7B3;
+@define-color lb_sobre_azul #10242A;
+@define-color lb_rosa #E596C4;
+@define-color lb_sobre_rosa #10242A;
+@define-color lb_azul_tom #2F5E6B;
+@define-color lb_sobre_azul_tom #E3F3F6;
+@define-color lb_rosa_tom #5B3350;
+@define-color lb_sobre_rosa_tom #FFE1F0;
+@define-color lb_link #A9D3DD;
+@define-color lb_numero #F2B5D5;
+@define-color lb_canvas #2C2C2C;
+@define-color lb_canvas_regua #383838;
+@define-color lb_canvas_controle #434343;
+@define-color lb_canvas_texto #EDEDED;
+@define-color lb_canvas_texto_2 #C6C6C6;
+@define-color lb_ok #9BD3AE;
+@define-color lb_aviso #F5C76B;
+@define-color lb_erro #FFB0A3;
+@define-color lb_sombra_dica alpha(#000000, 0.30);
+@define-color lb_sombra_menu alpha(#000000, 0.35);
+
+/* Older Lullaby names, still used by some widgets */
+@define-color lullaby_bg @lb_mesa;
+@define-color lullaby_panel @lb_painel;
+@define-color lullaby_base @lb_campo;
+@define-color lullaby_control @lb_controle;
+@define-color lullaby_hover shade(@lb_controle, 1.12);
+@define-color lullaby_border @lb_borda;
+@define-color lullaby_text @lb_texto;
+@define-color lullaby_dim @lb_texto_2;
+@define-color lullaby_accent @lb_azul;
+@define-color lullaby_accent_fg @lb_sobre_azul;
+@define-color lullaby_playhead @lb_rosa;
+@define-color lullaby_blue @lb_azul;
+@define-color lullaby_pink @lb_rosa;
+@define-color lullaby_ink @lb_texto;

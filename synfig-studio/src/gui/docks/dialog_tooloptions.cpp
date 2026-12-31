@@ -55,7 +55,7 @@ Dialog_ToolOptions::Dialog_ToolOptions():
 	Dockable("tool_options",_("Tool Properties"),"about_icon"),
 	empty_label(_("This tool has no options"))
 {
-	get_style_context()->add_class("harmony-tool-properties");
+	get_style_context()->add_class("lb-tool-properties");
 	add(sub_vbox_);
 
 	sub_vbox_.set_margin_start(6);

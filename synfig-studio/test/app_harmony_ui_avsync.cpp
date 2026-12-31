@@ -221,7 +221,7 @@ int main(int argc, char** argv)
 		CHECK(mono.size() >= 30000);
 	}
 
-	// 5. Verify Harmony CSS replica files contain key Harmony palette & chrome classes
+	// 5. Verify the theme files carry the Lullaby palette and the chrome classes
 	{
 		// Locate source tree relative to CMake source dir or fallback relative path
 		const char* candidates[] = {
@@ -234,27 +234,21 @@ int main(int argc, char** argv)
 		CHECK(read_text_file(candidates[1], light_css));
 		CHECK(read_text_file(candidates[2], main_css));
 
-		// Neutral Harmony dark grey palette (#383838 / #2B2B2B / #4A90E2)
-		CHECK(dark_css.find("#383838") != String::npos);
-		CHECK(dark_css.find("#2B2B2B") != String::npos);
-		CHECK(dark_css.find("#4A90E2") != String::npos);
+		// Lullaby "Pérola" colour tokens: brand blue and pink in every theme
+		for (const String* css : {&dark_css, &light_css}) {
+			CHECK(css->find("@define-color lb_azul") != String::npos);
+			CHECK(css->find("@define-color lb_rosa") != String::npos);
+			CHECK(css->find("@import url(\"lullaby.css\")") != String::npos);
+		}
+		CHECK(light_css.find("#FFF7EE") != String::npos); // cream background
 
-		// Neutral Harmony light grey palette
-		CHECK(light_css.find("#DCDCDC") != String::npos);
-
-		// Harmony UI chrome classes (topbar, workspace switcher, camera bar, O/L/C/U art buttons, Phase 2 & 3 sidebars)
-		CHECK(main_css.find(".harmony-topbar") != String::npos);
-		CHECK(main_css.find(".harmony-workspace-combo") != String::npos);
-		CHECK(main_css.find(".harmony-camera-bar") != String::npos);
-		CHECK(main_css.find(".harmony-art-bar") != String::npos);
-		CHECK(main_css.find(".harmony-art-btn") != String::npos);
-		CHECK(main_css.find(".harmony-add-view-btn") != String::npos);
-		CHECK(main_css.find(".harmony-view-menu-btn") != String::npos);
-		CHECK(main_css.find(".harmony-left-sidebar") != String::npos);
-		CHECK(main_css.find(".harmony-right-sidebar") != String::npos);
-		CHECK(main_css.find(".harmony-sidebar-btn") != String::npos);
-		CHECK(main_css.find(".harmony-toolbox") != String::npos);
-		CHECK(main_css.find(".harmony-view-toolbar") != String::npos);
+		// Shared chrome classes used by the code (topbar, camera bar, O/L/C/U, rails, toolbox)
+		for (const char* cls : {".lb-topbar", ".lb-workspace-combo", ".lb-camera-bar", ".lb-art-bar",
+		                        ".lb-art-btn", ".lb-add-view-btn", ".lb-view-menu-btn", ".lb-left-sidebar",
+		                        ".lb-right-sidebar", ".lb-sidebar-btn", ".lb-toolbox", ".lb-view-toolbar"})
+			CHECK(main_css.find(cls) != String::npos);
+		CHECK(main_css.find("Nunito") != String::npos);
+		CHECK(main_css.find("Fredoka") != String::npos);
 
 		// Verify Harmony Phase 2 & 3 menubar & procedural vector icon header
 		String menubar_xml, icons_hdr;

@@ -216,6 +216,9 @@ public:
 	static bool animation_thumbnail_preview;
 	static bool enable_experimental_features;
 	static bool use_dark_theme;
+	//! "dark", "light" or "calm"; use_dark_theme follows it
+	static synfig::String color_theme;
+	static void set_color_theme(const synfig::String& theme);
 	static bool show_file_toolbar;
 
 	static PluginManager plugin_manager;

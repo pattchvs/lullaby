@@ -87,8 +87,10 @@ void
 Dockable::set_use_scrolled(bool x) {
 	use_scrolled = x;
 	if (!container) return;
-	Gtk::PolicyType policy = use_scrolled ? Gtk::POLICY_AUTOMATIC : Gtk::POLICY_NEVER;
-	container->set_policy(policy, policy);
+	// Without scrolling the panel still may be narrower than its content (EXTERNAL),
+	// so a wide toolbar in one panel never forces the whole window wider than the screen.
+	container->set_policy(use_scrolled ? Gtk::POLICY_AUTOMATIC : Gtk::POLICY_EXTERNAL,
+	                      use_scrolled ? Gtk::POLICY_AUTOMATIC : Gtk::POLICY_NEVER);
 }
 
 void

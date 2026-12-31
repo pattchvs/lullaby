@@ -1144,7 +1144,11 @@ Dialog_Setup::on_apply_pressed()
 	synfigapp::Main::settings().set_value("pref.clear_redo_stack_on_new_action", toggle_clear_redo_stack_on_new_action.get_active());
 
 	// Set the dark theme flag
-	App::use_dark_theme               = toggle_use_dark_theme.get_active();
+	// The calm theme is dark too: keep it when "dark" stays on
+	if (!toggle_use_dark_theme.get_active())
+		App::set_color_theme("light");
+	else if (App::color_theme == "light")
+		App::set_color_theme("dark");
 	// Set the icon theme
 	App::set_icon_theme(icon_theme_combo.get_active_id());
 	App::apply_gtk_settings();

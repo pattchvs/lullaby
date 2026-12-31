@@ -459,6 +459,12 @@ static void check_and_fix_window_position(int &x, int &y, int &width, int &heigh
 	screen->get_monitor_geometry(monitor_at_topleft_idx, monitor_rect);
 #endif
 
+	// A layout saved on a bigger screen must not open wider or taller than this one
+	if (width > monitor_rect.get_width())
+		width = monitor_rect.get_width();
+	if (height > monitor_rect.get_height())
+		height = monitor_rect.get_height();
+
 	// adjust topleft point to lie in the monitor
 	if (x < monitor_rect.get_x() || x > monitor_rect.get_x() + monitor_rect.get_width())
 		x = monitor_rect.get_x();
@@ -489,7 +495,7 @@ static void check_and_fix_window_position(int &x, int &y, int &width, int &heigh
 		if (bad_visible_height)
 			y = monitor_rect.get_y();
 		if (bad_visible_width)
-			y = monitor_rect.get_x();
+			x = monitor_rect.get_x();
 	}
 
 }

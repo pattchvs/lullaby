@@ -6,6 +6,7 @@ set(CSS_FILES
 	lullaby.css
 	lullaby-light.css
 	lullaby-dark.css
+	lullaby-calm.css
 )
 
 foreach(CSS_FILE ${CSS_FILES})

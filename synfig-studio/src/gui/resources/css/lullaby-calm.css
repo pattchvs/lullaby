@@ -1,0 +1,49 @@
+/* Lullaby "Pérola" design, Calm theme: colour tokens.
+   GTK 3.24 and GTK 4. The shared look is in lullaby.css. */
+@import url("lullaby.css");
+
+@define-color lb_fundo #1D2224;
+@define-color lb_mesa #272D30;
+@define-color lb_painel #2A3134;
+@define-color lb_controle #363E41;
+@define-color lb_faixa #21272A;
+@define-color lb_campo #21272A;
+@define-color lb_borda #2A3134;
+@define-color lb_texto #C6CCCD;
+@define-color lb_texto_2 #A6B0B2;
+@define-color lb_azul #7F979D;
+@define-color lb_sobre_azul #181E20;
+@define-color lb_rosa #B695A8;
+@define-color lb_sobre_rosa #181E20;
+@define-color lb_azul_tom #3A474B;
+@define-color lb_sobre_azul_tom #CDD6D8;
+@define-color lb_rosa_tom #463C42;
+@define-color lb_sobre_rosa_tom #DACBD3;
+@define-color lb_link #A6BBC1;
+@define-color lb_numero #CDB3C1;
+@define-color lb_canvas #2A2A2A;
+@define-color lb_canvas_regua #333333;
+@define-color lb_canvas_controle #3D3D3D;
+@define-color lb_canvas_texto #C9C9C9;
+@define-color lb_canvas_texto_2 #ADADAD;
+@define-color lb_ok #A3BDAB;
+@define-color lb_aviso #CDB98F;
+@define-color lb_erro #D3AAA3;
+@define-color lb_sombra_dica alpha(#000000, 0.30);
+@define-color lb_sombra_menu alpha(#000000, 0.35);
+
+/* Older Lullaby names, still used by some widgets */
+@define-color lullaby_bg @lb_mesa;
+@define-color lullaby_panel @lb_painel;
+@define-color lullaby_base @lb_campo;
+@define-color lullaby_control @lb_controle;
+@define-color lullaby_hover shade(@lb_controle, 1.12);
+@define-color lullaby_border @lb_borda;
+@define-color lullaby_text @lb_texto;
+@define-color lullaby_dim @lb_texto_2;
+@define-color lullaby_accent @lb_azul;
+@define-color lullaby_accent_fg @lb_sobre_azul;
+@define-color lullaby_playhead @lb_rosa;
+@define-color lullaby_blue @lb_azul;
+@define-color lullaby_pink @lb_rosa;
+@define-color lullaby_ink @lb_texto;
