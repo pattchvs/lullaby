@@ -14350,3 +14350,6 @@ msgstr "Forma %d"
 #, c-format
 msgid "Hole %d"
 msgstr "Furo %d"
+
+msgid "Onion Skin Options"
+msgstr "Opções de Onion Skin"

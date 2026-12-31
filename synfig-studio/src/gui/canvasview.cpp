@@ -46,6 +46,7 @@
 #include <glibmm/markup.h>
 #include <glibmm/uriutils.h>
 
+#include <memory>
 #include <gtkmm/filechoosernative.h>
 #include <gtkmm/eventbox.h>
 #include <gtkmm/frame.h>
@@ -476,6 +477,39 @@ CanvasView::IsWorking::operator bool()const
 	if(canvas_view_.cancel)
 		return false;
 	return true;
+}
+
+
+// A toolbar item that is a popover button has no menu entry of its own, so when the
+// toolbar runs out of room GTK drops it from the overflow menu and it vanishes. Give it
+// an entry that opens the same popover, pointing at the toolbar's end while the button
+// is hidden.
+static void
+add_popover_overflow_entry(Gtk::ToolItem* item, Gtk::MenuButton* button, Gtk::Popover* popover,
+                           Gtk::Toolbar* toolbar, const Glib::ustring& label)
+{
+	item->signal_create_menu_proxy().connect([item, button, popover, toolbar, label]() -> bool {
+		Gtk::MenuItem* entry = Gtk::manage(new Gtk::MenuItem(label + "..."));
+		entry->signal_activate().connect([button, popover, toolbar]() {
+			// wait for the overflow menu to close before showing the popover
+			Glib::signal_idle().connect_once([button, popover, toolbar]() {
+				Gtk::Allocation a = toolbar->get_allocation();
+				Gdk::Rectangle r(std::max(0, a.get_width() - 24), 0, 24, a.get_height());
+				popover->set_relative_to(*toolbar);
+				popover->set_pointing_to(r);
+				popover->set_position(Gtk::POS_BOTTOM);
+				popover->popup();
+				auto conn = std::make_shared<sigc::connection>();
+				*conn = popover->signal_closed().connect([button, popover, conn]() {
+					conn->disconnect();
+					popover->set_relative_to(*button);
+				});
+			});
+		});
+		entry->show();
+		item->set_proxy_menu_item("lullaby-popover", *entry);
+		return true;
+	});
 }
 
 /* === M E T H O D S ======================================================= */
@@ -1638,6 +1672,7 @@ CanvasView::create_top_toolbar()
 		toolitem->add(*onion_options_button);
 		toolitem->show();
 		top_toolbar->append(*toolitem);
+		add_popover_overflow_entry(toolitem, onion_options_button, onion_options_popover, top_toolbar, _("Onion Skin Options"));
 
 		refresh_onion_skin_ui();
 	}
@@ -1866,6 +1901,7 @@ CanvasView::create_top_toolbar()
 		v_item->add(*view_btn);
 		v_item->show();
 		top_toolbar->append(*v_item);
+		add_popover_overflow_entry(v_item, view_btn, view_pop, top_toolbar, _("View"));
 	}
 
 	{ // T7.5: Drawing Guides Manager popover (Ruler, Square Grid, Symmetry V/H/Dual, Alignment, Undoable Save — GTK 4-safe)
@@ -2068,6 +2104,7 @@ CanvasView::create_top_toolbar()
 		g_item->add(*guides_btn);
 		g_item->show();
 		top_toolbar->append(*g_item);
+		add_popover_overflow_entry(g_item, guides_btn, guides_pop, top_toolbar, _("Guides"));
 	}
 
 	{ // T7.7: Vector Drawing Morphing popover (Create Morphing, Morph Layers, Velocity Curve, Insert Key, Delete, Flatten Holes — GTK 4-safe)
@@ -2197,6 +2234,7 @@ CanvasView::create_top_toolbar()
 		m_item->add(*morph_btn);
 		m_item->show();
 		top_toolbar->append(*m_item);
+		add_popover_overflow_entry(m_item, morph_btn, morph_pop, top_toolbar, _("Morph"));
 	}
 
 	{ // T3.2: Native Core Camera popover (Add Camera/Peg, Active Camera, Perspective/Ortho, Z Truck, FOV, Maintain Size, Multiplane — GTK 4-safe)
@@ -2332,6 +2370,7 @@ CanvasView::create_top_toolbar()
 		c_item->add(*cam_btn);
 		c_item->show();
 		top_toolbar->append(*c_item);
+		add_popover_overflow_entry(c_item, cam_btn, cam_pop, top_toolbar, _("Camera"));
 	}
 
 	{ // T8.11: Node-Based Particle System popover (Presets, Baker switches, Visualizer & Dots Mode — GTK 4-safe)
@@ -2446,6 +2485,7 @@ CanvasView::create_top_toolbar()
 		p_item->add(*part_btn);
 		p_item->show();
 		top_toolbar->append(*p_item);
+		add_popover_overflow_entry(p_item, part_btn, part_pop, top_toolbar, _("Particles"));
 	}
 
 	{ // T8.10: Sound & Lip-Sync popover (Enable/Scrubbing, Display modes, Crop/Fade Editor, Lip-Sync & Audio Bin — GTK 4-safe)
@@ -2601,6 +2641,7 @@ CanvasView::create_top_toolbar()
 		s_item->add(*snd_btn);
 		s_item->show();
 		top_toolbar->append(*s_item);
+		add_popover_overflow_entry(s_item, snd_btn, snd_pop, top_toolbar, _("Sound"));
 	}
 
 	{ // T8.9: Library, Symbols, Editing Stack & Skinning popover (GTK 4-safe)
@@ -2751,6 +2792,7 @@ CanvasView::create_top_toolbar()
 		l_item->add(*lib_btn);
 		l_item->show();
 		top_toolbar->append(*l_item);
+		add_popover_overflow_entry(l_item, lib_btn, lib_pop, top_toolbar, _("Library"));
 	}
 
 	{ // T8.12: Import & Vectorize popover (Presets, .vof params, 6 Alignment Rules, Bitmap Density %, Distribute to Layers — GTK 4-safe)
@@ -2855,6 +2897,7 @@ CanvasView::create_top_toolbar()
 		i_item->add(*imp_btn);
 		i_item->show();
 		top_toolbar->append(*i_item);
+		add_popover_overflow_entry(i_item, imp_btn, imp_pop, top_toolbar, _("Vectorize"));
 	}
 
 	{ // Export: pick a format, then render it through the real render dialog (File > Render).
@@ -2922,6 +2965,7 @@ CanvasView::create_top_toolbar()
 		e_item->add(*exp_btn);
 		e_item->show();
 		top_toolbar->append(*e_item);
+		add_popover_overflow_entry(e_item, exp_btn, exp_pop, top_toolbar, _("Export"));
 	}
 
 	{ // T8.14: Workspace Preferences, Shortcuts & Scripts Manager popover (GTK 4-safe)
@@ -3050,6 +3094,7 @@ CanvasView::create_top_toolbar()
 		w_item->add(*wsp_btn);
 		w_item->show();
 		top_toolbar->append(*w_item);
+		add_popover_overflow_entry(w_item, wsp_btn, wsp_pop, top_toolbar, _("Workspace"));
 	}
 
 	if(App::enable_mainwin_toolbar)
