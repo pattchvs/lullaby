@@ -160,9 +160,11 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		main_dock_book_->set_show_tabs(main_dock_book_->get_n_pages() > 1); });
 
 	// Stage row: stage | side panel | rail (the rail is packed below, once built)
-	stage_row_ = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
+	// 8 px of the window's background between the cards, as in the design
+	stage_row_ = manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
 	stage_row_->get_style_context()->add_class("lb-stage-row");
 	stage_row_->pack_start(*main_dock_book_, true, true, 0);
+	lullaby_icons::round_corners(*main_dock_book_, 28);
 	{
 		side_panel_ = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 8));
 		side_panel_->get_style_context()->add_class("lb-side-panel");
@@ -211,6 +213,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		head->show_all();
 		scroll->show_all();
 		stage_row_->pack_start(*side_panel_, false, false, 0);
+		lullaby_icons::round_corners(*side_panel_, 28);
 	}
 	stage_row_->show();
 
@@ -418,7 +421,13 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			else      get_style_context()->remove_class("lb-largo");
 			modes->set_visible(wide);
 			mode_menu->set_visible(!wide);
+			if (mesa_) mesa_->set_wide(wide);
+			// the rail: 84 px with 76 x 74 buttons, or 72 px with 64 x 52
+			for (Gtk::Widget* pill : rail_pills_) pill->set_size_request(wide ? 56 : 44, wide ? 34 : 28);
+			for (Gtk::Widget* button : rail_btns_) button->set_size_request(wide ? 76 : 64, wide ? 74 : 52);
+			if (rail_box_) { rail_box_->set_spacing(wide ? 4 : 2); rail_box_->set_margin_top(wide ? 10 : 8); }
 		};
+		apply_width_ = apply_width;
 		apply_width(get_width());
 		// Change only when the width crosses 1600 px, and outside the size allocation
 		auto last_wide = std::make_shared<int>(-1);
@@ -448,11 +457,11 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		right_scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
 		right_scroll->get_style_context()->add_class("lb-right-sidebar");
 
-		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
-		right_box->set_margin_top(6);
-		right_box->set_margin_bottom(6);
-		right_box->set_margin_start(4);
-		right_box->set_margin_end(4);
+		auto right_box = manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+		right_box->set_margin_top(8);
+		right_box->set_margin_bottom(8);
+		right_box->set_halign(Gtk::ALIGN_CENTER);
+		rail_box_ = right_box;
 
 		struct RailItem { const char* id; const char* label; const char* tip; const char* dock; };
 		static const RailItem kRail[] = {
@@ -477,6 +486,8 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			auto pill = manage(new Gtk::Box());
 			pill->get_style_context()->add_class("lb-rail-pill");
 			pill->set_size_request(44, 28);
+			rail_pills_.push_back(pill);
+			rail_btns_.push_back(btn);
 			pill->set_halign(Gtk::ALIGN_CENTER);
 			pill->pack_start(*lullaby_icons::make_icon(id, 20), true, true, 0);
 			auto label = manage(new Gtk::Label(_(item.label)));
@@ -1040,6 +1051,7 @@ MainWindow::show_side_panel(Dockable& dockable)
 	else side_panel_->get_style_context()->remove_class("largo");
 	// Another panel in place of the Xsheet: it goes back to the mesa
 	if (!wide && mesa_) mesa_->on_side_panel_hidden();
+	signal_wide_panel_.emit(wide);
 	side_book_->set_current_page(side_book_->page_num(dockable));
 	side_title_->set_text(dockable.get_local_name());
 	side_panel_->show();
@@ -1052,6 +1064,7 @@ MainWindow::hide_side_panel()
 	side_panel_->hide();
 	sync_rail_buttons();
 	if (mesa_) mesa_->on_side_panel_hidden();
+	signal_wide_panel_.emit(false);
 }
 
 bool

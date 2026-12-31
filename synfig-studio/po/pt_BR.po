@@ -14731,3 +14731,18 @@ msgstr "Filtrar colunas..."
 
 msgid "Insert Mode (Insert)"
 msgstr "Modo de inserção (Insert)"
+
+msgid "Position X"
+msgstr "Posição X"
+
+msgid "Position Y"
+msgstr "Posição Y"
+
+msgid "Mirror"
+msgstr "Espelhar"
+
+msgid "Flip the selected layer from left to right"
+msgstr "Virar a camada selecionada da esquerda para a direita"
+
+msgid "Put the pivot of the selected layer back at its origin"
+msgstr "Voltar o pivô da camada selecionada para a origem"

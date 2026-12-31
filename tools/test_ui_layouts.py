@@ -114,3 +114,22 @@ def test_xsheet_is_drawn_like_the_perola_screen():
     assert 'dock == "xsheet"' in mesa and "set_collapsed(true)" in mesa
     main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
     assert 'dockable.get_name() == "xsheet"' in main
+
+
+def test_wide_and_compact_sizes_of_the_design():
+    main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
+    # the areas stand 8 px apart on the background colour, with rounded corners
+    assert "round_corners(*main_dock_book_, 28)" in main and "round_corners(*side_panel_, 28)" in main
+    assert "mesa_->set_wide(wide)" in main
+    css = (GUI / "resources" / "css" / "lullaby.css").read_text(encoding="utf-8")
+    assert ".lb-stage-row { background-color: @lb_fundo; }" in css
+    assert ".lb-mesa.largo button.lb-ferramenta { min-width: 86px; min-height: 64px; }" in css
+    assert ".lb-rail-btn.aberto .lb-rail-pill { background-color: @lb_azul_tom;" in css
+    mesa = (GUI / "mesa.cpp").read_text(encoding="utf-8")
+    for text in ('N_("Position X")', 'N_("Position Y")', '_("Mirror")', '_("Reset Pivot")'):
+        assert text in mesa, text
+    # beside the Xsheet the stage shows its toggles in one row at the top right
+    cv = (GUI / "canvasview.cpp").read_text(encoding="utf-8")
+    assert "signal_wide_panel().connect" in cv
+    ruler = (GUI / "widgets" / "widget_ruler.cpp").read_text(encoding="utf-8")
+    assert "themed ? 60.0 : 50.0" in ruler

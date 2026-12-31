@@ -2767,7 +2767,7 @@ class XsheetPanelWidget : public Gtk::Box
 {
 public:
 	explicit XsheetPanelWidget(etl::loose_handle<CanvasView> canvas_view):
-		Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2),
+		Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0),
 		canvas_view_(canvas_view),
 		model_(canvas_view ? etl::loose_handle<CanvasInterface>(canvas_view->canvas_interface()) : etl::loose_handle<CanvasInterface>()),
 		grid_widget_(model_, canvas_view),
@@ -2900,6 +2900,8 @@ public:
 		scroll_grid_.attach(overlay_, 0, 0, 1, 1);
 		scroll_grid_.attach(vscroll_, 1, 0, 1, 1);
 		scroll_grid_.attach(hscroll_, 0, 1, 1, 1);
+		if (!App::enable_mainwin_toolbar)
+			for (Gtk::Scrollbar* bar : { &hscroll_, &vscroll_ }) { bar->set_no_show_all(true); bar->hide(); }
 		scroll_grid_.set_hexpand(true);
 		scroll_grid_.set_vexpand(true);
 		pack_start(scroll_grid_, Gtk::PACK_EXPAND_WIDGET);

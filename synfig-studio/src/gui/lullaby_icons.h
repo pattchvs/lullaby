@@ -315,6 +315,32 @@ make_icon(const std::string& name, int size)
 	return make_icon([name]() { return name; }, size);
 }
 
+//! GTK 3 does not clip children to a rounded card: paint the window's
+//! background over the corners after the children are drawn.
+inline void
+round_corners(Gtk::Widget& widget, double radius)
+{
+	widget.signal_draw().connect([&widget, radius](const Cairo::RefPtr<Cairo::Context>& cr) {
+		Gdk::RGBA bg("#0C181C");
+		widget.get_style_context()->lookup_color("lb_fundo", bg);
+		const double w = widget.get_allocated_width(), h = widget.get_allocated_height();
+		const double r = std::min(radius, std::min(w, h)*0.5);
+		cr->save();
+		cr->set_fill_rule(Cairo::FILL_RULE_EVEN_ODD);
+		cr->rectangle(0, 0, w, h);
+		cr->begin_new_sub_path();
+		cr->arc(w - r, r, r, -M_PI*0.5, 0.0);
+		cr->arc(w - r, h - r, r, 0.0, M_PI*0.5);
+		cr->arc(r, h - r, r, M_PI*0.5, M_PI);
+		cr->arc(r, r, r, M_PI, M_PI*1.5);
+		cr->close_path();
+		cr->set_source_rgba(bg.get_red(), bg.get_green(), bg.get_blue(), 1.0);
+		cr->fill();
+		cr->restore();
+		return false;
+	}, true);
+}
+
 } // namespace lullaby_icons
 } // namespace studio
 

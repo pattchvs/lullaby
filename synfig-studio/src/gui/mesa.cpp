@@ -21,6 +21,7 @@
 #include <cmath>
 
 #include <glibmm/main.h>
+#include <glibmm/markup.h>
 #include <gtkmm/accelmap.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/overlay.h>
@@ -107,9 +108,16 @@ Mesa::Mesa():
 	Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0)
 {
 	add_class(*this, "lb-mesa");
+	lullaby_icons::round_corners(*this, 28);
 	build_tools_row();
 	build_transport_row();
+	// 8 px under the two rows when the time views are away (screen 04)
+	bottom_space_ = Gtk::manage(new Gtk::Box());
+	bottom_space_->set_size_request(-1, 8);
+	pack_end(*bottom_space_, false, false, 0);
 	show_all();
+	bottom_space_->set_no_show_all(true);
+	bottom_space_->hide();
 
 	App::signal_canvas_view_focus().connect(sigc::mem_fun(*this, &Mesa::on_canvas_view_focus));
 	Glib::signal_timeout().connect(sigc::mem_fun(*this, &Mesa::on_timer), 200);
@@ -138,6 +146,7 @@ Mesa::build_tools_row()
 	auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
 	add_class(*row, "lb-mesa-ferramentas");
 	row->set_size_request(-1, 64);
+	tools_bar_ = row;
 
 	tools_row_ = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 0));
 	for (const ToolDef& t : kTools) {
@@ -145,6 +154,7 @@ Mesa::build_tools_row()
 		auto btn = Gtk::manage(new Gtk::ToggleButton());
 		btn->set_relief(Gtk::RELIEF_NONE);
 		btn->set_focus_on_click(false);
+		btn->set_valign(Gtk::ALIGN_CENTER);
 		add_class(*btn, "lb-ferramenta");
 
 		const std::string accel = id == "select"
@@ -170,6 +180,7 @@ Mesa::build_tools_row()
 		overlay->add_overlay(*keyl);
 		overlay->set_overlay_pass_through(*keyl, true);
 		btn->add(*overlay);
+		tool_labels_.push_back({ name, keyl, _(t.label), key });
 
 		btn->signal_toggled().connect([this, btn, id]() {
 			if (syncing_) return;
@@ -198,18 +209,21 @@ Mesa::build_tools_row()
 		                   std::function<double(const synfig::Transformation&)> get,
 		                   std::function<void(synfig::Transformation&, double)> set) {
 			auto box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 8));
+			fields_.push_back(box);
 			auto l = Gtk::manage(new Gtk::Label(_(label)));
+			l->set_halign(Gtk::ALIGN_START);
 			add_class(*l, "lb-mesa-rotulo");
 			// A plain field (as in the design, no +/- buttons): type a value and press Enter
 			auto spin = Gtk::manage(new Gtk::Entry());
 			add_class(*spin, "lb-mesa-campo");
-			spin->set_width_chars(6);
-			spin->set_max_width_chars(6);
+			spin->set_width_chars(1);
+			spin->set_size_request(64, 40);
 			const std::string u = unit;
 			auto syncing = std::make_shared<bool>(false);
 			auto apply = [spin, set, lo, hi]() {
 				std::string txt = spin->get_text();
 				for (auto& ch : txt) if (ch == ',') ch = '.';
+				for (size_t p; (p = txt.find("\u2212")) != std::string::npos; ) txt.replace(p, 3, "-");
 				char* end = nullptr;
 				double v = std::strtod(txt.c_str(), &end); // digits, '.' and sign only: no locale issue
 				if (end == txt.c_str()) return;
@@ -244,11 +258,25 @@ Mesa::build_tools_row()
 				const char* dp = localeconv()->decimal_point;
 				if (dp && *dp == ',') for (auto it = txt.begin(); it != txt.end(); ++it) if (*it == '.') { txt.replace(it, std::next(it), ","); break; }
 				txt += u;
+				if (ok && value < 0.0 && txt.size() && txt[0] == '-') txt = "\u2212" + txt.substr(1); // a true minus, as in the design
 				if (!ok) txt = "\u2014"; // nothing selected that has a transformation
 				if (spin->get_text() != txt) spin->set_text(txt);
 			}), [](gpointer p) { delete static_cast<std::function<void()>*>(p); });
 			return box;
 		};
+		// Place in pixels from the centre of the frame, y up (wide windows only)
+		auto units = []() {
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			const double pw = cv ? std::fabs(cv->get_canvas()->rend_desc().get_pw()) : 0.0;
+			return pw > 1e-12 ? pw : 1.0/60.0;
+		};
+		Gtk::Box* px = field(N_("Position X"), -1e7, 1e7, 1, "",
+			[units](const synfig::Transformation& t) { return t.offset[0]/units(); },
+			[units](synfig::Transformation& t, double v) { t.offset[0] = v*units(); });
+		Gtk::Box* py = field(N_("Position Y"), -1e7, 1e7, 1, "",
+			[units](const synfig::Transformation& t) { return t.offset[1]/units(); },
+			[units](synfig::Transformation& t, double v) { t.offset[1] = v*units(); });
+		for (Gtk::Box* b : { px, py }) { options_box_->pack_start(*b, false, false, 0); wide_only_.push_back(b); b->show_all_children(); b->set_no_show_all(true); }
 		options_box_->pack_start(*field(N_("Rotation"), -36000, 36000, 1, "\u00b0",
 			[](const synfig::Transformation& t) { return synfig::Angle::deg(t.angle).get(); },
 			[](synfig::Transformation& t, double v) { t.angle = synfig::Angle::deg(v); }), false, false, 0);
@@ -261,7 +289,53 @@ Mesa::build_tools_row()
 				t.scale[1] = std::fabs(old) > 1e-9 ? t.scale[1] * (t.scale[0] / old) : t.scale[0];
 			}), false, false, 0);
 	}
+	// Mirror and Reset pivot (wide windows only)
+	{
+		auto group = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
+		auto with_layer = [](const std::function<void(etl::loose_handle<CanvasView>, synfig::Layer::Handle)>& run) {
+			etl::loose_handle<CanvasView> cv = App::get_selected_canvas_view();
+			synfig::Layer::Handle layer = cv ? cv->get_selection_manager()->get_selected_layer() : synfig::Layer::Handle();
+			if (cv && layer) run(cv, layer);
+		};
+		auto mirror = Gtk::manage(new Gtk::Button(_("Mirror")));
+		mirror->set_tooltip_text(_("Flip the selected layer from left to right"));
+		mirror->signal_clicked().connect([with_layer]() {
+			with_layer([](etl::loose_handle<CanvasView> cv, synfig::Layer::Handle layer) {
+				if (!layer->get_param_list().count("transformation")) return;
+				synfigapp::ValueDesc vd(layer, "transformation");
+				synfig::ValueBase val = vd.get_value(cv->get_time());
+				if (val.get_type() != synfig::type_transformation) return;
+				synfig::Transformation t = val.get(synfig::Transformation());
+				t.scale[0] = -t.scale[0];
+				cv->canvas_interface()->change_value(vd, synfig::ValueBase(t));
+			});
+		});
+		auto pivot = Gtk::manage(new Gtk::Button(_("Reset Pivot")));
+		pivot->set_tooltip_text(_("Put the pivot of the selected layer back at its origin"));
+		pivot->signal_clicked().connect([with_layer]() {
+			with_layer([](etl::loose_handle<CanvasView> cv, synfig::Layer::Handle layer) {
+				if (!layer->get_param_list().count("origin")) return;
+				synfigapp::ValueDesc vd(layer, "origin");
+				if (vd.get_value(cv->get_time()).get_type() != synfig::type_vector) return;
+				cv->canvas_interface()->change_value(vd, synfig::ValueBase(synfig::Vector(0, 0)));
+			});
+		});
+		for (Gtk::Button* b : { mirror, pivot }) {
+			b->set_relief(Gtk::RELIEF_NONE);
+			b->set_focus_on_click(false);
+			add_class(*b, "lb-mesa-botao");
+			group->pack_start(*b, false, false, 0);
+		}
+		add_class(*mirror, "primeiro");
+		add_class(*pivot, "ultimo");
+		group->set_no_show_all(true);
+		group->show_all_children();
+		right->pack_start(*group, false, false, 0);
+		wide_only_.push_back(group);
+		lowered_.push_back(group);
+	}
 	auto more = Gtk::manage(new Gtk::Button());
+	lowered_.push_back(more);
 	more->set_relief(Gtk::RELIEF_NONE);
 	more->set_focus_on_click(false);
 	add_class(*more, "lb-mesa-redondo");
@@ -282,6 +356,7 @@ Mesa::build_transport_row()
 	auto row = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 10));
 	add_class(*row, "lb-mesa-transporte");
 	row->set_size_request(-1, 52);
+	transport_bar_ = row;
 
 	// Scalloped play button
 	auto play = Gtk::manage(new Gtk::Button());
@@ -292,7 +367,7 @@ Mesa::build_transport_row()
 	auto area = Gtk::manage(new Gtk::DrawingArea());
 	area->set_size_request(48, 48);
 	area->signal_draw().connect([this, area](const Cairo::RefPtr<Cairo::Context>& cr) {
-		lullaby_icons::draw_play_button(cr, 48,
+		lullaby_icons::draw_play_button(cr, area->get_allocated_width(),
 			lullaby_icons::theme_color(*area, "lb_azul", "#73A7B3"),
 			lullaby_icons::theme_color(*area, "lb_sobre_azul", "#10242A"), playing_);
 		return true;
@@ -308,6 +383,7 @@ Mesa::build_transport_row()
 	// "25 de 120"
 	auto counter = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 6));
 	counter->set_size_request(112, -1);
+	counter_ = counter;
 	frame_ = Gtk::manage(new Gtk::Label("0"));
 	add_class(*frame_, "lb-quadro");
 	frame_total_ = Gtk::manage(new Gtk::Label());
@@ -352,6 +428,7 @@ Mesa::build_transport_row()
 	{
 		auto tabs = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_HORIZONTAL, 3));
 		tabs->set_valign(Gtk::ALIGN_CENTER);
+		view_tabs_box_ = tabs;
 		struct View { const char* dock; const char* label; const char* shape; };
 		static const View views[] = {
 			{ "timeline",  N_("Timeline"), "primeiro" },
@@ -514,6 +591,44 @@ Mesa::show_view(const std::string& dock)
 }
 
 void
+Mesa::set_wide(bool wide)
+{
+	wide_ = wide;
+	if (wide) get_style_context()->add_class("largo"); else get_style_context()->remove_class("largo");
+	if (tools_bar_) tools_bar_->set_size_request(-1, wide ? 80 : 64);
+	if (transport_bar_) {
+		transport_bar_->set_size_request(-1, wide ? 68 : 52);
+		transport_bar_->set_spacing(wide ? 16 : 10);
+	}
+	if (play_icon_) play_icon_->set_size_request(wide ? 60 : 48, wide ? 60 : 48);
+	if (counter_) counter_->set_size_request(wide ? 148 : 112, -1);
+	if (view_tabs_box_) view_tabs_box_->set_margin_start(wide ? 12 : 0);
+	// Wide: the key follows the name ("Pincel H"); compact: it sits in the corner
+	for (const ToolLabels& t : tool_labels_) {
+		if (wide && !t.key_text.empty())
+			t.name->set_markup(Glib::Markup::escape_text(t.label) + " <span weight=\"normal\" alpha=\"80%\">" + Glib::Markup::escape_text(t.key_text) + "</span>");
+		else
+			t.name->set_text(t.label);
+		t.key->set_visible(!wide);
+	}
+	// Wide: labels over the entries, and two more fields and buttons
+	for (Gtk::Box* f : fields_) {
+		f->set_orientation(wide ? Gtk::ORIENTATION_VERTICAL : Gtk::ORIENTATION_HORIZONTAL);
+		f->set_spacing(wide ? 2 : 8);
+		std::vector<Gtk::Widget*> kids = f->get_children();
+		if (kids.size() >= 2) {
+			kids[0]->set_valign(wide ? Gtk::ALIGN_END : Gtk::ALIGN_CENTER);
+			kids[1]->set_size_request(wide ? 80 : 64, 40);
+		}
+	}
+	for (Gtk::Widget* w : wide_only_) w->set_visible(wide);
+	for (Gtk::Widget* w : lowered_) {
+		w->set_valign(wide ? Gtk::ALIGN_END : Gtk::ALIGN_CENTER);
+	}
+	if (options_box_) options_box_->get_parent()->set_valign(Gtk::ALIGN_CENTER);
+}
+
+void
 Mesa::set_collapsed(bool collapsed)
 {
 	if (collapsed == collapsed_ || !content_) return;
@@ -522,6 +637,7 @@ Mesa::set_collapsed(bool collapsed)
 	if (collapsed) {
 		if (paned) saved_position_ = paned->get_position();
 		content_->hide();
+		bottom_space_->show();
 		if (paned) {
 			int minimum = 0, natural = 0;
 			get_preferred_height(minimum, natural);
@@ -529,6 +645,7 @@ Mesa::set_collapsed(bool collapsed)
 		}
 	} else {
 		content_->show();
+		bottom_space_->hide();
 		if (paned && saved_position_ > 0) paned->set_position(saved_position_);
 	}
 }

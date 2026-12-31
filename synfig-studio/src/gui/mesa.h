@@ -46,6 +46,9 @@ public:
 	//! The side panel closed: if it held the Xsheet, the time views come back
 	void on_side_panel_hidden();
 
+	//! The prototype's two sizes: wide (1920) and compact (1366)
+	void set_wide(bool wide);
+
 private:
 	Gtk::Box* tools_row_ = nullptr;
 	Gtk::Box* options_box_ = nullptr;
@@ -59,6 +62,17 @@ private:
 	Gtk::Widget* play_icon_ = nullptr;
 	bool syncing_ = false;
 	bool playing_ = false;
+	struct ToolLabels { Gtk::Label* name; Gtk::Label* key; std::string label, key_text; };
+	std::vector<ToolLabels> tool_labels_;
+	std::vector<Gtk::Box*> fields_;          //!< label and entry of each option
+	std::vector<Gtk::Widget*> wide_only_;    //!< options shown only on wide windows
+	std::vector<Gtk::Widget*> lowered_;      //!< buttons aligned with the entries under their labels
+	Gtk::Box* tools_bar_ = nullptr;
+	Gtk::Box* bottom_space_ = nullptr;
+	Gtk::Box* transport_bar_ = nullptr;
+	Gtk::Box* counter_ = nullptr;
+	Gtk::Box* view_tabs_box_ = nullptr;
+	bool wide_ = false;
 	bool collapsed_ = false;      //!< the Xsheet is beside the stage: only the two rows show
 	int saved_position_ = -1;     //!< of the split above, before collapsing
 	bool select_flavour_ = false; //!< Select (V) is the transform tool without its box
