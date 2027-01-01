@@ -127,6 +127,23 @@ RigParts::find_part(const std::string& key)
 }
 
 std::string
+RigParts::readable(const std::string& name)
+{
+	std::string out;
+	bool space = false;
+	for (char c : name) {
+		if (c == '_' || c == '-' || c == ' ') { space = !out.empty(); continue; }
+		if (space) out += ' ';
+		space = false;
+		out += c;
+	}
+	if (out.empty()) return name;
+	// Only the first letter, when it is plain ASCII: accented names keep their case
+	if (out[0] >= 'a' && out[0] <= 'z') out[0] = char(out[0] - 'a' + 'A');
+	return out;
+}
+
+std::string
 RigParts::guess(const std::string& name)
 {
 	const std::vector<std::string> words = words_of(name);

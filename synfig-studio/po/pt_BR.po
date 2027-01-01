@@ -16067,3 +16067,27 @@ msgstr "Miolos"
 
 msgid "Inner Fill"
 msgstr "Miolo"
+
+msgid "Poses"
+msgstr "Poses"
+
+msgid "Drawings of each piece of the rig"
+msgstr "Desenhos de cada peça do rig"
+
+msgid "Find a piece"
+msgstr "Procurar peça"
+
+msgid "Select this piece"
+msgstr "Selecionar esta peça"
+
+msgid "This scene has no drawing swaps yet. Import a rig or add drawings to a piece in the timeline."
+msgstr "Esta cena ainda não tem troca de desenhos. Importe um rig ou crie desenhos numa peça pela Linha do tempo."
+
+msgid "The swap starts a new exposure on this frame, as in the Xsheet"
+msgstr "A troca começa uma nova exposição neste quadro, como no Xsheet"
+
+msgid "Click a drawing to put it on the current frame."
+msgstr "Clique num desenho para pôr no quadro atual."
+
+msgid "Click a drawing to put it on the current frame. %1 and %2 step the selected piece."
+msgstr "Clique num desenho para pôr no quadro atual. %1 e %2 passam o desenho da peça selecionada."

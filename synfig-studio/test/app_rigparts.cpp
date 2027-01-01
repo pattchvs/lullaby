@@ -57,6 +57,10 @@ int main(int argc, char** argv)
 	// 1. Names from the studio's rigs (Brayo, Charlotte, Combinho) and from scratch
 	CHECK(RigParts::guess("Brayo_Mouth_Chart1") == "mouth");
 	CHECK(RigParts::guess("boca_2") == "mouth");
+	CHECK(RigParts::readable("manga-mao_3") == "Manga mao 3");
+	CHECK(RigParts::readable("__olho__esq") == "Olho esq");
+	CHECK(RigParts::readable("Mouth") == "Mouth");
+	CHECK(RigParts::readable("___") == "___");
 	CHECK(RigParts::guess("Upper_Lip") == "mouth");
 	CHECK(RigParts::guess("Mouth_Ext+Int") == "mouth");
 	CHECK(RigParts::guess("Mão esquerda") == "hand");

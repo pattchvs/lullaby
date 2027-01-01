@@ -53,6 +53,8 @@ struct Part {
 const std::vector<Part>& parts();
 const Part* find_part(const std::string& key);
 
+//! A name for people: "manga-mao_3" reads "Manga mao 3"
+std::string readable(const std::string& name);
 //! The part a layer name means, or "" when it means none
 std::string guess(const std::string& name);
 //! The part marked on the layer by hand or by the importer, or ""
