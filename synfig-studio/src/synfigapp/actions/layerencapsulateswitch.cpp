@@ -154,7 +154,7 @@ Action::LayerEncapsulateSwitch::prepare()
 	if(!child_canvas)
 		child_canvas=Canvas::create_inline(get_canvas());
 
-	Layer::Handle new_layer(Layer::create("switch"));
+	new_layer = Layer::create("switch");
 
 	if (!description.empty()) new_layer->set_description(description);
 	new_layer->set_param("canvas",child_canvas);
@@ -234,5 +234,16 @@ Action::LayerEncapsulateSwitch::prepare()
 
 			add_action(action);
 		}
+	}
+}
+
+void
+Action::LayerEncapsulateSwitch::perform()
+{
+	Super::perform();
+	// The new swap stays selected, like a new group
+	if (new_layer && get_canvas_interface()) {
+		get_canvas_interface()->get_selection_manager()->clear_selected_layers();
+		get_canvas_interface()->get_selection_manager()->set_selected_layer(new_layer);
 	}
 }

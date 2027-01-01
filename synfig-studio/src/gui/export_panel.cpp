@@ -629,6 +629,8 @@ ExportPanel::update_texts()
 		};
 		walk(cv->get_canvas(), 0);
 	}
+	// With no sound to include, the switch cannot be used
+	sound_switch_->set_sensitive(f.sound && !names.empty());
 	if (!f.sound) sound_info_->set_text(_("Only videos keep sound."));
 	else if (names.empty()) sound_info_->set_text(_("This scene has no sound."));
 	else {

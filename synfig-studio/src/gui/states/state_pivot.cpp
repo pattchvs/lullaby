@@ -81,7 +81,15 @@ class studio::StatePivot_Context : public sigc::trackable
 
 	WorkArea* get_work_area() const { return canvas_view->get_work_area(); }
 	CanvasInterface& canvas_interface() const { return *canvas_view->canvas_interface(); }
-	Mode get_mode() const { return mode_combo.get_active_row_number() == 1 ? LAYER : DRAWING; }
+	Mode get_mode() const
+	{
+		if (mode_combo.get_active_row_number() == 1)
+			return LAYER;
+		// A group or a Peg has no drawings of its own: its pivot is the one to move
+		if (!get_switch() && !get_layers().empty())
+			return LAYER;
+		return DRAWING;
+	}
 
 	std::list<Layer::Handle> get_layers() const
 	{
@@ -383,7 +391,7 @@ public:
 	{
 		for (sigc::connection& connection : connections)
 			connection.disconnect();
-		settings.set_value("pivot.mode", double(get_mode()));
+		settings.set_value("pivot.mode", double(mode_combo.get_active_row_number() == 1 ? 1 : 0));
 		settings.set_value("pivot.keep_poses", keep_check.get_active());
 		get_work_area()->get_renderer_tool_shape()->clear();
 		get_work_area()->reset_cursor();

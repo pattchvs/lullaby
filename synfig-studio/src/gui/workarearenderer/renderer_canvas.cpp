@@ -362,6 +362,9 @@ Renderer_Canvas::build_onion_frames()
 
 	RendDesc       rend_desc = canvas->rend_desc();
 	float          fps       = rend_desc.get_frame_rate();
+	// A scene without keyframes has nothing to show on keyframes: show the frames around instead
+	if (keyframes && canvas->keyframe_list().empty())
+		keyframes = false;
 
 	current_frame = FrameId(base_time, w, h);
 	if (App::animation_thumbnail_preview)
