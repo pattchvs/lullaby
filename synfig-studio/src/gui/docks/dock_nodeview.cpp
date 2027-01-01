@@ -3538,7 +3538,6 @@ private:
 			d->set_justify(Gtk::JUSTIFY_CENTER);
 			add_class(*d, "lb-nos-vazio-texto");
 			auto b = Gtk::manage(new Gtk::Button(_("Make nodes from the layers")));
-			b->set_relief(Gtk::RELIEF_NONE);
 			add_class(*b, "lb-nos-adicionar");
 			b->set_halign(Gtk::ALIGN_CENTER);
 			b->set_margin_top(8);

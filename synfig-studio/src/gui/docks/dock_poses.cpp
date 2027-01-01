@@ -47,6 +47,17 @@ using namespace studio;
 
 namespace {
 
+//! Text to compare in a search: no case and no accents, so "mao" finds "Mão"
+Glib::ustring search_key(const Glib::ustring& text)
+{
+	const Glib::ustring decomposed = text.casefold().normalize(Glib::NORMALIZE_NFD);
+	Glib::ustring key;
+	for (gunichar c : decomposed)
+		if (c < 0x300 || c > 0x36f)
+			key += c;
+	return key;
+}
+
 const char* const kCreateKey = "substitutions.create_key"; // shared with Drawing Substitutions
 const int kThumb = 52;
 const size_t kMaxThumbs = 400;
@@ -397,11 +408,11 @@ Dock_Poses::sync()
 void
 Dock_Poses::filter()
 {
-	const Glib::ustring text = Glib::ustring(search_.get_text()).casefold();
+	const Glib::ustring text = search_key(search_.get_text());
 	for (Group& group : groups_) {
 		int shown = 0;
 		for (int i : group.pieces) {
-			const bool show = text.empty() || Glib::ustring(pieces_[i].name).casefold().find(text) != Glib::ustring::npos;
+			const bool show = text.empty() || search_key(pieces_[i].name).find(text) != Glib::ustring::npos;
 			pieces_[i].row->set_visible(show);
 			if (show) ++shown;
 		}
