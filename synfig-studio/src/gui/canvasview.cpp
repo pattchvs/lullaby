@@ -774,8 +774,17 @@ CanvasView::CanvasView(etl::loose_handle<studio::Instance> instance,etl::handle<
 	App::main_window->main_dock_book().add(*this);
 
 	time_model()->all_changed();
+	apply_screen(synfigapp::Main::settings().get_value("pref.workspace_mode", "animation"));
 	present();
 	App::set_selected_canvas_view(this);
+}
+
+void
+CanvasView::apply_screen(const std::string& screen)
+{
+	const bool on = records_keys_in(screen);
+	if (on != bool(get_mode() & MODE_ANIMATE))
+		canvas_interface()->set_mode_quietly(on ? Mode(get_mode() | MODE_ANIMATE) : Mode(get_mode() - MODE_ANIMATE));
 }
 
 CanvasView::~CanvasView()
@@ -960,9 +969,7 @@ CanvasView::create_time_bar()
 		animatebutton->set_image_from_icon_name("animate_mode_off_icon", iconsize);
 		animatebutton->set_tooltip_text(_("Turn on animate editing mode"));
 
-		// Set hotkey to toggle animate button on and off
-		auto accel_group = App::ui_manager()->get_accel_group();
-		animatebutton->set_accel_path("<Actions>/canvasview/animate", accel_group);
+		// Ctrl+Space goes through the "animate" action: this button is hidden in the Pérola layout
 
 		animatebutton->signal_toggled().connect(sigc::mem_fun(*this, &CanvasView::toggle_animatebutton));
 		animatebutton->set_relief(Gtk::RELIEF_NONE);
@@ -3681,6 +3688,7 @@ CanvasView::init_menus()
 		} },
 
 		{"pause",               "animate_pause_icon",  N_("Pause"), "", sigc::mem_fun(*this, &CanvasView::stop_async) },
+		{"animate",             "animate_mode_off_icon", N_("Record Keyframes"), "", sigc::mem_fun(*this, &CanvasView::toggle_animatebutton) },
 		{"refresh",             "view-refresh",        N_("Refresh"), "", sigc::hide_return(sigc::bind(sigc::mem_fun(*this, &CanvasView::process_event_key), EVENT_REFRESH)) },
 		{"properties",          "document-properties", N_("Properties..."), "", sigc::mem_fun0(canvas_properties, &CanvasProperties::present) },
 		{"resize-canvas",       "",                    N_("Resize..."), "", sigc::mem_fun0(canvas_resize, &CanvasResize::present)},

@@ -2373,11 +2373,11 @@ WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &cr)
 		Cairo::RefPtr<Cairo::Context> cr = draw_area_window->create_cairo_context();
 		cr->save();
 
-		cr->set_source_rgb(1,0,0);
+		cr->set_source_rgb(0xE5/255.0, 0x96/255.0, 0xC4/255.0); // Lullaby pink
 		cr->set_line_cap(Cairo::LINE_CAP_BUTT);
 		cr->set_line_join(Cairo::LINE_JOIN_MITER);
 		cr->set_antialias(Cairo::ANTIALIAS_NONE);
-		cr->set_line_width(10);
+		cr->set_line_width(8);
 
 		cr->rectangle(0, 0, drawing_area->get_width(),drawing_area->get_height());
 		cr->stroke();

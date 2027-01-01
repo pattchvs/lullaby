@@ -190,6 +190,9 @@ public:	// Signal Interface
 
 	//! Signal called when the mode has changed
 	sigc::signal<void,Mode> signal_mode_changed() { return signal_mode_changed_; }
+	//! Changes the mode outside the undo history, for a change the program makes on its own
+	//! (the screens turn keyframe recording on and off); the scene stays unmodified
+	void set_mode_quietly(Mode x) { if (x != mode_) { mode_ = x; signal_mode_changed_(x); } }
 	
 	//! Signal called when the active bone is changed
 	sigc::signal<void,synfig::ValueNode::Handle> signal_active_bone_changed() { return signal_active_bone_changed_; }

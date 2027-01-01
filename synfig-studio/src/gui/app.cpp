@@ -1192,6 +1192,7 @@ DEFINE_ACTION("insert-frames",  _("Insert Frames..."))
 DEFINE_ACTION("remove-frames",  _("Remove Frames..."))
 
 // actions in Animation menu
+DEFINE_ACTION("animate",             _("Record Keyframes"))
 DEFINE_ACTION("add-keyframe-all",    _("Add Keyframe"))
 DEFINE_ACTION("add-keyframe-position", _("Add Position Keyframe"))
 DEFINE_ACTION("seek-prev-layer-key", _("Previous Keyframe of Selection"))
@@ -1421,6 +1422,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='remove-range-frames'/>"
 "	</menu>"
 "	<menu action='menu-animation'>"
+"		<menuitem action='animate'/>"
+"		<separator/>"
 "		<menuitem action='add-keyframe-all'/>"
 "		<menuitem action='add-keyframe-position'/>"
 "		<menuitem action='seek-prev-layer-key'/>"
