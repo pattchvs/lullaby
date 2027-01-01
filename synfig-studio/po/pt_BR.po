@@ -16091,3 +16091,6 @@ msgstr "Clique num desenho para pôr no quadro atual."
 
 msgid "Click a drawing to put it on the current frame. %1 and %2 step the selected piece."
 msgstr "Clique num desenho para pôr no quadro atual. %1 e %2 passam o desenho da peça selecionada."
+
+msgid "Record Keyframes"
+msgstr "Gravar keyframes"

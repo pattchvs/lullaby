@@ -617,6 +617,10 @@ public:
 	void set_context_params(const synfig::ContextParams &x) { context_params_ = x; }
 
 	void set_mode(Mode x) { canvas_interface()->set_mode(x); }
+	//! Keyframes are recorded on the Animation, Compositing and Sound screens, as in Harmony's
+	//! Animate mode; Drawing and Rig edit the drawings and the rest pose
+	static bool records_keys_in(const std::string& screen) { return screen != "drawing" && screen != "rig"; }
+	void apply_screen(const std::string& screen);
 	Mode get_mode()const { return canvas_interface()->get_mode(); }
 
 	etl::handle<TimeModel> time_model() { return time_model_; }

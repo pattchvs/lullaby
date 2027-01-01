@@ -126,6 +126,9 @@ sync_mode_buttons(const std::string& mode)
 	if (s_rail) s_rail->set_visible(mode == "animation" && !(App::main_window && App::main_window->export_open()));
 	if (mode != "animation" && App::main_window) App::main_window->hide_side_panel();
 	if (App::main_window) App::main_window->mode_ = mode;
+	for (const etl::handle<Instance>& instance : App::instance_list)
+		for (const etl::handle<CanvasView>& view : instance->canvas_view_list())
+			if (view) view->apply_screen(mode);
 	if (App::main_window) App::main_window->signal_mode_changed().emit(mode);
 	if (App::main_window) App::main_window->set_drawing_focus(mode == "drawing");
 	if (App::main_window) App::main_window->mesa().set_rig(mode == "rig");

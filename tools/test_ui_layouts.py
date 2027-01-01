@@ -450,3 +450,14 @@ def test_poses_panel_is_on_the_rail():
     # grouped by the part marked on each piece, swapping through the Xsheet model
     assert "RigParts::of(c.layer)" in poses and "model_.swap_drawing(" in poses
     assert "substitutions.create_key" in poses
+
+
+def test_animation_screens_record_keyframes():
+    view = (GUI / "canvasview.cpp").read_text(encoding="utf-8")
+    header = (GUI / "canvasview.h").read_text(encoding="utf-8")
+    # Ctrl+Space works through an action: the old toolbar button is hidden in the Pérola layout
+    assert '{"animate",             "animate_mode_off_icon", N_("Record Keyframes")' in view
+    assert "<menuitem action='animate'/>" in (GUI / "app.cpp").read_text(encoding="utf-8")
+    # Drawing and Rig edit the rest pose; the other screens record keyframes, without dirtying the scene
+    assert 'return screen != "drawing" && screen != "rig";' in header
+    assert "set_mode_quietly(" in view and "view->apply_screen(mode);" in SRC
