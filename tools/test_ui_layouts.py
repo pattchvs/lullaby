@@ -439,3 +439,14 @@ def test_export_panel_fits_a_1440_window():
     assert "new Gtk::Popover(*" not in panel
     css = (GUI / "resources" / "css" / "lullaby.css").read_text(encoding="utf-8")
     assert ".lb-exportar.estreito" in css and "menu.lb-mode-list" in css
+
+
+def test_poses_panel_is_on_the_rail():
+    app = (GUI / "app.cpp").read_text(encoding="utf-8")
+    assert "register_dockable(*dock_poses);" in app
+    # The rail opens it in the side panel, like Colour and Metadata
+    assert '{ "poses",     N_("Poses"),' in SRC and '"poses"     },' in SRC
+    poses = (GUI / "docks" / "dock_poses.cpp").read_text(encoding="utf-8")
+    # grouped by the part marked on each piece, swapping through the Xsheet model
+    assert "RigParts::of(c.layer)" in poses and "model_.swap_drawing(" in poses
+    assert "substitutions.create_key" in poses

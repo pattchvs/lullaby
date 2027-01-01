@@ -95,6 +95,7 @@ src/gui/docks/dock_soundwave.h
 src/gui/docks/dock_soundwave.cpp
 src/gui/docks/dock_coordinates.cpp
 src/gui/docks/dock_breakdown.cpp
+src/gui/docks/dock_poses.cpp
 src/gui/docks/dock_substitutions.cpp
 src/gui/docks/dock_timetrack.cpp
 src/gui/docks/dock_timetrack.h

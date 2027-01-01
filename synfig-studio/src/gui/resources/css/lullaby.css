@@ -739,6 +739,24 @@ button.lb-boca.ativo { background-color: @lb_rosa; border-radius: 32px; }
 .lb-boca-nome { color: @lb_texto; font-size: 17px; font-weight: 700; }
 button.lb-boca.ativo .lb-boca-nome { color: @lb_sobre_azul; }
 .lb-fala-rotulo { color: @lb_texto; font-size: 14px; }
+/* Poses: every piece of the rig with its drawings, grouped by the part of the body */
+.lb-poses entry { min-height: 40px; border-radius: 20px; }
+button.lb-poses-parte { padding: 6px 8px; border: none; box-shadow: none; background-color: transparent; border-radius: 14px; }
+button.lb-poses-parte:hover { background-color: @lb_controle; }
+button.lb-poses-parte label { font-family: Fredoka, Nunito, sans-serif; font-size: 17px; font-weight: 600; color: @lb_texto; }
+button.lb-poses-parte label.lb-poses-conta { font-family: Nunito, sans-serif; font-size: 13px; color: @lb_texto_2; }
+.lb-poses-peca { padding: 6px 6px 8px; border-radius: 18px; background-color: @lb_mesa; }
+.lb-poses-peca.selecionada { box-shadow: inset 0 0 0 2px @lb_azul; }
+button.lb-poses-nome { padding: 2px 4px; min-height: 0; border: none; box-shadow: none; background-color: transparent; }
+button.lb-poses-nome label { color: @lb_texto; font-weight: 700; font-size: 14px; }
+.lb-poses-peca.selecionada button.lb-poses-nome label { color: @lb_azul; }
+button.lb-pose { padding: 3px; border: none; box-shadow: none; background-color: @lb_controle; border-radius: 18px; }
+button.lb-pose:hover { background-color: shade(@lb_controle, 1.15); }
+button.lb-pose.ativo { background-color: @lb_rosa; }
+.lb-pose-nome { color: @lb_texto; font-size: 12px; font-weight: 700; }
+button.lb-pose.ativo .lb-pose-nome { color: @lb_sobre_azul; }
+.lb-poses-dica, .lb-poses-vazio { color: @lb_texto_2; font-size: 13px; }
+
 /* Panels side by side under the stage (Sound: Mouths and Speech; Compositing: Effects and Camera):
    rounded cards on the background, 8 px apart */
 paned.lb-cartoes, paned.lb-cartoes notebook, paned.lb-cartoes notebook > stack { background-color: @lb_fundo; }

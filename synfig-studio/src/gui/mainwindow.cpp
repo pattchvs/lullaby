@@ -487,6 +487,7 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		struct RailItem { const char* id; const char* label; const char* tip; const char* dock; };
 		static const RailItem kRail[] = {
 			{ "color",     N_("Colour"),    N_("Colours and palettes"),               "pal_edit"  },
+			{ "poses",     N_("Poses"),     N_("Drawings of each piece of the rig"),  "poses"     },
 			{ "library",   N_("Library"),   N_("Symbols of this scene"),              nullptr     },
 			{ "sound",     N_("Sound"),     N_("Sound of the scene"),                 nullptr     },
 			{ "camera",    N_("Camera"),    N_("Camera moves"),                       nullptr     },
