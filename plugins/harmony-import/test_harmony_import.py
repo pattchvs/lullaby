@@ -1117,3 +1117,47 @@ def test_static_constraint_hands_down_its_mirror(tmp_path):
                     walk(canvas, p)
     walk(root, [])
     assert chain[-4:] == ["Torso-P", "Mirror", "Arm-P_1", "Arm_1"]
+
+
+def _module(kind, xml_text="<module/>"):
+    return {"type": kind, "element": ET.fromstring(xml_text)}
+
+
+_SWITCH = """<module><attrs><transformationnames><size val="2"/>
+  <transformation1 val="1;0FF;"/><transformation2 val="2;cooked3;"/>
+</transformationnames></attrs></module>"""
+
+
+def test_transformation_switch_gives_each_drawing_its_deformer():
+    modules = {
+        "Peg": _module("PEG"),
+        "A/Offset": _module("OffsetModule"), "A/Curve": _module("CurveModule"),
+        "B/Offset": _module("OffsetModule"), "B/Curve": _module("CurveModule"),
+        "B/Offset_1": _module("OffsetModule"), "B/Curve_1": _module("CurveModule"),
+        "B/Composite": _module("DeformationCompositeModule"),
+        "Switch": _module("TransformationSwitch", _SWITCH),
+        "Drawing": _module("READ"),
+    }
+    in_edges = {
+        "A/Curve": [("A/Offset", 0)],
+        "B/Curve": [("B/Offset", 0)], "B/Curve_1": [("B/Offset_1", 0)],
+        "B/Composite": [("B/Curve_1", 1), ("B/Curve", 0)],
+        "Switch": [("Peg", 0), ("A/Curve", 1), ("B/Composite", 2)],
+        "Drawing": [("Switch", 0)],
+    }
+    switch, units, ports = harmony_import._find_deformer_chains("Drawing", modules, in_edges)
+    assert switch == "Switch"
+    assert ports == {"1": 1, "0FF": 1, "2": 2, "cooked3": 2}
+    assert units[1] == (None, [["A/Offset", "A/Curve"]])
+    # A Deformation Composite joins two chains, in port order
+    assert units[2] == ("B/Composite", [["B/Offset", "B/Curve"], ["B/Offset_1", "B/Curve_1"]])
+
+
+def test_colour_selector_keeps_library_names():
+    module = ET.fromstring("""<module><attrs><selectedcolors><val><![CDATA[[
+      { "a" : 255, "colorId" : "0c0d770199e02d55", "name" : "Line", "r" : 119 },
+      { "a" : 255, "colorId" : "ffff000000000001", "name" : "Mouth_Lip", "r" : 230 } \\]]]></val>
+    </selectedcolors></attrs></module>""")
+    palette = harmony_palette.HarmonyPaletteResult(
+        {"0c0d770199e02d55": Ref("Line_2")}, {}, {}, (), ())
+    assert harmony_import._selected_colour_names(module, palette) == ["Line_2", "Mouth_Lip"]

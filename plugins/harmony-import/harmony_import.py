@@ -2,6 +2,7 @@
 """Import a Toon Boom Harmony (.xstage or .tpl) scene folder into Lullaby (.sif)."""
 from dataclasses import dataclass, field
 import math
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -11,7 +12,7 @@ PLUGIN_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(PLUGIN_DIR.parent / "lib"))
 sys.path.insert(0, str(PLUGIN_DIR))
 
-from harmony_palette import import_harmony_palettes  # noqa: E402
+from harmony_palette import import_harmony_palettes, normalize_color_id  # noqa: E402
 from harmony_tvg import decode_tvg_into_canvas, find_tvg_decoder  # noqa: E402
 from lullaby_sif import Cancelled, Context, PluginError, Scene, Waypoint, composite, nodes, tr, xml  # noqa: E402
 
@@ -27,6 +28,7 @@ _STRUCTURAL_TYPES = frozenset({
     "ENVELOPEMODULE", "GLUE",
     "MASTERCONTROLLER", "MASTER_CONTROLLER", "MASTERCONTROLLERNODE",
     "MULTILAYERWRITE", "MULTI_LAYER_WRITE", "SCALEOUTPUT", "SCALE_OUTPUT",
+    "DEFORMATIONSWITCHMODULE", "TBDCOLORSELECTOR",
 })
 _TRANSFORM_PASSTHROUGH_TYPES = frozenset({
     "OFFSETMODULE", "CURVEMODULE", "BONEMODULE", "KINEMATICOUTPUTMODULE",
@@ -69,7 +71,7 @@ _ART_EXTRACTOR_NAME = {
 _GRAPH_EFFECT_TYPES = frozenset({
     "BLUR", "BLUR_RADIAL", "BLUR_DIRECTIONAL", "TRANSPARENCY", "FADE", "VISIBILITY",
     "GLOW", "SHADOW", "DROP_SHADOW", "TONE", "HIGHLIGHT",
-    "COLOR_OVERRIDE", "COLOUR_OVERRIDE",
+    "COLOR_OVERRIDE", "COLOUR_OVERRIDE", "TBDCOLORSELECTOR",
 })
 _GRAPH_IMAGE_SOURCE_TYPES = frozenset({
     "READ", "COMPOSITE", "CUTTER", "AUTOPATCHMODULE", "APPLY_PEG_TRANSFORMATION",
@@ -722,9 +724,74 @@ def _apply_module_transform(scene, layer, mod_el, curve_cols, path3d_cols, unit_
     )
 
 
-def _find_deformer_chain(node_name, modules, in_edges):
-    """Return the `[Offset, Curve, ...]` module names that deform `node_name`, or None."""
-    chain = []
+def _switch_drawings(switch_el):
+    """Drawing names by input port of a Harmony Transformation Switch (port k = `transformationk`)."""
+    names = switch_el.find("attrs/transformationnames") if switch_el is not None else None
+    ports = {}
+    if names is None:
+        return ports
+    for item in names:
+        if item.tag.startswith("transformation") and item.tag[len("transformation"):].isdigit():
+            port = int(item.tag[len("transformation"):])
+            for drawing in (item.get("val") or "").split(";"):
+                if drawing.strip():
+                    ports.setdefault(drawing.strip(), port)
+    return ports
+
+
+def _deformer_unit(source, modules, in_edges):
+    """What deforms a drawing from `source`: `(composite, [chain, ...])`, or None.
+
+    A chain is `[Offset, Curve, ...]`. A Deformation Composite joins several chains, each
+    moving the part of the drawing nearest to it; `composite` names it, or is None for one chain.
+    """
+    kind = modules[source]["type"].upper()
+    if kind == "CURVEMODULE":
+        chain = _find_deformer_chain(source, modules, in_edges, include_self=True)
+        return (None, [chain]) if chain else None
+    if kind == "DEFORMATIONCOMPOSITEMODULE":
+        chains = []
+        for src, _ in sorted(in_edges.get(source, ()), key=lambda item: item[1]):
+            if modules[src]["type"].upper() == "CURVEMODULE":
+                chain = _find_deformer_chain(src, modules, in_edges, include_self=True)
+                if chain:
+                    chains.append(chain)
+        if len(chains) == 1:
+            return None, chains
+        return (source, chains) if chains else None
+    return None
+
+
+def _find_deformer_chains(node_name, modules, in_edges):
+    """The deformers of a drawing: `(switch, {port: unit}, {drawing: port})`, or None.
+
+    Without a Transformation Switch the single unit sits on port 1 and `switch` is None. With a
+    switch, each input port above 0 holds the unit of the drawings the switch names for it;
+    port 0 is the Peg, for drawings left undeformed. See _deformer_unit for a unit.
+    """
+    source = next((src for src, port in in_edges.get(node_name, ()) if port == 0), None)
+    if source is None:
+        return None
+    if modules[source]["type"].upper() in ("TRANSFORMATIONSWITCH", "DEFORMATIONSWITCHMODULE"):
+        units = {}
+        for src, port in in_edges.get(source, ()):
+            if port > 0:
+                unit = _deformer_unit(src, modules, in_edges)
+                if unit:
+                    units[port] = unit
+        if not units:
+            return None
+        return source, units, _switch_drawings(modules[source]["element"])
+    unit = _deformer_unit(source, modules, in_edges)
+    return (None, {1: unit}, {}) if unit else None
+
+
+def _find_deformer_chain(node_name, modules, in_edges, include_self=False):
+    """Return the `[Offset, Curve, ...]` module names that deform `node_name`, or None.
+
+    With `include_self`, `node_name` is the last Curve of the chain.
+    """
+    chain = [node_name] if include_self else []
     current = node_name
     while True:
         source = next((src for src, port in in_edges.get(current, ()) if port == 0), None)
@@ -885,6 +952,23 @@ def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir
             report.placeholder_drawings.append(f"{switch_layer.name}/{dwg_name} (no drawing file found)")
 
 
+def _selected_colour_names(module_el, palette_result):
+    """Library names of the palette colours a Harmony Colour Selector keeps."""
+    raw = module_el.findtext("attrs/selectedcolors/val") or ""
+    names = []
+    for match in re.finditer(r'\{[^{}]*\}', raw):
+        item = match.group(0)
+        colour_id = re.search(r'"colorId"\s*:\s*"([^"]+)"', item)
+        name = re.search(r'"name"\s*:\s*"([^"]+)"', item)
+        ref = None
+        if colour_id and palette_result is not None:
+            ref = palette_result.by_id.get(normalize_color_id(colour_id.group(1)))
+        found = str(ref) if ref is not None else (name.group(1) if name else "")
+        if found and found not in names:
+            names.append(found)
+    return names
+
+
 def _parse_module_pos(mod_el):
     raw = mod_el.get("pos", "")
     parts = [p.strip() for p in raw.split(",") if p.strip()]
@@ -960,10 +1044,23 @@ def _effect_layer_params(scene, attrs, values, animated, attrs_el, curve_cols):
 def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_id,
                              find_transform_children, unit_scale_y,
                              group_positions=None, backdrops=None, deformer_of=None,
-                             scene=None, curve_cols=None, effect_layers=None):
+                             scene=None, curve_cols=None, effect_layers=None, switch_of=None,
+                             palette_result=None, composite_deformers=()):
     """Translate Harmony's complete Node View DAG into <lullaby_graph version="1.0"> XML."""
     deformer_of = deformer_of or {}
-    deformer_ids = set(deformer_of.values())
+    switch_of = switch_of or {}
+    units = list(deformer_of.values()) + [u for _, kept, _ in switch_of.values() for u in kept.values()]
+    deformer_ids = {chain[-1] for _, chains in units for chain in chains}
+    switch_ports = {switch: mapping for switch, _, mapping in switch_of.values()}
+
+    def unit_wires(peg, unit, target, port):
+        composite_name, chains = unit
+        if composite_name is None:
+            return [(peg, chains[0][-1], 0), (chains[0][-1], target, port)]
+        wires = [(composite_name, target, port)]
+        for index, chain in enumerate(chains):
+            wires += [(peg, chain[-1], 0), (chain[-1], composite_name, index)]
+        return wires
     graph_el = xml.Element("lullaby_graph", {"version": "1.0"})
     graph_node_ids = set()
     display_ids = []
@@ -988,7 +1085,7 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             # The last Curve of a chain stands for the whole deformer.
             attrs["type"] = "deformer"
             attrs["layer"] = layer_desc_by_id[full_name]
-        elif mtype_u == "WEIGHTEDDEFORM":
+        elif mtype_u == "WEIGHTEDDEFORM" or full_name in composite_deformers:
             attrs["type"] = "weighted_deform"
         elif mtype_u in ("BONEMODULE", "GAMEBONE", "BENDYBONE"):
             attrs["type"] = "bone_deformer"
@@ -996,8 +1093,10 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
                 extra_params.append(("game_bone", "true"))
         elif mtype_u == "KINEMATICOUTPUTMODULE":
             attrs["type"] = "kinematic_output"
-        elif mtype_u in ("DEFORMATIONSWITCH", "TRANSFORMATIONSWITCH"):
+        elif mtype_u in ("DEFORMATIONSWITCH", "TRANSFORMATIONSWITCH", "DEFORMATIONSWITCHMODULE"):
             attrs["type"] = "deformation_switch"
+            if full_name in switch_ports:
+                extra_params.append(("drawing_ports", switch_ports[full_name]))
         elif mtype_u == "GLUE":
             attrs["type"] = "glue"
         elif mtype_u in ("MASTERCONTROLLER", "MASTER_CONTROLLER", "MASTERCONTROLLERNODE"):
@@ -1059,6 +1158,15 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
             animated["opacity"] = ("transparency", tr_val, -0.01, 1.0)
             if opacity < 0.999999:
                 attrs["opacity"] = f"{opacity:.6f}"
+        elif mtype_u == "TBDCOLORSELECTOR":
+            # Keeps only the parts painted with the chosen palette colours.
+            attrs["type"] = "effect"
+            attrs["effect_type"] = "colour_selector"
+            names = _selected_colour_names(el, palette_result)
+            extra_params.append(("colours", ";".join(names)))
+            inv_el = el.find("attrs/invert")
+            if inv_el is not None and inv_el.get("val", "false").lower() == "true":
+                attrs["inverted"] = "true"
         elif mtype_u == "VISIBILITY":
             attrs["type"] = "effect"
             attrs["effect_type"] = "visibility"
@@ -1148,7 +1256,8 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
         attrs["x"] = f"{x:g}"
         attrs["y"] = f"{y:g}"
 
-        if effect_layers is not None and attrs["type"] == "effect" and attrs["effect_type"] != "visibility":
+        if (effect_layers is not None and attrs["type"] == "effect"
+                and attrs["effect_type"] not in ("visibility", "colour_selector")):
             # The layer holds the animation. The values in the graph are for older versions.
             desc = full_name
             while desc in layer_names:
@@ -1189,14 +1298,22 @@ def _build_lullaby_graph_xml(modules, links, in_edges, out_edges, layer_desc_by_
         for child_id in find_transform_children(full_name):
             if child_id not in graph_node_ids or child_id == full_name:
                 continue
-            path = [full_name, deformer_of[child_id], child_id] if child_id in deformer_of else [full_name, child_id]
-            for src_id, dst_id in zip(path, path[1:]):
-                key = (src_id, 0, dst_id, 0, "transform")
+            if child_id in switch_of:
+                switch, kept, _ = switch_of[child_id]
+                wires = [(full_name, switch, 0), (switch, child_id, 0)]
+                for port, unit in sorted(kept.items()):
+                    wires += unit_wires(full_name, unit, switch, port)
+            elif child_id in deformer_of:
+                wires = unit_wires(full_name, deformer_of[child_id], child_id, 0)
+            else:
+                wires = [(full_name, child_id, 0)]
+            for src_id, dst_id, port in wires:
+                key = (src_id, 0, dst_id, port, "transform")
                 if key not in seen_links:
                     seen_links.add(key)
                     xml.SubElement(graph_el, "link", {
                         "from": src_id, "from_port": "0",
-                        "to": dst_id, "to_port": "0", "kind": "transform",
+                        "to": dst_id, "to_port": str(port), "kind": "transform",
                     })
 
     # 2. Image links (READ/Composite/Cutter/Auto-Patch/ArtLayer/Effect/ApplyPeg -> consumer ports).
@@ -1427,17 +1544,55 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             in_edges.setdefault(in_name, []).append((out_name, inport))
 
     # Curve deformer chains that end in a drawing. The last Curve names the deformer.
-    deformer_chains = {}
-    deformer_of = {}
+    # A Transformation Switch picks the deformer by the drawing on show: when every drawing of the
+    # element uses the same one, it deforms the drawing directly; otherwise the switch stays in
+    # the graph with the port of each drawing, so a drawing swapped later still finds its deformer.
+    deformer_chains = {}  # last Curve -> chain
+    deformer_of = {}  # drawing -> unit
+    switch_of = {}  # drawing -> (switch, {port: unit}, "drawing:port;...")
+    composite_deformers = set()
     for name, mod in modules.items():
-        chain = _find_deformer_chain(name, modules, in_edges) if mod["type"] == "READ" else None
-        if chain:
-            deformer_chains[chain[-1]] = chain
-            deformer_of[name] = chain[-1]
+        found = _find_deformer_chains(name, modules, in_edges) if mod["type"] == "READ" else None
+        if not found:
+            continue
+        switch, units, drawing_ports = found
+        col_el = mod["element"].find("attrs/drawing/element")
+        col_info = drawing_cols.get(col_el.get("col")) if col_el is not None else None
+        el_info = elements.get((col_info or {}).get("element_id"))
+        drawings = set((el_info or {}).get("drawings") or ()) | set((col_info or {}).get("drawings") or ())
+        drawings |= set(((col_info or {}).get("frame_map") or {}).values())
+        drawings.discard("")
+        if el_info:
+            # A drawing without a file (such as "0FF") shows nothing, so any deformer suits it.
+            layer_el = col_el.find("layer") if col_el is not None else None
+            art = (layer_el.get("val") or "") if layer_el is not None else ""
+            drawings = {d for d in drawings if _find_drawing_asset(scene_dir, el_info, d, art) is not None}
+        if switch is None:
+            used = {1}
+        else:
+            used = {drawing_ports.get(d, 0) for d in drawings} or {0}
+            used = {port if port in units else 0 for port in used}
+        kept = {port: units[port] for port in used - {0}}
+        for composite_name, chains in kept.values():
+            for chain in chains:
+                deformer_chains[chain[-1]] = chain
+            if composite_name:
+                composite_deformers.add(composite_name)
+        if not kept:
+            continue
+        if len(used) == 1:
+            deformer_of[name] = next(iter(kept.values()))
+            continue
+        mapping = ";".join(f"{d}:{drawing_ports[d]}" for d in sorted(drawings)
+                           if drawing_ports.get(d) in kept)
+        switch_of[name] = (switch, kept, mapping)
     imported_deformers = {name for chain in deformer_chains.values() for name in chain}
+    imported_deformers |= composite_deformers | {switch for switch, _, _ in switch_of.values()}
 
     for mod in modules.values():
         mtype = mod["type"]
+        if mtype.upper() == "DEFORMATIONCOMPOSITEMODULE" and not out_edges.get(mod["full_name"]):
+            continue  # a Deformation Composite wired to nothing does nothing
         if mtype.upper() not in _STRUCTURAL_TYPES and mod["full_name"] not in imported_deformers:
             report.untranslated_nodes.append((_classify_untranslated(mtype), mtype, mod["full_name"]))
 
@@ -1549,6 +1704,8 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
             backdrops=backdrops,
             deformer_of=deformer_of,
             scene=scene, curve_cols=curve_cols, effect_layers=effect_layers,
+            switch_of=switch_of, palette_result=palette_result,
+            composite_deformers=composite_deformers,
         )
         root_target_canvas = scene.add_node_graph("Node Graph", graph_xml).canvas
         for desc, params in effect_layers:
@@ -1602,8 +1759,12 @@ def import_harmony_scene(xstage_path, report_path=None, decoder=None):
                     switch.param("layer_name").set_waypoints(wps)
             report.columns_imported.append(mod["name"])
 
-            deformer = deformer_of.get(node_name)
-            if deformer is not None and deformer not in visited:
+            units = [deformer_of[node_name]] if node_name in deformer_of else [
+                unit for _, unit in sorted(switch_of[node_name][1].items())] if node_name in switch_of else []
+            deformers = [chain[-1] for _, chains in units for chain in chains]
+            for deformer in deformers:
+                if deformer in visited:
+                    continue
                 visited.add(deformer)
                 layer = parent_canvas.add_layer("lullaby_curve_deform", layer_desc_by_id[deformer])
                 for param, resting in (("rest_bline", True), ("deform_bline", False)):

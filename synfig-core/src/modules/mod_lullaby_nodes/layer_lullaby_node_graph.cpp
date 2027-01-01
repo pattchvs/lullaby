@@ -1222,6 +1222,11 @@ struct GraphEvalContext
 	std::set<String> image_visiting;
 	size_t next_order;
 	bool bypass_sprite_cache;
+	// Harmony Colour Selector: while set, drawings give only the layers painted with these
+	// Library colours (and everything else when colour_filter_inverted).
+	std::set<String> colour_filter;
+	bool colour_filter_inverted = false;
+	String colour_filter_key;
 	bool picking = false; // keep in the items what find_drawing_at() needs
 	// T6.10 Composite preview cache & per-node timing profiler
 	bool composite_cache_enabled = false;
@@ -1602,8 +1607,10 @@ struct GraphEvalContext
 	NodeValues values_of(const LullabyGraphNode& node) const
 	{
 		Layer::Handle layer;
+		// A deformation switch keeps its animated active chain on a layer (Harmony picks it by drawing).
 		if ((node.type == "effect" || node.type == "cutter" || node.type == "retime_transform"
-		  || node.type == "loop_transform" || is_t67_transform_node(node.type)) && !node.layer.empty()) {
+		  || node.type == "loop_transform" || node.type == "deformation_switch"
+		  || is_t67_transform_node(node.type)) && !node.layer.empty()) {
 			auto it = layers_by_desc.find(node.layer);
 			if (it != layers_by_desc.end() && it->second->get_name() == "lullaby_node_params")
 				layer = it->second;
@@ -2568,6 +2575,25 @@ struct GraphEvalContext
 	//! Deformers between a drawing and its Peg, the closest to the drawing first.
 	//! Supports Curve, Bone, Game Bone, Envelope, Free Form, Shape Aware,
 	//! Weighted Deform, Deformation Switch, Glue, and chained deformers in sequence.
+	//! The port a "drawing:port;..." list gives to the drawing on show, 0 when it names none.
+	int port_of_drawing(const String& ports, const String& drawing_id) const
+	{
+		const LullabyGraphNode* drawing = graph.find_node(drawing_id);
+		auto sw = drawing ? etl::handle<Layer_Switch>::cast_dynamic(find_layer(*drawing)) : etl::handle<Layer_Switch>();
+		if (!sw)
+			return 0;
+		const String shown = sw->get_param("layer_name").get(String());
+		for (size_t start = 0; start < ports.size();) {
+			const size_t end = std::min(ports.find(';', start), ports.size());
+			const String item = ports.substr(start, end - start);
+			const size_t colon = item.rfind(':');
+			if (colon != String::npos && item.substr(0, colon) == shown)
+				return std::atoi(item.c_str() + colon + 1);
+			start = end + 1;
+		}
+		return 0;
+	}
+
 	std::vector<CurveDeformation> find_deformations(const String& drawing_id, std::vector<BLinePoint>* closest_rest = nullptr) const
 	{
 		std::vector<CurveDeformation> result;
@@ -2622,7 +2648,11 @@ struct GraphEvalContext
 				const auto slinks = graph.incoming_links(id, "transform");
 				if (slinks.empty())
 					break;
-				const int want = sv.enabled() ? sv.integer("active_port", 0) : 0;
+				int want = sv.enabled() ? sv.integer("active_port", 0) : 0;
+				// Harmony's Transformation Switch: each drawing names the chain that deforms it.
+				const String ports = sv.str("drawing_ports");
+				if (sv.enabled() && !ports.empty())
+					want = port_of_drawing(ports, drawing_id);
 				String pick = slinks.front().from;
 				for (size_t i = 0; i < slinks.size(); ++i) {
 					if (slinks[i].to_port == want) {
@@ -2682,6 +2712,53 @@ struct GraphEvalContext
 		return ctx.build_rendering_task();
 	}
 
+	bool colour_selected(const Layer::Handle& layer) const
+	{
+		const auto& links = layer->dynamic_param_list();
+		auto it = links.find("color");
+		const bool listed = it != links.end() && it->second && colour_filter.count(it->second->get_id());
+		return listed != colour_filter_inverted;
+	}
+
+	// The layers of a drawing, back to front, keeping only the ones the Colour Selector wants.
+	rendering::Task::Handle build_art_canvas_task(Canvas::Handle canvas) const
+	{
+		if (colour_filter.empty() || !canvas)
+			return build_canvas_task(canvas);
+		CanvasBase sorted;
+		canvas->get_context_sorted(context_params, sorted);
+		rendering::Task::Handle result;
+		for (const Layer::Handle& layer : sorted) {
+			if (!layer || !layer->active() || layer->get_exclude_from_rendering())
+				continue;
+			rendering::Task::Handle task;
+			Real amount = 1.0;
+			if (auto pc = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer)) {
+				task = build_art_canvas_task(pc->get_sub_canvas());
+				const Matrix m = pc->get_summary_transformation().get_matrix();
+				if (task && !m.is_identity()) {
+					rendering::TaskTransformationAffine::Handle txf(new rendering::TaskTransformationAffine());
+					txf->transformation->matrix = m;
+					txf->sub_task() = task;
+					task = txf;
+				}
+				amount = pc->get_amount();
+			} else if (colour_selected(layer)) {
+				CanvasBase one;
+				one.push_back(layer);
+				one.push_back(Layer::Handle());
+				task = Context(one.begin(), context_params).build_rendering_task();
+			}
+			if (!task)
+				continue;
+			if (result || std::fabs(amount - 1.0) > 1e-6)
+				result = blend_pair(result, task, Color::BLEND_COMPOSITE, amount);
+			else
+				result = task;
+		}
+		return result;
+	}
+
 	rendering::Task::Handle build_drawing_art_task(const LullabyGraphNode& node, Layer::Handle layer, ArtFilter filter,
 		const std::vector<CurveDeformation>& deformations, const Matrix& local_matrix, bool* out_is_sprite = nullptr) const
 	{
@@ -2710,7 +2787,7 @@ struct GraphEvalContext
 		// as tight uncompressed SurfaceSW sprites so playback composites sprites instead of
 		// re-rasterizing Bezier contours every frame. Final renders stay 100% vector.
 		const bool use_sprite_cache = context_params.render_excluded_contexts
-			&& !bypass_sprite_cache
+			&& !bypass_sprite_cache && colour_filter.empty()
 			&& static_cast<bool>(etl::handle<Layer_PasteCanvas>::cast_dynamic(active_frame));
 		SpriteKey sprite_key;
 		bool can_cache_sprite = false;
@@ -2793,7 +2870,7 @@ struct GraphEvalContext
 						if (it == art_groups.end())
 							continue;
 						if (auto art_pc = etl::handle<Layer_PasteCanvas>::cast_dynamic(it->second)) {
-							rendering::Task::Handle art_task = build_canvas_task(art_pc->get_sub_canvas());
+							rendering::Task::Handle art_task = build_art_canvas_task(art_pc->get_sub_canvas());
 							if (art_task) {
 								const Matrix art_m = art_pc->get_summary_transformation().get_matrix();
 								if (!art_m.is_identity()) {
@@ -2813,7 +2890,7 @@ struct GraphEvalContext
 				} else {
 					// Plain non-art-layer drawing: render whole frame for default/color_art/line_art.
 					if (filter == ART_DEFAULT || filter == ART_COLOR_ART || filter == ART_LINE_ART)
-						content_task = build_canvas_task(frame_canvas);
+						content_task = build_art_canvas_task(frame_canvas);
 				}
 
 				// Apply active_frame's own local transform if it is a child inside a Switch
@@ -2922,7 +2999,7 @@ struct GraphEvalContext
 
 	std::vector<CompositeItem> eval_image(const String& node_id, ArtFilter filter)
 	{
-		const String cache_key = node_id + "#" + std::to_string(static_cast<int>(filter));
+		const String cache_key = node_id + "#" + std::to_string(static_cast<int>(filter)) + colour_filter_key;
 		auto cached = image_cache.find(cache_key);
 		if (cached != image_cache.end())
 			return clone_items(cached->second);
@@ -2946,7 +3023,8 @@ struct GraphEvalContext
 				: 0ll;
 			std::ostringstream ks;
 			ks << reinterpret_cast<uintptr_t>(layers_canvas.get()) << ':' << graph_hash << ':'
-			   << node_id << ':' << static_cast<int>(filter) << ':' << time_ms << ':' << preview_resolution;
+			   << node_id << ':' << static_cast<int>(filter) << ':' << time_ms << ':' << preview_resolution
+			   << colour_filter_key;
 			comp_cache_key = ks.str();
 			std::vector<CompositeItem> hit_items;
 			if (lookup_composite_cache(comp_cache_key, hit_items)) {
@@ -3554,6 +3632,34 @@ struct GraphEvalContext
 					if (l.to_port == 0)
 						for (const CompositeItem& item : eval_image(l.from, filter))
 							result.push_back(item);
+			}
+		} else if (node->type == "effect" && node->effect_type == "colour_selector") {
+			// Harmony Colour Selector: only the parts painted with the chosen palette colours.
+			std::set<String> names;
+			const String list = values.str("colours");
+			for (size_t start = 0; start <= list.size();) {
+				const size_t end = std::min(list.find(';', start), list.size());
+				if (end > start)
+					names.insert(list.substr(start, end - start));
+				start = end + 1;
+			}
+			const bool inv = values.inverted();
+			if (!names.empty() || inv) {
+				const auto prev_filter = colour_filter;
+				const bool prev_inv = colour_filter_inverted;
+				const String prev_key = colour_filter_key;
+				colour_filter = names;
+				colour_filter_inverted = inv;
+				colour_filter_key = "|" + String(inv ? "!" : "") + list;
+				if (names.empty())  // inverted with nothing chosen: keep everything
+					colour_filter_key.clear(), colour_filter.clear(), colour_filter_inverted = false;
+				for (const auto& l : graph.incoming_links(node_id, "image"))
+					if (l.to_port == 0)
+						for (const CompositeItem& item : eval_image(l.from, filter))
+							result.push_back(item);
+				colour_filter = prev_filter;
+				colour_filter_inverted = prev_inv;
+				colour_filter_key = prev_key;
 			}
 		} else if (node->type == "effect" && node->effect_type == "port_filter") {
 			// Port Filter: keep (or exclude when Inverted) upstream items whose drawing name matches pattern.
