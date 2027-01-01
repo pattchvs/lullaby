@@ -25,6 +25,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/vectorcut.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/nodeviewmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/valuegraphmodel.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/rigparts.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/xsheetmodel.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/frames.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/layerkeys.cpp"

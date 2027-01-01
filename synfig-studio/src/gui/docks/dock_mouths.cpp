@@ -45,6 +45,7 @@
 #include <synfigapp/action.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
+#include <synfigapp/rigparts.h>
 #include <synfigapp/selectionmanager.h>
 #include <synfigapp/value_desc.h>
 
@@ -77,14 +78,10 @@ Layer::Handle find_switch(const Canvas::Handle& canvas, bool animated_only, int 
 	return Layer::Handle();
 }
 
-//! A switch named like a mouth chart: "Mouth", "boca_1", "Lips", "mth"
+//! A switch marked as the mouth, or named like one: "Mouth", "boca_1", "Lips", "mth"
 bool looks_like_mouth(const Layer::Handle& l)
 {
-	std::string name = l->get_description();
-	for (char& c : name) c = (char)std::tolower((unsigned char)c);
-	for (const char* word : { "mouth", "boca", "mth", "lip", "labio", "bouche" })
-		if (name.find(word) != std::string::npos) return true;
-	return false;
+	return synfigapp::RigParts::of(l) == "mouth";
 }
 
 int drawings_in(const Layer::Handle& sw)
@@ -100,7 +97,9 @@ void find_mouth(const Canvas::Handle& canvas, Layer::Handle& best, int& best_sco
 	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
 		const Layer::Handle& l = *it;
 		if (l->get_name() == "switch" && looks_like_mouth(l)) {
-			const int score = drawings_in(l) * 2 + (animated_name(l) ? 1 : 0);
+			// A mouth marked by hand wins over one only named like a mouth
+			const int score = (synfigapp::RigParts::marked(l) == "mouth" ? 100000 : 0)
+				+ drawings_in(l) * 2 + (animated_name(l) ? 1 : 0);
 			if (score > best_score) { best = l; best_score = score; }
 		}
 		if (l->get_param("canvas").is_valid())
@@ -132,9 +131,9 @@ Dock_Mouths::lip_sync_switch(etl::loose_handle<CanvasView> cv)
 {
 	if (!cv) return Layer::Handle();
 	if (Layer::Handle sel = cv->get_selection_manager()->get_selected_layer()) {
-		// A switch picked by hand is the chart; a drawing picked on the stage (a hand being posed)
-		// counts only when it is inside a mouth
-		if (sel->get_name() == "switch") return sel;
+		// A switch picked by hand is the chart unless it is another part (a hand being posed);
+		// a drawing picked on the stage counts only when it is inside a mouth
+		if (sel->get_name() == "switch" && (synfigapp::RigParts::of(sel).empty() || looks_like_mouth(sel))) return sel;
 		for (Layer::Handle up = sel->get_parent_paste_canvas_layer(); up; up = up->get_parent_paste_canvas_layer())
 			if (up->get_name() == "switch" && looks_like_mouth(up)) return up;
 	}
@@ -233,6 +232,9 @@ Dock_Mouths::changed_canvas_view_vfunc(etl::loose_handle<CanvasView> cv)
 			if (p == "layer_name") sync_current(); else { if (l) thumbs_.erase(l.get()); queue_rebuild(); } }));
 		connections_.push_back(ci->signal_value_node_changed().connect(sigc::hide([this]() { sync_current(); })));
 		connections_.push_back(cv->signal_layer_selection_changed().connect(again));
+		// Marking a layer as the mouth puts it in a set
+		connections_.push_back(cv->get_canvas()->signal_group_pair_added().connect(sigc::hide(sigc::hide(again))));
+		connections_.push_back(cv->get_canvas()->signal_group_pair_removed().connect(sigc::hide(sigc::hide(again))));
 		connections_.push_back(cv->time_model()->signal_time_changed().connect([this]() { sync_current(); }));
 	}
 	queue_rebuild();

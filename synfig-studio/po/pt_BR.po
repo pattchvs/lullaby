@@ -15995,3 +15995,51 @@ msgstr "{day} de {month}"
 
 msgid "Harmony scene"
 msgstr "Cena do Harmony"
+
+msgid "Mark as"
+msgstr "Marcar como"
+
+msgid "Clear Mark"
+msgstr "Tirar marca"
+
+msgid "(from its name)"
+msgstr "(pelo nome)"
+
+msgid "Eyelids"
+msgstr "Pálpebras"
+
+msgid "Eyebrows"
+msgstr "Sobrancelhas"
+
+msgid "Eyes"
+msgstr "Olhos"
+
+msgid "Mouth"
+msgstr "Boca"
+
+msgid "Hand"
+msgstr "Mão"
+
+msgid "Foot"
+msgstr "Pé"
+
+msgid "Arm"
+msgstr "Braço"
+
+msgid "Leg"
+msgstr "Perna"
+
+msgid "Tail"
+msgstr "Rabo"
+
+msgid "Hair"
+msgstr "Cabelo"
+
+msgid "Clothes"
+msgstr "Roupa"
+
+msgid "Head"
+msgstr "Cabeça"
+
+msgid "Torso"
+msgstr "Tronco"
