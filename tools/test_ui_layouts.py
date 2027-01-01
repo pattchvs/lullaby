@@ -232,7 +232,7 @@ def test_compositing_depth_view_and_before_after_compare():
 def test_sound_screen_has_mouths_and_speech_panels():
     main = (GUI / "mainwindow.cpp").read_text(encoding="utf-8")
     assert '"|[hor|%51x|[book|mouths]|[book|sound_props]]"' in main
-    assert 'split_beside("mouths", 540.0 / 1032.0);' in main
+    assert 'split_beside("mouths", 540.0 / 1032.0, 340);' in main
     app = (GUI / "app.cpp").read_text(encoding="utf-8")
     assert "register_dockable(*dock_mouths);" in app and "register_dockable(*dock_sound_props);" in app
     mouths = (GUI / "docks" / "dock_mouths.cpp").read_text(encoding="utf-8")

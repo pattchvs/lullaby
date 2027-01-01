@@ -842,16 +842,11 @@ Mesa::build_sound_tools(Gtk::Box& row)
 		auto col = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
 		col->set_valign(Gtk::ALIGN_CENTER);
 		col->pack_start(*lullaby_icons::make_icon(t.icon, 22), false, false, 0);
-		auto name = Gtk::manage(new Gtk::Label(_(t.label)));
+		// The key goes after the name, on the same line: "Select V"
+		auto name = Gtk::manage(new Gtk::Label(key.empty() ? Glib::ustring(_(t.label)) : Glib::ustring(_(t.label)) + " " + key));
 		add_class(*name, "lb-ferramenta-nome");
 		col->pack_start(*name, false, false, 0);
 		overlay->add(*col);
-		auto keyl = Gtk::manage(new Gtk::Label(key));
-		add_class(*keyl, "lb-ferramenta-tecla");
-		keyl->set_halign(Gtk::ALIGN_END);
-		keyl->set_valign(Gtk::ALIGN_START);
-		overlay->add_overlay(*keyl);
-		overlay->set_overlay_pass_through(*keyl, true);
 		btn->add(*overlay);
 		if (id == "record") record_label_ = name;
 		if (auto toggle = dynamic_cast<Gtk::ToggleButton*>(btn)) {

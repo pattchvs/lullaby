@@ -64,6 +64,8 @@
 #include <synfigapp/brushmanager.h>
 #include <synfigapp/drawingguides.h>
 #include <synfigapp/vectorcut.h>
+#include <gtkmm/switch.h>
+#include <synfigapp/contourink.h>
 #include <synfigapp/main.h>
 #include <synfigapp/wplistconverter.h>
 
@@ -212,6 +214,26 @@ class studio::StateDraw_Context : public sigc::trackable
 
 	Gtk::Label feather_label;
 	Widget_Distance feather_dist;
+
+	// Contour ink: an outline with a fill inside each stroke (Lullaby)
+	Gtk::Label contour_label;
+	Gtk::Switch contour_switch;
+	Gtk::Label contour_thickness_label;
+	Widget_Distance contour_thickness_dist;
+	Gtk::Label contour_connect_label;
+	Gtk::Switch contour_connect_switch;
+	bool get_contour_flag() const { return contour_switch.get_active(); }
+	//! Contour ink makes only its two advanced outlines: no region, plain or textured outline
+	void use_contour_layers() {
+		set_layer_advanced_outline_flag(true);
+		set_layer_region_flag(false);
+		set_layer_outline_flag(false);
+		set_layer_textured_outline_flag(false);
+	}
+	bool get_contour_connect_flag() const { return contour_connect_switch.get_active(); }
+	Real get_contour_thickness() const {
+		return contour_thickness_dist.get_value().get(Distance::SYSTEM_UNITS, get_canvas_view()->get_canvas()->rend_desc());
+	}
 
 	Gtk::Label link_origins_label;
 	Gtk::CheckButton layer_link_origins_checkbutton;
@@ -447,6 +469,11 @@ StateDraw_Context::load_settings()
 
 		set_layer_textured_outline_flag(settings.get_value("draw.textured_outline", false));
 
+		contour_switch.set_active(settings.get_value("draw.contour", false));
+		contour_connect_switch.set_active(settings.get_value("draw.contour_connect", true));
+		contour_thickness_dist.set_value(settings.get_value("draw.contour_thickness", Distance("2px")).as(App::distance_system, get_canvas()->rend_desc()));
+		if (contour_switch.get_active()) use_contour_layers();
+
 		set_layer_link_origins_flag(settings.get_value("draw.layer_link_origins", true));
 
 		set_auto_export_flag(settings.get_value("draw.auto_export", false));
@@ -502,6 +529,9 @@ StateDraw_Context::save_settings()
 		settings.set_value("draw.auto_export",get_auto_export_flag());
 		settings.set_value("draw.min_pressure",get_min_pressure());
 		settings.set_value("draw.feather",feather_dist.get_value());
+		settings.set_value("draw.contour", contour_switch.get_active());
+		settings.set_value("draw.contour_connect", contour_connect_switch.get_active());
+		settings.set_value("draw.contour_thickness", contour_thickness_dist.get_value());
 		settings.set_value("draw.min_pressure_on",get_min_pressure_flag());
 		settings.set_value("draw.gthreshold",get_gthres());
 		settings.set_value("draw.widthmaxerror",get_width_max_error());
@@ -939,6 +969,35 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 		options_grid.attach(pencil_stencil_combo, 1, 28, 1, 1);
 		options_grid.attach(t86_buttons_box, 0, 29, 2, 1);
 	}
+
+	// Contour ink
+	contour_label.set_label(_("Contour Ink"));
+	contour_label.set_halign(Gtk::ALIGN_START);
+	contour_switch.set_halign(Gtk::ALIGN_START);
+	contour_switch.set_tooltip_text(_("Each stroke gets an outline in the outline colour and a fill in the fill colour"));
+	contour_thickness_label.set_label(_("Contour Thickness"));
+	contour_thickness_label.set_halign(Gtk::ALIGN_START);
+	contour_thickness_dist.set_digits(2);
+	contour_thickness_dist.set_range(0, 10000000);
+	contour_connect_label.set_label(_("Join Fills"));
+	contour_connect_label.set_halign(Gtk::ALIGN_START);
+	contour_connect_switch.set_halign(Gtk::ALIGN_START);
+	contour_connect_switch.set_tooltip_text(_("Where strokes cross, their fills join and the outlines stay around them"));
+	// Right under the layer types, where it is seen without scrolling
+	options_grid.insert_row(4); options_grid.insert_row(4); options_grid.insert_row(4);
+	options_grid.attach(contour_label, 0, 4, 1, 1);
+	options_grid.attach(contour_switch, 1, 4, 1, 1);
+	options_grid.attach(contour_thickness_label, 0, 5, 1, 1);
+	options_grid.attach(contour_thickness_dist, 1, 5, 1, 1);
+	options_grid.attach(contour_connect_label, 0, 6, 1, 1);
+	options_grid.attach(contour_connect_switch, 1, 6, 1, 1);
+	// The contour is drawn with advanced outlines
+	contour_switch.property_active().signal_changed().connect([this]() {
+		const bool on = contour_switch.get_active();
+		contour_thickness_dist.set_sensitive(on);
+		contour_connect_switch.set_sensitive(on);
+		if (on) use_contour_layers();
+	});
 
 	options_grid.set_vexpand(false);
 	options_grid.set_border_width(GAP*2);
@@ -1609,6 +1668,19 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 
 		const bool want_region = get_layer_region_flag() || (draw_opt == synfigapp::DRAW_AUTO_FILL && loop_bline_flag);
 
+		// Contour ink: the stroke goes to the outlines, its fill above (joined fills share one group)
+		const bool contour = get_contour_flag() && get_layer_advanced_outline_flag();
+		synfigapp::ContourInk::Target contour_target;
+		if (contour) {
+			Layer::Handle near = somelayer;
+			if (!near && canvas && depth >= 0 && depth < (int)canvas->size()) near = *std::next(canvas->begin(), depth);
+			if (!synfigapp::ContourInk::target(get_canvas_interface(), canvas, depth, near, get_contour_connect_flag(), contour_target)) {
+				get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
+				group.cancel();
+				return Smach::RESULT_ERROR;
+			}
+		}
+
 		// fill_last_stroke() will take care of clearing the selection if we're calling it
 		if((get_layer_outline_flag() || get_layer_advanced_outline_flag() || get_layer_textured_outline_flag()) && want_region)
 		{
@@ -1659,7 +1731,9 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 			}
 			if(get_layer_advanced_outline_flag())
 			{
-				layer2=get_canvas_interface()->add_drawn_layer("advanced_outline",canvas,depth);
+				layer2 = contour
+					? get_canvas_interface()->add_layer_to("advanced_outline", contour_target.lines, contour_target.lines_depth)
+					: get_canvas_interface()->add_drawn_layer("advanced_outline",canvas,depth);
 				if (!layer2)
 				{
 					get_canvas_view()->get_selection_manager()->set_selected_layers(layer_list);
@@ -1855,6 +1929,19 @@ StateDraw_Context::new_bline(std::list<synfig::BLinePoint> bline,std::list<synfi
 					get_canvas_view()->get_ui_interface()->error(_("Unable to create Advanced Outline layer"));
 					return Smach::RESULT_ERROR;
 				}
+			}
+			if (contour) {
+				// The fill colour; white, like paper, while it is the outline colour too
+				Color fill_color = synfigapp::Main::get_fill_color();
+				if (fill_color == synfigapp::Main::get_outline_color()) fill_color = Color::white();
+				Layer::Handle fill = synfigapp::ContourInk::add_fill(get_canvas_interface(), layer2, contour_target,
+					fill_color, get_contour_thickness());
+				if (!fill) {
+					group.cancel();
+					get_canvas_view()->get_ui_interface()->error(_("Unable to create layer"));
+					return Smach::RESULT_ERROR;
+				}
+				layer_list.push_back(fill);
 			}
 		}
 		// Textured Outline (Lullaby T3.5)

@@ -768,7 +768,9 @@ class TimelinePanel : public Gtk::Box
 			cr->fill();
 		}
 		const Gdk::RGBA fg = speech ? c.sobre_azul : c.text;
-		const String name = row.kind == 2 ? String(_("Mouths")) : row.layer->get_non_empty_description();
+		String name = row.kind == 2 ? String(_("Mouths")) : row.layer->get_non_empty_description();
+		// A sound goes by a name people read: "Fala_Combinho" shows as "Fala Combinho"
+		std::replace(name.begin(), name.end(), '_', ' ');
 		String icon = "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 1 1 5 0M19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 1 1 5 0";
 		if (speech) icon = "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4";
 		else if (row.kind == 2) icon = "M4 10c3-3 6-3 8-1c2-2 5-2 8 1c-2 6-14 6-16 0zM4 10h16";
@@ -870,7 +872,8 @@ class TimelinePanel : public Gtk::Box
 	void update_scroll()
 	{
 		if (names_w_user_ <= 0)
-			names_w_ = wide() ? 384 : 292;
+			// The Sound screen's tracks column is 300 wide in the design, the layers column 384
+			names_w_ = sound_mode_ ? (wide() ? 292 : 240) : (wide() ? 384 : 292);
 		double height = 0.0;
 		for (const Row& row : rows_)
 			height += height_of(row);

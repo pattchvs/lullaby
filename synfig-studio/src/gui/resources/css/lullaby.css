@@ -739,6 +739,19 @@ button.lb-boca.ativo { background-color: @lb_rosa; border-radius: 32px; }
 .lb-boca-nome { color: @lb_texto; font-size: 17px; font-weight: 700; }
 button.lb-boca.ativo .lb-boca-nome { color: @lb_sobre_azul; }
 .lb-fala-rotulo { color: @lb_texto; font-size: 14px; }
+/* Panels side by side under the stage (Sound: Mouths and Speech; Compositing: Effects and Camera):
+   rounded cards on the background, 8 px apart */
+paned.lb-cartoes, paned.lb-cartoes notebook, paned.lb-cartoes notebook > stack { background-color: @lb_fundo; }
+paned.lb-cartoes .lb-bocas, paned.lb-cartoes .lb-fala, paned.lb-cartoes .lb-efeitos, paned.lb-cartoes .lb-camera {
+	background-color: @lb_painel;
+	border-radius: 28px;
+	padding: 18px 20px 20px;
+}
+paned.lb-cartoes .lb-fala, paned.lb-cartoes .lb-camera { padding: 18px 22px 20px; }
+/* The speech line's name: long file names stay on one line beside the badge */
+.lb-painel-titulo.lb-fala-nome { font-size: 20px; }
+.lb-largo .lb-painel-titulo.lb-fala-nome { font-size: 24px; }
+.lb-fala button.lb-segmento { padding-left: 4px; padding-right: 4px; }
 button.lb-fala-detectar { min-height: 60px; border-radius: 30px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
 button.lb-fala-detectar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 21px; font-weight: 600; }
 button.lb-fala-detectar:disabled { opacity: 0.7; }
