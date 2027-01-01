@@ -135,7 +135,7 @@ private:
 	void on_group_pair_added(synfig::String group, synfig::Layer::Handle layer);
 	void on_group_pair_removed(synfig::String group, synfig::Layer::Handle layer);
 
-	void on_activity();
+	void on_activity(const synfig::String& group = synfig::String());
 
 	/*
  -- ** -- S I G N A L   T E R M I N A L S -------------------------------------

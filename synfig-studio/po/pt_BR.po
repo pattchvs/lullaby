@@ -16043,3 +16043,27 @@ msgstr "Cabeça"
 
 msgid "Torso"
 msgstr "Tronco"
+
+msgid "Contour Ink"
+msgstr "Contorno"
+
+msgid "Contour Thickness"
+msgstr "Grossura do contorno"
+
+msgid "Join Fills"
+msgstr "Juntar miolos"
+
+msgid "Each stroke gets an outline in the outline colour and a fill in the fill colour"
+msgstr "Cada traço ganha um contorno na cor de contorno e um miolo na cor de preenchimento"
+
+msgid "Where strokes cross, their fills join and the outlines stay around them"
+msgstr "Onde os traços se cruzam, os miolos se juntam e o contorno fica em volta"
+
+msgid "Outlines"
+msgstr "Contornos"
+
+msgid "Fills"
+msgstr "Miolos"
+
+msgid "Inner Fill"
+msgstr "Miolo"

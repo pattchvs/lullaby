@@ -830,7 +830,7 @@ LayerGroupTreeStore::on_group_added(synfig::String group)
 			row[model.group_name]=parent_name;
 			row[model.is_layer]=false;
 			row[model.is_group]=true;
-			on_activity();
+			on_activity(group);
 			return row;
 		}
 	}
@@ -839,7 +839,7 @@ LayerGroupTreeStore::on_group_added(synfig::String group)
 	row[model.group_name]=group;
 	row[model.is_layer]=false;
 	row[model.is_group]=true;
-	on_activity();
+	on_activity(group);
 	return row;
 }
 
@@ -875,7 +875,7 @@ LayerGroupTreeStore::on_group_pair_added(synfig::String group, synfig::Layer::Ha
 
 	resort();
 
-	on_activity();
+	on_activity(group);
 }
 
 void
@@ -894,12 +894,16 @@ LayerGroupTreeStore::on_group_pair_removed(synfig::String group, synfig::Layer::
 
 	erase(layer_iter);
 
-	on_activity();
+	on_activity(group);
 }
 
 void
-LayerGroupTreeStore::on_activity()
+LayerGroupTreeStore::on_activity(const synfig::String& group)
 {
+	// Lullaby keeps its own marks in sets (rig parts "part:", Contour Ink "contour:"): those are
+	// no reason to bring the Sets panel up while drawing
+	if (group.compare(0, 5, "part:") == 0 || group.compare(0, 8, "contour:") == 0)
+		return;
 	// If we aren't rebuilding and the last action
 	// had something to do with groups, then go
 	// ahead and present the groups dialog.
