@@ -2194,6 +2194,24 @@ class TimelinePanel : public Gtk::Box
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add(thumbs ? _("Hide Thumbnails") : _("Show Thumbnails"), row.column >= 0, [this, thumbs]() { set_thumbs(selected_layers(), !thumbs); });
 		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+		// Group the selected layers, or make a drawing swap of them (the rig is built this way)
+		{
+			const std::vector<Layer::Handle> sel = selected_layers();
+			bool same_canvas = !sel.empty();
+			for (const Layer::Handle& l : sel)
+				same_canvas = same_canvas && l->get_canvas() == sel.front()->get_canvas();
+			auto group_into = [this, sel](const char* action) {
+				synfigapp::Action::ParamList params;
+				params.add("canvas", Canvas::Handle(sel.front()->get_canvas()));
+				params.add("canvas_interface", canvas_view_->canvas_interface());
+				for (const Layer::Handle& l : sel)
+					params.add("layer", l);
+				canvas_view_->get_instance()->process_action(action, params);
+			};
+			add(_("Group Layers"), same_canvas, [group_into]() { group_into("LayerEncapsulate"); });
+			add(_("Group Layers into Switch"), same_canvas, [group_into]() { group_into("LayerEncapsulateSwitch"); });
+		}
+		menu_.append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add(_("Expand"), row.is_group, [this, layer]() { set_open(layer, true, true); });
 		add(_("Collapse"), row.is_group, [this, layer]() { set_open(layer, false, true); });
 		add(_("Expand All"), true, [this]() { set_open(Layer::Handle(), true, true); });

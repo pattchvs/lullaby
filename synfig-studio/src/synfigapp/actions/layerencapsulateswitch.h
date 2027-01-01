@@ -52,6 +52,7 @@ private:
 	synfig::Canvas::Handle child_canvas;
 	synfig::String description;
 	std::list<synfig::Layer::Handle> layers;
+	synfig::Layer::Handle new_layer;
 
 	int lowest_depth()const;
 
@@ -66,6 +67,7 @@ public:
 	virtual bool is_ready()const;
 
 	virtual void prepare();
+	virtual void perform();
 
 	ACTION_MODULE_EXT
 };

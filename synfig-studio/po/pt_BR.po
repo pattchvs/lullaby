@@ -5057,7 +5057,7 @@ msgstr "Importar Camada de Imagem"
 #: ../src/synfigapp/actions/layerencapsulate.cpp:53
 #: ../src/synfigapp/actions/layerencapsulate.cpp:73
 msgid "Group Layer"
-msgstr "Camada de Grupo"
+msgstr "Agrupar camada"
 
 #: ../src/gui/iconcontroller.cpp:229
 msgid "Plant Layer"
@@ -6507,11 +6507,11 @@ msgstr "Camada de quadro base não pertence mais à tela da camada de comutaçã
 #: ../src/synfigapp/actions/layercopy.cpp:53
 #: ../src/synfigapp/actions/layercopy.cpp:72
 msgid "Simple Copy Layer"
-msgstr "Camada de Cópia Simples"
+msgstr "Copiar camada (simples)"
 
 #: ../src/synfigapp/actions/layercopy.cpp:72
 msgid "Simple Copy Layers"
-msgstr "Camadas de Cópia Simples"
+msgstr "Copiar camadas (simples)"
 
 #: ../src/synfigapp/actions/layercopy.cpp:82
 msgid "Layer to be copied"
@@ -6572,7 +6572,7 @@ msgstr "Não é possível copiar arquivo para dentro do recipiente"
 
 #: ../src/synfigapp/actions/layerencapsulate.cpp:73
 msgid "Group Layers"
-msgstr "Camadas de Grupo"
+msgstr "Agrupar camadas"
 
 #: ../src/synfigapp/actions/layerencapsulate.cpp:83
 #: ../src/synfigapp/actions/layerencapsulatefilter.cpp:82
@@ -6605,11 +6605,11 @@ msgstr "get_canvas()!=subcanvas"
 #: ../src/synfigapp/actions/layerencapsulatefilter.cpp:53
 #: ../src/synfigapp/actions/layerencapsulatefilter.cpp:72
 msgid "Group Layers into Filter"
-msgstr "Agrupar Camadas em um Filtro"
+msgstr "Agrupar em filtro"
 
 #: ../src/synfigapp/actions/layerencapsulatefilter.cpp:72
 msgid "Group Layer into Filter"
-msgstr "Agrupar Camada em um Filtro"
+msgstr "Agrupar em filtro"
 
 #: ../src/synfigapp/actions/layerencapsulatefilter.cpp:87
 msgid "Description of new filter"
@@ -6618,11 +6618,11 @@ msgstr "Descrição do novo filtro"
 #: ../src/synfigapp/actions/layerencapsulateswitch.cpp:52
 #: ../src/synfigapp/actions/layerencapsulateswitch.cpp:71
 msgid "Group Layers into Switch"
-msgstr "Camadas de Grupo dentro da Comutação"
+msgstr "Agrupar em troca de desenhos"
 
 #: ../src/synfigapp/actions/layerencapsulateswitch.cpp:71
 msgid "Group Layer into Switch"
-msgstr "Camada de Grupo dentro da Comutação"
+msgstr "Agrupar em troca de desenhos"
 
 #: ../src/synfigapp/actions/layerencapsulateswitch.cpp:86
 msgid "Description of new switch"
@@ -6630,7 +6630,7 @@ msgstr "Descrição de nova comutação"
 
 #: ../src/synfigapp/actions/layerextract.cpp:53
 msgid "Extract Layer"
-msgstr "Camada de Extração"
+msgstr "Extrair camada"
 
 #: ../src/synfigapp/actions/layerextract.cpp:72
 msgid "Layer to be extracted"
@@ -6663,11 +6663,11 @@ msgstr "Você não pode ajustar camadas animadas"
 #: ../src/synfigapp/actions/layerlower.cpp:52
 #: ../src/synfigapp/actions/layerlower.cpp:71
 msgid "Lower Layer"
-msgstr "Camada Inferior"
+msgstr "Descer camada"
 
 #: ../src/synfigapp/actions/layerlower.cpp:71
 msgid "Lower Layers"
-msgstr "Camadas Inferiores"
+msgstr "Descer camadas"
 
 #: ../src/synfigapp/actions/layerlower.cpp:81
 msgid "Layer to be lowered"
@@ -6804,11 +6804,11 @@ msgstr "Permitir Animação"
 #: ../src/synfigapp/actions/layerraise.cpp:52
 #: ../src/synfigapp/actions/layerraise.cpp:71
 msgid "Raise Layer"
-msgstr "Subir Camada"
+msgstr "Subir camada"
 
 #: ../src/synfigapp/actions/layerraise.cpp:71
 msgid "Raise Layers"
-msgstr "Subir Camadas"
+msgstr "Subir camadas"
 
 #: ../src/synfigapp/actions/layerraise.cpp:81
 msgid "Layer to be raised"
@@ -16094,3 +16094,9 @@ msgstr "Clique num desenho para pôr no quadro atual. %1 e %2 passam o desenho d
 
 msgid "Record Keyframes"
 msgstr "Gravar keyframes"
+
+msgid "Disable Layer Selection"
+msgstr "Desativar seleção da camada"
+
+msgid "Enable Layer Selection"
+msgstr "Ativar seleção da camada"

@@ -33,6 +33,37 @@
 
 using namespace synfig;
 
+namespace {
+
+bool usable(const Rect& r) { return r.is_valid() && !r.is_nan_or_inf(); }
+
+//! Bounds of a layer on its canvas. An image has none in its rendering task, and a group of images
+//! has none of its own either: the bounds come from the layers inside (the exposed one of a switch).
+Rect layer_bounds(const Layer::Handle& layer, int depth = 0)
+{
+	Rect bounds = layer->get_bounding_rect();
+	if (usable(bounds) || depth > 16)
+		return bounds;
+	const etl::handle<Layer_PasteCanvas> group = etl::handle<Layer_PasteCanvas>::cast_dynamic(layer);
+	const Canvas::Handle canvas = group ? group->get_sub_canvas() : Canvas::Handle();
+	if (!canvas)
+		return bounds;
+	Layer::Handle only;
+	if (const etl::handle<Layer_Switch> sw = etl::handle<Layer_Switch>::cast_dynamic(layer))
+		only = sw->get_current_layer();
+	Rect inside;
+	bool any = false;
+	for (Canvas::const_iterator it = canvas->begin(); it != canvas->end(); ++it) {
+		if (!(*it)->active() || (only && *it != only))
+			continue;
+		const Rect b = layer_bounds(*it, depth + 1);
+		if (usable(b)) { inside = any ? (inside | b) : b; any = true; }
+	}
+	return any ? group->get_summary_transformation().transform_bounds(inside) : bounds;
+}
+
+} // namespace
+
 Cairo::RefPtr<Cairo::ImageSurface>
 studio::render_layer_thumbnail(const Layer::Handle& layer, int w, int h)
 {
@@ -44,7 +75,9 @@ studio::render_layer_thumbnail(const Layer::Handle& layer, int w, int h)
 	rendering::Task::Handle task = Context(queue.begin(), ContextParams()).build_rendering_task();
 	if (!task || !renderer)
 		return image;
-	const Rect bounds = task->get_bounds();
+	Rect bounds = task->get_bounds();
+	if (!usable(bounds))
+		bounds = layer_bounds(layer);
 	if (!bounds.is_valid() || bounds.is_nan_or_inf() || bounds.area() < 1e-9)
 		return image;
 	const Real unit = 1.06*std::max((bounds.maxx - bounds.minx)/w, (bounds.maxy - bounds.miny)/h);
