@@ -405,7 +405,7 @@ Dock_SoundProps::Dock_SoundProps():
 	scrub_label->set_halign(Gtk::ALIGN_START);
 	scrub_label->set_xalign(0);
 	scrub_label->set_line_wrap(true);
-	scrub_label->set_max_width_chars(18);
+	scrub_label->set_max_width_chars(30);
 	add_class(*scrub_label, "lb-fala-rotulo");
 	scrub_row->pack_start(*scrub_label, true, true, 0);
 	scrub_ = Gtk::manage(new Gtk::Switch());

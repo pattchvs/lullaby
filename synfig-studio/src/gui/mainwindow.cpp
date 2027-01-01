@@ -1116,6 +1116,8 @@ split_beside(const char* dock, double share, int min_right = 0)
 						int pos = int(w * share);
 						if (min_right > 0) pos = std::max(w / 3, std::min(pos, w - min_right));
 						paned->set_position(pos);
+						// The two panels are cards on the background, as in the design
+						paned->get_style_context()->add_class("lb-cartoes");
 					}
 					break;
 				}

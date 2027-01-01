@@ -872,7 +872,8 @@ class TimelinePanel : public Gtk::Box
 	void update_scroll()
 	{
 		if (names_w_user_ <= 0)
-			names_w_ = wide() ? 384 : 292;
+			// The Sound screen's tracks column is 300 wide in the design, the layers column 384
+			names_w_ = sound_mode_ ? (wide() ? 292 : 240) : (wide() ? 384 : 292);
 		double height = 0.0;
 		for (const Row& row : rows_)
 			height += height_of(row);
