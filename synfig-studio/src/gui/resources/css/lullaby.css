@@ -855,3 +855,9 @@ button.lb-boas-vindas-novidade { padding: 22px 22px 20px; border-radius: 28px; }
 .lb-boas-vindas-novidade-titulo { font-family: Fredoka, Nunito, sans-serif; font-size: 20px; font-weight: 600; }
 .lb-boas-vindas-novidade-texto { font-size: 14px; font-weight: 500; }
 .lb-boas-vindas-credito { color: @lb_texto_2; font-size: 13px; }
+/* Windows narrower than the 1920 px design (a 1440 px Mac window): the left card shrinks */
+.lb-boas-vindas.estreito .lb-boas-vindas-pergunta { font-size: 44px; letter-spacing: 0; }
+.lb-boas-vindas.estreito .lb-boas-vindas-formato-nome { font-size: 14px; }
+.lb-boas-vindas.estreito .lb-boas-vindas-formato-tamanho { font-size: 11px; }
+.lb-boas-vindas.estreito button.lb-boas-vindas-fps label { font-size: 15px; }
+.lb-boas-vindas.estreito button.lb-boas-vindas-criar label { font-size: 22px; }

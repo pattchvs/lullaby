@@ -72,6 +72,7 @@ private:
 	rendering::Contour::Handle contour;
 	Vector feather;
 
+	mutable bool sync_pending_ = true;
 	mutable Time last_sync_time;
 	mutable Real last_sync_outline_grow = 0.l;
 
@@ -118,7 +119,9 @@ protected:
 
 public:
 	void sync(bool force = false) const;
-	void force_sync() const { sync(true); }
+	//! The contour is rebuilt when it is next needed, not at each parameter: opening a scene
+	//! sets every parameter of every layer, and an outline rebuilt each time made opening slow
+	void force_sync() const { sync_pending_ = true; }
 
 	virtual bool set_shape_param(const String & param, const synfig::ValueBase &value);
 	virtual bool set_param(const String & param, const synfig::ValueBase &value);

@@ -23,7 +23,8 @@
 #include <cairomm/surface.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
-#include <gtkmm/grid.h>
+#include <gtkmm/flowbox.h>
+#include <gtkmm/scrolledwindow.h>
 #include <gtkmm/label.h>
 
 #include <gui/docks/dock_canvasspecific.h>
@@ -55,7 +56,8 @@ protected:
 private:
 	Gtk::Box box_;
 	Gtk::Label* frame_label_ = nullptr;
-	Gtk::Grid* grid_ = nullptr;
+	Gtk::FlowBox* grid_ = nullptr;
+	Gtk::ScrolledWindow* scroll_ = nullptr;
 	Gtk::Label* empty_ = nullptr;
 	Gtk::Label* hint_ = nullptr;
 	synfig::Layer::LooseHandle switch_;

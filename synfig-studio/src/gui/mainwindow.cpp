@@ -297,10 +297,12 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 		auto update_title = [title_label, status_label]() {
 			etl::loose_handle<Instance> inst = App::get_selected_instance();
 			if (!inst) { title_label->set_text(""); status_label->set_text(""); return true; }
-			// Like the tab: a scene not saved yet, such as an imported Harmony one, goes by its canvas name
-			const std::string canvas_name = inst->get_canvas() ? inst->get_canvas()->get_name() : std::string();
-			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(
-				!inst->has_real_filename() && !canvas_name.empty() ? canvas_name : inst->get_file_name()));
+			// A scene not saved yet goes by the file it came from: an imported Harmony scene by its
+			// .xstage, a new one by its "Lullaby Animation 1"
+			std::string source = inst->get_file_name();
+			if (!inst->has_real_filename() && inst->get_canvas() && !inst->get_canvas()->get_file_name().empty())
+				source = inst->get_canvas()->get_file_name();
+			const std::string name = synfig::filesystem::Path::filename_sans_extension(synfig::filesystem::Path::basename(source));
 			if (title_label->get_text() != name) title_label->set_text(name);
 			Glib::ustring status;
 			if (!inst->has_real_filename())
@@ -412,7 +414,9 @@ MainWindow::MainWindow(const Glib::RefPtr<Gtk::Application>& application)
 			for (const ModeDef& m : kModes) {
 				auto item = manage(new Gtk::MenuItem(_(m.label)));
 				void (*apply)() = m.apply;
-				item->signal_activate().connect([apply]() { apply(); });
+				// After the menu has closed and let go of the pointer: rebuilding the window while the
+				// menu still held it left the window frozen on macOS
+				item->signal_activate().connect([apply]() { Glib::signal_idle().connect_once([apply]() { apply(); }); });
 				list->append(*item);
 			}
 			list->show_all();

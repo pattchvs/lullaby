@@ -54,6 +54,12 @@ private:
 	std::map<std::string, Cairo::RefPtr<Cairo::ImageSurface>> thumbs_;
 	std::vector<std::string> pending_;
 	sigc::connection thumb_idle_, recent_connection_;
+	bool narrow_ = false;
+	Gtk::Box* fps_row_ = nullptr;
+	Gtk::Box* create_row_ = nullptr;
+	Gtk::Button* create_ = nullptr;
+	void set_narrow(bool narrow);
+	static bool is_harmony(const std::string& file);
 
 	Gtk::Widget* build_left();
 	Gtk::Widget* build_right();

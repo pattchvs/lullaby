@@ -48,12 +48,20 @@ test_brand_result_stays_valid()
 	ASSERT_EQUAL(first, lullaby::brand("About Synfig Studio"))
 }
 
+static void
+test_brand_keeps_the_credit()
+{
+	ASSERT_EQUAL(std::string("Based on Synfig Studio. GPL-3.0 license."), std::string(lullaby::brand("Based on Synfig Studio. GPL-3.0 license.")))
+	ASSERT_EQUAL(std::string("Baseado no Synfig Studio. Licen\xC3\xA7" "a GPL-3.0."), std::string(lullaby::brand("Baseado no Synfig Studio. Licen\xC3\xA7" "a GPL-3.0.")))
+}
+
 int main()
 {
 	TEST_SUITE_BEGIN()
 	TEST_FUNCTION(test_brand_replaces_every_mention)
 	TEST_FUNCTION(test_brand_keeps_other_texts_and_addresses)
 	TEST_FUNCTION(test_brand_result_stays_valid)
+	TEST_FUNCTION(test_brand_keeps_the_credit)
 	TEST_SUITE_END()
 	return tst_exit_status;
 }

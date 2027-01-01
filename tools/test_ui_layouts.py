@@ -237,7 +237,9 @@ def test_sound_screen_has_mouths_and_speech_panels():
     assert "register_dockable(*dock_mouths);" in app and "register_dockable(*dock_sound_props);" in app
     mouths = (GUI / "docks" / "dock_mouths.cpp").read_text(encoding="utf-8")
     # a click changes the mouth of the stretch: its waypoint, without the animation mode
-    assert '"WaypointSetSmart"' in mouths and 'grid_->attach(*card, i % 4, i / 4, 1, 1);' in mouths
+    assert '"WaypointSetSmart"' in mouths and "grid_->set_max_children_per_line(4);" in mouths
+    # The mouth chart is found by name, not by whatever drawing is selected
+    assert '"mouth", "boca", "mth", "lip"' in mouths and "looks_like_mouth(up)" in mouths
     speech = (GUI / "docks" / "dock_soundprops.cpp").read_text(encoding="utf-8")
     for text in ('N_("Portuguese")', 'N_("English")', 'N_("Spanish")', '_("Detect Mouths")', '"pocketSphinx"',
                  '"phonetic"', '"--extendedShapes", "GHX"', '"LULLABY_RHUBARB"', "set_sound_scrubbing_enabled",
