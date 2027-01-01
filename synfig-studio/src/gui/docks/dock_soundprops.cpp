@@ -362,6 +362,7 @@ Dock_SoundProps::Dock_SoundProps():
 	names->set_valign(Gtk::ALIGN_CENTER);
 	title_ = Gtk::manage(new Gtk::Label(_("Speech")));
 	add_class(*title_, "lb-painel-titulo");
+	add_class(*title_, "lb-fala-nome");
 	title_->set_halign(Gtk::ALIGN_START);
 	title_->set_ellipsize(Pango::ELLIPSIZE_END);
 	file_ = Gtk::manage(new Gtk::Label());
@@ -402,6 +403,9 @@ Dock_SoundProps::Dock_SoundProps():
 	scrub_row->set_size_request(-1, 44);
 	auto scrub_label = Gtk::manage(new Gtk::Label(_("Hear it when dragging the ruler")));
 	scrub_label->set_halign(Gtk::ALIGN_START);
+	scrub_label->set_xalign(0);
+	scrub_label->set_line_wrap(true);
+	scrub_label->set_max_width_chars(18);
 	add_class(*scrub_label, "lb-fala-rotulo");
 	scrub_row->pack_start(*scrub_label, true, true, 0);
 	scrub_ = Gtk::manage(new Gtk::Switch());
@@ -428,6 +432,7 @@ Dock_SoundProps::Dock_SoundProps():
 	const char* codes[] = { "pt", "en", "es" };
 	for (int i = 0; i < 3; ++i) {
 		auto b = Gtk::manage(new Gtk::Button(_(lang_names[i])));
+		if (auto l = dynamic_cast<Gtk::Label*>(b->get_child())) l->set_ellipsize(Pango::ELLIPSIZE_END);
 		b->set_relief(Gtk::RELIEF_NONE);
 		b->set_focus_on_click(false);
 		add_class(*b, "lb-segmento");
@@ -500,7 +505,9 @@ Dock_SoundProps::refresh()
 	empty_->set_visible(!sound);
 	body_->set_visible(bool(sound));
 	if (!sound) { title_->set_text(_("Speech")); file_->set_text(""); return; }
-	title_->set_text(sound->get_non_empty_description());
+	String name = sound->get_non_empty_description();
+	std::replace(name.begin(), name.end(), '_', ' ');
+	title_->set_text(name);
 	file_->set_text(Glib::path_get_basename(sound->get_param("filename").get(String())));
 	const Shape s = read_shape(sound);
 	syncing_ = true;

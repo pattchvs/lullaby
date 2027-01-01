@@ -1099,18 +1099,24 @@ MainWindow::leave_drawing_focus()
 }
 
 //! After the layout is built: put the split right of a panel at a share of the two panels
+//! The panel right of the split keeps at least min_right px: on a 1440 px window the design's share
+//! left the speech panel too narrow for its controls
 static void
-split_beside(const char* dock, double share)
+split_beside(const char* dock, double share, int min_right = 0)
 {
 	const std::string name = dock;
-	Glib::signal_timeout().connect_once([name, share]() {
+	Glib::signal_timeout().connect_once([name, share, min_right]() {
 		if (!App::dock_manager) return;
 		try {
 			Gtk::Widget& panel = App::dock_manager->find_dockable(name);
 			for (Gtk::Widget* w = panel.get_parent(); w; w = w->get_parent())
 				if (auto paned = dynamic_cast<Gtk::Paned*>(w)) {
-					if (paned->get_orientation() == Gtk::ORIENTATION_HORIZONTAL && paned->get_allocated_width() > 200)
-						paned->set_position(int(paned->get_allocated_width() * share));
+					if (paned->get_orientation() == Gtk::ORIENTATION_HORIZONTAL && paned->get_allocated_width() > 200) {
+						const int w = paned->get_allocated_width();
+						int pos = int(w * share);
+						if (min_right > 0) pos = std::max(w / 3, std::min(pos, w - min_right));
+						paned->set_position(pos);
+					}
 					break;
 				}
 		} catch (...) {}
@@ -1136,7 +1142,7 @@ MainWindow::set_workspace_compositing()
 	set_workspace_from_template(tpl);
 	sync_mode_buttons("compositing");
 	// Effects 424 and Camera 408 wide, as in the design
-	split_beside("effects", 424.0 / 840.0);
+	split_beside("effects", 424.0 / 840.0, 320);
 }
 
 void
@@ -1324,7 +1330,7 @@ MainWindow::set_workspace_sound()
 	set_workspace_from_template(tpl);
 	sync_mode_buttons("sound");
 	// Mouths 540 and the speech 492 wide, as in the design
-	split_beside("mouths", 540.0 / 1032.0);
+	split_beside("mouths", 540.0 / 1032.0, 340);
 }
 
 void

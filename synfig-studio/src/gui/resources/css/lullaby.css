@@ -739,6 +739,9 @@ button.lb-boca.ativo { background-color: @lb_rosa; border-radius: 32px; }
 .lb-boca-nome { color: @lb_texto; font-size: 17px; font-weight: 700; }
 button.lb-boca.ativo .lb-boca-nome { color: @lb_sobre_azul; }
 .lb-fala-rotulo { color: @lb_texto; font-size: 14px; }
+/* The speech line's name: long file names stay on one line beside the badge */
+.lb-painel-titulo.lb-fala-nome { font-size: 20px; }
+.lb-fala button.lb-segmento { padding-left: 4px; padding-right: 4px; }
 button.lb-fala-detectar { min-height: 60px; border-radius: 30px; border: none; box-shadow: none; background-color: @lb_rosa; padding: 0 16px; }
 button.lb-fala-detectar label { color: @lb_sobre_azul; font-family: Fredoka, Nunito, sans-serif; font-size: 21px; font-weight: 600; }
 button.lb-fala-detectar:disabled { opacity: 0.7; }
