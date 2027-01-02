@@ -550,6 +550,10 @@ def _is_module_enabled(mod_el):
     en_el = mod_el.find("attrs/enable")
     if en_el is not None and (en_el.get("val", "true").lower() == "false"):
         return False
+    # A node turned off in the Node View (its eye, or D) keeps <options><disabled val="true"/>
+    dis_el = mod_el.find("options/disabled")
+    if dis_el is not None and dis_el.get("val", "false").lower() == "true":
+        return False
     return True
 
 
