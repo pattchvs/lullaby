@@ -47,6 +47,7 @@
 #include <synfig/valuenodes/valuenode_animated.h>
 #include <synfigapp/canvasinterface.h>
 #include <synfigapp/instance.h>
+#include <synfigapp/lipsyncmouths.h>
 #include <synfigapp/main.h>
 #include <synfigapp/selectionmanager.h>
 #include <synfigapp/soundmanager.h>
@@ -284,54 +285,7 @@ Dock_SoundProps::trim_end(etl::loose_handle<CanvasView> cv, const Layer::Handle&
 std::vector<std::pair<double, String>>
 Dock_SoundProps::cues_to_mouths(const std::string& tsv, const std::vector<String>& names)
 {
-	// Rhubarb's letters and the names a chart of the design uses for them
-	const std::map<char, std::vector<String>> friendly = {
-		{ 'X', { "Repouso", "Rest", "Descanso" } }, { 'A', { "M B P", "MBP" } }, { 'B', { "E" } },
-		{ 'C', { "E" } }, { 'D', { "A" } }, { 'E', { "O" } }, { 'F', { "U" } },
-		{ 'G', { "F V", "FV" } }, { 'H', { "L" } } };
-	const std::map<char, char> fallback = { { 'G', 'B' }, { 'H', 'C' }, { 'C', 'B' }, { 'D', 'C' }, { 'B', 'C' } };
-	auto lower = [](String s) { for (char& c : s) c = char(std::tolower((unsigned char)c)); return s; };
-	// A chart named after Rhubarb's letters (it has X, B, C, D, G or H) takes them as they are;
-	// otherwise "A" is the vowel of the design's chart, not Rhubarb's closed mouth
-	bool letters = false;
-	for (const String& n : names)
-		for (const char* l : { "x", "b", "c", "d", "g", "h" }) if (lower(n) == l) letters = true;
-	auto name_for = [&](char letter) -> String {
-		for (int hop = 0; hop < 3; ++hop) {
-			if (letters)
-				for (const String& n : names) if (lower(n) == lower(String(1, letter))) return n;
-			auto f = friendly.find(letter);
-			if (f != friendly.end())
-				for (const String& want : f->second)
-					for (const String& n : names) if (lower(n) == lower(want)) return n;
-			auto next = fallback.find(letter);
-			if (next == fallback.end()) break;
-			letter = next->second;
-		}
-		return String();
-	};
-	std::vector<std::pair<double, String>> out;
-	std::istringstream in(tsv);
-	std::string line;
-	while (std::getline(in, line)) {
-		const size_t tab = line.find('\t');
-		if (tab == std::string::npos || tab + 1 >= line.size()) continue;
-		// Seconds with a dot, whatever the locale
-		double t = 0, scale = 1;
-		bool frac = false, ok = false;
-		for (char c : line.substr(0, tab)) {
-			if (c == '.') { frac = true; continue; }
-			if (c < '0' || c > '9') { ok = false; break; }
-			ok = true;
-			if (frac) { scale /= 10; t += (c - '0') * scale; } else t = t * 10 + (c - '0');
-		}
-		if (!ok) continue;
-		const String n = name_for(char(std::toupper((unsigned char)line[tab + 1])));
-		if (n.empty()) continue;
-		if (!out.empty() && out.back().second == n) continue;
-		out.push_back({ t, n });
-	}
-	return out;
+	return synfigapp::LipSyncMouths::cues_to_mouths(tsv, names);
 }
 
 Dock_SoundProps::Dock_SoundProps():

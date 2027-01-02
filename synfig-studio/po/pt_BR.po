@@ -16151,3 +16151,35 @@ msgstr "Vista espelhada"
 
 msgid "Show the stage flipped left to right, to check a drawing. The render does not change."
 msgstr "Mostra o palco espelhado da esquerda para a direita, para conferir um desenho. O render não muda."
+
+msgid "Pulled String"
+msgstr "Barbante (Pulled String)"
+
+msgid "Presets"
+msgstr "Predefinições"
+
+#, c-format
+msgid "Ease out %d%%, ease in %d%%"
+msgstr "Ease de saída %d%%, ease de entrada %d%%"
+
+msgid "A_pply"
+msgstr "A_plicar"
+
+msgid "Add Sync Drawing Layer"
+msgstr "Adicionar desenho sincronizado"
+
+#, c-format
+msgid "%s-sync"
+msgstr "%s-sync"
+
+msgid "This node has no drawings to sync with."
+msgstr "Este nó não tem desenhos para sincronizar."
+
+msgid "Animate Using Animation Tools"
+msgstr "Animar com as ferramentas de animação"
+
+msgid "Do Not Animate Using Animation Tools"
+msgstr "Não animar com as ferramentas de animação"
+
+msgid "Off: moving this node changes its whole animation and adds no keyframe, like the sockets of a rig."
+msgstr "Desligado: mover este nó muda a animação inteira e não cria keyframe, como os sockets de um rig."

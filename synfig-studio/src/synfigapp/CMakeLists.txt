@@ -35,6 +35,7 @@ target_sources(synfigapp
         "${CMAKE_CURRENT_LIST_DIR}/motionpath.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/motionspline.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/waypointease.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/lipsyncmouths.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/breakdown.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/exportpresets.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/pastespecial.cpp"

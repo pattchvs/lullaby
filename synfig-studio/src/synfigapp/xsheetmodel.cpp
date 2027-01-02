@@ -1803,7 +1803,14 @@ XsheetModel::create_drawing_in(const Layer::Handle& column_layer, const String& 
 		Layer_PasteCanvas::Handle exposure = Layer_PasteCanvas::Handle::cast_dynamic(*it);
 		has_art_layers = has_art_layers || (exposure && ArtLayers::is_exposure(exposure->get_sub_canvas()));
 	}
-	Layer::Handle exposure = canvas_interface_->layer_create("group", canvas);
+	// The drawings of a clone are in an exported canvas, which has its own canvas interface
+	etl::handle<CanvasInterface> owner = canvas_interface_;
+	if (!canvas->is_inline() && canvas != canvas_interface_->get_canvas())
+		if (etl::handle<CanvasInterface> found = canvas_interface_->get_instance()->find_canvas_interface(canvas))
+			owner = found;
+	Layer::Handle exposure = owner->layer_create("group", canvas);
+	if (!exposure)
+		return false;
 	exposure->set_description(name);
 	if (has_art_layers)
 		ArtLayers::fill_exposure(exposure);

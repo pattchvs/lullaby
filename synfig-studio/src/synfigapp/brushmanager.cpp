@@ -317,6 +317,17 @@ PenStabilizer::filter(const StrokeSample& raw)
 		return out;
 	}
 
+	if (mode == STABILIZER_PULLED_STRING) {
+		// The string is up to 0.8 units long (about 48 pixels at 100% zoom)
+		const double length = dist / 100.0 * 0.8;
+		StrokeSample out = raw;
+		const Vector pull = raw.pos - prev_.pos;
+		const double tight = pull.mag();
+		out.pos = tight > length ? prev_.pos + pull * ((tight - length) / tight) : prev_.pos;
+		prev_ = out;
+		return out;
+	}
+
 	// STABILIZER_WEIGHTED: distance-weighted exponential smoothing (higher distance -> heavier lag/smoothing)
 	const double alpha = std::max(0.06, 1.0 - (dist / 100.0) * 0.90);
 	StrokeSample out;

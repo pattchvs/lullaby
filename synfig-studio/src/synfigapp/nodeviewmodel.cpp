@@ -17,6 +17,7 @@
 #endif
 
 #include "nodeviewmodel.h"
+#include "xsheetmodel.h"
 
 #include "artlayers.h"
 
@@ -3327,6 +3328,59 @@ NodeViewModel::set_node_colors(const std::vector<String>& node_ids, const String
 	return changed && commit_graph(updated, _("Set Node Color"));
 }
 
+bool
+NodeViewModel::set_animate_with_tools(const std::vector<String>& node_ids, bool on)
+{
+	if (!active_layer_)
+		return false;
+	LullabyNodeGraph updated = graph_;
+	bool changed = false;
+	for (const String& id : node_ids)
+		if (LullabyGraphNode* node = updated.find_node(id)) {
+			const bool was_on = !node->params.count("animate") || node->params["animate"] != "off";
+			if (was_on == on)
+				continue;
+			if (on)
+				node->params.erase("animate");
+			else
+				node->params["animate"] = "off";
+			changed = true;
+		}
+	return changed && commit_graph(updated, on ? _("Animate Using Animation Tools") : _("Do Not Animate Using Animation Tools"));
+}
+
+bool
+NodeViewModel::animates_with_tools(const String& node_id) const
+{
+	const LullabyGraphNode* node = graph_.find_node(node_id);
+	if (!node)
+		return true;
+	const auto it = node->params.find("animate");
+	return it == node->params.end() || it->second != "off";
+}
+
+bool
+NodeViewModel::layer_animates_with_tools(const Layer::Handle& layer)
+{
+	const Layer::Handle graph_layer = find_graph_layer_of(layer);
+	if (!graph_layer || graph_layer == layer)
+		return true;
+	const String xml = graph_layer->get_param("graph_xml").get(String());
+	// Most graphs have no locked node: skip the parse
+	if (xml.find("animate") == String::npos)
+		return true;
+	LullabyNodeGraph graph;
+	if (!LullabyNodeGraph::parse_xml(xml, graph))
+		return true;
+	const LayerIndex index = index_layers_of(graph_layer);
+	for (const LullabyGraphNode& n : graph.nodes) {
+		const auto it = n.params.find("animate");
+		if (it != n.params.end() && it->second == "off" && find_node_layer(index, n) == layer)
+			return false;
+	}
+	return true;
+}
+
 int
 NodeViewModel::add_backdrop(const NodeViewBackdrop& backdrop)
 {
@@ -4670,6 +4724,50 @@ NodeViewModel::clone_drawings_only(const std::vector<String>& item_ids)
 	result = copy_items(item_ids, COPY_DUPLICATE);
 	if (result.empty())
 		group.cancel();
+	return result;
+}
+
+std::vector<String>
+NodeViewModel::clone_drawings_and_timing(const std::vector<String>& item_ids)
+{
+	std::vector<String> result;
+	if (!active_layer_ || !canvas_interface_ || item_ids.empty())
+		return result;
+	Action::PassiveGrouper group(canvas_interface_->get_instance().get(), _("Clone: Drawings and Timing"));
+	std::vector<Layer::Handle> originals;
+	{
+		const LayerIndex index = index_layers_of(active_layer_);
+		for (const String& id : nodes_of_items(item_ids))
+			if (const LullabyGraphNode* n = graph_.find_node(id))
+				if (n->type == "drawing")
+					if (Layer::Handle layer = find_node_layer(index, *n))
+						originals.push_back(layer);
+	}
+	result = clone_drawings_only(item_ids);
+	if (result.empty()) {
+		group.cancel();
+		return result;
+	}
+	// A copy and its original show the same drawings: the copy takes the timing of the original
+	XsheetModel xsheet(canvas_interface_);
+	xsheet.refresh();
+	const LayerIndex index = index_layers_of(active_layer_);
+	for (const String& id : nodes_of_items(result)) {
+		const LullabyGraphNode* n = graph_.find_node(id);
+		etl::handle<Layer_Switch> copy = n && n->type == "drawing"
+			? etl::handle<Layer_Switch>::cast_dynamic(find_node_layer(index, *n)) : etl::handle<Layer_Switch>();
+		if (!copy)
+			continue;
+		for (const Layer::Handle& original : originals) {
+			etl::handle<Layer_Switch> sw = etl::handle<Layer_Switch>::cast_dynamic(original);
+			if (!sw || sw == copy || sw->get_sub_canvas() != copy->get_sub_canvas())
+				continue;
+			const int column = xsheet.find_column(copy), parent = xsheet.find_column(sw);
+			if (column >= 0 && parent >= 0)
+				xsheet.sync_column(column, parent);
+			break;
+		}
+	}
 	return result;
 }
 

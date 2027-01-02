@@ -47,6 +47,7 @@
 
 #include "valuedescset.h"
 #include <synfigapp/canvasinterface.h>
+#include <synfigapp/nodeviewmodel.h>
 #include <synfig/layers/layer_skeletondeformation.h>
 #include <synfig/valuenodes/valuenode_add.h>
 #include <synfig/valuenodes/valuenode_bline.h>
@@ -225,6 +226,17 @@ Action::ValueDescSet::is_ready()const
 void
 Action::ValueDescSet::prepare()
 {
+	// Harmony's "Animate Using Animation Tools" off: the node is edited as a whole, without keyframes.
+	// The edit mode goes down to the actions for the parts of the value (the offset of a transformation).
+	if (get_edit_mode() & MODE_ANIMATE) {
+		const ValueDesc origin = value_desc.get_origin_desc();
+		if (origin.parent_is_layer() && origin.get_layer()
+		 && !NodeViewModel::layer_animates_with_tools(origin.get_layer())) {
+			set_edit_mode(EditMode(get_edit_mode() & ~MODE_ANIMATE));
+			animate = false;
+			lock_animation = true;
+		}
+	}
 	clear();
 
 	get_canvas_interface()->signal_value_desc_set()(value_desc,value);
@@ -1078,6 +1090,10 @@ void ValueDescSet::add_action_valuedescset(const ValueBase& value, const ValueDe
 	action->set_param("value_desc",value_desc);
 	if (!recursive)
 		action->set_param("recursive", false);
+	// The parts of a value are edited the same way as the value
+	action->set_param("edit_mode", get_edit_mode());
+	if (lock_animation)
+		action->set_param("lock_animation", true);
 	if(!action->is_ready())
 		throw Error(Error::TYPE_NOTREADY);
 	add_action(action);
