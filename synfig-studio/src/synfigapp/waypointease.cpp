@@ -242,6 +242,70 @@ WaypointEase::stop_motion(etl::handle<CanvasInterface> ci, const std::vector<Lay
 }
 
 int
+WaypointEase::toggle_tween(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, const Time& time)
+{
+	if (!ci)
+		return 0;
+	// The two keys around `time` in each animated value
+	struct Segment { ValueNode_Animated::Handle node; Waypoint first, second; };
+	std::vector<Segment> segments;
+	bool all_held = true;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer)
+			continue;
+		for (const ValueDesc& value_desc : LayerKeys::animated_values(layer)) {
+			ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(value_desc.get_value_node());
+			if (!node)
+				continue;
+			const Waypoint* first = nullptr;
+			const Waypoint* second = nullptr;
+			for (const Waypoint& w : node->waypoint_list()) {
+				if (w.get_time() <= time || w.get_time().is_equal(time))
+					first = &w;
+				else if (first) {
+					second = &w;
+					break;
+				}
+			}
+			if (!first || !second)
+				continue;
+			segments.push_back({node, *first, *second});
+			if (first->get_after() != INTERPOLATION_CONSTANT && second->get_before() != INTERPOLATION_CONSTANT)
+				all_held = false;
+		}
+	}
+	if (segments.empty())
+		return 0;
+	// A constant default would keep the keys held
+	const Interpolation moving = synfigapp::Main::get_interpolation() == INTERPOLATION_CONSTANT
+		? INTERPOLATION_CLAMPED : synfigapp::Main::get_interpolation();
+	const Interpolation wanted = all_held ? moving : INTERPOLATION_CONSTANT;
+	Action::PassiveGrouper group(ci->get_instance().get(), all_held ? _("Tween On") : _("Tween Off"));
+	int changed = 0;
+	for (Segment& segment : segments) {
+		if (segment.first.get_after() != wanted) {
+			segment.first.set_after(wanted);
+			if (!perform_waypoint(ci, "WaypointSet", segment.node, &segment.first, nullptr)) {
+				group.cancel();
+				return 0;
+			}
+			++changed;
+		}
+		if (segment.second.get_before() != wanted) {
+			segment.second.set_before(wanted);
+			if (!perform_waypoint(ci, "WaypointSet", segment.node, &segment.second, nullptr)) {
+				group.cancel();
+				return 0;
+			}
+			++changed;
+		}
+	}
+	if (!changed)
+		group.cancel();
+	return changed;
+}
+
+int
 WaypointEase::steps_on(etl::handle<CanvasInterface> ci, const std::vector<Layer::Handle>& layers, int step_frames, const Time& from, const Time& to)
 {
 	if (!ci || step_frames < 1)

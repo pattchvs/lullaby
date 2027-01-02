@@ -28,6 +28,7 @@
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/dialog.h>
 #include <gtkmm/drawingarea.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/popover.h>
@@ -549,6 +550,84 @@ Dock_Substitutions::new_drawing_selected(CanvasView& canvas_view, bool duplicate
 	else
 		for (int column : block.columns)
 			model.add_drawing(column, block.frame0);
+}
+
+void
+Dock_Substitutions::extend_exposure_selected(CanvasView& canvas_view)
+{
+	XsheetModel model(canvas_view.canvas_interface());
+	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
+	const std::vector<int> columns = find_selected_columns(canvas_view, model);
+	if (columns.empty())
+		return;
+	Action::PassiveGrouper group(canvas_view.get_instance().get(), _("Extend Exposure"));
+	bool done = false;
+	for (int column : columns) {
+		if (!model.cell_at(column, frame).drawing.empty())
+			continue; // already on screen here
+		int from = frame - 1;
+		while (from >= model.first_frame() && model.cell_at(column, from).drawing.empty())
+			--from;
+		if (from < model.first_frame())
+			continue;
+		XsheetBlock block;
+		block.columns = {column};
+		block.frame0 = block.frame1 = from;
+		done = model.extend_exposure(block, frame, false) || done;
+	}
+	if (!done) {
+		group.cancel();
+		canvas_view.get_ui_interface()->warning(_("Put the playhead on an empty cell after a drawing to extend its exposure up to it."));
+	}
+}
+
+void
+Dock_Substitutions::rename_drawing_selected(CanvasView& canvas_view)
+{
+	XsheetModel model(canvas_view.canvas_interface());
+	const int frame = model.frame_of_time(canvas_view.canvas_interface()->get_time());
+	const std::vector<int> columns = find_selected_columns(canvas_view, model);
+	if (columns.empty())
+		return;
+	const int column = columns.front();
+	const String name = model.cell_at(column, frame).drawing;
+	if (name.empty()) {
+		canvas_view.get_ui_interface()->warning(_("There is no drawing at this frame."));
+		return;
+	}
+	// Not modal-run: GTK 4 has no Dialog::run()
+	Gtk::Dialog* dialog = new Gtk::Dialog(_("Rename Drawing"), true);
+	if (Gtk::Window* top = dynamic_cast<Gtk::Window*>(canvas_view.get_toplevel()))
+		dialog->set_transient_for(*top);
+	Gtk::Entry* entry = Gtk::manage(new Gtk::Entry());
+	entry->set_text(name);
+	entry->set_activates_default(true);
+	entry->set_margin_start(12);
+	entry->set_margin_end(12);
+	entry->set_margin_top(12);
+	entry->set_margin_bottom(12);
+	dialog->get_content_area()->pack_start(*entry, true, true, 0);
+	dialog->add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+	dialog->add_button(_("_Rename"), Gtk::RESPONSE_OK);
+	dialog->set_default_response(Gtk::RESPONSE_OK);
+	const etl::loose_handle<CanvasView> view(&canvas_view);
+	const String column_id = model.columns()[column].id;
+	dialog->signal_response().connect([dialog, entry, view, column_id, name](int response) {
+		const String new_name = entry->get_text();
+		dialog->hide();
+		Glib::signal_idle().connect_once([dialog]() { delete dialog; });
+		if (response != Gtk::RESPONSE_OK || new_name == name || !view)
+			return;
+		XsheetModel model(view->canvas_interface());
+		int index = -1;
+		for (int i = 0; i < model.column_count(); ++i)
+			if (model.columns()[i].id == column_id)
+				index = i;
+		if (index < 0 || !model.rename_drawing(index, name, new_name))
+			view->get_ui_interface()->warning(_("This name is empty or in use."));
+	});
+	dialog->show_all();
+	entry->grab_focus();
 }
 
 void

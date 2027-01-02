@@ -1160,7 +1160,7 @@ CanvasView::create_time_bar()
 		});
 
 		Gtk::Button *cb_reset = Gtk::manage(new Gtk::Button(_("Reset View")));
-		cb_reset->set_tooltip_text(_("Reset Camera View pan, zoom and rotation (Shift+M)"));
+		cb_reset->set_tooltip_text(_("Reset Camera View pan, zoom and rotation (Shift+X)"));
 		cb_reset->signal_clicked().connect([this]() {
 			synfigapp::ViewControls::instance().transform().rotation_deg = 0.0;
 			synfigapp::ViewControls::instance().notify_changed();
@@ -3447,11 +3447,16 @@ CanvasView::create_right_toolbar()
 				rb->set_active(true);
 			const synfigapp::ArtLayers::Art target_art = defs[i].art;
 			rb->signal_toggled().connect([this, rb, target_art]() {
-				if (rb->get_active()) {
+				if (rb->get_active() && synfigapp::ArtLayers::get_current() != target_art) {
 					synfigapp::ArtLayers::switch_to(target_art);
 					if (work_area) work_area->queue_render();
 				}
 			});
+			// The L key (Switch Line/Colour Art) changes the art layer too
+			synfigapp::ArtLayers::signal_display_changed().connect(sigc::track_obj([rb, target_art]() {
+				if (synfigapp::ArtLayers::get_current() == target_art && !rb->get_active())
+					rb->set_active(true);
+			}, *rb));
 			art_box->pack_start(*rb, false, false, 0);
 		}
 
@@ -3702,6 +3707,19 @@ CanvasView::init_menus()
 		{"clear-all-values",    "",                    N_("Clear All Values"), "", [this]() { run_on_layers(_("Clear All Values"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::clear_values(canvas_interface(), layers, get_time()); }, _("The selected layers have no animation.")); } },
 		{"flip-animation-h",    "",                    N_("Flip Horizontal"), "", [this]() { run_on_layers(_("Flip Horizontal"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), true); }); } },
 		{"flip-animation-v",    "",                    N_("Flip Vertical"), "", [this]() { run_on_layers(_("Flip Vertical"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::flip(canvas_interface(), layers, get_time(), false); }); } },
+		{"remove-keyframe",     "",                    N_("Delete Keyframe"), "", [this]() { run_on_layers(_("Delete Keyframe"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::remove_keys(canvas_interface(), layers, get_time()); }, _("The selected layers have no keyframe at this frame.")); } },
+		{"toggle-tween",        "",                    N_("Tween On/Off"), "", [this]() { run_on_layers(_("Tween On/Off"), [this](const LayerVector& layers) -> bool { return synfigapp::WaypointEase::toggle_tween(canvas_interface(), layers, get_time()) > 0; }, _("There is no tween here: put the playhead between two keyframes.")); } },
+		{"insert-frame-here",   "",                    N_("Insert Frame"), "", [this]() { insert_frame_here(1); } },
+		{"remove-frame-here",   "",                    N_("Remove Frame"), "", [this]() { insert_frame_here(-1); } },
+		{"extend-exposure",     "",                    N_("Extend Exposure"), "", [this]() { Dock_Substitutions::extend_exposure_selected(*this); } },
+		{"rename-drawing",      "",                    N_("Rename Drawing..."), "", [this]() { Dock_Substitutions::rename_drawing_selected(*this); } },
+		{"toggle-line-colour-art", "",                 N_("Switch Line/Colour Art"), "", [this]() {
+			const synfigapp::ArtLayers::Art art = synfigapp::ArtLayers::get_current() == synfigapp::ArtLayers::LINE_ART
+				? synfigapp::ArtLayers::COLOR_ART : synfigapp::ArtLayers::LINE_ART;
+			synfigapp::ArtLayers::switch_to(art);
+			show_notice(art == synfigapp::ArtLayers::LINE_ART ? _("Drawing in the Line Art") : _("Drawing in the Colour Art"));
+			if (work_area) work_area->queue_render();
+		} },
 		{"nudge-z-forward",     "",                    N_("Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), false); }); } },
 		{"nudge-z-back",        "",                    N_("Nudge Backward (Z)"), "", [this]() { run_on_layers(_("Nudge Backward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), TransformPrefs::get_z_nudge_step(), false); }); } },
 		{"nudge-z-maintain-forward", "",               N_("Maintain Size: Nudge Forward (Z)"), "", [this]() { run_on_layers(_("Maintain Size: Nudge Forward (Z)"), [this](const LayerVector& layers) -> bool { return synfigapp::LayerKeys::nudge_z(canvas_interface(), layers, get_time(), -TransformPrefs::get_z_nudge_step(), true); }); } },
@@ -3953,6 +3971,18 @@ CanvasView::init_menus()
 				full->get_active() ? synfigapp::RENDER_NORMAL : synfigapp::RENDER_OPENGL_FAST);
 			if (work_area) work_area->queue_render();
 		});
+		auto mirror = Gtk::ToggleAction::create("toggle-mirror-view", _("Mirror View"), _("Show the stage flipped left to right, to check a drawing. The render does not change."));
+		mirror->set_active(synfigapp::ViewControls::instance().transform().mirror_view);
+		action_group->add(mirror, [this, mirror]() {
+			if (synfigapp::ViewControls::instance().transform().mirror_view == mirror->get_active()) return;
+			synfigapp::ViewControls::instance().transform().mirror_view = mirror->get_active();
+			synfigapp::ViewControls::instance().notify_changed();
+			if (work_area) work_area->queue_draw();
+		});
+		synfigapp::ViewControls::instance().signal_changed().connect(sigc::track_obj([mirror]() {
+			const bool on = synfigapp::ViewControls::instance().transform().mirror_view;
+			if (mirror->get_active() != on) mirror->set_active(on);
+		}, *this));
 		action_group->add(Gtk::Action::create("reset-view", _("Reset View"), _("Reset the stage pan, zoom and rotation")), [this]() {
 			synfigapp::ViewControls::instance().transform().rotation_deg = 0.0;
 			synfigapp::ViewControls::instance().notify_changed();
@@ -5063,6 +5093,25 @@ CanvasView::run_on_layers(const Glib::ustring& name, const std::function<bool(co
 		show_notice(synfig::strprintf(_("%s: done"), name.c_str()));
 	else
 		show_notice(nothing.empty() ? Glib::ustring(synfig::strprintf(_("%s: nothing to change in the selected layers."), name.c_str())) : nothing);
+}
+
+void
+CanvasView::insert_frame_here(int frames)
+{
+	const float fps = get_canvas()->rend_desc().get_frame_rate();
+	const int frame = (int)std::round(get_time() * fps);
+	if (has_selected_layers()) {
+		// Harmony's + and -: only the selected layers, from the current frame on
+		const LayerVector layers = layer_vector(get_selection_manager()->get_selected_layers());
+		if (!synfigapp::LayerKeys::shift_keys(canvas_interface(), layers, get_time(), frames))
+			show_notice(_("There is no keyframe or exposure from this frame on in the selected layers."));
+		return;
+	}
+	// Nothing selected: the whole scene
+	if (frames > 0)
+		synfigapp::Frames::insert(canvas_interface(), frame, frames);
+	else
+		synfigapp::Frames::remove(canvas_interface(), frame, -frames);
 }
 
 void

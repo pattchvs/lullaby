@@ -8637,8 +8637,8 @@ msgstr "Pintar área"
 msgid "Copy (Ctrl+C, paste with Ctrl+V)"
 msgstr "Copiar (Ctrl+C, colar com Ctrl+V)"
 
-msgid "Duplicate (Ctrl+D)"
-msgstr "Duplicar (Ctrl+D)"
+msgid "Duplicate (Ctrl+Shift+D)"
+msgstr "Duplicar (Ctrl+Shift+D)"
 
 msgid "Duplicate Mirrored (Ctrl+M)"
 msgstr "Duplicar espelhado (Ctrl+M)"
@@ -14032,8 +14032,8 @@ msgstr "Alternar Máscara da Câmera / Área Segura"
 msgid "Reset View"
 msgstr "Redefinir Vista"
 
-msgid "Reset Camera View pan, zoom and rotation (Shift+M)"
-msgstr "Redefinir deslocamento, zoom e rotação da Câmera (Shift+M)"
+msgid "Reset Camera View pan, zoom and rotation (Shift+X)"
+msgstr "Redefinir deslocamento, zoom e rotação da Câmera (Shift+X)"
 
 msgid "Enable Sound in Playback (A/V sync)"
 msgstr "Ativar Som na Reprodução (sincronização A/V)"
@@ -16100,3 +16100,54 @@ msgstr "Desativar seleção da camada"
 
 msgid "Enable Layer Selection"
 msgstr "Ativar seleção da camada"
+
+msgid "Delete Keyframe"
+msgstr "Apagar keyframe"
+
+msgid "Tween On/Off"
+msgstr "Ligar/desligar tween"
+
+msgid "Tween On"
+msgstr "Ligar tween"
+
+msgid "Tween Off"
+msgstr "Desligar tween"
+
+msgid "Insert Frame"
+msgstr "Inserir quadro"
+
+msgid "Remove Frame"
+msgstr "Remover quadro"
+
+msgid "Rename Drawing..."
+msgstr "Renomear desenho..."
+
+msgid "Switch Line/Colour Art"
+msgstr "Alternar Line/Colour Art"
+
+msgid "Drawing in the Line Art"
+msgstr "Desenhando na Line Art"
+
+msgid "Drawing in the Colour Art"
+msgstr "Desenhando na Colour Art"
+
+msgid "The selected layers have no keyframe at this frame."
+msgstr "As camadas selecionadas não têm keyframe neste quadro."
+
+msgid "There is no tween here: put the playhead between two keyframes."
+msgstr "Não há tween aqui: ponha a agulha entre dois keyframes."
+
+msgid "There is no keyframe or exposure from this frame on in the selected layers."
+msgstr "Não há keyframe nem exposição deste quadro em diante nas camadas selecionadas."
+
+msgid "Put the playhead on an empty cell after a drawing to extend its exposure up to it."
+msgstr "Ponha a agulha numa célula vazia depois de um desenho para estender a exposição até ela."
+
+msgid "There is no drawing at this frame."
+msgstr "Não há desenho neste quadro."
+
+msgid "Mirror View"
+msgstr "Vista espelhada"
+
+msgid "Show the stage flipped left to right, to check a drawing. The render does not change."
+msgstr "Mostra o palco espelhado da esquerda para a direita, para conferir um desenho. O render não muda."

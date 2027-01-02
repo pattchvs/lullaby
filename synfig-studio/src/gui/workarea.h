@@ -565,6 +565,11 @@ private:
 	bool on_drawing_area_event(GdkEvent* event);
 	//! The event handling itself, with coordinates already in the unrotated view
 	bool handle_drawing_area_event(GdkEvent* event);
+	//! Harmony's Rotate View: Ctrl+Alt and drag turns the view. True when the event was used.
+	bool handle_view_rotate_drag(GdkEvent* event);
+	bool view_rotate_drag_ = false;
+	double view_rotate_start_deg_ = 0.0;
+	double view_rotate_start_angle_ = 0.0;
 	//! Turns a point on screen by the view rotation around the centre of the drawing area
 	void rotate_screen_point(double& x, double& y, double degrees) const;
 	bool on_hruler_event(GdkEvent* event);

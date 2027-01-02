@@ -66,6 +66,15 @@ bool reset(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfi
 //! Remove every animation of \a layers: each animated value keeps its value at \a time.
 bool clear_values(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
 
+//! Remove the keyframes of \a layers at \a time (Harmony F7). The drawing exposures of a Switch stay.
+bool remove_keys(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time);
+
+/*!	Insert (\a frames > 0) or remove (\a frames < 0) frames right after \a time in \a layers only, like
+**	Harmony's + and - in the Timeline: every key later than \a time moves. Removing a frame also removes
+**	the keys on the frames that go away. Returns false when nothing moved.
+*/
+bool shift_keys(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, int frames);
+
 //! Mirror the transformation of \a layers at \a time (a waypoint in Animation mode).
 bool flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const synfig::Time& time, bool horizontal);
 

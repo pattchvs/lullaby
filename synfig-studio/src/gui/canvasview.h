@@ -527,6 +527,8 @@ private:
 	//! Tells the user to select a layer when there is none
 	bool has_selected_layers();
 	//! Run the command \a name of the Animation menu and tell whether it changed something; \a nothing is the text when it did not
+	//! Harmony's + (frames > 0) and - (frames < 0) at the current frame: the selected layers, or the whole scene.
+	void insert_frame_here(int frames);
 	void run_on_layers(const Glib::ustring& name, const std::function<bool(const LayerVector&)>& command, const Glib::ustring& nothing = Glib::ustring());
 	void seek_layer_key(bool next);
 	void toggle_shift_trace();
