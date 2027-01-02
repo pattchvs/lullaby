@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import math
 import re
 from pathlib import Path
+import struct
 import sys
 import tempfile
 
@@ -882,8 +883,50 @@ def _deformer_spline(scene, chain, modules, curve_cols, unit_scale_x, unit_scale
     return spline
 
 
+# Bitmap drawings Harmony keeps in an element folder (an imported reference image is often a .jpg)
+_BITMAP_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+
+def _bitmap_size(path):
+    """Width and height in pixels of a PNG or JPEG file, read from its header, or None."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+            if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+                return struct.unpack(">II", head[16:24])
+            if head[:2] != b"\xff\xd8":
+                return None
+            f.seek(2)
+            while True:
+                marker = f.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF:
+                    return None
+                if marker[1] in (0xD8, 0x01) or 0xD0 <= marker[1] <= 0xD7:
+                    continue
+                length = struct.unpack(">H", f.read(2))[0]
+                # Start of frame: baseline, progressive and the other coding processes
+                if marker[1] in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    height, width = struct.unpack(">xHH", f.read(5))
+                    return (width, height)
+                f.seek(length - 2, 1)
+    except (OSError, struct.error):
+        return None
+
+
+def _bitmap_corners(path, view_box):
+    """Corners for a bitmap drawing: the camera's height, its own proportion, centred (Harmony's vertical fit)."""
+    size = _bitmap_size(path)
+    if not size or not size[0] or not size[1]:
+        return None, None
+    left, top, right, bottom = view_box
+    half_h = abs(top - bottom) / 2.0
+    half_w = half_h * size[0] / size[1]
+    cx, cy = (left + right) / 2.0, (top + bottom) / 2.0
+    return (cx - half_w, cy + half_h), (cx + half_w, cy - half_h)
+
+
 def _find_drawing_asset(scene_dir, element_info, dwg_name, drawing_layer=""):
-    """Find a .tvg or .png drawing file for `dwg_name` inside the Harmony element folder.
+    """Find a .tvg or bitmap (.png, .jpg) drawing file for `dwg_name` inside the Harmony element folder.
 
     An element can hold several drawing layers (`<layer val="toe"/>`), saved as `toe-1.tvg`.
     """
@@ -895,14 +938,15 @@ def _find_drawing_asset(scene_dir, element_info, dwg_name, drawing_layer=""):
     el_name = element_info["name"]
     el_folder = element_info["folder"]
     candidates = [
-        folder / f"{drawing_layer}-{dwg_name}{suffix}" for suffix in (".tvg", ".png") if drawing_layer
+        folder / f"{drawing_layer}-{dwg_name}{suffix}" for suffix in (".tvg",) + _BITMAP_SUFFIXES if drawing_layer
     ] + [
         folder / f"{el_name}-{dwg_name}.tvg",
         folder / f"{el_folder}-{dwg_name}.tvg",
         folder / f"{dwg_name}.tvg",
-        folder / f"{el_name}-{dwg_name}.png",
-        folder / f"{el_folder}-{dwg_name}.png",
-        folder / f"{dwg_name}.png",
+    ] + [
+        folder / f"{stem}{suffix}"
+        for suffix in _BITMAP_SUFFIXES
+        for stem in (f"{el_name}-{dwg_name}", f"{el_folder}-{dwg_name}", dwg_name)
     ]
     for path in candidates:
         if path.is_file():
@@ -926,8 +970,9 @@ def _populate_switch_drawings(scene, switch_layer, col_info, elements, scene_dir
 
     for dwg_name in all_drawings:
         asset = _find_drawing_asset(scene_dir, el_info, dwg_name, drawing_layer)
-        if asset is not None and asset.suffix.lower() == ".png":
-            switch_layer.canvas.add_image(dwg_name, asset.resolve().as_posix())
+        if asset is not None and asset.suffix.lower() in _BITMAP_SUFFIXES:
+            top_left, bottom_right = _bitmap_corners(asset, scene.view_box)
+            switch_layer.canvas.add_image(dwg_name, asset.resolve().as_posix(), top_left, bottom_right)
             report.decoded_drawings.append(f"{switch_layer.name}/{dwg_name} ({asset.name})")
             continue
 
