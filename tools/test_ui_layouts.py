@@ -88,7 +88,7 @@ def test_mesa_has_the_twelve_tools_of_the_design():
     ids = re.findall(r'\{ "([a-z]+)",\s+N_\("[^"]+"\),\s+"[a-z_]+",\s+"tool-', tools)
     assert ids == ["select", "transform", "brush", "pencil", "eraser", "fill", "eyedrop",
                    "text", "shapes", "cut", "skeleton", "pivot"]
-    assert '{"v",             "<Actions>/mainwindow/set-tool-select"}' in APP
+    assert '{"<Mod1>s",       "<Actions>/mainwindow/set-tool-select"}' in APP  # Harmony: Alt+S
 
 
 def test_timeline_draws_the_perola_tracks():

@@ -1147,6 +1147,7 @@ DEFINE_ACTION("toggle-light-table",          _("Light Table"))
 DEFINE_ACTION("toggle-safe-area",            _("Safe Area"))
 DEFINE_ACTION("toggle-full-render",          _("Full Render in the Stage"))
 DEFINE_ACTION("reset-view",                  _("Reset View"))
+DEFINE_ACTION("toggle-mirror-view",          _("Mirror View"))
 DEFINE_ACTION("show-view-options",           _("View Options..."))
 DEFINE_ACTION("show-onion-options",          _("Onion Skin Options..."))
 DEFINE_ACTION("show-morph-options",          _("Morphing..."))
@@ -1203,6 +1204,13 @@ DEFINE_ACTION("reset-all-except-z",  _("Reset All Except Z"))
 DEFINE_ACTION("clear-all-values",    _("Clear All Values"))
 DEFINE_ACTION("flip-animation-h",    _("Flip Horizontal"))
 DEFINE_ACTION("flip-animation-v",    _("Flip Vertical"))
+DEFINE_ACTION("remove-keyframe",     _("Delete Keyframe"))
+DEFINE_ACTION("toggle-tween",        _("Tween On/Off"))
+DEFINE_ACTION("insert-frame-here",   _("Insert Frame"))
+DEFINE_ACTION("remove-frame-here",   _("Remove Frame"))
+DEFINE_ACTION("extend-exposure",     _("Extend Exposure"))
+DEFINE_ACTION("rename-drawing",      _("Rename Drawing..."))
+DEFINE_ACTION("toggle-line-colour-art", _("Switch Line/Colour Art"))
 DEFINE_ACTION("nudge-z-forward",     _("Nudge Forward (Z)"))
 DEFINE_ACTION("nudge-z-back",        _("Nudge Backward (Z)"))
 DEFINE_ACTION("nudge-z-maintain-forward", _("Maintain Size: Nudge Forward (Z)"))
@@ -1399,6 +1407,7 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='toggle-light-table'/>"
 "		<menuitem action='toggle-safe-area'/>"
 "		<menuitem action='toggle-full-render'/>"
+"		<menuitem action='toggle-mirror-view'/>"
 "		<menuitem action='toggle-onion-skin-keyframes'/>"
 "		<menuitem action='toggle-shift-trace'/>"
 "		<menuitem action='toggle-keyframe-lock-past'/>"
@@ -1417,6 +1426,10 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<menuitem action='properties'/>"
 "		<menuitem action='resize-canvas'/>"
 "		<separator/>"
+"		<menuitem action='insert-frame-here'/>"
+"		<menuitem action='remove-frame-here'/>"
+"		<menuitem action='extend-exposure'/>"
+"		<menuitem action='rename-drawing'/>"
 "		<menuitem action='insert-frames'/>"
 "		<menuitem action='remove-frames'/>"
 "		<menuitem action='remove-range-frames'/>"
@@ -1426,6 +1439,8 @@ DEFINE_ACTION("switch-to-rightmost-tab",  _("Switch to Rightmost Tab"))
 "		<separator/>"
 "		<menuitem action='add-keyframe-all'/>"
 "		<menuitem action='add-keyframe-position'/>"
+"		<menuitem action='remove-keyframe'/>"
+"		<menuitem action='toggle-tween'/>"
 "		<menuitem action='seek-prev-layer-key'/>"
 "		<menuitem action='seek-next-layer-key'/>"
 "		<menuitem action='toggle-animate-range'/>"
@@ -1657,31 +1672,31 @@ App::get_default_accel_map()
 	// Add default keyboard accelerators
 	static const std::map<const char*, const char*> default_accel_map = {
 		// Toolbox
-		{"s",             "<Actions>/action_group_state_manager/set-state-normal"},
+		{"<Shift>t",      "<Actions>/action_group_state_manager/set-state-normal"},
 		{"m",             "<Actions>/action_group_state_manager/set-state-smooth_move"},
-		{"l",             "<Actions>/action_group_state_manager/set-state-scale"},
+		{"<Shift>l",      "<Actions>/action_group_state_manager/set-state-scale"},
 		{"a",             "<Actions>/action_group_state_manager/set-state-rotate"},
 		{"i",             "<Actions>/action_group_state_manager/set-state-mirror"},
-		{"e",             "<Actions>/action_group_state_manager/set-state-circle"},
-		{"r",             "<Actions>/action_group_state_manager/set-state-rectangle"},
+		{"<Mod1>8",       "<Actions>/action_group_state_manager/set-state-circle"},
+		{"<Mod1>7",       "<Actions>/action_group_state_manager/set-state-rectangle"},
 		{"asterisk",      "<Actions>/action_group_state_manager/set-state-star"},
 		{"g",             "<Actions>/action_group_state_manager/set-state-gradient"},
 		{"o",             "<Actions>/action_group_state_manager/set-state-polygon"},
-		{"b",             "<Actions>/action_group_state_manager/set-state-bline"},
+		{"<Mod1>backslash", "<Actions>/action_group_state_manager/set-state-bline"},
 		{"n",             "<Actions>/action_group_state_manager/set-state-bone"},
-		{"t",             "<Actions>/action_group_state_manager/set-state-text"},
-		{"u",             "<Actions>/action_group_state_manager/set-state-fill"},
+		{"<Mod1>9",       "<Actions>/action_group_state_manager/set-state-text"},
+		{"<Mod1>i",       "<Actions>/action_group_state_manager/set-state-fill"},
 		{"<Shift>p",      "<Actions>/action_group_state_manager/set-state-pivot"},
-		{"<Shift>e",      "<Actions>/action_group_state_manager/set-state-eraser"},
-		{"<Shift>c",      "<Actions>/action_group_state_manager/set-state-cutter"},
-		{"d",             "<Actions>/action_group_state_manager/set-state-eyedrop"},
+		{"<Mod1>e",       "<Actions>/action_group_state_manager/set-state-eraser"},
+		{"t",             "<Actions>/action_group_state_manager/set-state-cutter"},
+		{"<Mod1>d",       "<Actions>/action_group_state_manager/set-state-eyedrop"},
 		{"c",             "<Actions>/action_group_state_manager/set-state-lasso"},
-		{"z",             "<Actions>/action_group_state_manager/set-state-zoom"},
-		{"p",             "<Actions>/action_group_state_manager/set-state-draw"},
+		{"<Mod1>z",       "<Actions>/action_group_state_manager/set-state-zoom"},
+		{"<Mod1>slash",   "<Actions>/action_group_state_manager/set-state-draw"},
 		{"k",             "<Actions>/action_group_state_manager/set-state-sketch"},
 		{"w",             "<Actions>/action_group_state_manager/set-state-width"},
-		{"h",             "<Actions>/action_group_state_manager/set-state-brush"},
-		{"v",             "<Actions>/mainwindow/set-tool-select"},
+		{"<Mod1>b",       "<Actions>/action_group_state_manager/set-state-brush"},
+		{"<Mod1>s",       "<Actions>/mainwindow/set-tool-select"},
 
 		// Classic edit
 		{"<Primary>x",              "<Actions>/action_group_layer_action_manager/cut"},
@@ -1692,26 +1707,27 @@ App::get_default_accel_map()
 		// Everything else
 		{"<Primary>q",              "<Actions>/mainwindow/quit"},
 		{"<Control>a",              "<Actions>/canvasview/select-all-ducks"},
-		{"<Control>d",              "<Actions>/canvasview/unselect-all-ducks"},
 		{"<Control><Shift>a",       "<Actions>/canvasview/select-all-layers"},
 		{"<Control><Shift>d",       "<Actions>/canvasview/unselect-all-layers"},
 		{"<Control><Shift>i",       "<Actions>/canvasview/select-invert-layers"},
 		{"<Mod1>Page_Up",           "<Actions>/canvasview/select-parent-layer"},
-		{"<Mod1>Up",                 "<Actions>/canvasview/select-parent-node"},
-		{"<Mod1>Down",               "<Actions>/canvasview/select-child-node"},
+		{"b",                        "<Actions>/canvasview/select-parent-node"},
+		{"<Shift>b",                 "<Actions>/canvasview/select-child-node"},
 		{"<Mod1>Left",               "<Actions>/canvasview/select-prev-node"},
 		{"<Mod1>Right",              "<Actions>/canvasview/select-next-node"},
 		{"<Mod1><Shift>Up",          "<Actions>/canvasview/select-parent-node-all"},
 		{"<Mod1><Shift>Down",        "<Actions>/canvasview/select-child-node-all"},
-		{"<Control><Mod1>Up",        "<Actions>/canvasview/nudge-z-back"},
-		{"<Control><Mod1>Down",      "<Actions>/canvasview/nudge-z-forward"},
+		{"<Mod1>Up",                 "<Actions>/canvasview/nudge-z-back"},
+		{"<Mod1>Down",               "<Actions>/canvasview/nudge-z-forward"},
+		{"<Control><Mod1>Up",        "<Actions>/canvasview/nudge-z-maintain-back"},
+		{"<Control><Mod1>Down",      "<Actions>/canvasview/nudge-z-maintain-forward"},
 		{"F9",                      "<Actions>/canvasview/render"},
 		{"F11",                     "<Actions>/canvasview/preview"},
 		{"<Shift>F11",              "<Actions>/canvasview/toggle-motion-path"},
 		{"F8",                      "<Actions>/canvasview/properties"},
 		{"<control>i",              "<Actions>/canvasview/import"},
 		{"numbersign",              "<Actions>/canvasview/toggle-grid-show"},
-		{"<Control>l",              "<Actions>/canvasview/toggle-grid-snap"},
+		{"<Control><Shift>l",       "<Actions>/canvasview/toggle-grid-snap"},
 		{"<Control>n",              "<Actions>/mainwindow/new"},
 		{"<Control>o",              "<Actions>/mainwindow/open"},
 		{"<Control>e",              "<Actions>/mainwindow/save-all"},
@@ -1734,9 +1750,6 @@ App::get_default_accel_map()
 		{"<Mod1>4",                 "<Actions>/canvasview/mask-radius-ducks"},
 		{"<Mod1>5",                 "<Actions>/canvasview/mask-width-ducks"},
 		{"<Mod1>6",                 "<Actions>/canvasview/mask-angle-ducks"},
-		{"<Mod1>7",                 "<Actions>/canvasview/mask-bone-setup-ducks"},
-		{"<Mod1>8",                 "<Actions>/canvasview/mask-bone-recursive-ducks"},
-		{"<Mod1>9",                 "<Actions>/canvasview/mask-bone-ducks"},
 		{"<Mod1>5",                 "<Actions>/canvasview/mask-widthpoint-position-ducks"},
 		{"<Shift>Page_Up",          "<Actions>/action_group_layer_action_manager/action-LayerRaise"},
 		{"<Shift>Page_Down",        "<Actions>/action_group_layer_action_manager/action-LayerLower"},
@@ -1753,19 +1766,31 @@ App::get_default_accel_map()
 		{"<Primary>u",              "<Actions>/action_group_layer_action_manager/action-LayerDuplicate"},
 		{"<Control><Mod1>parenleft",  "<Actions>/action_group_layer_action_manager/amount-dec"},
 		{"<Control><Mod1>parenright", "<Actions>/action_group_layer_action_manager/amount-inc"},
-		{"equal",                   "<Actions>/canvasview/canvas-zoom-in"},
-		{"minus",                   "<Actions>/canvasview/canvas-zoom-out"},
+		{"2",                       "<Actions>/canvasview/canvas-zoom-in"},
+		{"1",                       "<Actions>/canvasview/canvas-zoom-out"},
 		{"0",                       "<Actions>/canvasview/canvas-zoom-fit"},
 		{"<Control>plus",           "<Actions>/canvasview/time-zoom-in"},
 		{"<Control>underscore",     "<Actions>/canvasview/time-zoom-out"},
-		{"bracketleft",             "<Actions>/canvasview/jump-prev-keyframe"},
+		{"<Primary>bracketleft",    "<Actions>/canvasview/jump-prev-keyframe"},
 		{"F6",                      "<Actions>/canvasview/add-keyframe-all"},
+		// Harmony keys
+		{"F5",                      "<Actions>/canvasview/extend-exposure"},
+		{"F7",                      "<Actions>/canvasview/remove-keyframe"},
+		{"<Control>l",              "<Actions>/canvasview/toggle-tween"},
+		{"r",                       "<Actions>/canvasview/reset-transform"},
+		{"4",                       "<Actions>/canvasview/flip-animation-h"},
+		{"5",                       "<Actions>/canvasview/flip-animation-v"},
+		{"equal",                   "<Actions>/canvasview/insert-frame-here"},
+		{"minus",                   "<Actions>/canvasview/remove-frame-here"},
+		{"<Control>d",              "<Actions>/canvasview/rename-drawing"},
+		{"l",                       "<Actions>/canvasview/toggle-line-colour-art"},
+		{"<Shift>x",                "<Actions>/canvasview/reset-view"},
 		{"semicolon",               "<Actions>/canvasview/seek-prev-layer-key"},
 		{"apostrophe",              "<Actions>/canvasview/seek-next-layer-key"},
-		{"bracketright",            "<Actions>/canvasview/jump-next-keyframe"},
-		{"<Primary>bracketleft",    "<Actions>/canvasview/swap-prev-drawing"},
-		{"<Primary>bracketright",   "<Actions>/canvasview/swap-next-drawing"},
-		{"<Mod1><Shift>r",          "<Actions>/canvasview/new-drawing"},
+		{"<Primary>bracketright",   "<Actions>/canvasview/jump-next-keyframe"},
+		{"bracketleft",             "<Actions>/canvasview/swap-prev-drawing"},
+		{"bracketright",            "<Actions>/canvasview/swap-next-drawing"},
+		{"<Control>r",               "<Actions>/canvasview/new-drawing"},
 		{"<Mod1><Shift>d",          "<Actions>/canvasview/duplicate-drawing"},
 		{"<Mod1>comma",             "<Actions>/canvasview/seek-prev-exposure"},
 		{"<Mod1>period",            "<Actions>/canvasview/seek-next-exposure"},
@@ -2167,6 +2192,15 @@ void App::init(const synfig::String& rootpath)
 		if (_preferences.get_value("perola_layout_v1", "0") != "1") {
 			MainWindow::set_workspace_default();
 			_preferences.set_value("perola_layout_v1", "1");
+		}
+		// One-time migration: the Harmony keyboard shortcuts replace the old defaults, also in a saved accelrc
+		if (_preferences.get_value("harmony_keymap_v1", "0") != "1") {
+			for (const auto& accel_item : App::get_default_accel_map()) {
+				Gtk::AccelKey accel_key(accel_item.first, accel_item.second);
+				if (accel_key.get_key() != 0)
+					Gtk::AccelMap::change_entry(accel_key.get_path(), accel_key.get_key(), accel_key.get_mod(), true);
+			}
+			_preferences.set_value("harmony_keymap_v1", "1");
 		}
 		// One-time migration: place Node View right next to Sets ("groups") in the bottom-right dockbook.
 		if (_preferences.get_value("node_view_docked_with_sets", "0") != "1"

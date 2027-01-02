@@ -69,6 +69,12 @@ int apply(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Hand
 //! Read the strengths of the first waypoint of \a layers in [\a from, \a to]. Returns false, and changes nothing, when there is none.
 bool first_strength(const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to, synfig::Real& ease_in, synfig::Real& ease_out);
 
+/*!	Harmony's tween toggle (Ctrl+L): the segment that holds \a time, from the key at or before it to the next
+**	key, holds its value in every animated value of \a layers; when all of them already hold, they move
+**	again. Returns how many waypoints changed.
+*/
+int toggle_tween(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& time);
+
 //! Stop-motion keys: every waypoint in [\a from, \a to] holds its value until the next one. Returns how many changed.
 int stop_motion(etl::handle<CanvasInterface> ci, const std::vector<synfig::Layer::Handle>& layers, const synfig::Time& from, const synfig::Time& to);
 

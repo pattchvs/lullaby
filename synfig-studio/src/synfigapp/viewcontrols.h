@@ -84,6 +84,8 @@ struct LineSegment2D {
 
 struct ViewTransformState {
 	double rotation_deg;
+	//! Harmony's Mirror View: the stage shows the scene flipped left to right. Only the view, never the render.
+	bool mirror_view = false;
 	WorkspaceViewMode view_mode;
 	FullScreenMode fullscreen_mode;
 

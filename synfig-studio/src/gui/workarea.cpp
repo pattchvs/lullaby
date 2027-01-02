@@ -1376,27 +1376,74 @@ WorkArea::rotate_screen_point(double& x, double& y, double degrees) const
 }
 
 bool
+WorkArea::handle_view_rotate_drag(GdkEvent* event)
+{
+	const double cx = drawing_area->get_allocated_width() * 0.5;
+	const double cy = drawing_area->get_allocated_height() * 0.5;
+	auto angle_of = [cx, cy](double x, double y) { return std::atan2(y - cy, x - cx) * 57.29577951308232; };
+	const guint both = GDK_CONTROL_MASK | GDK_MOD1_MASK;
+	switch (event->type) {
+	case GDK_BUTTON_PRESS:
+		if (event->button.button != 1 || (event->button.state & both) != both)
+			return false;
+		view_rotate_drag_ = true;
+		view_rotate_start_deg_ = synfigapp::ViewControls::instance().transform().rotation_deg;
+		view_rotate_start_angle_ = angle_of(event->button.x, event->button.y);
+		return true;
+	case GDK_MOTION_NOTIFY:
+		if (!view_rotate_drag_)
+			return false;
+		{
+			double deg = view_rotate_start_deg_ + angle_of(event->motion.x, event->motion.y) - view_rotate_start_angle_;
+			// Shift keeps the view on steps of 15 degrees
+			if (event->motion.state & GDK_SHIFT_MASK)
+				deg = std::round(deg / 15.0) * 15.0;
+			synfigapp::ViewControls::instance().transform().rotation_deg = std::remainder(deg, 360.0);
+			synfigapp::ViewControls::instance().notify_changed();
+			queue_draw();
+		}
+		return true;
+	case GDK_BUTTON_RELEASE:
+		if (!view_rotate_drag_ || event->button.button != 1)
+			return false;
+		view_rotate_drag_ = false;
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool
 WorkArea::on_drawing_area_event(GdkEvent *event)
 {
 	// With a rotated view the picture is turned on screen, so pointer positions are turned
 	// back before tools, ducks and renderers see them.
+	if (handle_view_rotate_drag(event))
+		return true;
 	const double rotation = synfigapp::ViewControls::instance().transform().rotation_deg;
-	if (std::fabs(rotation) < 1e-3)
+	const bool mirror = synfigapp::ViewControls::instance().transform().mirror_view;
+	if (std::fabs(rotation) < 1e-3 && !mirror)
 		return handle_drawing_area_event(event);
 
+	// Back from the screen: turn back, then flip back around the centre
+	auto to_scene = [this, rotation, mirror](double& x, double& y) {
+		rotate_screen_point(x, y, -rotation);
+		if (mirror)
+			x = drawing_area->get_width() - x;
+	};
 	GdkEvent* ev = gdk_event_copy(event);
 	switch (ev->type) {
 	case GDK_MOTION_NOTIFY:
-		rotate_screen_point(ev->motion.x, ev->motion.y, -rotation);
+		to_scene(ev->motion.x, ev->motion.y);
 		break;
 	case GDK_BUTTON_PRESS:
 	case GDK_2BUTTON_PRESS:
 	case GDK_3BUTTON_PRESS:
 	case GDK_BUTTON_RELEASE:
-		rotate_screen_point(ev->button.x, ev->button.y, -rotation);
+		to_scene(ev->button.x, ev->button.y);
 		break;
 	case GDK_SCROLL:
-		rotate_screen_point(ev->scroll.x, ev->scroll.y, -rotation);
+		to_scene(ev->scroll.x, ev->scroll.y);
 		break;
 	default:
 		break;
@@ -2338,7 +2385,8 @@ WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &cr)
 	const int area_h = draw_area_window->get_height();
 	const Gdk::Rectangle area(0, 0, area_w, area_h);
 	const double rotation = synfigapp::ViewControls::instance().transform().rotation_deg;
-	if (std::fabs(rotation) < 1e-3) {
+	const bool mirror = synfigapp::ViewControls::instance().transform().mirror_view;
+	if (std::fabs(rotation) < 1e-3 && !mirror) {
 		const WorkAreaDrawable drawable(draw_area_window);
 		for (const auto& workarea_renderer : renderer_set_)
 			if (workarea_renderer->get_enabled())
@@ -2356,6 +2404,8 @@ WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &cr)
 		cr->save();
 		cr->translate(0.5 * area_w, 0.5 * area_h);
 		cr->rotate(rotation * PI / 180.0);
+		if (mirror)
+			cr->scale(-1.0, 1.0);
 		cr->translate(-0.5 * area_w, -0.5 * area_h);
 		cr->set_source(offscreen, 0.0, 0.0);
 		cr->paint();
@@ -2364,6 +2414,19 @@ WorkArea::refresh(const Cairo::RefPtr<Cairo::Context> &cr)
 		for (const auto& workarea_renderer : renderer_set_)
 			if (workarea_renderer->get_enabled() && workarea_renderer->is_screen_overlay_vfunc())
 				workarea_renderer->render_vfunc(drawable, area);
+		if (mirror) {
+			// Like Harmony: say on the stage that the view is flipped
+			cr->save();
+			cr->select_font_face("Sans", Cairo::FONT_SLANT_NORMAL, Cairo::FONT_WEIGHT_BOLD);
+			cr->set_font_size(13.0);
+			const std::string text = _("Mirror View");
+			Cairo::TextExtents extents;
+			cr->get_text_extents(text, extents);
+			cr->move_to(0.5 * (area_w - extents.width), 22.0);
+			cr->set_source_rgb(0xE5/255.0, 0x96/255.0, 0xC4/255.0); // Lullaby pink
+			cr->show_text(text);
+			cr->restore();
+		}
 	}
 
 	// If we are in animate mode, draw a red border around the screen

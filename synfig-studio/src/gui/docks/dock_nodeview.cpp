@@ -2401,7 +2401,7 @@ private:
 		add_menu_item(_("Copy (Ctrl+C, paste with Ctrl+V)"), [this]() { action_copy(); });
 		add_menu_item(_("Clone: Drawings and Timing"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_CLONE); });
 		add_menu_item(_("Clone: Drawings Only"), [this]() { action_clone_drawings_only(); });
-		add_menu_item(_("Duplicate (Ctrl+D)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); });
+		add_menu_item(_("Duplicate (Ctrl+Shift+D)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); });
 		add_menu_item(_("Duplicate Mirrored (Ctrl+M)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); });
 		add_menu_item(_("Set Properties for Many Layers..."), [this]() { action_open_set_many_popover(); });
 		add_menu_item(_("Show / Hide Selected Thumbnails (T)"), [this]() { action_toggle_selected_thumbs(); });
@@ -5425,6 +5425,7 @@ private:
 			case GDK_KEY_p: action_parent_peg(true); return true;
 			case GDK_KEY_g: action_group_with_composite(); return true;
 			case GDK_KEY_u: action_ungroup_selected(); return true;
+			case GDK_KEY_d: copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); return true;
 			default: break;
 			}
 		}
@@ -5433,7 +5434,20 @@ private:
 			case GDK_KEY_x: action_cut(); return true;
 			case GDK_KEY_c: action_copy(); return true;
 			case GDK_KEY_v: action_paste(); return true;
-			case GDK_KEY_d: copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); return true;
+			case GDK_KEY_d: // Harmony: Ctrl+D renames, Ctrl+Shift+D duplicates
+				if (selected_backdrop_ >= 0)
+					action_edit_backdrop(selected_backdrop_);
+				else if (is_box_id(selected_node_id()))
+					action_rename_group(selected_node_id().substr(8));
+				else
+					action_rename_node(selected_node_id());
+				return true;
+			case GDK_KEY_r: { // Harmony: Ctrl+R adds a drawing
+				double wx, wy;
+				screen_to_world(area_.get_allocated_width() * 0.5, area_.get_allocated_height() * 0.5, wx, wy);
+				action_open_add_drawing_popover(wx, wy);
+				return true;
+			}
 			case GDK_KEY_m: copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); return true;
 			case GDK_KEY_h: action_composite(); return true;
 			case GDK_KEY_p: action_parent_peg(false); return true;

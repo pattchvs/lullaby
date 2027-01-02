@@ -31,6 +31,10 @@ public:
 	static void step_selected(CanvasView& canvas_view, int step);
 	//! New or duplicated drawing at the current frame of the selected pieces.
 	static void new_drawing_selected(CanvasView& canvas_view, bool duplicate);
+	//! Harmony's F5: the drawing before the current frame stays on up to it, in the selected pieces.
+	static void extend_exposure_selected(CanvasView& canvas_view);
+	//! Harmony's Ctrl+D: ask a new name for the drawing of the selected piece at the current frame.
+	static void rename_drawing_selected(CanvasView& canvas_view);
 	//! Go to the previous or next exposure of the selected pieces.
 	static void seek_exposure(CanvasView& canvas_view, int step);
 };

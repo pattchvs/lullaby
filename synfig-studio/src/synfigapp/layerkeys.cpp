@@ -377,6 +377,103 @@ LayerKeys::clear_values(etl::handle<CanvasInterface> ci, const LayerList& layers
 }
 
 bool
+LayerKeys::remove_keys(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time)
+{
+	if (!ci || layers.empty())
+		return false;
+	Action::PassiveGrouper group(ci->get_instance().get(), _("Delete Keyframe"));
+	bool done = false;
+	for (const Layer::Handle& layer : layers) {
+		if (!layer || is_effectively_locked(layer))
+			continue;
+		const bool is_switch = bool(etl::handle<Layer_Switch>::cast_dynamic(layer));
+		for (const ValueDesc& value_desc : animated_values(layer)) {
+			// The drawing exposures of a Switch are edited in the Xsheet
+			if (is_switch && value_desc.parent_is_layer() && value_desc.get_param_name() == "layer_name")
+				continue;
+			ValueNode_Animated::Handle node = ValueNode_Animated::Handle::cast_dynamic(value_desc.get_value_node());
+			if (!node)
+				continue;
+			for (const Waypoint& waypoint : node->waypoint_list()) {
+				if (!waypoint.get_time().is_equal(time))
+					continue;
+				Action::Handle action = make(ci, "WaypointRemove");
+				action->set_param("value_node", ValueNode::Handle(node));
+				action->set_param("waypoint", waypoint);
+				if (!perform(ci, action)) {
+					group.cancel();
+					return false;
+				}
+				done = true;
+				break;
+			}
+		}
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
+LayerKeys::shift_keys(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, int frames)
+{
+	if (!ci || layers.empty() || frames == 0)
+		return false;
+	const Real fps = ci->get_canvas()->rend_desc().get_frame_rate();
+	if (fps <= 0)
+		return false;
+	const Time half(0.5 / fps);
+	const Time delta = Time(frames) / fps;
+
+	// Timepoints of the layers (inside groups too) in [from, to)
+	auto gather = [&](const char* name, const Time& from, const Time& to, const Time* move) -> Action::Handle {
+		Action::Handle action = make(ci, name);
+		std::set<Time> times;
+		for (const Layer::Handle& layer : layers) {
+			if (!layer || is_effectively_locked(layer))
+				continue;
+			bool used = false;
+			for (const TimePoint& point : layer->get_times())
+				if (point.get_time() >= from && point.get_time() < to) {
+					times.insert(point.get_time());
+					used = true;
+				}
+			if (used)
+				action->set_param("addlayer", layer);
+		}
+		if (times.empty())
+			return Action::Handle();
+		for (const Time& t : times)
+			action->set_param("addtime", t);
+		if (move)
+			action->set_param("deltatime", *move);
+		return action;
+	};
+
+	Action::PassiveGrouper group(ci->get_instance().get(), frames > 0 ? _("Insert Frame") : _("Remove Frame"));
+	bool done = false;
+	// The frames that go away take their keys with them
+	if (frames < 0)
+		if (Action::Handle action = gather("TimepointsDelete", time - half, time - delta - half, nullptr)) {
+			if (!perform(ci, action)) {
+				group.cancel();
+				return false;
+			}
+			done = true;
+		}
+	if (Action::Handle action = gather("TimepointsMove", time - half, Time::end(), &delta)) {
+		if (!perform(ci, action)) {
+			group.cancel();
+			return false;
+		}
+		done = true;
+	}
+	if (!done)
+		group.cancel();
+	return done;
+}
+
+bool
 LayerKeys::flip(etl::handle<CanvasInterface> ci, const LayerList& layers, const Time& time, bool horizontal)
 {
 	if (!ci || layers.empty())
