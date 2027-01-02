@@ -1161,3 +1161,39 @@ def test_colour_selector_keeps_library_names():
     palette = harmony_palette.HarmonyPaletteResult(
         {"0c0d770199e02d55": Ref("Line_2")}, {}, {}, (), ())
     assert harmony_import._selected_colour_names(module, palette) == ["Line_2", "Mouth_Lip"]
+
+
+def test_node_turned_off_in_the_node_view_stays_off():
+    """A READ turned off in Harmony's Node View (a sketch) keeps <options><disabled val="true"/>."""
+    import xml.etree.ElementTree as ET
+    off = ET.fromstring('<module type="READ" name="Drawing"><options><disabled val="true"/></options><attrs/></module>')
+    on = ET.fromstring('<module type="READ" name="Drawing"><options><disabled val="false"/></options><attrs/></module>')
+    plain = ET.fromstring('<module type="READ" name="Drawing"><attrs/></module>')
+    hidden = ET.fromstring('<module type="READ" name="Drawing"><attrs><enable val="false"/></attrs></module>')
+    assert not harmony_import._is_module_enabled(off)
+    assert harmony_import._is_module_enabled(on)
+    assert harmony_import._is_module_enabled(plain)
+    assert not harmony_import._is_module_enabled(hidden)
+
+
+def test_bitmap_drawing_keeps_its_proportion(tmp_path):
+    """A .jpg reference image in an element folder comes in at the camera's height, not stretched."""
+    import base64
+    # 1x1 white baseline JPEG, then the same header with a 2000x1000 size
+    jpg = base64.b64decode(
+        "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/"
+        "wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==")
+    sof = jpg.index(b"\xff\xc0")
+    jpg = jpg[:sof + 5] + struct.pack(">HH", 1000, 2000) + jpg[sof + 9:]
+    path = tmp_path / "ref-1.jpg"
+    path.write_bytes(jpg)
+    assert harmony_import._bitmap_size(path) == (2000, 1000)
+    top_left, bottom_right = harmony_import._bitmap_corners(path, (-8.0, 4.5, 8.0, -4.5))
+    assert top_left == pytest.approx((-9.0, 4.5))
+    assert bottom_right == pytest.approx((9.0, -4.5))
+    element = {"root_folder": "elements", "folder": "ref", "name": "ref"}
+    (tmp_path / "elements" / "ref").mkdir(parents=True)
+    path.rename(tmp_path / "elements" / "ref" / "ref-1.jpg")
+    found = harmony_import._find_drawing_asset(tmp_path, element, "1")
+    assert found is not None and found.name == "ref-1.jpg"
+    assert harmony_import._bitmap_size(tmp_path / "missing.png") is None
