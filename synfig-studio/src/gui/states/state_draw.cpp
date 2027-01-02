@@ -860,6 +860,7 @@ StateDraw_Context::StateDraw_Context(CanvasView* canvas_view):
 		stabilizer_mode_combo.append("0", _("Off"));
 		stabilizer_mode_combo.append("1", _("Average"));
 		stabilizer_mode_combo.append("2", _("Weighted"));
+		stabilizer_mode_combo.append("3", _("Pulled String"));
 		stabilizer_mode_combo.set_active(static_cast<int>(bm.stabilizer().mode));
 		stabilizer_mode_combo.signal_changed().connect([this]() {
 			synfigapp::BrushManager& m = synfigapp::BrushManager::instance();

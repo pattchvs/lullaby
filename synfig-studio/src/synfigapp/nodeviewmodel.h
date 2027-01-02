@@ -386,6 +386,10 @@ public:
 
 	//! Clone selected Drawing nodes sharing their drawings but with independent timing (Drawings Only).
 	std::vector<synfig::String> clone_drawings_only(const std::vector<synfig::String>& item_ids);
+	/*!	Harmony's Clone: Drawings and Timing. The copies share the drawings and the timing of the originals
+	**	(a synced column) but have their own position, angle, scale and Z, like the Local parameters of Harmony.
+	*/
+	std::vector<synfig::String> clone_drawings_and_timing(const std::vector<synfig::String>& item_ids);
 
 	//! Add a Drawing node with dialog options (vector/bitmap, extend exposure, optional parent Peg).
 	synfig::String add_drawing_node_ex(
@@ -420,6 +424,14 @@ public:
 	static bool is_effect_layer(const synfig::Layer::Handle& layer);
 	//! Like set_color(), for nodes in any group.
 	bool set_node_colors(const std::vector<synfig::String>& node_ids, const synfig::String& color);
+	/*!	Harmony's "Animate Using Animation Tools". Off, an edit of the node with the animation tools changes its
+	**	whole animation and adds no keyframe, even when Record Keyframes is on: for the sockets of a rig or the
+	**	back of a mouth. Kept in the node as params["animate"] = "off".
+	*/
+	bool set_animate_with_tools(const std::vector<synfig::String>& node_ids, bool on);
+	bool animates_with_tools(const synfig::String& node_id) const;
+	//! False when `layer` is the layer of a Node Graph node that the animation tools do not animate.
+	static bool layer_animates_with_tools(const synfig::Layer::Handle& layer);
 	//! A backdrop of the current group. Returns its index, or -1.
 	int add_backdrop(const NodeViewBackdrop& backdrop);
 	bool edit_backdrop(int index, const NodeViewBackdrop& backdrop);

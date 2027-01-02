@@ -32,7 +32,9 @@ namespace synfigapp {
 enum StabilizerMode {
 	STABILIZER_OFF = 0,
 	STABILIZER_AVERAGE = 1,
-	STABILIZER_WEIGHTED = 2
+	STABILIZER_WEIGHTED = 2,
+	//! Harmony's Pulled String: the tip follows the pen on a string, so it moves only when the string is tight
+	STABILIZER_PULLED_STRING = 3
 };
 
 enum PressureCurvePreset {
@@ -99,7 +101,7 @@ struct StrokeSample {
 		pos(p), pressure(pr), tilt_x(tx), tilt_y(ty), rotation(rot) {}
 };
 
-//! Real-time and batch pen stabilizer (Off / Average / Weighted, distance 0..100)
+//! Real-time and batch pen stabilizer (Off / Average / Weighted / Pulled String, distance 0..100)
 class PenStabilizer {
 public:
 	StabilizerMode mode;

@@ -178,6 +178,19 @@ int main(int argc, char* argv[])
 		stab.distance = 85.0;
 		std::vector<StrokeSample> w_out = stab.stabilize_stroke(noisy);
 		CHECK(y_energy(w_out) < y_energy(noisy) * 0.5);
+
+		// Pulled String: the tip stays while the string is slack, then trails the pen by its length
+		stab.mode = STABILIZER_PULLED_STRING;
+		stab.distance = 50.0; // a string of 0.4 units
+		std::vector<StrokeSample> line;
+		for (int i = 0; i <= 10; ++i)
+			line.push_back(StrokeSample(Point(i * 0.1, 0.0), 0.5f));
+		std::vector<StrokeSample> s_out = stab.stabilize_stroke(line);
+		CHECK(s_out.size() == line.size());
+		CHECK(std::fabs(s_out[3].pos[0]) < 1e-9);           // 0.3 away: still slack
+		CHECK(std::fabs(s_out[10].pos[0] - 0.6) < 1e-9);    // 1.0 - 0.4
+		CHECK(std::fabs(s_out[10].pressure - 0.5f) < 1e-6f);
+		CHECK(std::fabs(s_out[10].pos[1]) < 1e-9);
 	}
 
 	// 2. Pen Pressure Feel curve (Linear, Soft, Hard, Custom)

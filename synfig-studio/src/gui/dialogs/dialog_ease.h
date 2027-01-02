@@ -28,6 +28,7 @@
 
 #include <gtkmm/checkbutton.h>
 #include <gtkmm/dialog.h>
+#include <gtkmm/drawingarea.h>
 #include <gtkmm/spinbutton.h>
 
 #include <vector>
@@ -55,12 +56,16 @@ private:
 
 	void update_sensitive();
 	void on_dialog_response(int response);
+	//! The curve of the ease between two keys, like the Set Ease dialog of Harmony
+	bool on_curve_draw(const Cairo::RefPtr<Cairo::Context>& cr);
+	void apply();
 
 	etl::handle<synfigapp::CanvasInterface> canvas_interface_;
 	std::vector<synfig::Layer::Handle> layers_;
 	synfig::Time from_, to_;
 	Gtk::CheckButton use_in_, use_out_;
 	Gtk::SpinButton in_, out_;
+	Gtk::DrawingArea curve_;
 };
 
 }; // END of namespace studio

@@ -44,6 +44,7 @@
 #include <gtkmm/listbox.h>
 #include <gtkmm/menu.h>
 #include <gtkmm/menubutton.h>
+#include <gtkmm/checkmenuitem.h>
 #include <gtkmm/menuitem.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
@@ -67,6 +68,8 @@
 #include <synfig/layers/layer_switch.h>
 #include <synfig/rendering/renderer.h>
 #include <synfig/rendering/software/surfacesw.h>
+#include <synfigapp/action.h>
+#include <synfigapp/instance.h>
 #include <synfigapp/main.h>
 #include <synfigapp/nodeviewmodel.h>
 #include <synfigapp/previewcache.h>
@@ -2154,6 +2157,23 @@ private:
 		copy_items(copied_items_, NodeViewModel::COPY_CLONE);
 	}
 
+	//! Harmony's clone: shared drawings and timing, own position (the Local parameters of Harmony)
+	void action_clone_drawings_and_timing()
+	{
+		if (!need_nodes())
+			return;
+		const std::vector<String> created = model_.clone_drawings_and_timing(selected_ids());
+		if (created.empty()) {
+			warn(_("These nodes cannot be cloned."));
+			return;
+		}
+		selected_items_ = std::set<String>(created.begin(), created.end());
+		selected_wire_idx_ = -1;
+		refresh_scene();
+		fit_view();
+		area_.grab_focus();
+	}
+
 	void action_clone_drawings_only()
 	{
 		if (!need_nodes())
@@ -2399,7 +2419,7 @@ private:
 		active_menu_->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
 		add_menu_item(_("Cut for Group Move (Ctrl+X)"), [this]() { action_cut(); });
 		add_menu_item(_("Copy (Ctrl+C, paste with Ctrl+V)"), [this]() { action_copy(); });
-		add_menu_item(_("Clone: Drawings and Timing"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_CLONE); });
+		add_menu_item(_("Clone: Drawings and Timing"), [this]() { action_clone_drawings_and_timing(); });
 		add_menu_item(_("Clone: Drawings Only"), [this]() { action_clone_drawings_only(); });
 		add_menu_item(_("Duplicate (Ctrl+Shift+D)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_DUPLICATE); });
 		add_menu_item(_("Duplicate Mirrored (Ctrl+M)"), [this]() { copy_items(selected_ids(), NodeViewModel::COPY_MIRROR); });
@@ -2453,6 +2473,26 @@ private:
 				sync_studio_layer_selection(node_id);
 				break;
 			}
+	}
+
+	/*!	Harmony's Add Sync Drawing Layer: a new drawing node next to this one with the same timing, so that a swap
+	**	or a new drawing (Alt+Shift+D) happens in both, like the heel and the tip of a foot.
+	*/
+	void action_add_sync_drawing(const String& node_id)
+	{
+		XsheetModel xsheet(model_.get_canvas_interface());
+		xsheet.refresh();
+		const Layer::Handle layer = model_.find_layer_for_node(node_id);
+		for (int i = 0; layer && i < xsheet.column_count(); ++i)
+			if (xsheet.columns()[i].layer == layer) {
+				Action::PassiveGrouper group(model_.get_canvas_interface()->get_instance().get(), _("Add Sync Drawing Layer"));
+				// TRANSLATORS: name of a drawing synced with the drawing %s
+				if (!xsheet.add_column(strprintf(_("%s-sync"), xsheet.columns()[i].name.c_str()), i, false, true, true))
+					group.cancel();
+				refresh_scene();
+				return;
+			}
+		canvas_view_->get_ui_interface()->warning(_("This node has no drawings to sync with."));
 	}
 
 	void action_rename_node(const String& node_id)
@@ -3023,12 +3063,25 @@ private:
 					mi_bind->set_submenu(*sub);
 					active_menu_->append(*mi_bind);
 				}
+				// Harmony's Controls > Animate Using Animation Tools
+				Gtk::CheckMenuItem* mi_anim = Gtk::manage(new Gtk::CheckMenuItem(_("Animate Using Animation Tools")));
+				mi_anim->set_active(model_.animates_with_tools(nid));
+				mi_anim->set_tooltip_text(_("Off: moving this node changes its whole animation and adds no keyframe, like the sockets of a rig."));
+				mi_anim->signal_toggled().connect([this, nid, mi_anim]() {
+					std::vector<String> ids = selected_ids();
+					if (std::find(ids.begin(), ids.end(), nid) == ids.end())
+						ids.assign(1, nid);
+					if (model_.set_animate_with_tools(ids, mi_anim->get_active()))
+						refresh_scene();
+				});
+				active_menu_->append(*mi_anim);
 			}
 
 			if (ntype == "drawing") {
 				Gtk::MenuItem* mi_new = Gtk::manage(new Gtk::MenuItem(_("New Drawing at Current Frame")));
 				mi_new->signal_activate().connect([this, nid]() { action_new_drawing(nid); });
 				active_menu_->append(*mi_new);
+				add_menu_item(_("Add Sync Drawing Layer"), [this, nid]() { action_add_sync_drawing(nid); });
 
 				add_menu_item(_("Drawing Render Properties (Turn / Flip / AA / Filter)..."), [this, nid]() {
 					editing_drw_id_ = nid;
